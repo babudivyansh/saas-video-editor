@@ -56,7 +56,8 @@ export default function SelectionHandles({ stageW, stageH }: { stageW: number; s
     if (h !== elH) setElH(h);
   });
 
-  if (!target || target.clip.locked) return null;
+  // No handles on a locked clip or a clip on a locked track.
+  if (!target || target.clip.locked || doc.trackState?.[target.track]?.locked) return null;
 
   let cx: number, cy: number, w: number, h: number, rot: number;
   if (target.track === "video") {
