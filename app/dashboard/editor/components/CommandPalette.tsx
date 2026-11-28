@@ -78,6 +78,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
       { id: "silences", group: "Edit", label: "Remove silences (cut long pauses)", words: "pause quiet gap dead air trim tighten", disabled: s.doc.tracks.video.length === 0, run: () => s.setSilenceOpen(true) },
       { id: "fillers-cut", group: "Edit", label: `Cut filler words from the video${fillerCount ? ` (${fillerCount})` : ""}`, words: "um uh like you know remove clean", disabled: fillerCount === 0, run: () => s.rippleCutRanges(findFillerWords(s.doc).map((f) => ({ start: f.start, end: f.end }))) },
       { id: "fillers-captions", group: "Edit", label: "Remove filler words from captions only", words: "um uh like clean", disabled: s.doc.tracks.caption.length === 0, run: () => s.applyCaptionTextEdit(removeFillerWords) },
+      { id: "show-captions", group: "Edit", label: "Show all captions", words: "unhide subtitles hidden", disabled: !s.doc.tracks.caption.some((c) => c.hidden), run: () => s.showAllCaptions() },
       { id: "snap", group: "Edit", label: s.snapEnabled ? "Turn snapping off" : "Turn snapping on", words: "magnet", run: s.toggleSnap },
       { id: "media", group: "Add", label: "Upload or add media", words: "video import assets file", run: panel("media") },
       { id: "stock-video", group: "Add", label: "Browse stock video", words: "pexels footage b-roll", run: panel("video") },

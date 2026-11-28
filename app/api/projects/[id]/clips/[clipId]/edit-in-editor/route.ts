@@ -73,7 +73,8 @@ async function handlePOST(req: NextRequest, { params }: { params: Promise<{ id: 
   // so the Captions panel, transcript editing and filler-word cuts work on it.
   // They arrive HIDDEN: when the AutoClip render has captions, they are
   // already burned into the video's pixels, and visible cues on top showed
-  // every line twice. Unhiding them is the user's choice.
+  // every line twice. Unhiding them is the user's choice (Ctrl+K → "Show
+  // all captions"); filler-word cuts work on hidden cues too.
   const captionCues = clip.transcriptJson
     ? wordsToCaptionCues(
         (await import("@/lib/autoclip-pipeline")).wordsOnRenderedTimeline(
