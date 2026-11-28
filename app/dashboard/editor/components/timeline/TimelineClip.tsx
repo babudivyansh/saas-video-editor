@@ -6,7 +6,8 @@
 // actions and the whole gesture commits as one undo step on pointer-up.
 
 import React, { useRef, useState } from "react";
-import { Pencil, Copy, Trash2, Lock, LockOpen, Eye, EyeOff, Scissors, ClipboardCopy } from "lucide-react";
+import { Pencil, Copy, Trash2, Lock, LockOpen, Eye, EyeOff, Scissors, ClipboardCopy, Snowflake, Rewind, Replace, Paintbrush, ClipboardPaste } from "lucide-react";
+import AudioWaveform from "./AudioWaveform";
 import { ContextMenu, ContextMenuItem, useContextMenu } from "@/app/components/ui/ContextMenu";
 import { useEditorStore } from "../../store/editorStore";
 import { snapCandidates, snapTime } from "@/lib/editor/doc-utils";
@@ -29,7 +30,7 @@ const TRACK_COLORS: Record<TrackKind, { bg: string; border: string; text: string
 const SNAP_PX = 8;
 const DRAG_THRESHOLD_PX = 3;
 
-type DragMode = "move" | "trim-left" | "trim-right";
+type DragMode = "move" | "trim-left" | "trim-right" | "slip";
 
 export default function TimelineClip({
   clip,
@@ -56,6 +57,7 @@ export default function TimelineClip({
   const thumbnails = useVideoThumbnails(track === "video" || track === "overlay" ? assetUrl ?? null : null);
 
   const menu = useContextMenu();
+  const attrClipboardTrack = useEditorStore((s) => s.attributeClipboard?.track);
   const [renaming, setRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState("");
 
@@ -64,6 +66,7 @@ export default function TimelineClip({
     startX: number;
     origStart: number;
     origDuration: number;
+    origSrcIn: number;
     before: TimelineDoc;
     /** Set once the pointer travels past DRAG_THRESHOLD_PX — a plain click
      *  then selects without touching the doc (no undo step, no autosave). */
@@ -94,11 +97,15 @@ export default function TimelineClip({
     }
     select({ clipId: clip.id, track });
     if (locked) return; // still selectable, just no drag/trim
+    // Alt+drag on the body of a source-backed clip = slip (move the source
+    // window under the clip without moving the clip).
+    const effectiveMode: DragMode = mode === "move" && e.altKey && "srcIn" in clip && !(clip.type === "video" && clip.freeze) ? "slip" : mode;
     drag.current = {
-      mode,
+      mode: effectiveMode,
       startX: e.clientX,
       origStart: clip.timelineStart,
       origDuration: clip.duration,
+      origSrcIn: "srcIn" in clip ? clip.srcIn : 0,
       before: structuredClone(useEditorStore.getState().doc),
       moved: false,
     };
@@ -156,7 +163,14 @@ export default function TimelineClip({
     const tolerance = s.snapEnabled ? SNAP_PX / zoom : 0;
     const candidates = s.snapEnabled ? [...snapCandidates(s.doc, clip.id), s.currentTime] : [];
 
-    if (d.mode === "move") {
+    if (d.mode === "slip") {
+      // Dragging right shows earlier source (the picture follows the pointer).
+      const speed = "speed" in clip && clip.speed ? clip.speed : 1;
+      const len = "assetId" in clip ? sourceDuration(clip.assetId) : undefined;
+      let srcIn = d.origSrcIn - deltaSec * speed;
+      if (len) srcIn = Math.min(srcIn, Math.max(0, len - clip.duration * speed));
+      s.slipClipTransient(track, clip.id, Math.max(0, srcIn));
+    } else if (d.mode === "move") {
       let newStart = Math.max(0, d.origStart + deltaSec);
       if (tolerance) {
         // Snap either edge of the moving clip.
@@ -165,7 +179,8 @@ export default function TimelineClip({
         if (snappedStart !== newStart) newStart = snappedStart;
         else if (snappedEnd !== newStart + d.origDuration) newStart = snappedEnd - d.origDuration;
       }
-      if (track === "video") s.moveVideoClipTransient(clip.id, newStart);
+      if (clip.groupId) s.moveGroupTransient(clip.groupId, newStart - d.origStart, d.before);
+      else if (track === "video") s.moveVideoClipTransient(clip.id, newStart);
       else s.moveOverlayClipTransient(track as "text" | "audio" | "image" | "overlay", clip.id, newStart);
     } else if (d.mode === "trim-left") {
       let t = d.origStart + deltaSec;
@@ -205,6 +220,8 @@ export default function TimelineClip({
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
       onContextMenu={(e) => menu.show(e)}
+      data-clip-id={clip.id}
+      data-track={track}
       className={`group/clip absolute bottom-0.5 top-0.5 flex touch-none items-center overflow-hidden rounded-editor-sm border transition-shadow ${
         locked ? "cursor-default" : "cursor-grab"
       } ${colors.bg} ${colors.border} ${clip.hidden ? "opacity-40" : ""} ${
@@ -212,6 +229,17 @@ export default function TimelineClip({
       }`}
       style={{ left: clip.timelineStart * zoom, width: Math.max(clip.duration * zoom, 8) }}
     >
+      {/* Waveform (audio clips) */}
+      {clip.type === "audio" && assetUrl && (
+        <AudioWaveform url={assetUrl} srcIn={clip.srcIn} duration={clip.duration} widthPx={Math.max(clip.duration * zoom, 8)} />
+      )}
+      {/* Freeze / reverse badge */}
+      {clip.type === "video" && (clip.freeze || clip.reverse) && (
+        <span className="pointer-events-none absolute bottom-1 left-1.5 z-10 flex items-center gap-1 rounded bg-editor-bg/85 px-1 py-0.5 text-[9px] font-semibold text-editor-text">
+          {clip.freeze ? <Snowflake className="h-2.5 w-2.5" /> : <Rewind className="h-2.5 w-2.5" />}
+          {clip.freeze ? "Freeze" : "Reversed"}
+        </span>
+      )}
       {/* Filmstrip thumbnails (video and overlay clips) */}
       {(track === "video" || track === "overlay") && thumbnails.length > 0 && (
         <div className="pointer-events-none absolute inset-0 flex">
@@ -269,9 +297,45 @@ export default function TimelineClip({
             Split at playhead
           </ContextMenuItem>
         )}
+        {track === "video" && playheadInside && !locked && (
+          <ContextMenuItem icon={<Snowflake className="h-4 w-4" />} onClick={() => { menu.close(); select({ clipId: clip.id, track }); useEditorStore.getState().freezeAtPlayhead(); }}>
+            Freeze frame here
+          </ContextMenuItem>
+        )}
+        {clip.type === "video" && !clip.freeze && !locked && (
+          <ContextMenuItem
+            icon={<Rewind className="h-4 w-4" />}
+            onClick={() => { menu.close(); updateClip(track, clip.id, { reverse: clip.reverse ? undefined : true }, true); }}
+          >
+            {clip.reverse ? "Play forwards" : "Reverse"}
+          </ContextMenuItem>
+        )}
+        {"assetId" in clip && !locked && (
+          <ContextMenuItem icon={<Replace className="h-4 w-4" />} onClick={() => { menu.close(); useEditorStore.getState().setReplaceTarget({ clipId: clip.id, track }); }}>
+            Replace media…
+          </ContextMenuItem>
+        )}
         <ContextMenuItem icon={<ClipboardCopy className="h-4 w-4" />} onClick={() => { menu.close(); copyThis(); }}>
           Copy
         </ContextMenuItem>
+        <ContextMenuItem icon={<Paintbrush className="h-4 w-4" />} onClick={() => { menu.close(); select({ clipId: clip.id, track }); useEditorStore.getState().copyAttributes(); }}>
+          Copy attributes
+        </ContextMenuItem>
+        {attrClipboardTrack === track && !locked && (
+          <ContextMenuItem
+            icon={<ClipboardPaste className="h-4 w-4" />}
+            onClick={() => {
+              menu.close();
+              const st = useEditorStore.getState();
+              // Paste onto the current multi-selection if this clip is in it, else just this clip.
+              const inSel = st.selection?.clipId === clip.id || st.extraSelection.some((x) => x.clipId === clip.id);
+              if (!inSel) select({ clipId: clip.id, track });
+              st.pasteAttributes();
+            }}
+          >
+            Paste attributes
+          </ContextMenuItem>
+        )}
         <ContextMenuItem icon={<Copy className="h-4 w-4" />} onClick={() => { menu.close(); duplicateThis(); }}>
           Duplicate
         </ContextMenuItem>

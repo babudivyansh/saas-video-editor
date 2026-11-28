@@ -24,6 +24,7 @@ export default function TimeRuler({ totalSeconds, zoom }: { totalSeconds: number
   const ticks: number[] = [];
   for (let t = 0; t <= totalSeconds + interval; t += interval) ticks.push(t);
   const markers = useEditorStore((s) => s.doc.markers);
+  const range = useEditorStore((s) => s.doc.range);
   const removeMarker = useEditorStore((s) => s.removeMarker);
 
   return (
@@ -34,6 +35,14 @@ export default function TimeRuler({ totalSeconds, zoom }: { totalSeconds: number
           <span className="mb-0.5 ml-1 text-[9px] text-editor-text-faint">{fmt(Math.round(t * 100) / 100)}</span>
         </div>
       ))}
+      {/* In/out range (I / O, Alt+X clears). */}
+      {range && (
+        <div
+          aria-label={`Range ${range.start.toFixed(2)}–${range.end.toFixed(2)} s`}
+          className="pointer-events-none absolute inset-y-0 border-x-2 border-editor-accent bg-editor-accent/15"
+          style={{ left: range.start * zoom, width: (range.end - range.start) * zoom }}
+        />
+      )}
       {/* Markers (M toggles one at the playhead). Double-click removes one. */}
       {markers?.map((m) => (
         <button

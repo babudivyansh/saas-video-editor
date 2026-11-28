@@ -8,6 +8,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ZoomIn, ZoomOut } from "lucide-react";
 import { useEditorStore } from "../../store/editorStore";
 import { docDuration } from "@/lib/editor/doc-utils";
+import type { TrackKind } from "@/lib/editor/types";
 import { IconButton } from "../ui";
 import { SLIDER_THUMB_CLASSES, sliderTrackStyle } from "../ui/sliderStyles";
 import TimeRuler from "./TimeRuler";
@@ -24,7 +25,6 @@ function fmtLength(sec: number) {
 }
 
 const TRACKS = [
-  { kind: "overlay" as const, label: "Overlay" },
   { kind: "video" as const, label: "Video" },
   { kind: "image" as const, label: "Image" },
   { kind: "text" as const, label: "Text" },
@@ -59,6 +59,18 @@ export default function Timeline() {
 
   const scrub = useScrub(zoom, scrollRef);
 
+  // One row per overlay lane in use (top lane drawn first), at least one.
+  const laneCount = Math.max(1, ...doc.tracks.overlay.map((o) => o.lane + 1));
+  const overlayLanes = Array.from({ length: laneCount }, (_, i) => laneCount - 1 - i);
+
+  // Box select: a drag on empty lane space draws a rectangle; on release every
+  // clip it touches is selected (the first as primary).
+  const lanesRef = useRef<HTMLDivElement>(null);
+  const marqueeStart = useRef<{ x: number; y: number } | null>(null);
+  const [marquee, setMarquee] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
+  // The same rectangle in the lanes' own coordinates, for drawing.
+  const [marqueeBox, setMarqueeBox] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
+
   // Clicking empty lane space moves the playhead there and clears the
   // selection. Clips stop pointer-down propagation, so this only sees presses
   // on the lane background (buttons like the transition chips are skipped).
@@ -69,7 +81,47 @@ export default function Timeline() {
     const rect = scroller.getBoundingClientRect();
     setCurrentTime((e.clientX - rect.left + scroller.scrollLeft) / zoom);
     select(null);
+    marqueeStart.current = { x: e.clientX, y: e.clientY };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
+
+  const onLanePointerMove = (e: React.PointerEvent) => {
+    const start = marqueeStart.current;
+    if (!start) return;
+    if (!marquee && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 5) return;
+    setMarquee({ x0: start.x, y0: start.y, x1: e.clientX, y1: e.clientY });
+    const r = lanesRef.current?.getBoundingClientRect();
+    if (r) {
+      setMarqueeBox({
+        left: Math.min(start.x, e.clientX) - r.left,
+        top: Math.min(start.y, e.clientY) - r.top,
+        width: Math.abs(e.clientX - start.x),
+        height: Math.abs(e.clientY - start.y),
+      });
+    }
+  };
+
+  const onLanePointerUp = () => {
+    const m = marquee;
+    marqueeStart.current = null;
+    setMarquee(null);
+    setMarqueeBox(null);
+    if (!m || !lanesRef.current) return;
+    const left = Math.min(m.x0, m.x1), right = Math.max(m.x0, m.x1);
+    const top = Math.min(m.y0, m.y1), bottom = Math.max(m.y0, m.y1);
+    const hits: { clipId: string; track: TrackKind }[] = [];
+    lanesRef.current.querySelectorAll<HTMLElement>("[data-clip-id]").forEach((el) => {
+      const r = el.getBoundingClientRect();
+      if (r.right >= left && r.left <= right && r.bottom >= top && r.top <= bottom) {
+        hits.push({ clipId: el.dataset.clipId!, track: el.dataset.track as TrackKind });
+      }
+    });
+    if (hits.length === 0) return;
+    const s = useEditorStore.getState();
+    s.select(hits[0]);
+    for (const h of hits.slice(1)) s.toggleSelect(h);
+  };
+
 
   // Zooming keeps the playhead where it is on screen instead of letting the
   // view drift away from it.
@@ -133,6 +185,15 @@ export default function Timeline() {
         <div className="flex flex-shrink-0 flex-col border-r border-editor-border bg-editor-panel">
           <div className="h-6 w-[4.5rem] flex-shrink-0" />
           <div className="flex flex-col gap-1 py-1">
+            {overlayLanes.map((lane, i) => (
+              <TrackHeader
+                key={`overlay-${lane}`}
+                kind="overlay"
+                label={laneCount > 1 ? `Overlay ${lane + 1}` : "Overlay"}
+                height={TRACK_HEIGHT.overlay}
+                switches={i === 0}
+              />
+            ))}
             {TRACKS.map((t) => (
               <TrackHeader key={t.kind} kind={t.kind} label={t.label} height={TRACK_HEIGHT[t.kind]} />
             ))}
@@ -149,10 +210,27 @@ export default function Timeline() {
             <div className="touch-none" {...scrub.handlers}>
               <TimeRuler totalSeconds={total} zoom={zoom} />
             </div>
-            <div className="flex flex-col gap-1 py-1" onPointerDown={onLanePointerDown}>
+            <div
+              ref={lanesRef}
+              className="relative flex flex-col gap-1 py-1"
+              onPointerDown={onLanePointerDown}
+              onPointerMove={onLanePointerMove}
+              onPointerUp={onLanePointerUp}
+              onPointerCancel={onLanePointerUp}
+            >
+              {overlayLanes.map((lane) => (
+                <TimelineTrack key={`overlay-${lane}`} kind="overlay" lane={lane} />
+              ))}
               {TRACKS.map((t) => (
                 <TimelineTrack key={t.kind} kind={t.kind} />
               ))}
+              {marqueeBox && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute z-30 rounded-editor-sm border border-editor-accent bg-editor-accent/10"
+                  style={marqueeBox}
+                />
+              )}
               <CaptionTrack scrollLeft={scrollLeft} viewportWidth={viewportWidth} />
             </div>
             <Playhead zoom={zoom} scrollRef={scrollRef} />

@@ -62,6 +62,28 @@ export function useKeyboardShortcuts() {
       } else if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "m" || e.key === "M")) {
         e.preventDefault();
         s.toggleMarker();
+      } else if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === "KeyX") {
+        e.preventDefault();
+        s.clearRange();
+      } else if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "i" || e.key === "I")) {
+        e.preventDefault();
+        s.markRange("in");
+      } else if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "o" || e.key === "O")) {
+        e.preventDefault();
+        s.markRange("out");
+      } else if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "n" || e.key === "N")) {
+        e.preventDefault();
+        s.toggleSnap();
+      } else if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "k" || e.key === "K")) {
+        e.preventDefault();
+        s.setPlaying(false);
+      } else if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "l" || e.key === "L")) {
+        e.preventDefault();
+        s.setPlaying(true);
+      } else if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "j" || e.key === "J")) {
+        // No reverse playback in the browser preview: J steps back a second.
+        e.preventDefault();
+        s.setCurrentTime(s.currentTime - 1);
       } else if ((e.key === "Delete" || e.key === "Backspace") && e.shiftKey) {
         e.preventDefault();
         s.rippleDeleteSelected();

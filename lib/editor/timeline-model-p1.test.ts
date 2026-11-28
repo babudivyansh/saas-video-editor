@@ -172,3 +172,31 @@ describe("filtergraph — Phase 1", () => {
     expect(g).not.toContain("ova0");
   });
 });
+
+describe("Phase 2 — freeze, reverse, transition length", () => {
+  it("holds one frame for a freeze clip and drops its audio", () => {
+    const g = graphOf(doc({}, { video: [video({ id: "v1", srcIn: 3, duration: 2, freeze: true })] }));
+    expect(g).toContain("trim=start=3:duration=0.0333");
+    expect(g).toContain("tpad=stop_mode=clone:stop_duration=2");
+    expect(g).toContain("anullsrc");
+  });
+
+  it("reverses picture and sound", () => {
+    const g = graphOf(doc({}, { video: [video({ id: "v1", reverse: true })] }));
+    expect(g).toContain(",reverse,");
+    expect(g).toContain("areverse");
+  });
+
+  it("uses each cut's own transition length", () => {
+    const g = graphOf(doc({}, { video: [
+      video({ id: "a", duration: 3, transitionOut: "fade", transitionDurationSec: 1.5 }),
+      video({ id: "b", timelineStart: 3, duration: 3 }),
+    ] }));
+    expect(g).toContain("xfade=transition=fade:duration=1.5:offset=3");
+  });
+
+  it("refuses reversing a very long clip and an out-of-range transition length", () => {
+    expect(validateDoc(doc({}, { video: [video({ id: "v1", duration: 90, reverse: true })] }))).toMatch(/reverse/);
+    expect(validateDoc(doc({}, { video: [video({ id: "v1", transitionDurationSec: 5 })] }))).toMatch(/transitionDurationSec/);
+  });
+});

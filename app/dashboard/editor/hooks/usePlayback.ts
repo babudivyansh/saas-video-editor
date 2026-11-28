@@ -14,7 +14,7 @@ import { adjustCss, effectActiveAt } from "@/lib/editor/video-look";
 import {
   EFFECT_PRESETS,
   FILTER_PRESETS,
-  TRANSITION_DURATION_SEC,
+  transitionDuration,
   TRANSITION_PRESETS,
 } from "@/lib/editor/types";
 
@@ -107,15 +107,24 @@ export function usePlayback(registry: React.RefObject<MediaRegistry>) {
           const speed = active.speed ?? 1;
           // Speed maps timeline-time to source-time; the element itself plays
           // at `speed` so between drift corrections it tracks the clock.
-          const target = active.srcIn + (t - active.timelineStart) * speed;
-          if (Math.abs(el.currentTime - target) > DRIFT_TOLERANCE * Math.max(speed, 1)) {
+          // A freeze holds srcIn; reverse walks back from the trim-out (the
+          // element can't play backwards, so it is seeked every frame, paused).
+          const local = t - active.timelineStart;
+          const stepped = !!(active.freeze || active.reverse);
+          const target = active.freeze
+            ? active.srcIn
+            : active.reverse
+              ? active.srcIn + (active.duration - local) * speed
+              : active.srcIn + local * speed;
+          const tolerance = stepped ? 1 / 30 : DRIFT_TOLERANCE * Math.max(speed, 1);
+          if (Math.abs(el.currentTime - target) > tolerance) {
             el.currentTime = target;
           }
           if (el.playbackRate !== speed) el.playbackRate = speed;
-          el.muted = active.muted || trackMuted(s.doc, "video");
+          // Freeze has no sound; reverse audio is export-only (the element is paused).
+          el.muted = active.muted || trackMuted(s.doc, "video") || stepped;
           el.volume = active.volume;
           // Fade preview: approximate the export's fade-to-black with opacity.
-          const local = t - active.timelineStart;
           const fadeIn = active.fadeIn ?? 0;
           const fadeOut = active.fadeOut ?? 0;
           let opacity = 1;
@@ -127,7 +136,7 @@ export function usePlayback(registry: React.RefObject<MediaRegistry>) {
           // approximate every transition as a fade over the same window.
           const xfade = active.transitionOut ? TRANSITION_PRESETS[active.transitionOut].xfade : null;
           if (xfade) {
-            const transDur = Math.min(TRANSITION_DURATION_SEC, active.duration);
+            const transDur = Math.min(transitionDuration(active), active.duration);
             if (local > active.duration - transDur)
               opacity = Math.min(opacity, (active.duration - local) / transDur);
           }
@@ -159,8 +168,8 @@ export function usePlayback(registry: React.RefObject<MediaRegistry>) {
             if (fxClass) el.classList.add(fxClass);
             el.dataset.fxClass = fxClass;
           }
-          if (s.playing && el.paused) el.play().catch(() => {});
-          if (!s.playing && !el.paused) el.pause();
+          if (s.playing && el.paused && !stepped) el.play().catch(() => {});
+          if ((!s.playing || stepped) && !el.paused) el.pause();
         } else {
           el.style.opacity = "0";
           if (!el.paused) el.pause();
