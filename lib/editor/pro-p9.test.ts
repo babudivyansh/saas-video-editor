@@ -102,7 +102,9 @@ describe("timeline exchange (XML / EDL)", () => {
     const xml = buildTimelineXmeml(d, "My <cut>", names);
     expect(xml).toContain("<name>My &lt;cut&gt;</name>");
     expect(xml).toContain("<timebase>25</timebase>");
-    expect(xml.match(/<track>/g)).toHaveLength(3); // main, overlay lane, music
+    // video: main + overlay lane; audio: main's sound, overlay's sound, music
+    expect(xml.match(/<track>/g)).toHaveLength(5);
+    expect(xml.match(/<sourcetrack>/g)).toHaveLength(4); // a, b, o and the music clip
     expect(xml).toContain("<in>250</in>");
     expect(xml).toContain("<out>300</out>");
     expect(xml).toContain("<value>200</value>"); // 2x speed

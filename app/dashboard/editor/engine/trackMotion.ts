@@ -1,11 +1,11 @@
 // "Pin to object" (editor Phase 9): makes an image or overlay follow
 // whatever is under it in the main video. Frames are decoded in the browser
-// from a hidden CORS-enabled <video>, framed exactly as the preview frames
-// a "fill" clip, shrunk to greyscale, tracked (lib/editor/tracker.ts), and
+// from a hidden CORS-enabled <video>, framed exactly as the preview places
+// the clip (fill/fit, position, scale, rotation, flips), shrunk to greyscale, tracked (lib/editor/tracker.ts), and
 // the path is written as the clip's position keyframes (size, rotation and
 // opacity keep whatever they had at each moment).
 
-import type { ImageClip, OverlayClip, TimelineDoc } from "@/lib/editor/types";
+import type { ImageClip, OverlayClip, TimelineDoc, VideoClip } from "@/lib/editor/types";
 import { docDimensions, MAX_PLACE_KEYFRAMES } from "@/lib/editor/types";
 import { placeStateAt, videoClipAt } from "@/lib/editor/doc-utils";
 import { keyframeIndexes, trackPoint, type GrayFrame } from "@/lib/editor/tracker";
@@ -14,6 +14,34 @@ import type { PlaceKeyframe } from "@/lib/editor/types";
 const SAMPLE_FPS = 8;
 const MAX_TRACK_SEC = 30;
 const WIDTH = 160;
+
+/**
+ * Draws the main clip's frame the way the preview and export place it:
+ * fill (cover, cropped around the focus point) or fit (contained), then the
+ * clip's own position, scale, rotation and flips, over the canvas colour —
+ * so tracked points line up with what the viewer sees.
+ */
+function drawFramed(ctx: CanvasRenderingContext2D, v: HTMLVideoElement, c: VideoClip, cw: number, ch: number, background: string) {
+  ctx.save();
+  ctx.fillStyle = background;
+  ctx.fillRect(0, 0, cw, ch);
+  ctx.translate(cw / 2 + (c.offsetX ?? 0) * cw, ch / 2 + (c.offsetY ?? 0) * ch);
+  ctx.rotate(((c.rotationDeg ?? 0) * Math.PI) / 180);
+  const k = c.scale ?? 1;
+  ctx.scale(k * (c.flipH ? -1 : 1), k * (c.flipV ? -1 : 1));
+  // Clip to the clip's own frame (the export overlays a W×H picture).
+  ctx.beginPath();
+  ctx.rect(-cw / 2, -ch / 2, cw, ch);
+  ctx.clip();
+  const fit = c.fit === "fit";
+  const s = fit ? Math.min(cw / v.videoWidth, ch / v.videoHeight) : Math.max(cw / v.videoWidth, ch / v.videoHeight);
+  const dw = v.videoWidth * s;
+  const dh = v.videoHeight * s;
+  const fx = fit ? 0.5 : c.focusX ?? 0.5;
+  const fy = fit ? 0.5 : c.focusY ?? 0.5;
+  ctx.drawImage(v, -cw / 2 + (cw - dw) * fx, -ch / 2 + (ch - dh) * fy, dw, dh);
+  ctx.restore();
+}
 
 function loadVideo(url: string): Promise<HTMLVideoElement> {
   return new Promise((resolve, reject) => {
@@ -72,11 +100,7 @@ export async function trackClipMotion(
     for (let i = 0; i < steps; i++) {
       const t = Math.min(end, clip.timelineStart + i / SAMPLE_FPS);
       await seek(v, main.srcIn + (t - main.timelineStart) * speed);
-      // Same framing as the preview/export "fill": cover the frame, cropped around the focus point.
-      const s = Math.max(cw / v.videoWidth, ch / v.videoHeight);
-      const dw = v.videoWidth * s;
-      const dh = v.videoHeight * s;
-      ctx.drawImage(v, (cw - dw) * (main.focusX ?? 0.5), (ch - dh) * (main.focusY ?? 0.5), dw, dh);
+      drawFramed(ctx, v, main, cw, ch, doc.background ?? "#000000");
       let rgba: Uint8ClampedArray;
       try {
         rgba = ctx.getImageData(0, 0, cw, ch).data;

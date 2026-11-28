@@ -29,10 +29,24 @@ function videoLayers(doc: TimelineDoc): Placed[][] {
   return [main, ...[...lanes.entries()].sort((a, b) => a[0] - b[0]).map(([, l]) => l)];
 }
 
+/**
+ * Audio tracks: the main lane's own sound, each overlay lane's own sound
+ * (both unless muted), then the audio track. Video clipitems don't carry
+ * their sound in xmeml — without these, the imported sequence was silent.
+ */
 function audioLayers(doc: TimelineDoc): Placed[][] {
-  return doc.tracks.audio.length
-    ? [doc.tracks.audio.map((c) => ({ id: c.id, assetId: c.assetId, start: c.timelineStart, duration: c.duration, srcIn: c.srcIn, speed: 1 }))]
-    : [];
+  const fromVideo = doc.tracks.video
+    .filter((c) => !c.freeze && !c.muted && c.volume > 0)
+    .map((c) => ({ id: c.id, assetId: c.assetId, start: c.timelineStart, duration: c.duration, srcIn: c.srcIn, speed: c.speed ?? 1 }));
+  const lanes = new Map<number, Placed[]>();
+  for (const o of doc.tracks.overlay ?? []) {
+    if (o.muted || o.volume <= 0) continue;
+    const list = lanes.get(o.lane) ?? [];
+    list.push({ id: o.id, assetId: o.assetId, start: o.timelineStart, duration: o.duration, srcIn: o.srcIn, speed: o.speed ?? 1 });
+    lanes.set(o.lane, list);
+  }
+  const music = doc.tracks.audio.map((c) => ({ id: c.id, assetId: c.assetId, start: c.timelineStart, duration: c.duration, srcIn: c.srcIn, speed: 1 }));
+  return [fromVideo, ...[...lanes.entries()].sort((a, b) => a[0] - b[0]).map(([, l]) => l), music].filter((l) => l.length > 0);
 }
 
 /** Final Cut Pro 7 XML of the timeline. `fileName(assetId)` names each source file. */
@@ -56,6 +70,7 @@ export function buildTimelineXmeml(doc: TimelineDoc, name: string, fileName: (as
             <in>${f(p.srcIn)}</in>
             <out>${f(p.srcIn + srcLen)}</out>
             ${first ? `<file id="file-${escapeXml(p.assetId)}"><name>${file}</name><pathurl>file://localhost/${encodeURIComponent(fileName(p.assetId))}</pathurl>${rate}<media><video/><audio/></media></file>` : `<file id="file-${escapeXml(p.assetId)}"/>`}
+            ${kind === "audio" ? "<sourcetrack><mediatype>audio</mediatype><trackindex>1</trackindex></sourcetrack>" : ""}
             ${p.speed !== 1 ? `<filter><effect><name>Time Remap</name><effectid>timeremap</effectid><parameter><parameterid>speed</parameterid><value>${Math.round(p.speed * 100)}</value></parameter></effect></filter>` : ""}
           </clipitem>`;
   };
