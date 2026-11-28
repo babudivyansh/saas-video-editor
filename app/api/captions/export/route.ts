@@ -56,7 +56,9 @@ async function handlePOST(req: NextRequest, { auth }: { auth: TokenPayload }) {
     if (locked) return NextResponse.json(locked.body, { status: locked.status });
   }
 
-  const assetIds = [...new Set([...doc.tracks.video, ...doc.tracks.audio, ...doc.tracks.image].map((c) => c.assetId))];
+  // Every track the render reads media from, overlay videos included
+  // (buildFilterGraph adds an input for each one).
+  const assetIds = [...new Set([...doc.tracks.video, ...doc.tracks.audio, ...doc.tracks.image, ...doc.tracks.overlay].map((c) => c.assetId))];
   const assets = await prisma.asset.findMany({ where: { id: { in: assetIds }, userId: auth.userId } });
   if (assets.length !== assetIds.length) {
     return NextResponse.json({ error: "One or more media files are missing from your library" }, { status: 400 });

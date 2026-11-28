@@ -54,3 +54,16 @@ describe("captionSourceRange", () => {
     expect(captionSourceRange([video({ srcIn: 0.2 })]).fromSec).toBe(0);
   });
 });
+
+describe("filler words in hidden captions", () => {
+  it("are still found, since the words are still spoken", async () => {
+    const { findFillerWords } = await import("./ripple-cut");
+    const cue = {
+      type: "caption", id: "c", timelineStart: 0, duration: 2, text: "um hello", hidden: true, highlightMode: "none",
+      fontFamily: "Arial", fontSizePct: 0.04, color: "#ffffff", bold: true, x: 0.5, y: 0.8, bgColor: null,
+      words: [{ word: "um", startMs: 0, endMs: 300 }, { word: "hello", startMs: 400, endMs: 900 }],
+    } as const;
+    const d = { ...doc([]), tracks: { ...doc([]).tracks, caption: [cue] } } as unknown as TimelineDoc;
+    expect(findFillerWords(d).map((h) => h.text)).toEqual(["um"]);
+  });
+});
