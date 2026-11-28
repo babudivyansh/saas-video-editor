@@ -322,3 +322,5 @@ export function exportView(doc: TimelineDoc): TimelineDoc {
     },
   };
 }
+
+export * from "./place-keyframes";

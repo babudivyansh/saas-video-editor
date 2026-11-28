@@ -7,7 +7,7 @@
 
 import { useEffect, useRef } from "react";
 import { useEditorStore } from "../store/editorStore";
-import { audioClipsAt, docDuration, fadeOpacityAt, overlayClipsAt, trackHidden, trackMuted, videoClipAt } from "@/lib/editor/doc-utils";
+import { audioClipsAt, docDuration, fadeOpacityAt, overlayClipsAt, placeStateAt, trackHidden, trackMuted, videoClipAt } from "@/lib/editor/doc-utils";
 import type { VideoClip } from "@/lib/editor/types";
 import { canDrawWithGl, type GlCompositor } from "../engine/GlCompositor";
 import { clipDuckSegments, musicGainAt, speechRangesFromCaptions } from "@/lib/editor/music-envelope";
@@ -227,7 +227,7 @@ export function usePlayback(registry: React.RefObject<MediaRegistry>) {
             if (el.playbackRate !== speed) el.playbackRate = speed;
             el.muted = clip.muted || overlayMuted;
             el.volume = clip.volume;
-            const o = (clip.opacity ?? 1) * fadeOpacityAt(t - clip.timelineStart, clip.duration, clip.fadeIn, clip.fadeOut);
+            const o = placeStateAt(clip, t - clip.timelineStart).opacity * fadeOpacityAt(t - clip.timelineStart, clip.duration, clip.fadeIn, clip.fadeOut);
             el.style.opacity = String(o);
             el.style.pointerEvents = "auto";
             if (s.playing && el.paused) el.play().catch(() => {});

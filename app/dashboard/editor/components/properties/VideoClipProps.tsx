@@ -124,6 +124,9 @@ export default function VideoClipProps({ clip, activeTab }: { clip: VideoClip; a
           <Slider label="Contrast" value={adj.contrast} min={0.5} max={1.5} step={0.01} onChange={(v) => setAdj({ contrast: v })} />
           <Slider label="Saturation" value={adj.saturation} min={0} max={2} step={0.01} onChange={(v) => setAdj({ saturation: v })} />
           <Slider label="Warmth" value={adj.warmth} min={-1} max={1} step={0.05} onChange={(v) => setAdj({ warmth: v })} />
+          <Slider label="Sharpen" value={adj.sharpen ?? 0} min={0} max={1} step={0.05} onChange={(v) => setAdj({ sharpen: v || undefined })} />
+          <Slider label="Vignette" value={adj.vignette ?? 0} min={0} max={1} step={0.05} onChange={(v) => setAdj({ vignette: v || undefined })} />
+          {!!adj.sharpen && <p className="text-[10px] leading-snug text-editor-text-faint">Sharpening shows in the GPU preview and the export.</p>}
           <div className="flex gap-1.5">
             <Button variant="subtle" size="sm" className="flex-1" disabled={isNeutral(clip.adjust)} onClick={() => patch({ adjust: undefined })}>Reset</Button>
             <Button variant="subtle" size="sm" className="flex-1" onClick={() => applyLookToAll({ filter: clip.filter, adjust: clip.adjust })}>Use on all video clips</Button>

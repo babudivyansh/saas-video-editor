@@ -415,8 +415,8 @@ export default function TimelineClip({
           <span className="h-1/2 w-1 rounded-full bg-white/60 opacity-40 transition-opacity group-hover:opacity-100" />
         </span>
       )}
-      {/* Keyframe diamonds (text clips). */}
-      {clip.type === "text" && clip.keyframes?.map((k) => (
+      {/* Keyframe diamonds (text, image and overlay clips). */}
+      {(clip.type === "text" || clip.type === "image" || clip.type === "overlay") && clip.keyframes?.map((k) => (
         <span
           key={k.t}
           aria-hidden="true"

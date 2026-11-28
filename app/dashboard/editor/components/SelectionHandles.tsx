@@ -9,7 +9,7 @@ import React, { useLayoutEffect, useRef, useState } from "react";
 import { useEditorStore } from "../store/editorStore";
 import type { ImageClip, OverlayClip, VideoClip } from "@/lib/editor/types";
 import { TRANSFORM_LIMITS } from "@/lib/editor/types";
-import { videoClipAt } from "@/lib/editor/doc-utils";
+import { placementPatch, placeStateAt, videoClipAt } from "@/lib/editor/doc-utils";
 
 type Target =
   | { track: "image"; clip: ImageClip }
@@ -67,11 +67,12 @@ export default function SelectionHandles({ stageW, stageH }: { stageW: number; s
     cy = stageH / 2 + (target.clip.offsetY ?? 0) * stageH;
     rot = target.clip.rotationDeg ?? 0;
   } else {
-    w = stageW * target.clip.scalePct;
+    const ps = placeStateAt(target.clip, currentTime - target.clip.timelineStart);
+    w = stageW * target.clip.scalePct * ps.scale;
     h = elH ?? w;
-    cx = stageW * target.clip.x;
-    cy = stageH * target.clip.y;
-    rot = target.clip.rotationDeg ?? 0;
+    cx = stageW * ps.x;
+    cy = stageH * ps.y;
+    rot = ps.rotation;
   }
   const current = target;
 
@@ -87,7 +88,7 @@ export default function SelectionHandles({ stageW, stageH }: { stageW: number; s
       cx: pcx,
       cy: pcy,
       startDist: Math.max(4, Math.hypot(e.clientX - pcx, e.clientY - pcy)),
-      startScale: current.track === "video" ? current.clip.scale ?? 1 : current.clip.scalePct,
+      startScale: current.track === "video" ? current.clip.scale ?? 1 : placeStateAt(current.clip, useEditorStore.getState().currentTime - current.clip.timelineStart).scale,
       before: structuredClone(useEditorStore.getState().doc),
     };
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
@@ -102,8 +103,18 @@ export default function SelectionHandles({ stageW, stageH }: { stageW: number; s
         const v = Math.min(TRANSFORM_LIMITS.scale[1], Math.max(TRANSFORM_LIMITS.scale[0], d.startScale * ratio));
         updateClip("video", current.clip.id, { scale: Math.abs(v - 1) < 0.01 ? undefined : Math.round(v * 100) / 100 }, false);
       } else {
-        const v = Math.min(3, Math.max(0.02, d.startScale * ratio));
-        updateClip(current.track, current.clip.id, { scalePct: Math.round(v * 1000) / 1000 }, false);
+        // Scale is a multiplier on the size the clip had when the drag began.
+        const local = useEditorStore.getState().currentTime - current.clip.timelineStart;
+        const clip = useEditorStore.getState().doc.tracks[current.track].find((c) => c.id === current.clip.id) as ImageClip | OverlayClip | undefined;
+        if (!clip) return;
+        const mult = Math.min(5, Math.max(0.1, d.startScale * ratio));
+        if (clip.keyframes?.length) {
+          updateClip(current.track, clip.id, placementPatch(clip, local, { scale: mult }), false);
+        } else {
+          const base = (d.before.tracks[current.track] as (ImageClip | OverlayClip)[]).find((c) => c.id === clip.id)?.scalePct ?? clip.scalePct;
+          const v = Math.min(3, Math.max(0.02, base * ratio));
+          updateClip(current.track, clip.id, { scalePct: Math.round(v * 1000) / 1000 }, false);
+        }
       }
     } else {
       // 0° = knob straight up.
@@ -113,7 +124,13 @@ export default function SelectionHandles({ stageW, stageH }: { stageW: number; s
       if (Math.abs(deg - nearest) < SNAP_DEG) deg = nearest;
       if (deg > 180) deg -= 360;
       if (deg < -180) deg += 360;
-      updateClip(current.track, current.clip.id, { rotationDeg: Math.round(deg) === 0 ? undefined : Math.round(deg) }, false);
+      if (current.track === "video") {
+        updateClip("video", current.clip.id, { rotationDeg: Math.round(deg) === 0 ? undefined : Math.round(deg) }, false);
+      } else {
+        const s = useEditorStore.getState();
+        const clip = s.doc.tracks[current.track].find((c) => c.id === current.clip.id) as ImageClip | OverlayClip | undefined;
+        if (clip) updateClip(current.track, clip.id, placementPatch(clip, s.currentTime - clip.timelineStart, { rotation: Math.round(deg) }), false);
+      }
     }
   };
 

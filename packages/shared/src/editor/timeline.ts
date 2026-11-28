@@ -190,6 +190,10 @@ export interface VideoAdjust {
   contrast: number; // 0.5..1.5 (1 = unchanged)
   saturation: number; // 0..2 (1 = unchanged)
   warmth: number; // -1..1 (0 = unchanged; + warmer, - cooler)
+  /** 0..1 edge sharpening (export: unsharp). */
+  sharpen?: number;
+  /** 0..1 darkened corners (export: vignette). */
+  vignette?: number;
 }
 export const NEUTRAL_ADJUST: VideoAdjust = { brightness: 0, contrast: 1, saturation: 1, warmth: 0 };
 
@@ -272,7 +276,20 @@ export interface ImageClip extends ClipBase {
   rotationDeg?: number; // -180..180, clockwise
   flipH?: boolean;
   flipV?: boolean;
+  /** Animated placement; overrides x/y/opacity/rotationDeg and multiplies scalePct. */
+  keyframes?: PlaceKeyframe[];
 }
+
+/** A placed clip's position, size, opacity and rotation at clip-local time t (Phase 4). */
+export interface PlaceKeyframe {
+  t: number; // seconds from the clip start
+  x: number; // 0..1 centre
+  y: number; // 0..1 centre
+  scale: number; // multiplier on scalePct, 0.1..5
+  opacity: number; // 0..1
+  rotation: number; // degrees, -180..180
+}
+export const MAX_PLACE_KEYFRAMES = 20;
 
 /** How many overlay (picture-in-picture) video lanes a doc may use. */
 export const MAX_OVERLAY_LANES = 4;
@@ -300,6 +317,8 @@ export interface OverlayClip extends ClipBase {
   fadeIn?: number;
   fadeOut?: number;
   lane: number; // 0..MAX_OVERLAY_LANES-1
+  /** Animated placement, as on image clips. */
+  keyframes?: PlaceKeyframe[];
 }
 
 /** A named point on the timeline (M). */
@@ -617,6 +636,23 @@ function validateBase(c: ClipBase): string | null {
   return null;
 }
 
+function validatePlaceKeyframes(kfs: unknown, duration: number): string | null {
+  if (kfs === undefined) return null;
+  if (!Array.isArray(kfs) || kfs.length > MAX_PLACE_KEYFRAMES) return "invalid keyframes";
+  let prev = -1;
+  for (const k of kfs as PlaceKeyframe[]) {
+    if (
+      typeof k !== "object" || k === null ||
+      !isFiniteNonNeg(k.t) || k.t > duration + 0.01 || k.t < prev ||
+      !isFiniteInRange(k.x, 0, 1) || !isFiniteInRange(k.y, 0, 1) ||
+      !isFiniteInRange(k.scale, 0.1, 5) || !isFiniteInRange(k.opacity, 0, 1) || !isFiniteInRange(k.rotation, -180, 180)
+    )
+      return "invalid keyframe";
+    prev = k.t;
+  }
+  return null;
+}
+
 /** Rotation/flip/opacity shared by video, overlay and image clips. */
 function validateOrientation(c: { rotationDeg?: number; flipH?: boolean; flipV?: boolean; opacity?: number }): string | null {
   if (c.rotationDeg !== undefined && !isFiniteInRange(c.rotationDeg, -180, 180)) return "invalid rotationDeg";
@@ -727,6 +763,8 @@ export function validateDoc(doc: unknown): string | null {
       const a = v.adjust;
       if (typeof a !== "object" || a === null || !isFiniteInRange(a.brightness, -0.3, 0.3) || !isFiniteInRange(a.contrast, 0.5, 1.5) || !isFiniteInRange(a.saturation, 0, 2) || !isFiniteInRange(a.warmth, -1, 1))
         return "video clip invalid adjust";
+      if ((a.sharpen !== undefined && !isFiniteInRange(a.sharpen, 0, 1)) || (a.vignette !== undefined && !isFiniteInRange(a.vignette, 0, 1)))
+        return "video clip invalid adjust";
     }
   }
   for (const t of d.tracks.text) {
@@ -813,7 +851,7 @@ export function validateDoc(doc: unknown): string | null {
     if (typeof im.opacity !== "number" || im.opacity < 0 || im.opacity > 1) return "image clip invalid opacity";
     if (im.fadeIn !== undefined && (!isFiniteNonNeg(im.fadeIn) || im.fadeIn > MAX_FADE_SEC)) return "image clip invalid fadeIn";
     if (im.fadeOut !== undefined && (!isFiniteNonNeg(im.fadeOut) || im.fadeOut > MAX_FADE_SEC)) return "image clip invalid fadeOut";
-    const imageOrientErr = validateOrientation(im);
+    const imageOrientErr = validateOrientation(im) ?? validatePlaceKeyframes(im.keyframes, im.duration);
     if (imageOrientErr) return `image clip ${imageOrientErr}`;
   }
   for (const o of d.tracks.overlay) {
@@ -827,7 +865,7 @@ export function validateDoc(doc: unknown): string | null {
     if (!Number.isInteger(o.lane) || o.lane < 0 || o.lane >= MAX_OVERLAY_LANES) return "overlay clip invalid lane";
     if (o.fadeIn !== undefined && (!isFiniteNonNeg(o.fadeIn) || o.fadeIn > MAX_FADE_SEC)) return "overlay clip invalid fadeIn";
     if (o.fadeOut !== undefined && (!isFiniteNonNeg(o.fadeOut) || o.fadeOut > MAX_FADE_SEC)) return "overlay clip invalid fadeOut";
-    const overlayOrientErr = validateOrientation(o);
+    const overlayOrientErr = validateOrientation(o) ?? validatePlaceKeyframes(o.keyframes, o.duration);
     if (overlayOrientErr) return `overlay clip ${overlayOrientErr}`;
   }
   for (const c of d.tracks.caption) {

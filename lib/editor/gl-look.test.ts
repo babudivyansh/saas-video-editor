@@ -32,3 +32,10 @@ describe("clipGlOps", () => {
     expect(ops.map((o) => o.kind)).toEqual(["gray", "eq", "eq", "colorbalance"]);
   });
 });
+
+describe("sharpen and vignette", () => {
+  it("parses the export's unsharp and vignette into GPU ops", () => {
+    const ops = clipGlOps({ adjust: { brightness: 0, contrast: 1, saturation: 1, warmth: 0, sharpen: 0.5, vignette: 1 } });
+    expect(ops).toEqual([{ kind: "sharpen", amount: 0.75 }, { kind: "vignette", angle: 1 }]);
+  });
+});

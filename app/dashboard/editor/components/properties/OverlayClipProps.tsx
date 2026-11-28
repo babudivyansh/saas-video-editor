@@ -9,7 +9,7 @@ import { useEditorStore } from "../../store/editorStore";
 import type { OverlayClip } from "@/lib/editor/types";
 import { MAX_FADE_SEC, MAX_OVERLAY_LANES, SPEED_OPTIONS } from "@/lib/editor/types";
 import { NumberField, PillGroup, PropertyCard, Slider, Switch } from "../ui";
-import { OrientationCard } from "./TransformControls";
+import PlacementControls from "./PlacementControls";
 
 export default function OverlayClipProps({ clip, activeTab }: { clip: OverlayClip; activeTab: string }) {
   const updateClip = useEditorStore((s) => s.updateClip);
@@ -18,13 +18,7 @@ export default function OverlayClipProps({ clip, activeTab }: { clip: OverlayCli
   if (activeTab === "transform") {
     return (
       <div className="flex flex-col gap-3 p-3">
-        <PropertyCard title="Position & size" collapsible={false}>
-          <Slider label="Size" value={clip.scalePct} min={0.05} max={1.5} step={0.01} onChange={(v) => patch({ scalePct: v })} />
-          <Slider label="Left ↔ right" value={clip.x} min={0} max={1} step={0.01} onChange={(v) => patch({ x: v })} />
-          <Slider label="Top ↕ bottom" value={clip.y} min={0} max={1} step={0.01} onChange={(v) => patch({ y: v })} />
-          <p className="text-[10px] leading-snug text-editor-text-faint">Or drag it on the preview.</p>
-        </PropertyCard>
-        <OrientationCard value={clip} onChange={(p) => patch(p)} />
+        <PlacementControls clip={clip} track="overlay" />
       </div>
     );
   }

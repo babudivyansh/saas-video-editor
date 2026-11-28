@@ -22,7 +22,7 @@ import {
   transitionDuration,
   TRANSITION_PRESETS,
 } from "./types";
-import { docDuration, exportView, videoSegments } from "./doc-utils";
+import { docDuration, exportView, placeAnimates, placeExpr, videoSegments, type PlacedClip, type PlaceProp } from "./doc-utils";
 import { clipDuckSegments, musicVolumeFilter, speechRangesFromCaptions } from "./music-envelope";
 import { keyframeExpr } from "./keyframes";
 import { adjustFilters, needsWrapping, wrappedEffect } from "./video-look";
@@ -406,16 +406,16 @@ export function buildFilterGraph(input: FiltergraphInput): FiltergraphResult {
       const to = num(o.srcIn + o.duration * speed);
       const fadeIn = Math.min(o.fadeIn ?? 0, o.duration);
       const fadeOut = Math.min(o.fadeOut ?? 0, o.duration);
-      const targetW = Math.max(2, Math.round((o.scalePct * W) / 2) * 2);
+      // Before the setpts shift this stream's clock starts at 0 (origin 0).
+      const place = placedFilters(o, W, 0);
       const chain = [
         `trim=start=${from}:end=${to}`,
         `setpts=PTS-STARTPTS`,
         ...(speed !== 1 ? [`setpts=PTS/${num(speed)}`] : []),
         `fps=${F}`,
-        `scale=w=${targetW}:h=-2`,
+        ...place.size,
         `setsar=1`,
-        ...orientationFilters(o),
-        ...(o.opacity !== undefined && o.opacity < 1 ? [`colorchannelmixer=aa=${num(o.opacity)}`] : []),
+        ...place.look,
         ...(fadeIn > 0 ? [`fade=t=in:st=0:d=${num(fadeIn)}:alpha=1`] : []),
         ...(fadeOut > 0 ? [`fade=t=out:st=${num(o.duration - fadeOut)}:d=${num(fadeOut)}:alpha=1`] : []),
         `setpts=PTS+${num(o.timelineStart)}/TB`,
@@ -423,7 +423,7 @@ export function buildFilterGraph(input: FiltergraphInput): FiltergraphResult {
       filters.push(`[${n}:v]${chain.join(",")}[ovp${i}]`);
       const out = `[ov${i}]`;
       filters.push(
-        `${videoOut}[ovp${i}]overlay=x=(main_w*${num(o.x)})-(overlay_w/2):y=(main_h*${num(o.y)})-(overlay_h/2):` +
+        `${videoOut}[ovp${i}]overlay=${placedPosition(o)}:` +
           `enable='between(t,${num(o.timelineStart)},${num(o.timelineStart + o.duration)})':eof_action=pass${out}`,
       );
       videoOut = out;
@@ -448,13 +448,13 @@ export function buildFilterGraph(input: FiltergraphInput): FiltergraphResult {
     const n = inputIndex.get(im.assetId)!;
     const fadeIn = Math.min(im.fadeIn ?? 0, im.duration);
     const fadeOut = Math.min(im.fadeOut ?? 0, im.duration);
-    const targetW = Math.max(2, Math.round(im.scalePct * W));
+    // A looped still runs on the timeline clock (origin timelineStart).
+    const place = placedFilters(im, W, im.timelineStart);
     const procLabel = `[imgproc${i}]`;
     const procChain = [
-      `scale=w=${targetW}:h=-2`,
+      ...place.size,
       `format=rgba`,
-      ...orientationFilters(im),
-      `colorchannelmixer=aa=${num(im.opacity)}`,
+      ...place.look,
       ...(fadeIn > 0 ? [`fade=t=in:st=${num(im.timelineStart)}:d=${num(fadeIn)}:alpha=1`] : []),
       ...(fadeOut > 0 ? [`fade=t=out:st=${num(im.timelineStart + im.duration - fadeOut)}:d=${num(fadeOut)}:alpha=1`] : []),
     ];
@@ -462,8 +462,7 @@ export function buildFilterGraph(input: FiltergraphInput): FiltergraphResult {
 
     const outLabel = `[vi${i}]`;
     const overlayArgs = [
-      `x=(main_w*${num(im.x)})-(overlay_w/2)`,
-      `y=(main_h*${num(im.y)})-(overlay_h/2)`,
+      placedPosition(im),
       `enable='between(t,${num(im.timelineStart)},${num(im.timelineStart + im.duration)})'`,
     ];
     filters.push(`${videoOut}${procLabel}overlay=${overlayArgs.join(":")}${outLabel}`);
@@ -701,7 +700,7 @@ function orientationFilters(c: { rotationDeg?: number; flipH?: boolean; flipV?: 
   if (c.flipV) out.push("vflip");
   if (c.rotationDeg) {
     const a = `${num((c.rotationDeg * Math.PI) / 180)}`;
-    out.push("format=rgba", `rotate=${a}:ow='rotw(${a})':oh='roth(${a})':c=none`);
+    out.push("format=rgba", `rotate=${a}:ow='rotw(${a})':oh='roth(${a})':c=black@0`);
   }
   return out;
 }
@@ -739,4 +738,51 @@ function transformStatements(
     `color=c=${bg}:s=${W}x${H}:r=${F}:d=${num(c.duration)}[${prefix}bg]`,
     `[${prefix}bg][${prefix}fg]overlay=x=${x}:y=${y}:shortest=1,${tail.join(",")}${outLabel}`,
   ];
+}
+
+/**
+ * Size, orientation and opacity filters for an image or overlay clip, static
+ * or keyframed (editor Phase 4). `origin` is where clip-local 0 sits on the
+ * stream's clock at that point in the chain.
+ */
+function placedFilters(c: PlacedClip, W: number, origin: number): { size: string[]; look: string[] } {
+  const baseW = Math.max(2, Math.round((c.scalePct * W) / 2) * 2);
+  const ex = (p: PlaceProp) => placeExpr(c, p, origin, num);
+  const scaleAnimates = placeAnimates(c, "scale");
+  // rotate (and some others) can't take a frame size that changes mid-stream,
+  // so the clip is sized once here and an animated scale runs last, on the
+  // finished (rotated) picture.
+  const firstScale = c.keyframes?.length ? c.keyframes[0]!.scale : 1;
+  const size = [`scale=w=${Math.max(2, Math.round((baseW * (scaleAnimates ? 1 : firstScale)) / 2) * 2)}:h=-2`];
+  const look: string[] = [];
+  if (c.flipH) look.push("hflip");
+  if (c.flipV) look.push("vflip");
+  if (placeAnimates(c, "rotation")) {
+    // A box that fits any angle, so the frame size never changes mid-stream.
+    look.push("format=rgba", `rotate='(${ex("rotation")})*PI/180':ow='hypot(iw,ih)':oh=ow:c=black@0`);
+  } else {
+    const deg = c.keyframes?.length ? c.keyframes[0]!.rotation : c.rotationDeg ?? 0;
+    if (deg) look.push(...orientationFilters({ rotationDeg: deg }));
+  }
+  if (placeAnimates(c, "opacity")) {
+    // geq's clock is T, not t.
+    const op = ex("opacity").replace(/\bt\b/g, "T");
+    look.push("format=rgba", `geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='alpha(X,Y)*(${op})'`);
+  } else {
+    const o = c.keyframes?.length ? c.keyframes[0]!.opacity : c.opacity ?? 1;
+    if (o < 1) look.push("format=rgba", `colorchannelmixer=aa=${num(o)}`);
+  }
+  if (scaleAnimates) look.push(`scale=w='max(2,trunc(iw*(${ex("scale")})/2)*2)':h=-2:eval=frame`);
+  return { size, look };
+}
+
+/** overlay x/y for a placed clip; keyframed positions follow the timeline clock. */
+function placedPosition(c: PlacedClip): string {
+  if (!placeAnimates(c, "x") && !placeAnimates(c, "y")) {
+    const x = c.keyframes?.length ? c.keyframes[0]!.x : c.x;
+    const y = c.keyframes?.length ? c.keyframes[0]!.y : c.y;
+    return `x=(main_w*${num(x)})-(overlay_w/2):y=(main_h*${num(y)})-(overlay_h/2)`;
+  }
+  const ex = (p: PlaceProp) => placeExpr(c, p, c.timelineStart, num);
+  return `x='(main_w*(${ex("x")}))-(overlay_w/2)':y='(main_h*(${ex("y")}))-(overlay_h/2)'`;
 }

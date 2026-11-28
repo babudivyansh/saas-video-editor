@@ -34,6 +34,7 @@ uniform float uOpacity;
 uniform int uCount;
 uniform int uType[${MAX_GL_OPS}];
 uniform mat3 uParam[${MAX_GL_OPS}];
+uniform vec2 uTexel;
 
 float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 
@@ -56,11 +57,28 @@ vec3 applyOp(vec3 c, int t, mat3 p) {
   return c;
 }
 
+// Sharpen and vignette need the texture coordinate, so they run here.
+vec3 applySpatial(vec3 c, int t, mat3 p) {
+  if (t == 4) {
+    // unsharp: c + amount * (c - blur)
+    vec3 blur = (texture(uTex, vUv + vec2(uTexel.x, 0.0)).rgb + texture(uTex, vUv - vec2(uTexel.x, 0.0)).rgb +
+                 texture(uTex, vUv + vec2(0.0, uTexel.y)).rgb + texture(uTex, vUv - vec2(0.0, uTexel.y)).rgb) * 0.25;
+    return c + p[0][0] * (c - blur);
+  }
+  if (t == 5) {
+    // ffmpeg vignette: cos^4 falloff; a wider angle reaches further in.
+    float d = distance(vUv, vec2(0.5)) * 1.4142;
+    float f = cos(clamp(d * p[0][0], 0.0, 1.5707));
+    return c * f * f * f * f;
+  }
+  return c;
+}
+
 void main() {
   vec3 c = texture(uTex, vUv).rgb;
   for (int i = 0; i < ${MAX_GL_OPS}; i++) {
     if (i >= uCount) break;
-    c = applyOp(c, uType[i], uParam[i]);
+    c = uType[i] >= 4 ? applySpatial(c, uType[i], uParam[i]) : applyOp(c, uType[i], uParam[i]);
   }
   outColor = vec4(clamp(c, 0.0, 1.0), uOpacity);
 }`;
@@ -83,6 +101,7 @@ export class GlCompositor {
   private loc: {
     opacity: WebGLUniformLocation | null;
     count: WebGLUniformLocation | null;
+    texel: WebGLUniformLocation | null;
     type: WebGLUniformLocation | null;
     params: (WebGLUniformLocation | null)[];
   };
@@ -103,6 +122,7 @@ export class GlCompositor {
     this.loc = {
       opacity: gl.getUniformLocation(this.prog, "uOpacity"),
       count: gl.getUniformLocation(this.prog, "uCount"),
+      texel: gl.getUniformLocation(this.prog, "uTexel"),
       type: gl.getUniformLocation(this.prog, "uType"),
       params: Array.from({ length: MAX_GL_OPS }, (_, i) => gl.getUniformLocation(this.prog, `uParam[${i}]`)),
     };
@@ -202,6 +222,7 @@ export class GlCompositor {
 
     const ops = clipGlOps(clip);
     gl.uniform1i(this.loc.count, ops.length);
+    gl.uniform2f(this.loc.texel, 1 / vw, 1 / vh);
     gl.uniform1iv(this.loc.type, Int32Array.from({ length: MAX_GL_OPS }, (_, i) => opType(ops[i])));
     ops.forEach((op, i) => gl.uniformMatrix3fv(this.loc.params[i]!, false, opParams(op)));
     // `opacity` already includes the clip's own opacity and fades.
@@ -222,12 +243,14 @@ export class GlCompositor {
 
 function opType(op: GlOp | undefined): number {
   if (!op) return 0;
-  return op.kind === "eq" ? 1 : op.kind === "colorbalance" ? 2 : 3;
+  return op.kind === "eq" ? 1 : op.kind === "colorbalance" ? 2 : op.kind === "gray" ? 3 : op.kind === "sharpen" ? 4 : 5;
 }
 
 /** Column-major mat3 payload for one op (see applyOp in the shader). */
 function opParams(op: GlOp): Float32Array {
   if (op.kind === "eq") return new Float32Array([op.brightness, op.contrast, op.saturation, 0, 0, 0, 0, 0, 0]);
   if (op.kind === "colorbalance") return new Float32Array([...op.shadows, ...op.mids, ...op.highlights]);
+  if (op.kind === "sharpen") return new Float32Array([op.amount, 0, 0, 0, 0, 0, 0, 0, 0]);
+  if (op.kind === "vignette") return new Float32Array([op.angle, 0, 0, 0, 0, 0, 0, 0, 0]);
   return new Float32Array(9);
 }
