@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { validateDoc, type TimelineDoc } from "../editor/timeline";
+import { EFFECT_PRESETS, FILTER_PRESETS, TRANSITION_PRESETS, validateDoc, type TimelineDoc } from "../editor/timeline";
 import { assetSchema } from "./assets";
 
 // Editor catalogue: the options the web editor really has, copied so the phone
@@ -27,44 +27,16 @@ export const EDITOR_FONTS = [
 ] as const;
 export type EditorFont = (typeof EDITOR_FONTS)[number];
 
-export const EDITOR_FILTERS: Option[] = [
-  { id: "none", label: "None" },
-  { id: "warm", label: "Warm" },
-  { id: "cool", label: "Cool" },
-  { id: "mono", label: "Mono" },
-  { id: "vivid", label: "Vivid" },
-  { id: "fade", label: "Fade" },
-  { id: "noir", label: "Noir" },
-  { id: "sunset", label: "Sunset" },
-  { id: "tealOrange", label: "Teal & Orange" },
-  { id: "softGlow", label: "Soft glow" },
-];
+// Derived from the presets themselves (editor Phase 5 tripled the lists):
+// the phone offers every filter, effect and transition the web does.
+const presetOptions = (presets: Record<string, { label: string }>): Option[] =>
+  Object.entries(presets).map(([id, p]) => ({ id, label: p.label }));
 
-export const EDITOR_EFFECTS: Option[] = [
-  { id: "none", label: "None" },
-  { id: "shake", label: "Shake" },
-  { id: "zoomPulse", label: "Zoom pulse" },
-  { id: "glitch", label: "Glitch" },
-  { id: "filmGrain", label: "Film grain" },
-  { id: "bounce", label: "Bounce" },
-  { id: "flicker", label: "Flicker" },
-  { id: "vignettePulse", label: "Vignette pulse" },
-  { id: "chromaticAberration", label: "Chromatic aberration" },
-  { id: "oldFilm", label: "Old film" },
-];
+export const EDITOR_FILTERS: Option[] = presetOptions(FILTER_PRESETS);
 
-export const EDITOR_TRANSITIONS: Option[] = [
-  { id: "none", label: "Cut (none)" },
-  { id: "fade", label: "Fade" },
-  { id: "slideLeft", label: "Slide left" },
-  { id: "slideUp", label: "Slide up" },
-  { id: "zoomIn", label: "Zoom in" },
-  { id: "slideRight", label: "Slide right" },
-  { id: "slideDown", label: "Slide down" },
-  { id: "zoomOut", label: "Zoom out" },
-  { id: "wipe", label: "Wipe" },
-  { id: "dipToBlack", label: "Dip to black" },
-];
+export const EDITOR_EFFECTS: Option[] = presetOptions(EFFECT_PRESETS);
+
+export const EDITOR_TRANSITIONS: Option[] = presetOptions(TRANSITION_PRESETS);
 
 export const TEXT_ANIMATIONS: Option[] = [
   { id: "none", label: "None" },

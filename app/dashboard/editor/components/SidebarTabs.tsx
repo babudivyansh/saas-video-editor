@@ -36,6 +36,7 @@ const TextPanel = dynamic(() => import("./panels/TextPanel"), { ssr: false });
 const CaptionPanel = dynamic(() => import("./panels/CaptionPanel"), { ssr: false });
 const StickerPanel = dynamic(() => import("./panels/StickerPanel"), { ssr: false });
 const ShapesPanel = dynamic(() => import("./panels/ShapesPanel"), { ssr: false });
+const EmojiPanel = dynamic(() => import("./panels/EmojiPanel"), { ssr: false });
 const EffectPanel = dynamic(() => import("./panels/EffectPanel"), { ssr: false });
 const FilterPanel = dynamic(() => import("./panels/FilterPanel"), { ssr: false });
 const TransitionPanel = dynamic(() => import("./panels/TransitionPanel"), { ssr: false });
@@ -57,7 +58,7 @@ const GROUPS: { id: string; label: string; icon: React.ReactNode; panels: { id: 
     { id: "audio", label: "Music" }, { id: "myAudio", label: "Your audio" },
   ] },
   { id: "elements", label: "Elements", icon: <Shapes className="h-5 w-5" />, panels: [
-    { id: "sticker", label: "Stickers" }, { id: "shape", label: "Shapes" },
+    { id: "sticker", label: "Stickers" }, { id: "emoji", label: "Emoji" }, { id: "shape", label: "Shapes" },
   ] },
   { id: "effects", label: "Effects", icon: <Wand2 className="h-5 w-5" />, panels: [
     { id: "effect", label: "Effects" }, { id: "filter", label: "Filters" }, { id: "transition", label: "Transitions" },
@@ -83,6 +84,7 @@ function ActivePanel({ panel }: { panel: PanelKind }) {
     case "myAudio": return <MediaPanel kind="audio" />;
     case "sticker": return <StickerPanel />;
     case "shape": return <ShapesPanel />;
+    case "emoji": return <EmojiPanel />;
     case "effect": return <EffectPanel />;
     case "filter": return <FilterPanel />;
     case "transition": return <TransitionPanel />;

@@ -5,9 +5,10 @@
 // VideoClipProps for the same control surfaced in the properties panel too).
 // Each tile shows the filter on a frame of the clip and plays its own chord.
 
-import React from "react";
+import React, { useState } from "react";
+import CategoryChips from "./effects/CategoryChips";
 import { useEditorStore } from "../../store/editorStore";
-import { FILTER_PRESETS, type FilterPreset } from "@/lib/editor/types";
+import { FILTER_CATEGORIES, FILTER_PRESETS, type FilterPreset } from "@/lib/editor/types";
 import { showPanelToast } from "../ui";
 import { playPresetSound } from "../../hooks/useUiSound";
 import { ClipChip, LookFrame, LookTile, NoClipSelected, useLookTarget } from "./effects/lookShared";
@@ -15,6 +16,7 @@ import { ClipChip, LookFrame, LookTile, NoClipSelected, useLookTarget } from "./
 export default function FilterPanel() {
   const updateClip = useEditorStore((s) => s.updateClip);
   const { clip, index, frame, firstClip } = useLookTarget();
+  const [cat, setCat] = useState("All");
 
   if (!clip) {
     return (
@@ -29,8 +31,9 @@ export default function FilterPanel() {
   return (
     <div className="editor-stagger flex flex-col gap-3 p-3">
       <ClipChip clip={clip} index={index} frame={frame} note={current === "none" ? "no filter" : FILTER_PRESETS[current].label} />
+      <CategoryChips labels={FILTER_CATEGORIES.map((c) => c.label)} value={cat} onChange={setCat} />
       <div className="editor-stagger-grid grid grid-cols-3 gap-2">
-        {(Object.keys(FILTER_PRESETS) as FilterPreset[]).map((key) => (
+        {(cat === "All" ? (Object.keys(FILTER_PRESETS) as FilterPreset[]) : FILTER_CATEGORIES.find((c) => c.label === cat)?.keys ?? []).map((key) => (
           <LookTile
             key={key}
             label={FILTER_PRESETS[key].label}
