@@ -68,6 +68,9 @@ function trackFull(doc: TimelineDoc, track: TrackKind): boolean {
 /** Within this of the end counts as "at the end" (≈ one 30 fps frame). */
 const END_EPSILON = 1 / 30;
 
+export type PreviewZoom = "fit" | 0.5 | 1.5 | 2;
+export type SafeZone = "none" | "tiktok" | "reels" | "shorts";
+
 export interface Selection {
   clipId: string;
   track: TrackKind;
@@ -137,6 +140,14 @@ interface EditorState {
   clipboard: AnyClip | null;
   /** Copied look/placement fields and the clip type they came from. */
   attributeClipboard: { track: TrackKind; values: Record<string, unknown> } | null;
+  /** Preview zoom: "fit" or a multiple of the fitted size. */
+  previewZoom: PreviewZoom;
+  /** Platform UI overlay on the preview (where captions and buttons cover the video). */
+  safeZone: SafeZone;
+  /** Loop playback over the in/out range (or the whole timeline). */
+  loopPlayback: boolean;
+  /** WebGL preview for the main lane (beta; remembered in this browser). */
+  gpuPreview: boolean;
   /** "Replace media" target: the next asset picked in the Media panel replaces this clip's source. */
   replaceTarget: Selection | null;
   playing: boolean;
@@ -252,6 +263,11 @@ interface EditorState {
   /** I / O: sets the range start or end at the playhead; clearRange removes it. */
   markRange: (edge: "in" | "out") => void;
   clearRange: () => void;
+  setPreviewZoom: (z: PreviewZoom) => void;
+  setSafeZone: (z: SafeZone) => void;
+  setLoopPlayback: (on: boolean) => void;
+  setGpuPreview: (on: boolean) => void;
+  setBackground: (hex: string | undefined) => void;
   copySelected: () => void;
   duplicateSelected: () => void;
   pasteAtPlayhead: () => void;
@@ -270,6 +286,10 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   clipboard: null,
   attributeClipboard: null,
   replaceTarget: null,
+  previewZoom: "fit",
+  safeZone: "none",
+  loopPlayback: false,
+  gpuPreview: typeof window !== "undefined" && window.localStorage?.getItem("editor-gpu-preview") === "1",
   playing: false,
   currentTime: 0,
   zoom: 60,
@@ -931,6 +951,23 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       }
       if (end - start < 0.05) return s;
       return { history: pushHistory(s.history, s.doc), doc: { ...s.doc, range: { start, end } }, saveState: "dirty" };
+    }),
+
+  setPreviewZoom: (z) => set({ previewZoom: z }),
+  setSafeZone: (z) => set({ safeZone: z }),
+  setLoopPlayback: (on) => set({ loopPlayback: on }),
+  setGpuPreview: (on) => {
+    try {
+      window.localStorage.setItem("editor-gpu-preview", on ? "1" : "0");
+    } catch {}
+    set({ gpuPreview: on });
+  },
+  setBackground: (hex) =>
+    set((s) => {
+      const next = { ...s.doc } as TimelineDoc;
+      if (!hex || hex.toLowerCase() === "#000000") delete next.background;
+      else next.background = hex;
+      return { history: pushHistory(s.history, s.doc), doc: next, saveState: "dirty" };
     }),
 
   clearRange: () =>

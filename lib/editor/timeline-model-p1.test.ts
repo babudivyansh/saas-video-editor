@@ -151,7 +151,7 @@ describe("filtergraph — Phase 1", () => {
 
   it("draws a transformed main clip onto a black frame, offset and rotated", () => {
     const g = graphOf(doc({}, { video: [video({ id: "v1", scale: 0.5, offsetX: 0.25, rotationDeg: 90, flipH: true })] }));
-    expect(g).toContain("color=c=black:s=1080x1920");
+    expect(g).toContain("color=c=0x000000:s=1080x1920");
     expect(g).toContain("scale=540:960");
     expect(g).toContain("hflip");
     expect(g).toContain("rotate=1.5708:ow='rotw(1.5708)'");
@@ -198,5 +198,13 @@ describe("Phase 2 — freeze, reverse, transition length", () => {
   it("refuses reversing a very long clip and an out-of-range transition length", () => {
     expect(validateDoc(doc({}, { video: [video({ id: "v1", duration: 90, reverse: true })] }))).toMatch(/reverse/);
     expect(validateDoc(doc({}, { video: [video({ id: "v1", transitionDurationSec: 5 })] }))).toMatch(/transitionDurationSec/);
+  });
+});
+
+describe("Phase 3 — canvas colour in the export", () => {
+  it("fills gaps and the area behind a shrunk clip with the canvas colour", () => {
+    const g = graphOf(doc({ background: "#112233" }, { video: [video({ id: "a", timelineStart: 1, scale: 0.5 })] }));
+    expect(g).toContain("color=c=0x112233:s=1080x1920");
+    expect(g).not.toContain("color=c=black");
   });
 });

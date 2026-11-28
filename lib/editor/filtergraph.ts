@@ -201,6 +201,8 @@ export function buildFilterGraph(input: FiltergraphInput): FiltergraphResult {
   // Track switches (hide/mute) and hidden clips, applied once (idempotent).
   const doc = exportView(input.doc);
   const F = doc.fps ?? 30;
+  // Canvas colour for gaps and behind shrunk/rotated clips (ffmpeg takes 0xRRGGBB).
+  const BG = (doc.background ?? "#000000").replace("#", "0x");
   const base = docDimensions(doc);
   const scale = input.scale ?? 1;
   const W = base.w * scale;
@@ -250,7 +252,7 @@ export function buildFilterGraph(input: FiltergraphInput): FiltergraphResult {
     const aLabel = `a${i}`;
     if (seg.kind === "gap") {
       filters.push(
-        `color=c=black:s=${W}x${H}:r=${F}:d=${num(seg.duration)}${
+        `color=c=${BG}:s=${W}x${H}:r=${F}:d=${num(seg.duration)}${
           xfadeNormalize.length ? "," + xfadeNormalize.join(",") : ""
         }[${vLabel}]`,
       );
@@ -318,7 +320,7 @@ export function buildFilterGraph(input: FiltergraphInput): FiltergraphResult {
         filters.push(`${src}${vChain.join(",")}[${outLabel}]`);
       }
       if (transformed) {
-        filters.push(...transformStatements(clip, `[${outLabel}]`, W, H, F, `[${vLabel}]`, `${vLabel}tr`, xfadeNormalize));
+        filters.push(...transformStatements(clip, `[${outLabel}]`, W, H, F, `[${vLabel}]`, `${vLabel}tr`, xfadeNormalize, BG));
       }
 
       if (asset.hasAudio && !clip.muted && clip.volume > 0 && !clip.freeze) {
@@ -718,6 +720,7 @@ function transformStatements(
   outLabel: string,
   prefix: string,
   xfadeNormalize: string[],
+  bg = "black",
 ): string[] {
   const k = c.scale ?? 1;
   const w = Math.max(2, Math.round((W * k) / 2) * 2);
@@ -733,7 +736,7 @@ function transformStatements(
   const tail = ["format=yuv420p", ...xfadeNormalize.filter((f) => f !== "format=yuv420p")];
   return [
     `${inLabel}${fg.join(",")}[${prefix}fg]`,
-    `color=c=black:s=${W}x${H}:r=${F}:d=${num(c.duration)}[${prefix}bg]`,
+    `color=c=${bg}:s=${W}x${H}:r=${F}:d=${num(c.duration)}[${prefix}bg]`,
     `[${prefix}bg][${prefix}fg]overlay=x=${x}:y=${y}:shortest=1,${tail.join(",")}${outLabel}`,
   ];
 }

@@ -9,6 +9,7 @@ import { useEffect, useRef } from "react";
 import { useEditorStore } from "../store/editorStore";
 import { audioClipsAt, docDuration, fadeOpacityAt, overlayClipsAt, trackHidden, trackMuted, videoClipAt } from "@/lib/editor/doc-utils";
 import type { VideoClip } from "@/lib/editor/types";
+import { canDrawWithGl, type GlCompositor } from "../engine/GlCompositor";
 import { clipDuckSegments, musicGainAt, speechRangesFromCaptions } from "@/lib/editor/music-envelope";
 import { adjustCss, effectActiveAt } from "@/lib/editor/video-look";
 import {
@@ -27,6 +28,9 @@ export interface MediaRegistry {
   audios: Map<string, HTMLAudioElement>;
   /** overlay clip id → its <video> (one element per clip, Phase 1) */
   overlays?: Map<string, HTMLVideoElement>;
+  /** WebGL compositor and its canvas when the GPU preview is on. */
+  gl?: GlCompositor | null;
+  glCanvas?: HTMLCanvasElement | null;
   /** Blurred backdrop behind a "fit" clip (filtergraph.ts fitStatements). */
   backdrop?: HTMLCanvasElement | null;
 }
@@ -74,7 +78,13 @@ export function usePlayback(registry: React.RefObject<MediaRegistry>) {
         lastTick.current = now;
         const total = docDuration(s.doc);
         const t = s.currentTime + dt;
-        if (t >= total) {
+        const range = s.doc.range;
+        if (s.loopPlayback && range && t >= range.end) {
+          // Loop the in/out range.
+          s.setCurrentTime(range.start);
+        } else if (s.loopPlayback && t >= total) {
+          s.setCurrentTime(range?.start ?? 0);
+        } else if (t >= total) {
           // Reached the end: stop and rewind, so the playhead is back at the
           // start (and the next Play replays) instead of parked on a black
           // frame past the last clip.
@@ -101,6 +111,7 @@ export function usePlayback(registry: React.RefObject<MediaRegistry>) {
 
       // Video track: one active element; pre-seek and pause the rest.
       const active = videoClipAt(s.doc, t);
+      let glDrew = false;
       for (const [assetId, el] of reg.videos) {
         const isActive = active?.assetId === assetId;
         if (isActive && active) {
@@ -143,7 +154,16 @@ export function usePlayback(registry: React.RefObject<MediaRegistry>) {
           // Clip opacity, and a hidden track shows black (as the export does).
           opacity *= active.opacity ?? 1;
           if (trackHidden(s.doc, "video")) opacity = 0;
-          el.style.opacity = String(Math.max(0, Math.min(1, opacity)));
+          const viaGl = !!reg.gl && canDrawWithGl(active);
+          if (viaGl) {
+            // The GPU path draws the frame; the element keeps playing (and
+            // making sound) but is not shown.
+            reg.gl!.draw(el, active, Math.max(0, Math.min(1, opacity)), s.doc.background);
+            glDrew = true;
+            el.style.opacity = "0";
+          } else {
+            el.style.opacity = String(Math.max(0, Math.min(1, opacity)));
+          }
           const transform = videoTransformCss(active);
           if (el.style.transform !== transform) el.style.transform = transform;
           // Framing: the same choice the export's fill/fit filters make.
@@ -174,6 +194,11 @@ export function usePlayback(registry: React.RefObject<MediaRegistry>) {
           el.style.opacity = "0";
           if (!el.paused) el.pause();
         }
+      }
+
+      if (reg.glCanvas) {
+        const show = glDrew ? "visible" : "hidden";
+        if (reg.glCanvas.style.visibility !== show) reg.glCanvas.style.visibility = show;
       }
 
       const backdrop = reg.backdrop;
