@@ -94,12 +94,14 @@ export interface FillerHit { captionId: string; text: string; start: number; end
 
 const norm = (w: string) => w.toLowerCase().replace(/[^\p{L}\p{N}' ]/gu, "").trim();
 
-/** Filler words in captions that have word timings, with their timeline span. */
+/** Filler words in captions that have word timings, with their timeline span.
+ *  Hidden cues count: hiding a caption hides the text, the words are still
+ *  spoken (AutoClip's hand-off brings its transcript in hidden, for one). */
 export function findFillerWords(doc: TimelineDoc): FillerHit[] {
   const phrases = [...FILLER_PHRASES].map(norm).filter(Boolean).sort((a, b) => b.split(" ").length - a.split(" ").length);
   const hits: FillerHit[] = [];
   for (const c of doc.tracks.caption) {
-    if (c.hidden || !c.words?.length) continue;
+    if (!c.words?.length) continue;
     const words = c.words;
     for (let i = 0; i < words.length; ) {
       let matched = 0;
