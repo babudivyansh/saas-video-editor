@@ -102,6 +102,10 @@ export default function PreviewStage() {
   const onOverlayPointerDown = (e: React.PointerEvent, clipId: string, track: "text" | "image" | "caption" | "overlay") => {
     e.stopPropagation();
     select({ clipId, track });
+    // A locked clip, or any clip on a locked track, can be selected but not moved.
+    const st = useEditorStore.getState();
+    const clip = (st.doc.tracks[track] as { id: string; locked?: boolean }[]).find((c) => c.id === clipId);
+    if (clip?.locked || st.doc.trackState?.[track]?.locked) return;
     dragState.current = { clipId, track, before: structuredClone(useEditorStore.getState().doc) };
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
   };

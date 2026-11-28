@@ -54,7 +54,8 @@ export default function VoiceoverPanel() {
       };
       if (!res.ok || !data.asset) throw new Error(data.error ?? "Voiceover failed");
       registerAsset(data.asset);
-      const duration = Math.max(0.2, data.durationSec ?? data.asset.duration ?? 1);
+      // The file's own length (the last word can end before the audio does).
+      const duration = Math.max(0.2, data.asset.duration ?? data.durationSec ?? 1);
       recordSourceDuration(data.asset.id, duration);
       const s = useEditorStore.getState();
       const at = s.currentTime;

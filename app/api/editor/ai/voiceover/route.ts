@@ -61,6 +61,11 @@ async function handlePOST(req: NextRequest) {
     if (charge.reason === "tool_disabled") return NextResponse.json({ error: "Voiceover generation is temporarily disabled." }, { status: 503 });
     return NextResponse.json({ error: `Not enough credits (needs ${creditCost}).`, code: "insufficient_credits" }, { status: 402 });
   }
+  // A key we've already charged: that request's voiceover was (or is being)
+  // made. Generating again here would be a free voiceover.
+  if (charge.replay) {
+    return NextResponse.json({ error: "This voiceover was already requested.", code: "duplicate_request" }, { status: 409 });
+  }
 
   try {
     const { audioBuffer, wordTimings } = await synthesizeVoice(text, voice.providerVoiceId, { languageCode: language, modelId: TTS_MODEL[quality] });

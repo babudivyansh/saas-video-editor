@@ -97,3 +97,52 @@ export function placeAnimates(clip: PlacedClip, prop: PlaceProp): boolean {
   const kfs = clip.keyframes ?? [];
   return kfs.length > 1 && kfs.some((k) => Math.abs(k[prop] - kfs[0]![prop]) > 1e-6);
 }
+
+const isPlaced = (c: { type: string }): c is PlacedClip => c.type === "image" || c.type === "overlay";
+
+/** Keeps at most the cap, always keeping the first and last. */
+function capKeyframes(kfs: PlaceKeyframe[]): PlaceKeyframe[] {
+  if (kfs.length <= MAX_PLACE_KEYFRAMES) return kfs;
+  const out: PlaceKeyframe[] = [];
+  for (let k = 0; k < MAX_PLACE_KEYFRAMES; k++) out.push(kfs[Math.round((k * (kfs.length - 1)) / (MAX_PLACE_KEYFRAMES - 1))]!);
+  return out;
+}
+
+/**
+ * The keyframes a placed clip keeps when it is cut down to clip-local
+ * [from, to] (split, trim, Q/W, a ripple cut taking its head or tail): the
+ * ones inside, re-timed to the new start, plus a keyframe at each new edge
+ * holding the interpolated value there, so the motion inside the kept part is
+ * unchanged. A patch to spread onto the clip; {} for clips without keyframes.
+ */
+export function placeKeyframesWindow(clip: { type: string }, from: number, to: number): { keyframes?: PlaceKeyframe[] } {
+  if (!isPlaced(clip) || !clip.keyframes?.length) return {};
+  const len = Math.max(0, to - from);
+  const inside = clip.keyframes
+    .filter((k) => k.t > from + 1e-6 && k.t < to - 1e-6)
+    .map((k) => ({ ...k, t: Math.round((k.t - from) * 1000) / 1000 }));
+  const edge = (local: number, t: number): PlaceKeyframe => ({ t, ...placeStateAt(clip, local) });
+  return { keyframes: capKeyframes([edge(from, 0), ...inside, edge(to, Math.round(len * 1000) / 1000)]) };
+}
+
+/**
+ * The keyframes left when clip-local [from, to] is cut out of the middle of a
+ * placed clip that stays one clip (a ripple cut inside an image/sticker):
+ * the part after the cut moves back by its length.
+ */
+export function placeKeyframesCut(clip: { type: string }, from: number, to: number): { keyframes?: PlaceKeyframe[] } {
+  if (!isPlaced(clip) || !clip.keyframes?.length) return {};
+  const len = to - from;
+  const before = clip.keyframes.filter((k) => k.t <= from);
+  const after = clip.keyframes.filter((k) => k.t >= to).map((k) => ({ ...k, t: Math.round((k.t - len) * 1000) / 1000 }));
+  // The cut is a jump: the pose just before it, then the pose from just
+  // after it, a millisecond apart (keyframes can't hold two values at once).
+  const edgeBefore = Math.max(0, Math.round((from - 0.001) * 1000) / 1000);
+  const joined = [
+    ...before.filter((k) => k.t < edgeBefore - 1e-6),
+    { t: edgeBefore, ...placeStateAt(clip, Math.max(0, from - 0.001)) },
+    { t: Math.round(from * 1000) / 1000, ...placeStateAt(clip, to) },
+    ...after.filter((k) => k.t > from + 1e-6),
+  ];
+  return { keyframes: capKeyframes(joined.sort((a, b) => a.t - b.t)) };
+}
