@@ -11,7 +11,7 @@ import { motion } from "framer-motion";
 import { useEditorStore } from "../store/editorStore";
 import { usePlayback, type MediaRegistry } from "../hooks/usePlayback";
 import { recordSourceDuration } from "../store/sourceDurations";
-import { docDuration, fadeOpacityAt } from "@/lib/editor/doc-utils";
+import { docDuration, fadeOpacityAt, trackHidden } from "@/lib/editor/doc-utils";
 import { docDimensions } from "@/lib/editor/types";
 import { useAssets } from "./panels/shared/assetData";
 import { buildTextCss } from "./text/textStyle";
@@ -24,6 +24,13 @@ import { templateCaptionGroups } from "@clipiro/shared/captions";
 import { planEmoji } from "@clipiro/shared/caption-emoji";
 import { effectiveCaptionTemplate } from "@clipiro/shared/caption-style";
 import PreviewControls from "./PreviewControls";
+import SelectionHandles from "./SelectionHandles";
+import SafeZoneOverlay from "./SafeZoneOverlay";
+import { GlCompositor } from "../engine/GlCompositor";
+import { showPanelToast } from "./ui";
+
+/** Within this fraction of the frame, a dragged item snaps to the centre line. */
+const CENTER_SNAP = 0.015;
 
 export default function PreviewStage() {
   const doc = useEditorStore((s) => s.doc);
@@ -39,7 +46,31 @@ export default function PreviewStage() {
   const { assets: imageAssets } = useAssets("image");
 
   const stageRef = useRef<HTMLDivElement>(null);
-  const registry = useRef<MediaRegistry>({ videos: new Map(), audios: new Map() });
+  const [guides, setGuides] = useState({ v: false, h: false });
+  const previewZoom = useEditorStore((s) => s.previewZoom);
+  const safeZone = useEditorStore((s) => s.safeZone);
+  const gpuPreview = useEditorStore((s) => s.gpuPreview);
+  const setGpuPreview = useEditorStore((s) => s.setGpuPreview);
+  // GPU preview canvas: build the compositor when it mounts, drop it after.
+  const attachGl = (el: HTMLCanvasElement | null) => {
+    const reg = registry.current;
+    if (!el) {
+      reg.gl?.dispose();
+      reg.gl = null;
+      reg.glCanvas = null;
+      return;
+    }
+    if (reg.glCanvas === el) return;
+    try {
+      reg.gl = new GlCompositor(el);
+      reg.glCanvas = el;
+    } catch {
+      reg.gl = null;
+      setGpuPreview(false);
+      showPanelToast("GPU preview isn't available in this browser.");
+    }
+  };
+  const registry = useRef<MediaRegistry>({ videos: new Map(), audios: new Map(), overlays: new Map() });
   usePlayback(registry);
 
   const [stageH, setStageH] = useState(360);
@@ -66,11 +97,15 @@ export default function PreviewStage() {
     "";
 
   // Text/image/caption drag-positioning (shared — all three are normalized x/y overlays)
-  const dragState = useRef<{ clipId: string; track: "text" | "image" | "caption"; before: ReturnType<typeof structuredClone<typeof doc>> } | null>(null);
+  const dragState = useRef<{ clipId: string; track: "text" | "image" | "caption" | "overlay"; before: ReturnType<typeof structuredClone<typeof doc>> } | null>(null);
 
-  const onOverlayPointerDown = (e: React.PointerEvent, clipId: string, track: "text" | "image" | "caption") => {
+  const onOverlayPointerDown = (e: React.PointerEvent, clipId: string, track: "text" | "image" | "caption" | "overlay") => {
     e.stopPropagation();
     select({ clipId, track });
+    // A locked clip, or any clip on a locked track, can be selected but not moved.
+    const st = useEditorStore.getState();
+    const clip = (st.doc.tracks[track] as { id: string; locked?: boolean }[]).find((c) => c.id === clipId);
+    if (clip?.locked || st.doc.trackState?.[track]?.locked) return;
     dragState.current = { clipId, track, before: structuredClone(useEditorStore.getState().doc) };
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
   };
@@ -80,8 +115,14 @@ export default function PreviewStage() {
     const stage = stageRef.current;
     if (!drag || !stage) return;
     const rect = stage.getBoundingClientRect();
-    const x = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
-    const y = Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height));
+    let x = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+    let y = Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height));
+    // Centre guides: snap and show the line while dragging.
+    const snapX = Math.abs(x - 0.5) < CENTER_SNAP;
+    const snapY = Math.abs(y - 0.5) < CENTER_SNAP;
+    if (snapX) x = 0.5;
+    if (snapY) y = 0.5;
+    if (snapX !== guides.v || snapY !== guides.h) setGuides({ v: snapX, h: snapY });
     // Keyframed text: dragging sets the keyframe at the playhead instead of
     // the (overridden) static position.
     if (drag.track === "text") {
@@ -96,6 +137,7 @@ export default function PreviewStage() {
   };
 
   const onOverlayPointerUp = () => {
+    setGuides({ v: false, h: false });
     if (dragState.current) {
       commitDrag(dragState.current.before);
       dragState.current = null;
@@ -103,19 +145,19 @@ export default function PreviewStage() {
   };
 
   const activeTexts = doc.tracks.text.filter(
-    (t) => !t.hidden && currentTime >= t.timelineStart && currentTime < t.timelineStart + t.duration,
+    (t) => !t.hidden && !trackHidden(doc, "text") && currentTime >= t.timelineStart && currentTime < t.timelineStart + t.duration,
   );
   const activeImages = doc.tracks.image.filter(
-    (im) => !im.hidden && currentTime >= im.timelineStart && currentTime < im.timelineStart + im.duration,
+    (im) => !im.hidden && !trackHidden(doc, "image") && currentTime >= im.timelineStart && currentTime < im.timelineStart + im.duration,
   );
   // Cues with a caption template are drawn by the template renderer below;
   // only plain cues use the per-cue overlay.
   const activeCaptions = doc.tracks.caption.filter(
-    (c) => !c.hidden && !c.templateId && currentTime >= c.timelineStart && currentTime < c.timelineStart + c.duration,
+    (c) => !c.hidden && !trackHidden(doc, "caption") && !c.templateId && currentTime >= c.timelineStart && currentTime < c.timelineStart + c.duration,
   );
   const templateLayers = useMemo(
     () =>
-      templateCaptionGroups(doc.tracks.caption).map((g) => {
+      templateCaptionGroups(trackHidden(doc, "caption") ? [] : doc.tracks.caption).map((g) => {
         const { template, positionY, positionX } = effectiveCaptionTemplate(g.templateId, doc.captionStyle, dims);
         const emoji = planEmoji(g.words, template.emoji !== "none");
         const speakers = new Map<string, number>();
@@ -136,11 +178,18 @@ export default function PreviewStage() {
 
   return (
     <div className="flex h-full w-full flex-col items-center justify-center gap-3">
-      <div className="flex min-h-0 w-full flex-1 items-center justify-center">
+      <div className={`flex min-h-0 w-full flex-1 ${previewZoom === "fit" ? "items-center justify-center" : "overflow-auto"}`}>
         <div
           ref={stageRef}
-          className="relative max-h-full overflow-hidden rounded-xl bg-black shadow-[0_0_0_1px_rgba(255,255,255,0.06)]"
-          style={{ aspectRatio: `${aspectRatio}`, height: "100%", maxWidth: "100%" }}
+          data-testid="preview-stage"
+          className={`relative flex-shrink-0 overflow-hidden rounded-xl shadow-[0_0_0_1px_rgba(255,255,255,0.06)] ${previewZoom === "fit" ? "max-h-full" : "m-auto"}`}
+          style={{
+            aspectRatio: `${aspectRatio}`,
+            height: previewZoom === "fit" ? "100%" : `${previewZoom * 100}%`,
+            maxWidth: previewZoom === "fit" ? "100%" : undefined,
+            // The canvas colour; exported behind gaps and shrunk clips too.
+            background: doc.background ?? "#000000",
+          }}
           onClick={() => select(null)}
         >
           {/* Video layers — skip mounting until the asset library cache has
@@ -178,6 +227,41 @@ export default function PreviewStage() {
             />
           ))}
 
+          {/* GPU preview (beta): draws the main lane; usePlayback shows it only
+              when it is drawing a clip, otherwise the elements above show. */}
+          {gpuPreview && (
+            <canvas ref={attachGl} aria-hidden="true" data-testid="gpu-preview" className="pointer-events-none absolute inset-0 h-full w-full" style={{ visibility: "hidden" }} />
+          )}
+
+          {/* Overlay (picture-in-picture) videos: one element per clip, placed
+              like an image; usePlayback shows, seeks and plays them. */}
+          {doc.tracks.overlay.filter((o) => assetUrl(o.assetId)).map((o) => (
+            <video
+              key={o.id}
+              ref={(el) => {
+                if (el) registry.current.overlays?.set(o.id, el);
+                else registry.current.overlays?.delete(o.id);
+              }}
+              src={assetUrl(o.assetId)}
+              onLoadedMetadata={(e) => recordSourceDuration(o.assetId, e.currentTarget.duration)}
+              onPointerDown={(e) => onOverlayPointerDown(e, o.id, "overlay")}
+              onPointerMove={onOverlayPointerMove}
+              onPointerUp={onOverlayPointerUp}
+              preload="auto"
+              playsInline
+              data-sel-id={o.id}
+              className="absolute cursor-move select-none"
+              style={{
+                left: `${o.x * 100}%`,
+                top: `${o.y * 100}%`,
+                width: `${o.scalePct * 100}%`,
+                transform: `translate(-50%, -50%) rotate(${o.rotationDeg ?? 0}deg) scale(${o.flipH ? -1 : 1}, ${o.flipV ? -1 : 1})`,
+                zIndex: 1 + o.lane,
+                opacity: 0,
+              }}
+            />
+          ))}
+
           {/* Audio layers (hidden) — same not-yet-resolved guard as above. */}
           {usedAudioAssetIds.filter((id) => assetUrl(id)).map((assetId) => (
             <audio
@@ -199,18 +283,18 @@ export default function PreviewStage() {
               key={im.id}
               src={assetUrl(im.assetId)}
               alt=""
+              data-sel-id={im.id}
               onPointerDown={(e) => onOverlayPointerDown(e, im.id, "image")}
               onPointerMove={onOverlayPointerMove}
               onPointerUp={onOverlayPointerUp}
-              className={`absolute -translate-x-1/2 -translate-y-1/2 cursor-move select-none ${
-                selection?.clipId === im.id ? "ring-2 ring-editor-accent" : ""
-              }`}
+              className="absolute -translate-x-1/2 -translate-y-1/2 cursor-move select-none"
               style={{
                 left: `${im.x * 100}%`,
                 top: `${im.y * 100}%`,
                 width: `${im.scalePct * 100}%`,
                 // Fades: the same ramp the export's alpha `fade` filters draw.
                 opacity: im.opacity * fadeOpacityAt(currentTime - im.timelineStart, im.duration, im.fadeIn, im.fadeOut),
+                transform: `rotate(${im.rotationDeg ?? 0}deg) scale(${im.flipH ? -1 : 1}, ${im.flipV ? -1 : 1})`,
               }}
             />
           ))}
@@ -304,6 +388,12 @@ export default function PreviewStage() {
               <CaptionTemplateRender template={l.template} words={l.words} timeMs={currentTime * 1000} accent={l.accent} positionY={l.positionY} positionX={l.positionX} scene={false} fill />
             </div>
           ))}
+
+          {/* Centre guides while dragging something on the canvas. */}
+          {guides.v && <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-1/2 z-40 w-px bg-editor-accent" />}
+          {guides.h && <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/2 z-40 h-px bg-editor-accent" />}
+          <SelectionHandles stageW={stageW} stageH={stageH} />
+          {safeZone !== "none" && <SafeZoneOverlay zone={safeZone} />}
 
           {isEmpty && (
             <div className="absolute inset-0 flex items-center justify-center">

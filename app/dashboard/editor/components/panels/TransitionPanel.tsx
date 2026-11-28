@@ -9,8 +9,8 @@
 
 import React from "react";
 import { useEditorStore } from "../../store/editorStore";
-import { TRANSITION_PRESETS, type TransitionPreset } from "@/lib/editor/types";
-import { showPanelToast } from "../ui";
+import { MAX_TRANSITION_SEC, MIN_TRANSITION_SEC, TRANSITION_DURATION_SEC, TRANSITION_PRESETS, transitionDuration, type TransitionPreset } from "@/lib/editor/types";
+import { showPanelToast, Slider } from "../ui";
 import { playPresetSound, playUiSound } from "../../hooks/useUiSound";
 import { ClipChip, LookFrame, LookTile, NoClipSelected, useLookTarget } from "./effects/lookShared";
 
@@ -58,6 +58,16 @@ export default function TransitionPanel() {
             </LookTile>
           ))}
       </div>
+      {current !== "none" && !isLast && (
+        <Slider
+          label="Length (s)"
+          value={transitionDuration(clip)}
+          min={MIN_TRANSITION_SEC}
+          max={MAX_TRANSITION_SEC}
+          step={0.1}
+          onChange={(v) => updateClip("video", clip.id, { transitionDurationSec: Math.abs(v - TRANSITION_DURATION_SEC) < 0.01 ? undefined : Math.round(v * 10) / 10 })}
+        />
+      )}
       {cuts > 0 && (
         <button
           type="button"
@@ -72,7 +82,7 @@ export default function TransitionPanel() {
         </button>
       )}
       <p className="px-0.5 text-[10.5px] leading-snug text-editor-text-faint">
-        Exported as a 0.5s transition into the next clip. The canvas approximates it as a fade.
+        Exported as a transition into the next clip; drag the chip on the timeline to change its length. The canvas approximates it as a fade.
       </p>
     </div>
   );

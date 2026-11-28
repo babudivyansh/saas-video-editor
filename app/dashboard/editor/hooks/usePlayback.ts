@@ -7,13 +7,15 @@
 
 import { useEffect, useRef } from "react";
 import { useEditorStore } from "../store/editorStore";
-import { audioClipsAt, docDuration, videoClipAt } from "@/lib/editor/doc-utils";
+import { audioClipsAt, docDuration, fadeOpacityAt, overlayClipsAt, trackHidden, trackMuted, videoClipAt } from "@/lib/editor/doc-utils";
+import type { VideoClip } from "@/lib/editor/types";
+import { canDrawWithGl, type GlCompositor } from "../engine/GlCompositor";
 import { clipDuckSegments, musicGainAt, speechRangesFromCaptions } from "@/lib/editor/music-envelope";
 import { adjustCss, effectActiveAt } from "@/lib/editor/video-look";
 import {
   EFFECT_PRESETS,
   FILTER_PRESETS,
-  TRANSITION_DURATION_SEC,
+  transitionDuration,
   TRANSITION_PRESETS,
 } from "@/lib/editor/types";
 
@@ -24,6 +26,11 @@ export interface MediaRegistry {
   /** assetId → media element rendered by PreviewStage */
   videos: Map<string, HTMLVideoElement>;
   audios: Map<string, HTMLAudioElement>;
+  /** overlay clip id → its <video> (one element per clip, Phase 1) */
+  overlays?: Map<string, HTMLVideoElement>;
+  /** WebGL compositor and its canvas when the GPU preview is on. */
+  gl?: GlCompositor | null;
+  glCanvas?: HTMLCanvasElement | null;
   /** Blurred backdrop behind a "fit" clip (filtergraph.ts fitStatements). */
   backdrop?: HTMLCanvasElement | null;
 }
@@ -38,6 +45,17 @@ function drawCover(canvas: HTMLCanvasElement, video: HTMLVideoElement) {
   const { width: cw, height: ch } = canvas;
   const s = Math.max(cw / vw, ch / vh);
   ctx.drawImage(video, (cw - vw * s) / 2, (ch - vh * s) / 2, vw * s, vh * s);
+}
+
+/** CSS transform for a main-lane clip's position/size/rotation/flip — the
+ *  same placement filtergraph.ts transformStatements draws. */
+export function videoTransformCss(c: VideoClip): string {
+  const parts: string[] = [];
+  if (c.offsetX || c.offsetY) parts.push(`translate(${(c.offsetX ?? 0) * 100}%, ${(c.offsetY ?? 0) * 100}%)`);
+  if (c.scale !== undefined && c.scale !== 1) parts.push(`scale(${c.scale})`);
+  if (c.rotationDeg) parts.push(`rotate(${c.rotationDeg}deg)`);
+  if (c.flipH || c.flipV) parts.push(`scale(${c.flipH ? -1 : 1}, ${c.flipV ? -1 : 1})`);
+  return parts.join(" ");
 }
 
 export function usePlayback(registry: React.RefObject<MediaRegistry>) {
@@ -60,7 +78,13 @@ export function usePlayback(registry: React.RefObject<MediaRegistry>) {
         lastTick.current = now;
         const total = docDuration(s.doc);
         const t = s.currentTime + dt;
-        if (t >= total) {
+        const range = s.doc.range;
+        if (s.loopPlayback && range && t >= range.end) {
+          // Loop the in/out range.
+          s.setCurrentTime(range.start);
+        } else if (s.loopPlayback && t >= total) {
+          s.setCurrentTime(range?.start ?? 0);
+        } else if (t >= total) {
           // Reached the end: stop and rewind, so the playhead is back at the
           // start (and the next Play replays) instead of parked on a black
           // frame past the last clip.
@@ -87,21 +111,31 @@ export function usePlayback(registry: React.RefObject<MediaRegistry>) {
 
       // Video track: one active element; pre-seek and pause the rest.
       const active = videoClipAt(s.doc, t);
+      let glDrew = false;
       for (const [assetId, el] of reg.videos) {
         const isActive = active?.assetId === assetId;
         if (isActive && active) {
           const speed = active.speed ?? 1;
           // Speed maps timeline-time to source-time; the element itself plays
           // at `speed` so between drift corrections it tracks the clock.
-          const target = active.srcIn + (t - active.timelineStart) * speed;
-          if (Math.abs(el.currentTime - target) > DRIFT_TOLERANCE * Math.max(speed, 1)) {
+          // A freeze holds srcIn; reverse walks back from the trim-out (the
+          // element can't play backwards, so it is seeked every frame, paused).
+          const local = t - active.timelineStart;
+          const stepped = !!(active.freeze || active.reverse);
+          const target = active.freeze
+            ? active.srcIn
+            : active.reverse
+              ? active.srcIn + (active.duration - local) * speed
+              : active.srcIn + local * speed;
+          const tolerance = stepped ? 1 / 30 : DRIFT_TOLERANCE * Math.max(speed, 1);
+          if (Math.abs(el.currentTime - target) > tolerance) {
             el.currentTime = target;
           }
           if (el.playbackRate !== speed) el.playbackRate = speed;
-          el.muted = active.muted;
+          // Freeze has no sound; reverse audio is export-only (the element is paused).
+          el.muted = active.muted || trackMuted(s.doc, "video") || stepped;
           el.volume = active.volume;
           // Fade preview: approximate the export's fade-to-black with opacity.
-          const local = t - active.timelineStart;
           const fadeIn = active.fadeIn ?? 0;
           const fadeOut = active.fadeOut ?? 0;
           let opacity = 1;
@@ -113,11 +147,25 @@ export function usePlayback(registry: React.RefObject<MediaRegistry>) {
           // approximate every transition as a fade over the same window.
           const xfade = active.transitionOut ? TRANSITION_PRESETS[active.transitionOut].xfade : null;
           if (xfade) {
-            const transDur = Math.min(TRANSITION_DURATION_SEC, active.duration);
+            const transDur = Math.min(transitionDuration(active), active.duration);
             if (local > active.duration - transDur)
               opacity = Math.min(opacity, (active.duration - local) / transDur);
           }
-          el.style.opacity = String(Math.max(0, Math.min(1, opacity)));
+          // Clip opacity, and a hidden track shows black (as the export does).
+          opacity *= active.opacity ?? 1;
+          if (trackHidden(s.doc, "video")) opacity = 0;
+          const viaGl = !!reg.gl && canDrawWithGl(active);
+          if (viaGl) {
+            // The GPU path draws the frame; the element keeps playing (and
+            // making sound) but is not shown.
+            reg.gl!.draw(el, active, Math.max(0, Math.min(1, opacity)), s.doc.background);
+            glDrew = true;
+            el.style.opacity = "0";
+          } else {
+            el.style.opacity = String(Math.max(0, Math.min(1, opacity)));
+          }
+          const transform = videoTransformCss(active);
+          if (el.style.transform !== transform) el.style.transform = transform;
           // Framing: the same choice the export's fill/fit filters make.
           // object-position on a cover-fitted element offsets the overflow
           // exactly like crop's x=(in_w-out_w)*focusX.
@@ -140,12 +188,17 @@ export function usePlayback(registry: React.RefObject<MediaRegistry>) {
             if (fxClass) el.classList.add(fxClass);
             el.dataset.fxClass = fxClass;
           }
-          if (s.playing && el.paused) el.play().catch(() => {});
-          if (!s.playing && !el.paused) el.pause();
+          if (s.playing && el.paused && !stepped) el.play().catch(() => {});
+          if ((!s.playing || stepped) && !el.paused) el.pause();
         } else {
           el.style.opacity = "0";
           if (!el.paused) el.pause();
         }
+      }
+
+      if (reg.glCanvas) {
+        const show = glDrew ? "visible" : "hidden";
+        if (reg.glCanvas.style.visibility !== show) reg.glCanvas.style.visibility = show;
       }
 
       const backdrop = reg.backdrop;
@@ -158,6 +211,32 @@ export function usePlayback(registry: React.RefObject<MediaRegistry>) {
           if (backdrop.style.filter !== blur) backdrop.style.filter = blur;
         } else if (backdrop.style.opacity !== "0") {
           backdrop.style.opacity = "0";
+        }
+      }
+
+      // Overlay videos: each clip has its own element.
+      if (reg.overlays) {
+        const activeOverlays = overlayClipsAt(s.doc, t);
+        const overlayMuted = trackMuted(s.doc, "overlay");
+        for (const [clipId, el] of reg.overlays) {
+          const clip = activeOverlays.find((c) => c.id === clipId);
+          if (clip) {
+            const speed = clip.speed ?? 1;
+            const target = clip.srcIn + (t - clip.timelineStart) * speed;
+            if (Math.abs(el.currentTime - target) > DRIFT_TOLERANCE * Math.max(speed, 1)) el.currentTime = target;
+            if (el.playbackRate !== speed) el.playbackRate = speed;
+            el.muted = clip.muted || overlayMuted;
+            el.volume = clip.volume;
+            const o = (clip.opacity ?? 1) * fadeOpacityAt(t - clip.timelineStart, clip.duration, clip.fadeIn, clip.fadeOut);
+            el.style.opacity = String(o);
+            el.style.pointerEvents = "auto";
+            if (s.playing && el.paused) el.play().catch(() => {});
+            if (!s.playing && !el.paused) el.pause();
+          } else {
+            el.style.opacity = "0";
+            el.style.pointerEvents = "none";
+            if (!el.paused) el.pause();
+          }
         }
       }
 

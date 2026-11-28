@@ -7,17 +7,19 @@
 // Video/Audio tabs.
 
 import React, { useEffect, useRef, useState } from "react";
-import { Music2, UploadCloud } from "lucide-react";
+import { Music2, PictureInPicture2, UploadCloud } from "lucide-react";
 import { useEditorStore } from "../../store/editorStore";
 import {
   type AssetRow,
   type SortKind,
   fmtDuration,
+  probeDuration,
   searchAssets,
   useAssets,
   useUpload,
 } from "./shared/assetData";
-import { Button, PillGroup, SelectField } from "../ui";
+import { Button, PillGroup, SelectField, showPanelToast } from "../ui";
+import { recordSourceDuration } from "../../store/sourceDurations";
 import AssetCard from "./shared/AssetCard";
 import { addAssetToTimeline } from "./shared/addAssetToTimeline";
 import SearchField from "./shared/SearchField";
@@ -79,9 +81,25 @@ export default function MediaPanel({ kind }: { kind?: "audio" } = {}) {
   const shown = filter === "all" ? pool : pool.filter((a) => a.kind === filter);
   const isLoading = isSearching ? searching : loading;
 
+  const replaceTarget = useEditorStore((s) => s.replaceTarget);
+  const setReplaceTarget = useEditorStore((s) => s.setReplaceTarget);
+  // Which asset kinds can stand in for the clip being replaced.
+  const replaceKind = replaceTarget ? (replaceTarget.track === "audio" ? "audio" : replaceTarget.track === "image" ? "image" : "video") : null;
+
   const addToTimeline = async (asset: AssetRow) => {
     setAdding(asset.id);
     try {
+      if (replaceTarget) {
+        if (asset.kind !== replaceKind) {
+          showPanelToast(`Pick ${replaceKind === "audio" ? "an audio file" : replaceKind === "image" ? "an image" : "a video"} to replace this clip.`);
+          return;
+        }
+        const duration = asset.kind === "image" ? undefined : asset.duration ?? (await probeDuration(asset.url, asset.kind === "audio" ? "audio" : "video"));
+        if (duration) recordSourceDuration(asset.id, duration);
+        useEditorStore.getState().replaceClipAsset(asset.id, duration);
+        showPanelToast("Media replaced");
+        return;
+      }
       await addAssetToTimeline(asset);
     } catch {
       // metadata probe failed — skip silently, the asset stays in the library
@@ -119,6 +137,14 @@ export default function MediaPanel({ kind }: { kind?: "audio" } = {}) {
         <span className="text-[10px] font-normal">{kind ? "MP3, WAV or M4A — drop a file here" : "video, image, or audio — drop a file here"}</span>
       </button>
       {error && <p className="text-xs text-red-400">{error}</p>}
+      {replaceTarget && (
+        <div role="status" className="flex items-center justify-between gap-2 rounded-editor-md border border-editor-accent/40 bg-editor-accent/10 px-2.5 py-2 text-[11.5px] text-editor-text">
+          <span>Pick {replaceKind === "audio" ? "an audio file" : replaceKind === "image" ? "an image" : "a video"} to replace the selected clip.</span>
+          <button type="button" onClick={() => setReplaceTarget(null)} className="font-semibold text-editor-accent hover:underline cursor-pointer">
+            Cancel
+          </button>
+        </div>
+      )}
 
       <SearchField value={query} onChange={setQuery} placeholder={kind ? "Search your audio…" : "Search your media…"} />
 
@@ -141,8 +167,28 @@ export default function MediaPanel({ kind }: { kind?: "audio" } = {}) {
       ) : (
         <div className="editor-stagger-grid grid grid-cols-2 gap-2">
           {shown.map((a) => (
+            <div key={a.id} className="group/media relative">
+            {a.kind === "video" && (
+              <button
+                type="button"
+                onClick={async () => {
+                  setAdding(a.id);
+                  try {
+                    await addAssetToTimeline(a, { asOverlay: true });
+                  } catch {
+                    // metadata probe failed — the asset stays in the library
+                  } finally {
+                    setAdding(null);
+                  }
+                }}
+                title="Add as an overlay (picture-in-picture) at the playhead"
+                aria-label={`Add ${a.name} as an overlay`}
+                className="absolute right-1 top-1 z-10 flex items-center gap-1 rounded-editor-sm bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-white opacity-0 transition-opacity hover:bg-editor-accent hover:text-editor-bg focus-visible:opacity-100 group-hover/media:opacity-100 cursor-pointer"
+              >
+                <PictureInPicture2 className="h-3 w-3" /> Overlay
+              </button>
+            )}
             <AssetCard
-              key={a.id}
               onClick={() => addToTimeline(a)}
               adding={adding === a.id}
               title={a.name}
@@ -160,6 +206,7 @@ export default function MediaPanel({ kind }: { kind?: "audio" } = {}) {
                 )
               }
             />
+            </div>
           ))}
         </div>
       )}
