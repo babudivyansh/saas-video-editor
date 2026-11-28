@@ -108,7 +108,9 @@ export class GlCompositor {
 
   /** Throws when WebGL2 is unavailable; callers fall back to the DOM preview. */
   constructor(private canvas: HTMLCanvasElement) {
-    const gl = canvas.getContext("webgl2", { premultipliedAlpha: false, alpha: false });
+    // preserveDrawingBuffer keeps the last frame readable after it is shown,
+    // so the colour scopes (Phase 9) can sample the graded picture.
+    const gl = canvas.getContext("webgl2", { premultipliedAlpha: false, alpha: false, preserveDrawingBuffer: true });
     if (!gl) throw new Error("WebGL2 unavailable");
     this.gl = gl;
     this.prog = this.link(VERT, FRAG);

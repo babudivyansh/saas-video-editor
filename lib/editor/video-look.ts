@@ -2,13 +2,18 @@
 // limited to part of the clip and/or blended in at less than full strength.
 // One description for the preview (CSS) and the export (ffmpeg). Pure.
 
-import { NEUTRAL_ADJUST, type VideoAdjust, type VideoClip } from "./types";
+import { NEUTRAL_ADJUST, wheelToRgb, type ColorGrade, type VideoAdjust, type VideoClip } from "./types";
+
+/** Whether any colour wheel moves the picture. */
+export function gradeActive(g: ColorGrade | undefined): boolean {
+  return !!g && [g.shadows, g.mids, g.highlights].some((w) => !!w && w.amount > 0);
+}
 
 const fmt = (n: number) => String(Math.round(n * 1000) / 1000);
 
 export function isNeutral(a: VideoAdjust | undefined): boolean {
   if (!a) return true;
-  return a.brightness === 0 && a.contrast === 1 && a.saturation === 1 && a.warmth === 0 && !a.sharpen && !a.vignette;
+  return a.brightness === 0 && a.contrast === 1 && a.saturation === 1 && a.warmth === 0 && !a.sharpen && !a.vignette && !gradeActive(a.grade);
 }
 
 /** ffmpeg filters for the fine-tune (empty when neutral). */
@@ -23,6 +28,13 @@ export function adjustFilters(a: VideoAdjust | undefined): string[] {
     // Midtones (rm/bm): the shadows variant (rs/bs) barely moves a normally
     // lit picture, so warmth showed in the preview but not the export.
     out.push(`colorbalance=rm=${fmt(k)}:gm=${fmt(k * 0.15)}:bm=${fmt(-k)}`);
+  }
+  if (gradeActive(a.grade)) {
+    // Colour wheels: one colorbalance with shadows / midtones / highlights.
+    const [rs, gs, bs] = wheelToRgb(a.grade?.shadows);
+    const [rm, gm, bm] = wheelToRgb(a.grade?.mids);
+    const [rh, gh, bh] = wheelToRgb(a.grade?.highlights);
+    out.push(`colorbalance=rs=${fmt(rs)}:gs=${fmt(gs)}:bs=${fmt(bs)}:rm=${fmt(rm)}:gm=${fmt(gm)}:bm=${fmt(bm)}:rh=${fmt(rh)}:gh=${fmt(gh)}:bh=${fmt(bh)}`);
   }
   if (a.sharpen) out.push(`unsharp=5:5:${fmt(a.sharpen * 1.5)}:5:5:0`);
   // vignette's angle sets how far the darkening reaches (ffmpeg default PI/5).

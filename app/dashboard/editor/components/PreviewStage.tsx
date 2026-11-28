@@ -26,6 +26,7 @@ import { effectiveCaptionTemplate } from "@clipiro/shared/caption-style";
 import PreviewControls from "./PreviewControls";
 import SelectionHandles from "./SelectionHandles";
 import SafeZoneOverlay from "./SafeZoneOverlay";
+import ScopesPanel from "./ScopesPanel";
 import { canDrawWithGl, GlCompositor } from "../engine/GlCompositor";
 import { showPanelToast } from "./ui";
 
@@ -50,6 +51,7 @@ export default function PreviewStage() {
   const previewZoom = useEditorStore((s) => s.previewZoom);
   const safeZone = useEditorStore((s) => s.safeZone);
   const gpuPreview = useEditorStore((s) => s.gpuPreview);
+  const scopesOpen = useEditorStore((s) => s.scopesOpen);
   const setGpuPreview = useEditorStore((s) => s.setGpuPreview);
   // GPU preview canvas: build the compositor when it mounts, drop it after.
   const attachGl = (el: HTMLCanvasElement | null) => {
@@ -430,6 +432,7 @@ export default function PreviewStage() {
         </div>
       </div>
 
+      {scopesOpen && gpuPreview && <ScopesPanel source={() => registry.current.glCanvas} />}
       <PreviewControls totalDuration={docDuration(doc)} />
     </div>
   );
