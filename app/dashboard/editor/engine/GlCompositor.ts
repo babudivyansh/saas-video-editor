@@ -165,13 +165,18 @@ export class GlCompositor {
     gl.clear(gl.COLOR_BUFFER_BIT);
   }
 
-  /** Draws `video` framed and transformed like the export, faded by `opacity`. */
-  draw(video: HTMLVideoElement, clip: VideoClip, opacity: number, background = "#000000") {
+  /**
+   * Draws `video` framed and transformed like the export, faded by `opacity`.
+   * Returns false when the frame can't be used (not decoded yet, or a
+   * cross-origin video without CORS, which WebGL refuses to read): the caller
+   * then shows the element itself.
+   */
+  draw(video: HTMLVideoElement, clip: VideoClip, opacity: number, background = "#000000"): boolean {
     const gl = this.gl;
-    this.clear(background);
     const vw = video.videoWidth;
     const vh = video.videoHeight;
-    if (!vw || !vh || video.readyState < 2) return;
+    if (!vw || !vh || video.readyState < 2) return false;
+    this.clear(background);
     const W = this.canvas.width;
     const H = this.canvas.height;
 
@@ -218,7 +223,11 @@ export class GlCompositor {
 
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.tex);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
+    try {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
+    } catch {
+      return false; // SecurityError: a tainted (no-CORS) video
+    }
 
     const ops = clipGlOps(clip);
     gl.uniform1i(this.loc.count, ops.length);
@@ -231,6 +240,7 @@ export class GlCompositor {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
+    return true;
   }
 
   dispose() {

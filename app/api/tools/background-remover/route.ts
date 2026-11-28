@@ -27,6 +27,8 @@ interface Job extends CancellableJob {
   status: "processing" | "done" | "error" | "cancelled";
   inputPath: string;
   createdAt: number;
+  /** The cut-out's Asset, so the editor can swap it onto an image clip (Phase 7). */
+  meta?: { assetId: string | null };
 }
 
 const g = globalThis as unknown as { __bgRemoverJobs?: Map<string, Job> };
@@ -163,8 +165,9 @@ async function handlePOST(req: NextRequest) {
       fs.writeFileSync(outputPath, buf);
       // The local file serves the web's download; this keeps the result past a
       // restart, on the Generation and in the user's Assets.
-      await saveToolResult({ userId: auth.userId, generationId: job.generationId, toolSlug: "background-remover", source: { buffer: buf }, mimeType: "image/png", name: downloadName });
+      const saved = await saveToolResult({ userId: auth.userId, generationId: job.generationId, toolSlug: "background-remover", source: { buffer: buf }, mimeType: "image/png", name: downloadName });
 
+      job.meta = { assetId: saved.assetId };
       job.progress = 100;
       job.status = "done";
       if (job.generationId) {

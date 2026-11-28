@@ -1,6 +1,7 @@
 "use client";
 
 import PlacementControls from "./PlacementControls";
+import AiImageCard from "./AiImageCard";
 import React from "react";
 import { useEditorStore } from "../../store/editorStore";
 import type { ImageClip } from "@/lib/editor/types";
@@ -51,6 +52,7 @@ export default function ImageClipProps({ clip, activeTab }: { clip: ImageClip; a
         <NumberField label="Start (s)" value={clip.timelineStart} min={0} step={0.1} onChange={(v) => patch({ timelineStart: v })} />
         <NumberField label="Duration (s)" value={clip.duration} min={0.05} step={0.1} onChange={(v) => patch({ duration: v })} />
       </PropertyCard>
+      <AiImageCard clip={clip} />
     </div>
   );
 }

@@ -179,3 +179,42 @@ export function templateCaptionGroups(clips: CaptionClip[]): TemplateCaptionGrou
   }
   return [...groups.values()];
 }
+
+/** Every caption word with timeline times in ms (cues without word timings
+ *  count as one "word" spanning the cue), for translating the whole track. */
+export function captionTrackWords(cues: CaptionClip[]): RawWordTiming[] {
+  const out: RawWordTiming[] = [];
+  for (const c of cues) {
+    const base = c.timelineStart * 1000;
+    if (c.words?.length) for (const w of c.words) out.push({ word: w.word, start: base + w.startMs, end: base + w.endMs });
+    else if (c.text.trim()) out.push({ word: c.text.trim(), start: base, end: base + c.duration * 1000 });
+  }
+  return out;
+}
+
+/**
+ * Puts translated words (timeline ms, from captionTrackWords' spans) back
+ * onto the cues they fall in, by each word's midpoint. A cue that gets no
+ * words keeps its original text so nothing silently goes blank.
+ */
+export function applyTranslatedWords(cues: CaptionClip[], words: RawWordTiming[]): CaptionClip[] {
+  return cues.map((c) => {
+    const s = c.timelineStart * 1000;
+    const e = s + c.duration * 1000;
+    const mine = words.filter((w) => {
+      const mid = (w.start + w.end) / 2;
+      return mid >= s && mid < e;
+    });
+    if (mine.length === 0) return c;
+    const dur = c.duration * 1000;
+    return {
+      ...c,
+      text: mine.map((w) => w.word).join(" "),
+      words: mine.map((w) => ({
+        word: w.word,
+        startMs: Math.max(0, Math.min(dur, w.start - s)),
+        endMs: Math.max(0, Math.min(dur, w.end - s)),
+      })),
+    };
+  });
+}

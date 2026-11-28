@@ -6,7 +6,10 @@
 //   Video         remove silences, captions from speech, the command palette.
 
 import React, { useState } from "react";
-import { Captions, Command, Scissors, Smile, Sparkles, WrapText } from "lucide-react";
+import { Captions, Command, Languages, Scissors, Smile, Sparkles, WrapText } from "lucide-react";
+import { CAPTION_LANGUAGES } from "@/lib/languages";
+import { applyTranslatedWords, captionTrackWords, type RawWordTiming } from "@/lib/editor/caption-generation";
+import { clientAuthToken } from "@/lib/client-session";
 import { useEditorStore } from "../../store/editorStore";
 import { AI_TEXT_ACTIONS, applyFreeOperation, useAiText } from "../../hooks/useAiText";
 import type { AiTextOperation } from "@/lib/editor/ai-text";
@@ -97,6 +100,60 @@ const BULK: { op: AiTextOperation; label: string; hint: string; icon: typeof Sci
   { op: "lineBreaks", label: "Auto line breaks", hint: "balanced two-line cues", icon: WrapText },
 ];
 
+/** Translates every caption at once, keeping each cue's timing (Phase 7). */
+function TranslateAll() {
+  const [lang, setLang] = useState("es");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const run = async () => {
+    const cues = useEditorStore.getState().doc.tracks.caption;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/editor/ai/translate-captions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${clientAuthToken()}` },
+        body: JSON.stringify({ targetLang: lang, words: captionTrackWords(cues) }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { words?: RawWordTiming[]; error?: string };
+      if (!res.ok || !data.words) throw new Error(data.error ?? "Translation failed");
+      // The latest cues (an edit may have landed meanwhile), replaced as one undo step.
+      const now = useEditorStore.getState().doc.tracks.caption;
+      useEditorStore.getState().addCaptionClips(applyTranslatedWords(now, data.words), { replace: true });
+      playUiSound("go");
+      showPanelToast(`Captions translated to ${CAPTION_LANGUAGES.find((l) => l.code === lang)?.label ?? lang}`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Translation failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="flex flex-col gap-2 rounded-editor-md border border-editor-border bg-editor-card p-2.5">
+      <span className="flex items-center gap-2 text-[12.5px] font-semibold text-editor-text">
+        <Languages className="h-4 w-4 text-editor-accent" /> Translate all captions
+      </span>
+      <div className="flex gap-1.5">
+        <select
+          aria-label="Translate to"
+          value={lang}
+          onChange={(e) => setLang(e.target.value)}
+          className="min-w-0 flex-1 rounded-editor-sm border border-editor-border bg-editor-elevated px-2 py-1.5 text-[12px] text-editor-text"
+        >
+          {CAPTION_LANGUAGES.map((l) => (
+            <option key={l.code} value={l.code}>{l.label}</option>
+          ))}
+        </select>
+        <button type="button" onClick={run} disabled={busy} className={`rounded-editor-sm bg-editor-accent px-3 py-1.5 text-[12px] font-semibold text-editor-bg disabled:opacity-60 ${busy ? "editor-thinking" : ""}`}>
+          {busy ? "Translating…" : "Translate"}
+        </button>
+      </div>
+      <p className="text-[10.5px] text-editor-text-faint">Keeps every caption&apos;s timing. Undo with Ctrl+Z.</p>
+      {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
+    </div>
+  );
+}
+
 function AllCaptionsTab() {
   const captionCount = useEditorStore((s) => s.doc.tracks.caption.length);
   const applyToCaptions = useEditorStore((s) => s.applyCaptionTextEdit);
@@ -132,6 +189,7 @@ function AllCaptionsTab() {
           </button>
         ))
       )}
+      {captionCount > 0 && <TranslateAll />}
       {captionCount > 0 && (
         <button type="button" onClick={() => setActivePanel("captionEdit")} className={row}>
           <Scissors className="h-4 w-4 text-warning" /> Cut filler words out of the video too…

@@ -5,7 +5,9 @@
 // so a user who doesn't know where something lives can still find it.
 
 import React, { useMemo, useRef, useState } from "react";
-import { Search } from "lucide-react";
+import { Search, Sparkles } from "lucide-react";
+import { clientAuthToken } from "@/lib/client-session";
+import { describeAction, summarizeDoc, type CopilotAction } from "@/lib/editor/copilot";
 import { Modal } from "@/app/components/ui/Modal";
 import { useEditorStore, type PanelKind } from "../store/editorStore";
 import { downloadCaptionsSrt } from "./header/downloadCaptions";
@@ -15,7 +17,7 @@ import { removeFillerWords } from "@/lib/editor/ai-text";
 interface Command {
   id: string;
   label: string;
-  group: "Edit" | "Add" | "Look" | "Project";
+  group: "AI" | "Edit" | "Add" | "Look" | "Project";
   keys?: string;
   /** Extra words that should match ("cut" finds Split). */
   words?: string;
@@ -35,6 +37,30 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
+  // AI copilot: a typed request becomes a plan the user confirms (Phase 7).
+  const [plan, setPlan] = useState<CopilotAction[] | null>(null);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+
+  const askAi = async () => {
+    setAiBusy(true);
+    setAiError(null);
+    try {
+      const res = await fetch("/api/editor/ai/copilot", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${clientAuthToken()}` },
+        body: JSON.stringify({ request: query.trim(), summary: summarizeDoc(useEditorStore.getState().doc) }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { plan?: CopilotAction[]; error?: string };
+      if (!res.ok || !data.plan) throw new Error(data.error ?? "AI request failed");
+      if (data.plan.length === 0) throw new Error("I couldn't turn that into editor steps. Try saying it another way.");
+      setPlan(data.plan);
+    } catch (e) {
+      setAiError(e instanceof Error ? e.message : "AI request failed");
+    } finally {
+      setAiBusy(false);
+    }
+  };
 
   const commands = useMemo<Command[]>(() => {
     const panel = (p: PanelKind) => () => s.setActivePanel(p);
@@ -78,13 +104,19 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
   }, [s]);
 
   const q = query.trim().toLowerCase();
-  const results = q
+  const matches = q
     ? commands.filter((c) => `${c.label} ${c.words ?? ""} ${c.group}`.toLowerCase().includes(q))
     : commands;
+  // Anything longer than a word or two can go to the AI copilot.
+  const results: Command[] =
+    q.length >= 6 && q.includes(" ")
+      ? [{ id: "ask-ai", group: "AI", label: `Ask AI: “${query.trim()}”`, words: "", run: () => void askAi() }, ...matches]
+      : matches;
   const safeActive = Math.min(active, Math.max(0, results.length - 1));
 
   const run = (c: Command | undefined) => {
     if (!c || c.disabled) return;
+    if (c.id === "ask-ai") return c.run(); // stays open to show the plan
     onClose();
     c.run();
   };
@@ -106,7 +138,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
             value={query}
             onChange={(e) => { setQuery(e.target.value); setActive(0); }}
             onKeyDown={onKeyDown}
-            placeholder="Search commands — try “split”, “music” or “captions”"
+            placeholder="Search commands, or ask AI — try “make it cinematic and add a title”"
             aria-label="Search commands"
             aria-controls="command-results"
             aria-activedescendant={results[safeActive] ? `cmd-${results[safeActive].id}` : undefined}
@@ -114,6 +146,33 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
           />
           <kbd className="rounded-editor-sm border border-editor-border-strong px-1.5 py-0.5 text-[11px] text-editor-text-muted">Esc</kbd>
         </div>
+        {(plan || aiBusy || aiError) && (
+          <div className="border-b border-editor-border p-3" aria-live="polite">
+            {aiBusy && <p className="editor-thinking flex items-center gap-2 text-[13px] text-editor-text-muted"><Sparkles className="h-4 w-4 text-editor-accent" /> Planning…</p>}
+            {aiError && <p role="alert" className="text-[13px] text-red-400">{aiError}</p>}
+            {plan && (
+              <div className="flex flex-col gap-2">
+                <p className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wide text-editor-text-faint"><Sparkles className="h-3.5 w-3.5 text-editor-accent" /> The AI will</p>
+                <ol className="flex list-decimal flex-col gap-1 pl-5 text-[13.5px] text-editor-text">
+                  {plan.map((a, i) => <li key={i}>{describeAction(a)}</li>)}
+                </ol>
+                <div className="flex gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => { useEditorStore.getState().applyCopilot(plan); onClose(); }}
+                    className="rounded-editor-md bg-editor-accent px-3 py-1.5 text-[13px] font-semibold text-editor-bg"
+                  >
+                    Apply
+                  </button>
+                  <button type="button" onClick={() => setPlan(null)} className="rounded-editor-md border border-editor-border px-3 py-1.5 text-[13px] text-editor-text-muted">
+                    Cancel
+                  </button>
+                  <span className="self-center text-[11.5px] text-editor-text-faint">One step — Ctrl+Z undoes all of it.</span>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
         <div ref={listRef} id="command-results" role="listbox" aria-label="Commands" className="max-h-[52vh] overflow-y-auto p-2">
           {results.length === 0 && <p className="px-3 py-6 text-center text-sm text-editor-text-muted">No command matches “{query}”.</p>}
           {results.map((c, i) => {

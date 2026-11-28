@@ -227,6 +227,9 @@ export default function PreviewStage() {
                 else registry.current.videos.delete(assetId);
               }}
               src={assetUrl(assetId)}
+              // WebGL can only read frames fetched with CORS; asked for only
+              // while the GPU preview is on, so the normal preview is unchanged.
+              crossOrigin={gpuPreview ? "anonymous" : undefined}
               onLoadedMetadata={(e) => recordSourceDuration(assetId, e.currentTarget.duration)}
               preload="auto"
               playsInline
