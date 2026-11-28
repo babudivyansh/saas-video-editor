@@ -24,6 +24,7 @@ import {
 import { emptyHistory, pushHistory, redo, undo, type HistoryState } from "./history";
 import { realignWords } from "@/lib/editor/caption-words";
 import { rippleCut, type TimeRange } from "@/lib/editor/ripple-cut";
+import { applyCopilotPlan, type CopilotAction } from "@/lib/editor/copilot";
 import { constrainTiming, repairOverlaps, TIMING_KEYS, trimPatch } from "./trim";
 import { sourceDuration } from "./sourceDurations";
 
@@ -272,6 +273,8 @@ interface EditorState {
   setGpuPreview: (on: boolean) => void;
   setBackground: (hex: string | undefined) => void;
   setNormalizeAudio: (on: boolean) => void;
+  /** Applies an AI copilot plan as one undo step (lib/editor/copilot.ts). */
+  applyCopilot: (plan: CopilotAction[]) => void;
   /** Adds markers at these times (beat detection), skipping ones already there. */
   addMarkers: (times: number[]) => number;
   copySelected: () => void;
@@ -967,6 +970,18 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       window.localStorage.setItem("editor-gpu-preview", on ? "1" : "0");
     } catch {}
     set({ gpuPreview: on });
+  },
+  applyCopilot: (plan) => {
+    const s = get();
+    let doc = applyCopilotPlan(s.doc, plan, () => crypto.randomUUID());
+    const aspect = plan.find((a) => a.action === "setAspect");
+    if (aspect && aspect.action === "setAspect") doc = { ...doc, aspect: aspect.aspect };
+    set({ history: pushHistory(s.history, s.doc), doc, saveState: "dirty" });
+    const open = plan.find((a) => a.action === "openPanel");
+    if (open && open.action === "openPanel") {
+      if (open.panel === "silences") get().setSilenceOpen(true);
+      else get().setActivePanel(({ captions: "caption", music: "audio", voiceover: "voiceover", effects: "effect" } as const)[open.panel]);
+    }
   },
   setNormalizeAudio: (on) =>
     set((s) => {

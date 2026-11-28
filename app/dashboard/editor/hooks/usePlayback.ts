@@ -154,11 +154,11 @@ export function usePlayback(registry: React.RefObject<MediaRegistry>) {
           // Clip opacity, and a hidden track shows black (as the export does).
           opacity *= active.opacity ?? 1;
           if (trackHidden(s.doc, "video")) opacity = 0;
-          const viaGl = !!reg.gl && canDrawWithGl(active);
+          // The GPU path draws the frame; the element keeps playing (and
+          // making sound) but is not shown. If the frame can't be drawn
+          // (not decoded yet, or no CORS), the element shows as before.
+          const viaGl = !!reg.gl && canDrawWithGl(active) && reg.gl.draw(el, active, Math.max(0, Math.min(1, opacity)), s.doc.background);
           if (viaGl) {
-            // The GPU path draws the frame; the element keeps playing (and
-            // making sound) but is not shown.
-            reg.gl!.draw(el, active, Math.max(0, Math.min(1, opacity)), s.doc.background);
             glDrew = true;
             el.style.opacity = "0";
           } else {

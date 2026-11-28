@@ -10,25 +10,14 @@
 import React, { useState } from "react";
 import { Activity, Sparkles } from "lucide-react";
 import { useEditorStore } from "../../store/editorStore";
-import { clientAuthToken } from "@/lib/client-session";
 import { detectOnsets } from "@/lib/editor/doc-utils";
 import type { AudioClip } from "@/lib/editor/types";
-import { registerAsset, useAssets, type AssetRow } from "../panels/shared/assetData";
+import { useAssets } from "../panels/shared/assetData";
+import { runToolOnAsset } from "./toolJob";
 import { loadPeaks } from "../timeline/AudioWaveform";
 import { Button, PropertyCard, showPanelToast } from "../ui";
 
 const PEAKS_PER_SECOND = 50;
-
-async function pollJob(path: string, jobId: string): Promise<Record<string, unknown>> {
-  for (let i = 0; i < 300; i++) {
-    await new Promise((r) => setTimeout(r, 2000));
-    const res = await fetch(`${path}?jobId=${encodeURIComponent(jobId)}`, { headers: { Authorization: `Bearer ${clientAuthToken()}` } });
-    const data = (await res.json().catch(() => ({}))) as { status?: string; error?: string; meta?: Record<string, unknown> };
-    if (data.status === "done") return data.meta ?? {};
-    if (data.status === "error" || data.status === "cancelled" || !res.ok) throw new Error(data.error ?? "The job failed");
-  }
-  throw new Error("Timed out waiting for the result");
-}
 
 export default function AiAudioCard({ clip }: { clip: AudioClip }) {
   const { assets } = useAssets("audio");
@@ -41,21 +30,7 @@ export default function AiAudioCard({ clip }: { clip: AudioClip }) {
     setBusy("enhance");
     setError(null);
     try {
-      const blob = await fetch(asset.url).then((r) => {
-        if (!r.ok) throw new Error("Couldn't read the clip's audio");
-        return r.blob();
-      });
-      const form = new FormData();
-      form.append("file", new File([blob], asset.name, { type: asset.mimeType || blob.type }));
-      form.append("idempotencyKey", crypto.randomUUID());
-      const res = await fetch("/api/tools/enhance-speech", { method: "POST", headers: { Authorization: `Bearer ${clientAuthToken()}` }, body: form });
-      const data = (await res.json().catch(() => ({}))) as { jobId?: string; error?: string };
-      if (!res.ok || !data.jobId) throw new Error(data.error ?? "Enhance voice failed");
-      const meta = await pollJob("/api/tools/enhance-speech", data.jobId);
-      const assetId = typeof meta.assetId === "string" ? meta.assetId : null;
-      if (!assetId) throw new Error("The cleaned audio wasn't saved");
-      const row = await fetch(`/api/assets/${assetId}`, { headers: { Authorization: `Bearer ${clientAuthToken()}` } }).then((r) => r.json());
-      if (row?.asset) registerAsset(row.asset as AssetRow);
+      const assetId = await runToolOnAsset("/api/tools/enhance-speech", asset);
       useEditorStore.getState().updateClip("audio", clip.id, { assetId });
       showPanelToast("Voice enhanced: background noise removed");
     } catch (e) {
