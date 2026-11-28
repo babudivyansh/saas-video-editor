@@ -141,7 +141,33 @@ export const FILTER_PRESETS = {
   sunset: { label: "Sunset", css: "sepia(0.35) saturate(1.4) hue-rotate(-10deg)", ffmpeg: "colorbalance=rs=0.18:gs=0.05:bs=-0.15,eq=saturation=1.3" },
   tealOrange: { label: "Teal & Orange", css: "saturate(1.3) hue-rotate(8deg) contrast(1.08)", ffmpeg: "colorbalance=rs=0.08:bs=0.1:gs=-0.02,eq=saturation=1.25:contrast=1.08" },
   softGlow: { label: "Soft glow", css: "brightness(1.08) contrast(0.9) saturate(1.05)", ffmpeg: "eq=brightness=0.05:contrast=0.9:saturation=1.05" },
+  // Editor Phase 5 additions. Colour steps only (eq / colorbalance / hue=s=0)
+  // so the GPU preview runs the exact export chain (lib/editor/gl-look.ts).
+  cinematic: { label: "Cinematic", css: "contrast(1.15) saturate(0.85) brightness(0.96)", ffmpeg: "colorbalance=rs=-0.08:bs=0.1:rh=0.08:bh=-0.06,eq=contrast=1.15:saturation=0.85:brightness=-0.02" },
+  moody: { label: "Moody", css: "contrast(1.2) saturate(0.7) brightness(0.9)", ffmpeg: "eq=contrast=1.2:saturation=0.7:brightness=-0.05,colorbalance=bs=0.06" },
+  pastel: { label: "Pastel", css: "contrast(0.85) saturate(0.75) brightness(1.1)", ffmpeg: "eq=contrast=0.85:saturation=0.75:brightness=0.06,colorbalance=rh=0.04:bh=0.04" },
+  retro: { label: "Retro", css: "sepia(0.3) contrast(0.95) saturate(1.1)", ffmpeg: "colorbalance=rs=0.1:gs=0.05:bs=-0.1:rm=0.06,eq=contrast=0.95:saturation=1.1" },
+  golden: { label: "Golden hour", css: "sepia(0.25) saturate(1.35) brightness(1.04)", ffmpeg: "colorbalance=rm=0.12:gm=0.05:bm=-0.12,eq=saturation=1.3:brightness=0.02" },
+  arctic: { label: "Arctic", css: "saturate(0.8) hue-rotate(-12deg) brightness(1.06)", ffmpeg: "colorbalance=rs=-0.12:bs=0.14:bm=0.08,eq=saturation=0.8:brightness=0.03" },
+  forest: { label: "Forest", css: "saturate(1.2) hue-rotate(10deg) contrast(1.05)", ffmpeg: "colorbalance=gm=0.08:rm=-0.04,eq=saturation=1.2:contrast=1.05" },
+  rose: { label: "Rose", css: "sepia(0.15) saturate(1.2) hue-rotate(-20deg)", ffmpeg: "colorbalance=rm=0.1:bm=0.06:gm=-0.05,eq=saturation=1.15" },
+  matte: { label: "Matte", css: "contrast(0.8) brightness(1.06) saturate(0.9)", ffmpeg: "eq=contrast=0.8:brightness=0.04:saturation=0.9" },
+  bleach: { label: "Bleach bypass", css: "grayscale(0.5) contrast(1.3)", ffmpeg: "eq=saturation=0.45:contrast=1.3" },
+  cyber: { label: "Cyber", css: "saturate(1.5) hue-rotate(25deg) contrast(1.1)", ffmpeg: "colorbalance=rs=0.1:bs=0.18:gm=-0.08,eq=saturation=1.45:contrast=1.1" },
+  desert: { label: "Desert", css: "sepia(0.4) saturate(1.2) contrast(1.05)", ffmpeg: "colorbalance=rm=0.14:gm=0.08:bm=-0.16,eq=contrast=1.05:saturation=1.1" },
+  night: { label: "Night", css: "brightness(0.8) saturate(0.7) hue-rotate(-15deg)", ffmpeg: "colorbalance=bs=0.15:bm=0.1:rm=-0.06,eq=brightness=-0.1:saturation=0.7" },
+  polaroid: { label: "Polaroid", css: "sepia(0.2) contrast(0.9) brightness(1.08) saturate(1.1)", ffmpeg: "colorbalance=rh=0.06:gh=0.04:bs=0.05,eq=contrast=0.9:brightness=0.05:saturation=1.1" },
+  vintage: { label: "Vintage", css: "sepia(0.5) contrast(0.9) saturate(0.85)", ffmpeg: "colorbalance=rm=0.12:gm=0.06:bm=-0.1,eq=contrast=0.9:saturation=0.75" },
+  punch: { label: "Punch", css: "saturate(1.6) contrast(1.2)", ffmpeg: "eq=saturation=1.6:contrast=1.2" },
 } as const;
+
+/** Picker groups for the filter presets (Phase 5). */
+export const FILTER_CATEGORIES: { label: string; keys: FilterPreset[] }[] = [
+  { label: "Essentials", keys: ["none", "vivid", "punch", "matte", "softGlow", "fade"] },
+  { label: "Film", keys: ["cinematic", "tealOrange", "bleach", "vintage", "retro", "polaroid"] },
+  { label: "Mood", keys: ["moody", "night", "noir", "mono", "pastel", "rose"] },
+  { label: "Colour", keys: ["warm", "cool", "golden", "sunset", "arctic", "forest", "desert", "cyber"] },
+];
 export type FilterPreset = keyof typeof FILTER_PRESETS;
 
 export const SPEED_OPTIONS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 4] as const;
@@ -397,7 +423,41 @@ export const EFFECT_PRESETS = {
     ffmpeg: () => `hue=s=0.35,eq=contrast=1.1:brightness=0.02,noise=alls=14:allf=t+u,vignette`,
     previewClass: "fx-old-film",
   },
+  // Editor Phase 5 additions.
+  blurPulse: {
+    label: "Blur pulse",
+    ffmpeg: () => `gblur=sigma=6:enable='lt(mod(t,1.2),0.25)'`,
+    previewClass: "fx-blur-pulse",
+  },
+  strobe: {
+    label: "Strobe",
+    ffmpeg: () => `eq=eval=frame:brightness='if(lt(mod(t,0.4),0.08),0.35,0)'`,
+    previewClass: "fx-strobe",
+  },
+  rgbSplit: {
+    label: "RGB split",
+    ffmpeg: () => `rgbashift=rh='-8':bh=8:gv=4`,
+    previewClass: "fx-rgb-split",
+  },
+  dreamy: {
+    label: "Dreamy",
+    ffmpeg: () => `gblur=sigma=2.5,eq=brightness=0.05:contrast=0.9:saturation=1.1`,
+    previewClass: "fx-dreamy",
+  },
+  vhs: {
+    label: "VHS",
+    ffmpeg: () => `rgbashift=rh=3:bh=-3,noise=alls=10:allf=t,eq=saturation=1.2:contrast=1.05,vignette=angle=PI/5`,
+    previewClass: "fx-vhs",
+  },
 } satisfies Record<string, EffectDef>;
+
+/** Picker groups for the effect presets (Phase 5). */
+export const EFFECT_CATEGORIES: { label: string; keys: EffectPreset[] }[] = [
+  { label: "Motion", keys: ["shake", "zoomPulse", "bounce"] },
+  { label: "Glitch", keys: ["glitch", "rgbSplit", "chromaticAberration", "strobe"] },
+  { label: "Retro", keys: ["oldFilm", "vhs", "filmGrain", "flicker"] },
+  { label: "Light", keys: ["blurPulse", "dreamy", "vignettePulse"] },
+];
 export type EffectPreset = keyof typeof EFFECT_PRESETS;
 
 // Transition presets — applied for real at export via ffmpeg `xfade`. The
@@ -427,6 +487,22 @@ export const TRANSITION_PRESETS = {
   zoomOut: { label: "Zoom out", xfade: null },
   wipe: { label: "Wipe", xfade: "wipeleft" },
   dipToBlack: { label: "Dip to black", xfade: "fadeblack" },
+  // Editor Phase 5 additions (all ffmpeg xfade built-ins).
+  dipToWhite: { label: "Flash white", xfade: "fadewhite" },
+  dissolve: { label: "Dissolve", xfade: "dissolve" },
+  circleOpen: { label: "Circle open", xfade: "circleopen" },
+  circleClose: { label: "Circle close", xfade: "circleclose" },
+  radial: { label: "Radial", xfade: "radial" },
+  pixelize: { label: "Pixelize", xfade: "pixelize" },
+  blurDissolve: { label: "Blur", xfade: "hblur" },
+  grayFade: { label: "Fade to grey", xfade: "fadegrays" },
+  wipeRight: { label: "Wipe right", xfade: "wiperight" },
+  wipeUp: { label: "Wipe up", xfade: "wipeup" },
+  diagonal: { label: "Diagonal", xfade: "diagtl" },
+  smoothLeft: { label: "Smooth left", xfade: "smoothleft" },
+  squeeze: { label: "Squeeze", xfade: "squeezeh" },
+  slice: { label: "Slices", xfade: "hlslice" },
+  doorsOpen: { label: "Doors open", xfade: "horzopen" },
 } satisfies Record<string, { label: string; xfade: string | null }>;
 export type TransitionPreset = keyof typeof TRANSITION_PRESETS;
 

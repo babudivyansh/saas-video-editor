@@ -6,9 +6,10 @@
 // same approximation (its previewClass) on a frame of the selected clip
 // while hovered or applied, and clicking one plays the effect's sound.
 
-import React from "react";
+import React, { useState } from "react";
+import CategoryChips from "./effects/CategoryChips";
 import { useEditorStore } from "../../store/editorStore";
-import { EFFECT_PRESETS, type EffectPreset } from "@/lib/editor/types";
+import { EFFECT_CATEGORIES, EFFECT_PRESETS, type EffectPreset } from "@/lib/editor/types";
 import { Slider, showPanelToast } from "../ui";
 import { playPresetSound } from "../../hooks/useUiSound";
 import { ClipChip, LookFrame, LookTile, NoClipSelected, useLookTarget } from "./effects/lookShared";
@@ -16,6 +17,7 @@ import { ClipChip, LookFrame, LookTile, NoClipSelected, useLookTarget } from "./
 export default function EffectPanel() {
   const updateClip = useEditorStore((s) => s.updateClip);
   const { clip, index, frame, firstClip } = useLookTarget();
+  const [cat, setCat] = useState("All");
 
   if (!clip) {
     return (
@@ -30,8 +32,9 @@ export default function EffectPanel() {
   return (
     <div className="editor-stagger flex flex-col gap-3 p-3">
       <ClipChip clip={clip} index={index} frame={frame} note={current === "none" ? "no effect" : EFFECT_PRESETS[current].label} />
+      <CategoryChips labels={EFFECT_CATEGORIES.map((c) => c.label)} value={cat} onChange={setCat} />
       <div className="editor-stagger-grid grid grid-cols-3 gap-2">
-        {(Object.keys(EFFECT_PRESETS) as EffectPreset[]).map((key) => (
+        {(cat === "All" ? (Object.keys(EFFECT_PRESETS) as EffectPreset[]) : ["none" as EffectPreset, ...(EFFECT_CATEGORIES.find((c) => c.label === cat)?.keys ?? [])]).map((key) => (
           <LookTile
             key={key}
             label={EFFECT_PRESETS[key].label}

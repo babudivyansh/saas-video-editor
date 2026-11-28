@@ -47,6 +47,7 @@ export type PanelKind =
   | "myAudio"
   | "sticker"
   | "shape"
+  | "emoji"
   | "effect"
   | "filter"
   | "transition"

@@ -136,6 +136,14 @@
 .fx-vignette-pulse { animation: fx-vignette-pulse-kf 2.1s ease-in-out infinite; }
 .fx-chromatic { filter: drop-shadow(2px 0 0 rgba(255, 0, 0, 0.35)) drop-shadow(-2px 0 0 rgba(0, 80, 255, 0.35)); }
 .fx-old-film { filter: grayscale(0.65) sepia(0.15) contrast(1.1) brightness(1.02); }
+/* Editor Phase 5 effects — preview approximations of the export filters. */
+@keyframes fx-blur-pulse-kf { 0%, 79% { filter: none; } 80%, 100% { filter: blur(3px); } }
+.fx-blur-pulse { animation: fx-blur-pulse-kf 1.2s steps(1) infinite; }
+@keyframes fx-strobe-kf { 0%, 19% { filter: brightness(1.6); } 20%, 100% { filter: none; } }
+.fx-strobe { animation: fx-strobe-kf 0.4s steps(1) infinite; }
+.fx-rgb-split { filter: drop-shadow(4px 0 0 rgba(255, 0, 0, 0.45)) drop-shadow(-4px 0 0 rgba(0, 0, 255, 0.45)); }
+.fx-dreamy { filter: blur(1.2px) brightness(1.06) contrast(0.9) saturate(1.1); }
+.fx-vhs { filter: drop-shadow(2px 0 0 rgba(255, 0, 0, 0.3)) drop-shadow(-2px 0 0 rgba(0, 0, 255, 0.3)) saturate(1.2) contrast(1.05); }
 
 /* ── Left-panel motion (tabbed panels, 2026-10) ──
    Screens fade up on every tab switch, their rows and grid tiles follow in a
@@ -221,6 +229,27 @@
 .tx-zoomOut { animation-name: tx-zoom-out; }
 .tx-wipe { animation-name: tx-wipe; }
 .tx-dipToBlack { animation-name: tx-dip; background: #000 !important; }
+@keyframes tx-circle { 0% { clip-path: circle(0% at 50% 50%); } 60%, 100% { clip-path: circle(75% at 50% 50%); } }
+@keyframes tx-circle-close { 0% { clip-path: circle(75% at 50% 50%); opacity: 0; } 60%, 100% { clip-path: circle(75% at 50% 50%); opacity: 1; } }
+@keyframes tx-wipe-right { 0% { clip-path: inset(0 0 0 100%); } 60%, 100% { clip-path: inset(0 0 0 0); } }
+@keyframes tx-wipe-up { 0% { clip-path: inset(100% 0 0 0); } 60%, 100% { clip-path: inset(0 0 0 0); } }
+@keyframes tx-diagonal { 0% { clip-path: polygon(0 0, 0 0, 0 0); } 60%, 100% { clip-path: polygon(0 0, 200% 0, 0 200%); } }
+@keyframes tx-doors { 0% { clip-path: inset(0 50% 0 50%); } 60%, 100% { clip-path: inset(0 0 0 0); } }
+@keyframes tx-blur { 0% { filter: blur(8px); opacity: 0; } 60%, 100% { filter: none; opacity: 1; } }
+@keyframes tx-pixel { 0% { filter: blur(4px) contrast(2); opacity: 0; } 60%, 100% { filter: none; opacity: 1; } }
+@keyframes tx-squeeze { 0% { transform: scaleX(0); } 60%, 100% { transform: scaleX(1); } }
+.tx-dipToWhite { animation-name: tx-dip; background: #fff !important; }
+.tx-dissolve, .tx-grayFade, .tx-slice { animation-name: tx-fade; }
+.tx-circleOpen, .tx-radial { animation-name: tx-circle; }
+.tx-circleClose { animation-name: tx-circle-close; }
+.tx-pixelize { animation-name: tx-pixel; }
+.tx-blurDissolve { animation-name: tx-blur; }
+.tx-wipeRight { animation-name: tx-wipe-right; }
+.tx-wipeUp { animation-name: tx-wipe-up; }
+.tx-diagonal { animation-name: tx-diagonal; }
+.tx-smoothLeft { animation-name: tx-slide-left; }
+.tx-squeeze { animation-name: tx-squeeze; }
+.tx-doorsOpen { animation-name: tx-doors; }
 @media (prefers-reduced-motion: reduce) {
   .editor-stagger > *, .editor-stagger-grid > *, .editor-pop, .editor-eq i, .editor-thinking { animation: none; }
   .editor-toast { animation: none; transform: translate(-50%, 0); }
