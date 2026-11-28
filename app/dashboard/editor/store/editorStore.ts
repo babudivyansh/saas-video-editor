@@ -153,6 +153,8 @@ interface EditorState {
   loopPlayback: boolean;
   /** WebGL preview for the main lane (beta; remembered in this browser). */
   gpuPreview: boolean;
+  /** Colour scopes under the preview (needs the GPU preview). */
+  scopesOpen: boolean;
   /** "Replace media" target: the next asset picked in the Media panel replaces this clip's source. */
   replaceTarget: Selection | null;
   playing: boolean;
@@ -274,6 +276,7 @@ interface EditorState {
   setSafeZone: (z: SafeZone) => void;
   setLoopPlayback: (on: boolean) => void;
   setGpuPreview: (on: boolean) => void;
+  setScopesOpen: (on: boolean) => void;
   setBackground: (hex: string | undefined) => void;
   setNormalizeAudio: (on: boolean) => void;
   setExportOptions: (opts: { exportRange?: boolean; exportSize?: ExportSize }) => void;
@@ -304,6 +307,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   previewZoom: "fit",
   safeZone: "none",
   loopPlayback: false,
+  scopesOpen: false,
   gpuPreview: typeof window !== "undefined" && window.localStorage?.getItem("editor-gpu-preview") === "1",
   playing: false,
   currentTime: 0,
@@ -978,6 +982,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setPreviewZoom: (z) => set({ previewZoom: z }),
   setSafeZone: (z) => set({ safeZone: z }),
   setLoopPlayback: (on) => set({ loopPlayback: on }),
+  setScopesOpen: (on) => set({ scopesOpen: on }),
   setGpuPreview: (on) => {
     try {
       window.localStorage.setItem("editor-gpu-preview", on ? "1" : "0");

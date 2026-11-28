@@ -5,7 +5,7 @@
 // canvas colour and full screen.
 
 import React from "react";
-import { Cpu, Maximize2, Repeat, ScanLine, ZoomIn } from "lucide-react";
+import { Activity, Cpu, Maximize2, Repeat, ScanLine, ZoomIn } from "lucide-react";
 import { useEditorStore, type PreviewZoom, type SafeZone } from "../store/editorStore";
 
 /** m:ss:ff at the project frame rate (the frame count resets each second). */
@@ -50,6 +50,8 @@ export default function PreviewControls({ totalDuration }: { totalDuration: numb
   const setBackground = useEditorStore((s) => s.setBackground);
   const gpu = useEditorStore((s) => s.gpuPreview);
   const setGpu = useEditorStore((s) => s.setGpuPreview);
+  const scopes = useEditorStore((s) => s.scopesOpen);
+  const setScopes = useEditorStore((s) => s.setScopesOpen);
 
   const fullScreen = () => {
     const area = document.querySelector('[data-testid="preview-stage"]')?.parentElement?.parentElement;
@@ -137,6 +139,19 @@ export default function PreviewControls({ totalDuration }: { totalDuration: numb
           className={`flex items-center gap-1 rounded-editor-sm px-1.5 py-1 text-[10.5px] font-semibold transition-colors cursor-pointer ${gpu ? "bg-editor-accent/15 text-editor-accent" : "text-editor-text-muted hover:bg-editor-card hover:text-editor-text"}`}
         >
           <Cpu className="h-3.5 w-3.5" /> GPU
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            // Scopes read the GPU preview's graded frame, so they turn it on.
+            if (!scopes && !gpu) setGpu(true);
+            setScopes(!scopes);
+          }}
+          aria-pressed={scopes}
+          title="Colour scopes: histogram, waveform, vectorscope"
+          className={`flex items-center gap-1 rounded-editor-sm px-1.5 py-1 text-[10.5px] font-semibold transition-colors cursor-pointer ${scopes ? "bg-editor-accent/15 text-editor-accent" : "text-editor-text-muted hover:bg-editor-card hover:text-editor-text"}`}
+        >
+          <Activity className="h-3.5 w-3.5" /> Scopes
         </button>
         <button
           type="button"

@@ -5,7 +5,9 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, Copy, History, Keyboard, Pencil, Captions, Film, LayoutGrid } from "lucide-react";
+import { ChevronDown, Copy, History, Keyboard, Pencil, Captions, Film, LayoutGrid, FileCode2 } from "lucide-react";
+import { buildTimelineEdl, buildTimelineXmeml } from "@/lib/editor/interchange";
+import { useAssets } from "../panels/shared/assetData";
 import { Dropdown } from "@/app/components/ui/Dropdown";
 import { useEditorStore } from "../../store/editorStore";
 import { downloadCaptions, downloadCaptionsSrt } from "./downloadCaptions";
@@ -102,6 +104,20 @@ export function ExportSplitButton({ title }: { title: string }) {
   const setExportOpen = useEditorStore((s) => s.setExportOpen);
   const doc = useEditorStore((s) => s.doc);
   const hasCaptions = doc.tracks.caption.some((c) => !c.hidden && c.text.trim());
+  const { assets } = useAssets("all");
+  // Exchange files name each source after its Asset, so the user can relink.
+  const fileName = (id: string) => assets.find((a) => a.id === id)?.name ?? `${id}.mp4`;
+  const saveText = (body: string, ext: string, mime: string) => {
+    const url = URL.createObjectURL(new Blob([body], { type: mime }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${title.replace(/[^\w\- ]+/g, "").trim() || "timeline"}.${ext}`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  };
+  const hasVideo = doc.tracks.video.length > 0;
 
   return (
     <div className="flex items-center">
@@ -140,6 +156,12 @@ export function ExportSplitButton({ title }: { title: string }) {
             </MenuItem>
             <MenuItem icon={<Captions className="h-4 w-4" />} hint="free" disabled={!hasCaptions} onClick={() => { close(); downloadCaptions(doc, title, "txt"); }}>
               Download transcript (.txt)
+            </MenuItem>
+            <MenuItem icon={<FileCode2 className="h-4 w-4" />} hint="free" disabled={!hasVideo} onClick={() => { close(); saveText(buildTimelineXmeml(doc, title, fileName), "xml", "application/xml"); }}>
+              Timeline for Premiere / Resolve (.xml)
+            </MenuItem>
+            <MenuItem icon={<FileCode2 className="h-4 w-4" />} hint="free" disabled={!hasVideo} onClick={() => { close(); saveText(buildTimelineEdl(doc, title, fileName), "edl", "text/plain"); }}>
+              Edit decision list (.edl)
             </MenuItem>
           </div>
         )}
