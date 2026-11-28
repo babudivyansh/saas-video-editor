@@ -45,6 +45,8 @@ export type PanelKind =
   | "textTemplates"
   | "textAi"
   | "myAudio"
+  | "voiceover"
+  | "record"
   | "sticker"
   | "shape"
   | "emoji"
@@ -269,6 +271,9 @@ interface EditorState {
   setLoopPlayback: (on: boolean) => void;
   setGpuPreview: (on: boolean) => void;
   setBackground: (hex: string | undefined) => void;
+  setNormalizeAudio: (on: boolean) => void;
+  /** Adds markers at these times (beat detection), skipping ones already there. */
+  addMarkers: (times: number[]) => number;
   copySelected: () => void;
   duplicateSelected: () => void;
   pasteAtPlayhead: () => void;
@@ -962,6 +967,29 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       window.localStorage.setItem("editor-gpu-preview", on ? "1" : "0");
     } catch {}
     set({ gpuPreview: on });
+  },
+  setNormalizeAudio: (on) =>
+    set((s) => {
+      const next = { ...s.doc } as TimelineDoc;
+      if (on) next.normalizeAudio = true;
+      else delete next.normalizeAudio;
+      return { history: pushHistory(s.history, s.doc), doc: next, saveState: "dirty" };
+    }),
+  addMarkers: (times) => {
+    let added = 0;
+    set((s) => {
+      const markers = [...(s.doc.markers ?? [])];
+      for (const t of times) {
+        if (markers.length >= MAX_MARKERS) break;
+        if (markers.some((m) => Math.abs(m.t - t) < 1 / 30)) continue;
+        markers.push({ id: crypto.randomUUID(), t, color: "#38bdf8" });
+        added++;
+      }
+      if (!added) return s;
+      markers.sort((a, b) => a.t - b.t);
+      return { history: pushHistory(s.history, s.doc), doc: { ...s.doc, markers }, saveState: "dirty" };
+    });
+    return added;
   },
   setBackground: (hex) =>
     set((s) => {

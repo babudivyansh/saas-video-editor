@@ -646,6 +646,8 @@ export interface TimelineDoc {
   /** Main-track magnet: deleting a main-lane clip closes the gap. */
   magnet?: boolean;
   markers?: Marker[];
+  /** Normalise the exported mix to -14 LUFS (social platforms' target). */
+  normalizeAudio?: boolean;
   /** Canvas colour behind everything (gaps, letterboxing, shrunk clips); default black. */
   background?: string;
   /** In/out range (I/O keys): loop playback (Phase 3) and export a part (Phase 8). */
@@ -759,6 +761,7 @@ export function validateDoc(doc: unknown): string | null {
 
   if (d.magnet !== undefined && typeof d.magnet !== "boolean") return "invalid magnet";
   if (d.background !== undefined && !HEX_COLOR.test(d.background)) return "invalid background";
+  if (d.normalizeAudio !== undefined && typeof d.normalizeAudio !== "boolean") return "invalid normalizeAudio";
   if (d.range !== undefined) {
     const r = d.range;
     if (typeof r !== "object" || r === null || !isFiniteNonNeg(r.start) || !isFiniteNonNeg(r.end) || r.end <= r.start) return "invalid range";

@@ -37,6 +37,8 @@ const CaptionPanel = dynamic(() => import("./panels/CaptionPanel"), { ssr: false
 const StickerPanel = dynamic(() => import("./panels/StickerPanel"), { ssr: false });
 const ShapesPanel = dynamic(() => import("./panels/ShapesPanel"), { ssr: false });
 const EmojiPanel = dynamic(() => import("./panels/EmojiPanel"), { ssr: false });
+const VoiceoverPanel = dynamic(() => import("./panels/VoiceoverPanel"), { ssr: false });
+const RecordPanel = dynamic(() => import("./panels/RecordPanel"), { ssr: false });
 const EffectPanel = dynamic(() => import("./panels/EffectPanel"), { ssr: false });
 const FilterPanel = dynamic(() => import("./panels/FilterPanel"), { ssr: false });
 const TransitionPanel = dynamic(() => import("./panels/TransitionPanel"), { ssr: false });
@@ -55,7 +57,7 @@ const GROUPS: { id: string; label: string; icon: React.ReactNode; panels: { id: 
     { id: "caption", label: "Generate" }, { id: "captionEdit", label: "Edit" }, { id: "captionStyle", label: "Style" },
   ] },
   { id: "audio", label: "Audio", icon: <Music2 className="h-5 w-5" />, panels: [
-    { id: "audio", label: "Music" }, { id: "myAudio", label: "Your audio" },
+    { id: "audio", label: "Music" }, { id: "voiceover", label: "Voiceover" }, { id: "record", label: "Record" }, { id: "myAudio", label: "Your audio" },
   ] },
   { id: "elements", label: "Elements", icon: <Shapes className="h-5 w-5" />, panels: [
     { id: "sticker", label: "Stickers" }, { id: "emoji", label: "Emoji" }, { id: "shape", label: "Shapes" },
@@ -82,6 +84,8 @@ function ActivePanel({ panel }: { panel: PanelKind }) {
     case "captionStyle": return <CaptionPanel tab="style" />;
     case "audio": return <StockAudioPanel />;
     case "myAudio": return <MediaPanel kind="audio" />;
+    case "voiceover": return <VoiceoverPanel />;
+    case "record": return <RecordPanel />;
     case "sticker": return <StickerPanel />;
     case "shape": return <ShapesPanel />;
     case "emoji": return <EmojiPanel />;
