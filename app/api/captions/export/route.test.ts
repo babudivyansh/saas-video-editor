@@ -165,6 +165,20 @@ describe("4K export batches", () => {
     expect(renderCreate).not.toHaveBeenCalled();
   });
 
+  it("downloads overlay videos too (the render reads them)", async () => {
+    projectFindFirst.mockResolvedValueOnce({
+      id: "p1", userId: "user-1", productType: "captions",
+      editorDoc: { ...DOC, tracks: { ...DOC.tracks, overlay: [{ id: "o1", type: "overlay", assetId: "a2", timelineStart: 0, duration: 2, srcIn: 0, volume: 1, muted: false, x: 0.5, y: 0.5, scalePct: 0.3, lane: 0 }] } },
+    });
+    assetFindMany.mockResolvedValueOnce([
+      { id: "a1", userId: "user-1", s3Key: "k1", width: 1920, height: 1080 },
+      { id: "a2", userId: "user-1", s3Key: "k2", width: 640, height: 640 },
+    ]);
+    await POST(request({ projectId: "p1", aspects: ["9:16"] }));
+    expect(assetFindMany.mock.calls[0]![0].where.id.in).toEqual(["a1", "a2"]);
+    expect(Object.keys(enqueue.mock.calls[0]![1].assetUrls).sort()).toEqual(["a1", "a2"]);
+  });
+
   it("defaults to 1080p", async () => {
     await POST(request({ projectId: "p1", aspects: ["9:16"] }));
     expect(enqueue.mock.calls[0]![1].quality).toBe("1080p");

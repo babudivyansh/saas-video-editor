@@ -221,6 +221,8 @@ interface EditorState {
   applyCaptionStyle: (patch: Partial<CaptionClip>) => void;
   /** Rewrites every caption's text with `edit` as one undo step, keeping word timings in step. Returns how many changed. */
   applyCaptionTextEdit: (edit: (text: string) => string) => number;
+  /** Unhides every caption cue (one undo step). */
+  showAllCaptions: () => void;
   /** Cuts time ranges out of every track and closes the gaps, as one undo step. */
   rippleCutRanges: (ranges: TimeRange[]) => void;
   /** Copies a filter preset + fine-tune onto every video clip (one undo step). */
@@ -527,6 +529,13 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       doc: { ...s.doc, tracks: { ...s.doc.tracks, caption: s.doc.tracks.caption.map((c) => ({ ...c, ...patch })) } },
       saveState: "dirty",
     })),
+
+  showAllCaptions: () =>
+    set((s) => {
+      if (!s.doc.tracks.caption.some((c) => c.hidden)) return s;
+      const caption = s.doc.tracks.caption.map((c) => (c.hidden ? { ...c, hidden: undefined } : c));
+      return { history: pushHistory(s.history, s.doc), doc: { ...s.doc, tracks: { ...s.doc.tracks, caption } }, saveState: "dirty" };
+    }),
 
   applyCaptionTextEdit: (edit) => {
     const s = get();
