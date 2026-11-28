@@ -60,3 +60,40 @@ describe("validation", () => {
     expect(validateDoc(doc([img({ keyframes: [{ t: 1, x: 0.5, y: 0.5, scale: 9, opacity: 1, rotation: 0 }] })]))).toMatch(/keyframe/);
   });
 });
+
+describe("editing keyframed images keeps them valid (review fix)", () => {
+  const animated = img({
+    timelineStart: 0,
+    duration: 4,
+    keyframes: [
+      { t: 0, x: 0.1, y: 0.5, scale: 1, opacity: 1, rotation: 0 },
+      { t: 4, x: 0.9, y: 0.5, scale: 1, opacity: 1, rotation: 0 },
+    ],
+  });
+  const docWith = (image: ImageClip[]): TimelineDoc => ({
+    version: 1, aspect: "9:16", fps: 30, tracks: { video: [], text: [], audio: [], image, caption: [], overlay: [] },
+  });
+
+  it("a split gives each half its own part of the motion", async () => {
+    const { splitFreeClip } = await import("./doc-utils");
+    const [l, r] = splitFreeClip(animated, 1, "r")!;
+    expect(validateDoc(docWith([l, r]))).toBeNull();
+    expect(placeStateAt(l, 1).x).toBeCloseTo(0.3);
+    expect(placeStateAt(r, 0).x).toBeCloseTo(0.3);
+    expect(placeStateAt(r, 3).x).toBeCloseTo(0.9);
+  });
+
+  it("W, a shorter right edge and a head ripple cut stay valid", async () => {
+    const { trimAtPlayhead } = await import("./doc-utils");
+    const { rippleCut } = await import("./ripple-cut");
+    const w = trimAtPlayhead(animated, 1, "right")!;
+    expect(validateDoc(docWith([w]))).toBeNull();
+    expect(placeStateAt(w, 1).x).toBeCloseTo(0.3);
+    const cut = rippleCut(docWith([animated]), [{ start: 0, end: 1 }], () => "n");
+    expect(validateDoc(cut)).toBeNull();
+    expect(placeStateAt(cut.tracks.image[0]!, 0).x).toBeCloseTo(0.3);
+    const mid = rippleCut(docWith([animated]), [{ start: 1, end: 2 }], () => "n");
+    expect(validateDoc(mid)).toBeNull();
+    expect(placeStateAt(mid.tracks.image[0]!, 2).x).toBeCloseTo(0.7);
+  });
+});

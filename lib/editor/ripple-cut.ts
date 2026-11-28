@@ -3,6 +3,7 @@
 // drifts out of sync. Used to cut filler words and silences from the video.
 // Pure and client-safe.
 
+import { placeKeyframesCut, placeKeyframesWindow } from "./doc-utils";
 import { MIN_CLIP_DURATION, type AnyClip, type CaptionClip, type TimelineDoc, type TrackKind } from "./types";
 import { FILLER_PHRASES } from "./ai-text";
 
@@ -45,34 +46,34 @@ function cutOne(clip: AnyClip, a: number, b: number, newId: () => string): AnyCl
   if (s < a && e > b) {
     // The cut is inside the clip.
     if (clip.type === "video" || clip.type === "audio" || clip.type === "overlay") {
-      const left = { ...clip, duration: a - s };
-      const right = { ...clip, id: newId(), timelineStart: a, duration: e - b, srcIn: clip.srcIn + (b - s) * speed };
+      const left = { ...clip, duration: a - s, ...placeKeyframesWindow(clip, 0, a - s) };
+      const right = { ...clip, id: newId(), timelineStart: a, duration: e - b, srcIn: clip.srcIn + (b - s) * speed, ...placeKeyframesWindow(clip, b - s, clip.duration) };
       return [left, right] as AnyClip[];
     }
     if (clip.type === "caption") {
       const cut = captionWithout(clip, (a - s) * 1000, (b - s) * 1000);
       return [{ ...cut, duration: clip.duration - len }];
     }
-    return [{ ...clip, duration: clip.duration - len }];
+    return [{ ...clip, duration: clip.duration - len, ...placeKeyframesCut(clip, a - s, b - s) } as AnyClip];
   }
 
   if (s < a) {
     // The cut takes the clip's tail.
     const keep = a - s;
     if (clip.type === "caption") return [{ ...captionWithout(clip, keep * 1000, clip.duration * 1000), duration: keep }];
-    return [{ ...clip, duration: keep }];
+    return [{ ...clip, duration: keep, ...placeKeyframesWindow(clip, 0, keep) } as AnyClip];
   }
 
   // The cut takes the clip's head (a <= s < b < e).
   const lost = b - s;
   if (clip.type === "video" || clip.type === "audio" || clip.type === "overlay") {
-    return [{ ...clip, timelineStart: a, duration: e - b, srcIn: clip.srcIn + lost * speed } as AnyClip];
+    return [{ ...clip, timelineStart: a, duration: e - b, srcIn: clip.srcIn + lost * speed, ...placeKeyframesWindow(clip, lost, clip.duration) } as AnyClip];
   }
   if (clip.type === "caption") {
     const cut = captionWithout(clip, 0, lost * 1000);
     return [{ ...cut, timelineStart: a, duration: e - b }];
   }
-  return [{ ...clip, timelineStart: a, duration: e - b }];
+  return [{ ...clip, timelineStart: a, duration: e - b, ...placeKeyframesWindow(clip, lost, clip.duration) } as AnyClip];
 }
 
 const TRACKS: TrackKind[] = ["video", "text", "audio", "image", "caption", "overlay"];
