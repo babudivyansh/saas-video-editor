@@ -9,6 +9,7 @@
 // A left trim also moves what's anchored to the clip start — caption word
 // timings and text keyframes — so they stay where they were on the timeline.
 
+import { placeKeyframesWindow } from "@/lib/editor/doc-utils";
 import type { AnyClip, CaptionClip, TextClip, TrackKind, VideoClip } from "@/lib/editor/types";
 import { MIN_CLIP_DURATION } from "@/lib/editor/types";
 
@@ -59,6 +60,7 @@ export function trimPatch(
         .map((k) => ({ ...k, t: k.t - delta }))
         .filter((k) => k.t >= 0 && k.t <= duration + EPS);
     }
+    Object.assign(patch, placeKeyframesWindow(clip, delta, delta + duration));
     return patch;
   }
 
@@ -72,7 +74,8 @@ export function trimPatch(
   if (hasSource && sourceLength && sourceLength > srcIn) hi = Math.min(hi, start + (sourceLength - srcIn) / speed);
   const lo = start + MIN_CLIP_DURATION;
   const newEnd = Math.max(Math.min(newTime, hi), lo);
-  return { duration: newEnd - start };
+  // Shortening drops the motion past the new end (a longer clip keeps its last pose).
+  return { duration: newEnd - start, ...(newEnd - start < clip.duration ? placeKeyframesWindow(clip, 0, newEnd - start) : {}) };
 }
 
 /**
@@ -140,5 +143,7 @@ export function constrainTiming(
     }
     out.duration = Math.max(MIN_CLIP_DURATION, Math.min(out.duration, hi - out.timelineStart));
   }
+  // A typed shorter duration cuts the placement keyframes to the new length.
+  if (out.duration < prev.duration - EPS) Object.assign(out, placeKeyframesWindow(prev, 0, out.duration));
   return out;
 }

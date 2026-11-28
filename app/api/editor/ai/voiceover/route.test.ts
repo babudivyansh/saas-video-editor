@@ -67,6 +67,13 @@ describe("POST /api/editor/ai/voiceover", () => {
     expect(refundCredits).toHaveBeenCalledWith(expect.objectContaining({ userId: "u1", generationId: "g1" }));
   });
 
+  it("refuses a replayed idempotency key instead of generating a free voiceover", async () => {
+    chargeCredits.mockResolvedValueOnce({ ok: true, generationId: "g1", replay: true } as never);
+    const res = await POST(req({ text: "Hi", voiceId: "adam", idempotencyKey: "same" }));
+    expect(res.status).toBe(409);
+    expect(synthesizeVoice).not.toHaveBeenCalled();
+  });
+
   it("402s without enough credits", async () => {
     chargeCredits.mockResolvedValueOnce({ ok: false, reason: "insufficient" });
     expect((await POST(req({ text: "Hi", voiceId: "adam" }))).status).toBe(402);
