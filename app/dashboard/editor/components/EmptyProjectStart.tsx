@@ -9,6 +9,7 @@ import { Film, FolderOpen, Loader2, UploadCloud } from "lucide-react";
 import type { Aspect } from "@/lib/editor/types";
 import { useEditorStore } from "../store/editorStore";
 import { type AssetRow, fmtDuration, useAssets, useUpload } from "./panels/shared/assetData";
+import { PROJECT_TEMPLATES } from "@/lib/editor/templates";
 import { addAssetToTimeline } from "./panels/shared/addAssetToTimeline";
 import { Button } from "./ui";
 
@@ -137,6 +138,26 @@ export default function EmptyProjectStart() {
                 </button>
               );
             })}
+          </div>
+        </div>
+
+        <div>
+          <p className="mb-2 text-[12px] font-medium text-editor-text-muted">Or start from a template</p>
+          <div className="grid grid-cols-2 gap-2">
+            {PROJECT_TEMPLATES.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => useEditorStore.getState().applyTemplate(t)}
+                className="flex flex-col items-start gap-1 rounded-editor-md border border-editor-border bg-editor-card p-3 text-left hover:border-editor-accent/50 hover:bg-editor-elevated"
+              >
+                <span className="flex w-full items-center justify-between gap-2">
+                  <span className="text-[13px] font-semibold text-editor-text">{t.label}</span>
+                  <span className="rounded border border-editor-border px-1 text-[10px] text-editor-text-faint">{t.aspect}</span>
+                </span>
+                <span className="text-[11px] leading-snug text-editor-text-faint">{t.description}</span>
+              </button>
+            ))}
           </div>
         </div>
 

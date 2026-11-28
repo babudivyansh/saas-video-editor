@@ -366,6 +366,9 @@ export interface TrackState {
   hidden?: boolean;
 }
 
+export const EXPORT_SIZES = { small: { label: "Smaller file", crf: 28 }, balanced: { label: "Balanced", crf: 23 }, best: { label: "Best quality", crf: 19 } } as const;
+export type ExportSize = keyof typeof EXPORT_SIZES;
+
 export const FRAME_RATES = [24, 25, 30, 60] as const;
 export type FrameRate = (typeof FRAME_RATES)[number];
 
@@ -646,6 +649,10 @@ export interface TimelineDoc {
   /** Main-track magnet: deleting a main-lane clip closes the gap. */
   magnet?: boolean;
   markers?: Marker[];
+  /** Export only doc.range instead of the whole timeline (Phase 8). */
+  exportRange?: boolean;
+  /** Export file size vs quality (x264 CRF 28 / 23 / 19); default balanced. */
+  exportSize?: ExportSize;
   /** Normalise the exported mix to -14 LUFS (social platforms' target). */
   normalizeAudio?: boolean;
   /** Canvas colour behind everything (gaps, letterboxing, shrunk clips); default black. */
@@ -762,6 +769,8 @@ export function validateDoc(doc: unknown): string | null {
   if (d.magnet !== undefined && typeof d.magnet !== "boolean") return "invalid magnet";
   if (d.background !== undefined && !HEX_COLOR.test(d.background)) return "invalid background";
   if (d.normalizeAudio !== undefined && typeof d.normalizeAudio !== "boolean") return "invalid normalizeAudio";
+  if (d.exportRange !== undefined && typeof d.exportRange !== "boolean") return "invalid exportRange";
+  if (d.exportSize !== undefined && !(d.exportSize in EXPORT_SIZES)) return "invalid exportSize";
   if (d.range !== undefined) {
     const r = d.range;
     if (typeof r !== "object" || r === null || !isFiniteNonNeg(r.start) || !isFiniteNonNeg(r.end) || r.end <= r.start) return "invalid range";

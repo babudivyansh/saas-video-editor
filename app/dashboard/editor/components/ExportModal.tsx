@@ -20,7 +20,7 @@ import { clientAuthToken } from "@/lib/client-session";
 import { useUpgradePrompt } from "@/app/components/captions/useUpgradePrompt";
 import { effectivePlan } from "@/lib/plans/effective-plan";
 import { tierAtLeast, TIER_LABEL } from "@/lib/plans/tiers";
-import { FRAME_RATES } from "@/lib/editor/types";
+import { EXPORT_SIZES, FRAME_RATES, type ExportSize } from "@/lib/editor/types";
 import { EXPORT_4K_MAX_SECONDS, EXPORT_4K_MIN_TIER, exportFrame, type ExportQuality } from "@/lib/editor/export-quality";
 import { downloadHref } from "@/lib/download-file";
 
@@ -41,6 +41,7 @@ export default function ExportModal() {
   const saveState = useEditorStore((s) => s.saveState);
   const setFps = useEditorStore((s) => s.setFps);
   const setNormalizeAudio = useEditorStore((s) => s.setNormalizeAudio);
+  const setExportOptions = useEditorStore((s) => s.setExportOptions);
   const select = useEditorStore((s) => s.select);
   const setCurrentTime = useEditorStore((s) => s.setCurrentTime);
 
@@ -240,6 +241,32 @@ export default function ExportModal() {
                 </div>
                 {(doc.fps ?? 30) === 60 && <p className="text-[12px] text-fg-subtle">60 fps renders take about twice as long.</p>}
               </div>
+              <div className="flex flex-col gap-2">
+                <span className="text-[12px] font-semibold uppercase tracking-wide text-fg-subtle">File size</span>
+                <div className="grid grid-cols-3 rounded-xl border border-line bg-surface-1 p-1 text-[13px] font-semibold" role="radiogroup" aria-label="File size">
+                  {(Object.keys(EXPORT_SIZES) as ExportSize[]).map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      role="radio"
+                      aria-checked={(doc.exportSize ?? "balanced") === k}
+                      onClick={() => setExportOptions({ exportSize: k })}
+                      className={`rounded-lg py-2 ${(doc.exportSize ?? "balanced") === k ? "bg-fg text-bg" : "text-fg-muted hover:text-fg"}`}
+                    >
+                      {EXPORT_SIZES[k].label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <label className={`flex items-center justify-between gap-3 rounded-xl border border-line bg-surface-1 px-3.5 py-2.5 text-[13px] text-fg-muted ${doc.range ? "" : "opacity-50"}`}>
+                <span>
+                  <b className="text-fg">Export only the in/out range</b>
+                  <span className="block text-[12px] text-fg-subtle">
+                    {doc.range ? `${doc.range.start.toFixed(1)}s to ${doc.range.end.toFixed(1)}s` : "Set a range with I and O on the timeline first."}
+                  </span>
+                </span>
+                <input type="checkbox" disabled={!doc.range} checked={!!doc.exportRange && !!doc.range} onChange={(e) => setExportOptions({ exportRange: e.target.checked })} className="h-4 w-4 accent-[var(--primary)]" />
+              </label>
               <label className="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface-1 px-3.5 py-2.5 text-[13px] text-fg-muted">
                 <span>
                   <b className="text-fg">Normalise loudness</b>

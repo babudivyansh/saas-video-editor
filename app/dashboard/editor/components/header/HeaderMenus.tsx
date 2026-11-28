@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { ChevronDown, Copy, History, Keyboard, Pencil, Captions, Film, LayoutGrid } from "lucide-react";
 import { Dropdown } from "@/app/components/ui/Dropdown";
 import { useEditorStore } from "../../store/editorStore";
-import { downloadCaptionsSrt } from "./downloadCaptions";
+import { downloadCaptions, downloadCaptionsSrt } from "./downloadCaptions";
 import { clientAuthToken } from "@/lib/client-session";
 
 function MenuItem({ onClick, icon, children, hint, disabled }: { onClick: () => void; icon: React.ReactNode; children: React.ReactNode; hint?: string; disabled?: boolean }) {
@@ -134,6 +134,12 @@ export function ExportSplitButton({ title }: { title: string }) {
             <MenuItem icon={<Film className="h-4 w-4" />} hint="1 credit" onClick={() => { close(); setExportOpen(true); }}>Export video (MP4)</MenuItem>
             <MenuItem icon={<Captions className="h-4 w-4" />} hint="free" disabled={!hasCaptions} onClick={() => { close(); downloadCaptionsSrt(doc, title); }}>
               Download captions (.srt)
+            </MenuItem>
+            <MenuItem icon={<Captions className="h-4 w-4" />} hint="free" disabled={!hasCaptions} onClick={() => { close(); downloadCaptions(doc, title, "vtt"); }}>
+              Download captions (.vtt)
+            </MenuItem>
+            <MenuItem icon={<Captions className="h-4 w-4" />} hint="free" disabled={!hasCaptions} onClick={() => { close(); downloadCaptions(doc, title, "txt"); }}>
+              Download transcript (.txt)
             </MenuItem>
           </div>
         )}
