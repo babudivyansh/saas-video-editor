@@ -6,6 +6,7 @@ import { MAX_FADE_SEC, type AudioClip } from "@/lib/editor/types";
 import { docDuration } from "@/lib/editor/doc-utils";
 import { clipDuckSegments, DEFAULT_DUCK_LEVEL, musicGainAt, speechRangesFromCaptions } from "@/lib/editor/music-envelope";
 import { Button, NumberField, PropertyCard, Slider, Switch } from "../ui";
+import AiAudioCard from "./AiAudioCard";
 
 /** Small picture of the clip's level over time: fades and the dips under speech. */
 function LevelGraph({ clip }: { clip: AudioClip }) {
@@ -72,6 +73,7 @@ export default function AudioClipProps({ clip }: { clip: AudioClip }) {
         </Button>
         <p className="text-[10.5px] leading-snug text-editor-text-faint">If the song is shorter than that, it ends early — it doesn&apos;t loop.</p>
       </PropertyCard>
+      <AiAudioCard clip={clip} />
     </div>
   );
 }

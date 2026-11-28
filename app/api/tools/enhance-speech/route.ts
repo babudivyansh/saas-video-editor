@@ -32,6 +32,8 @@ interface Job extends CancellableJob {
   userId: string;
   inputPath: string;
   createdAt: number;
+  /** The cleaned audio's Asset, so the editor can swap it onto a clip (Phase 6). */
+  meta?: { assetId: string | null };
 }
 
 const g = globalThis as unknown as { __enhanceSpeechJobs?: Map<string, Job> };
@@ -160,7 +162,7 @@ async function handlePOST(req: NextRequest) {
       fs.writeFileSync(outputPath, audioBuffer);
       // The local file serves the web's download; this keeps the result past a
       // restart, on the Generation and in the user's Assets.
-      await saveToolResult({
+      const saved = await saveToolResult({
         userId: job.userId,
         generationId: job.generationId,
         toolSlug: "enhance-speech",
@@ -170,6 +172,7 @@ async function handlePOST(req: NextRequest) {
         durationMs: Math.round(durationSec * 1000),
       });
 
+      job.meta = { assetId: saved.assetId };
       job.progress = 100;
       job.status = "done";
       if (job.generationId) {

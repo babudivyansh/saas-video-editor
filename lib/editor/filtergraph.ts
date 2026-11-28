@@ -594,6 +594,12 @@ export function buildFilterGraph(input: FiltergraphInput): FiltergraphResult {
     audioOut = "[aout]";
   }
 
+  // ── Loudness: one pass of loudnorm to -14 LUFS / -1.5 dBTP when asked ──
+  if (doc.normalizeAudio) {
+    filters.push(`${audioOut}loudnorm=I=-14:TP=-1.5:LRA=11[anorm]`);
+    audioOut = "[anorm]";
+  }
+
   // ── Free-tier treatment: 720p cap + corner watermark (last video node, so
   // it applies over captions and overlays and can't be cropped away) ──
   if (input.watermark) {

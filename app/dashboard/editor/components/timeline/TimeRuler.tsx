@@ -53,7 +53,7 @@ export default function TimeRuler({ totalSeconds, zoom }: { totalSeconds: number
           onPointerDown={(e) => e.stopPropagation()}
           onDoubleClick={() => removeMarker(m.id)}
           className="absolute top-0 z-10 h-3 w-3 -translate-x-1/2 cursor-pointer rotate-45 rounded-[2px] border border-black/40 bg-warning"
-          style={{ left: m.t * zoom }}
+          style={{ left: m.t * zoom, ...(m.color ? { background: m.color } : {}) }}
         />
       ))}
     </div>

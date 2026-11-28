@@ -40,6 +40,7 @@ export default function ExportModal() {
   const doc = useEditorStore((s) => s.doc);
   const saveState = useEditorStore((s) => s.saveState);
   const setFps = useEditorStore((s) => s.setFps);
+  const setNormalizeAudio = useEditorStore((s) => s.setNormalizeAudio);
   const select = useEditorStore((s) => s.select);
   const setCurrentTime = useEditorStore((s) => s.setCurrentTime);
 
@@ -239,6 +240,13 @@ export default function ExportModal() {
                 </div>
                 {(doc.fps ?? 30) === 60 && <p className="text-[12px] text-fg-subtle">60 fps renders take about twice as long.</p>}
               </div>
+              <label className="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface-1 px-3.5 py-2.5 text-[13px] text-fg-muted">
+                <span>
+                  <b className="text-fg">Normalise loudness</b>
+                  <span className="block text-[12px] text-fg-subtle">Evens the mix out to -14 LUFS, the level TikTok, Reels and YouTube play at.</span>
+                </span>
+                <input type="checkbox" checked={!!doc.normalizeAudio} onChange={(e) => setNormalizeAudio(e.target.checked)} className="h-4 w-4 accent-[var(--primary)]" />
+              </label>
               <div className="flex items-center justify-between rounded-xl border border-line bg-surface-1 px-3.5 py-2.5 text-[13px] text-fg-muted">
                 <span><b className="text-fg">{CREDIT_COST} credit</b> · refunded if the render fails</span>
                 <span className="text-fg-subtle">{(user?.credits ?? 0).toLocaleString()} left</span>

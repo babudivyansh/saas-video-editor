@@ -141,6 +141,12 @@ const nextConfig: NextConfig = {
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
         ],
       },
+      // The editor's Record tab (Audio → Record) needs the microphone, from
+      // this origin only. Later matching rules override earlier ones per key.
+      {
+        source: "/dashboard/editor",
+        headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" }],
+      },
     ];
   },
   // Subscription/Credits/Payment-History were consolidated into the single
