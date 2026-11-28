@@ -208,3 +208,33 @@ describe("Phase 3 — canvas colour in the export", () => {
     expect(g).not.toContain("color=c=black");
   });
 });
+
+describe("Phase 4 — keyframed placement and the new adjustments", () => {
+  it("animates an overlay's position on the timeline clock and its size after rotation", () => {
+    const g = graphOf(doc({}, { overlay: [overlay({ id: "o1", timelineStart: 1, duration: 2, keyframes: [
+      { t: 0, x: 0.2, y: 0.5, scale: 1, opacity: 1, rotation: 0 },
+      { t: 2, x: 0.8, y: 0.5, scale: 2, opacity: 1, rotation: 30 },
+    ] })] }));
+    expect(g).toContain("x='(main_w*(if(lt(t,1),0.2");
+    expect(g).toMatch(/rotate='\(.*\)\*PI\/180':ow='hypot\(iw,ih\)':oh=ow:c=black@0,scale=w='max\(2,trunc\(iw\*/);
+  });
+
+  it("fades a keyframed opacity with geq on its own clock (T)", () => {
+    const g = graphOf(doc({}, { overlay: [overlay({ id: "o1", keyframes: [
+      { t: 0, x: 0.5, y: 0.5, scale: 1, opacity: 0, rotation: 0 },
+      { t: 1, x: 0.5, y: 0.5, scale: 1, opacity: 1, rotation: 0 },
+    ] })] }));
+    expect(g).toContain("a='alpha(X,Y)*(if(lt(T,0),0,");
+  });
+
+  it("never leaves rotate's corners unpainted", () => {
+    const g = graphOf(doc({}, { video: [video({ id: "v1", rotationDeg: 10 })] }));
+    expect(g).not.toContain("c=none");
+  });
+
+  it("exports sharpen and vignette", () => {
+    const g = graphOf(doc({}, { video: [video({ id: "v1", adjust: { brightness: 0, contrast: 1, saturation: 1, warmth: 0, sharpen: 1, vignette: 0.5 } })] }));
+    expect(g).toContain("unsharp=5:5:1.5:5:5:0");
+    expect(g).toContain("vignette=angle=0.575");
+  });
+});

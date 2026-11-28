@@ -11,8 +11,8 @@ import { motion } from "framer-motion";
 import { useEditorStore } from "../store/editorStore";
 import { usePlayback, type MediaRegistry } from "../hooks/usePlayback";
 import { recordSourceDuration } from "../store/sourceDurations";
-import { docDuration, fadeOpacityAt, trackHidden } from "@/lib/editor/doc-utils";
-import { docDimensions } from "@/lib/editor/types";
+import { docDuration, fadeOpacityAt, placementPatch, placeStateAt, trackHidden, videoClipAt } from "@/lib/editor/doc-utils";
+import { docDimensions, type ImageClip, type OverlayClip } from "@/lib/editor/types";
 import { useAssets } from "./panels/shared/assetData";
 import { buildTextCss } from "./text/textStyle";
 import { setKeyframe, textAt } from "@/lib/editor/keyframes";
@@ -26,7 +26,7 @@ import { effectiveCaptionTemplate } from "@clipiro/shared/caption-style";
 import PreviewControls from "./PreviewControls";
 import SelectionHandles from "./SelectionHandles";
 import SafeZoneOverlay from "./SafeZoneOverlay";
-import { GlCompositor } from "../engine/GlCompositor";
+import { canDrawWithGl, GlCompositor } from "../engine/GlCompositor";
 import { showPanelToast } from "./ui";
 
 /** Within this fraction of the frame, a dragged item snaps to the centre line. */
@@ -133,6 +133,14 @@ export default function PreviewStage() {
         return;
       }
     }
+    if (drag.track === "image" || drag.track === "overlay") {
+      const s = useEditorStore.getState();
+      const clip = (s.doc.tracks[drag.track] as (ImageClip | OverlayClip)[]).find((c) => c.id === drag.clipId);
+      if (clip) {
+        updateClip(drag.track, drag.clipId, placementPatch(clip, s.currentTime - clip.timelineStart, { x, y }), false);
+        return;
+      }
+    }
     updateClip(drag.track, drag.clipId, { x, y }, false);
   };
 
@@ -233,9 +241,25 @@ export default function PreviewStage() {
             <canvas ref={attachGl} aria-hidden="true" data-testid="gpu-preview" className="pointer-events-none absolute inset-0 h-full w-full" style={{ visibility: "hidden" }} />
           )}
 
+          {/* Vignette on the DOM path (the GPU path draws its own). */}
+          {(() => {
+            const active = videoClipAt(doc, currentTime);
+            const v = active?.adjust?.vignette;
+            if (!active || !v || (gpuPreview && canDrawWithGl(active))) return null;
+            return (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0"
+                style={{ background: `radial-gradient(ellipse at center, transparent ${Math.round(70 - v * 45)}%, rgba(0,0,0,${(0.35 + v * 0.55).toFixed(2)}) 100%)` }}
+              />
+            );
+          })()}
+
           {/* Overlay (picture-in-picture) videos: one element per clip, placed
               like an image; usePlayback shows, seeks and plays them. */}
-          {doc.tracks.overlay.filter((o) => assetUrl(o.assetId)).map((o) => (
+          {doc.tracks.overlay.filter((o) => assetUrl(o.assetId)).map((o) => {
+            const ps = placeStateAt(o, currentTime - o.timelineStart);
+            return (
             <video
               key={o.id}
               ref={(el) => {
@@ -252,15 +276,16 @@ export default function PreviewStage() {
               data-sel-id={o.id}
               className="absolute cursor-move select-none"
               style={{
-                left: `${o.x * 100}%`,
-                top: `${o.y * 100}%`,
-                width: `${o.scalePct * 100}%`,
-                transform: `translate(-50%, -50%) rotate(${o.rotationDeg ?? 0}deg) scale(${o.flipH ? -1 : 1}, ${o.flipV ? -1 : 1})`,
+                left: `${ps.x * 100}%`,
+                top: `${ps.y * 100}%`,
+                width: `${o.scalePct * ps.scale * 100}%`,
+                transform: `translate(-50%, -50%) rotate(${ps.rotation}deg) scale(${o.flipH ? -1 : 1}, ${o.flipV ? -1 : 1})`,
                 zIndex: 1 + o.lane,
                 opacity: 0,
               }}
             />
-          ))}
+            );
+          })}
 
           {/* Audio layers (hidden) — same not-yet-resolved guard as above. */}
           {usedAudioAssetIds.filter((id) => assetUrl(id)).map((assetId) => (
@@ -289,12 +314,13 @@ export default function PreviewStage() {
               onPointerUp={onOverlayPointerUp}
               className="absolute -translate-x-1/2 -translate-y-1/2 cursor-move select-none"
               style={{
-                left: `${im.x * 100}%`,
-                top: `${im.y * 100}%`,
-                width: `${im.scalePct * 100}%`,
+                // Keyframed placement at the playhead (same curve the export draws).
+                left: `${placeStateAt(im, currentTime - im.timelineStart).x * 100}%`,
+                top: `${placeStateAt(im, currentTime - im.timelineStart).y * 100}%`,
+                width: `${im.scalePct * placeStateAt(im, currentTime - im.timelineStart).scale * 100}%`,
                 // Fades: the same ramp the export's alpha `fade` filters draw.
-                opacity: im.opacity * fadeOpacityAt(currentTime - im.timelineStart, im.duration, im.fadeIn, im.fadeOut),
-                transform: `rotate(${im.rotationDeg ?? 0}deg) scale(${im.flipH ? -1 : 1}, ${im.flipV ? -1 : 1})`,
+                opacity: placeStateAt(im, currentTime - im.timelineStart).opacity * fadeOpacityAt(currentTime - im.timelineStart, im.duration, im.fadeIn, im.fadeOut),
+                transform: `rotate(${placeStateAt(im, currentTime - im.timelineStart).rotation}deg) scale(${im.flipH ? -1 : 1}, ${im.flipV ? -1 : 1})`,
               }}
             />
           ))}

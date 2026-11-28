@@ -15,7 +15,9 @@ import { adjustFilters } from "./video-look";
 export type GlOp =
   | { kind: "eq"; brightness: number; contrast: number; saturation: number }
   | { kind: "colorbalance"; shadows: [number, number, number]; mids: [number, number, number]; highlights: [number, number, number] }
-  | { kind: "gray" };
+  | { kind: "gray" }
+  | { kind: "sharpen"; amount: number }
+  | { kind: "vignette"; angle: number };
 
 /** The most operations the shader runs (extra ones are dropped). */
 export const MAX_GL_OPS = 6;
@@ -49,6 +51,12 @@ export function parseGlOps(chain: string): GlOp[] {
       });
     } else if (name === "hue" && p.get("s") === 0) {
       ops.push({ kind: "gray" });
+    } else if (name === "unsharp") {
+      // Positional: luma_msize_x:luma_msize_y:luma_amount:...
+      const amount = Number(f.slice(eqAt + 1).split(":")[2]);
+      if (Number.isFinite(amount)) ops.push({ kind: "sharpen", amount });
+    } else if (name === "vignette") {
+      ops.push({ kind: "vignette", angle: p.get("angle") ?? Math.PI / 5 });
     }
   }
   return ops;

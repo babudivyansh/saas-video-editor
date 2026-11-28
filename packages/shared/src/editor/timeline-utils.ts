@@ -3,6 +3,7 @@
 
 import type { AnyClip, AudioClip, CaptionClip, CaptionWord, ImageClip, OverlayClip, TextClip, TimelineDoc, TrackKind, VideoClip } from "./timeline";
 import { MIN_CLIP_DURATION } from "./timeline";
+import { placeKeyframesWindow } from "./place-keyframes";
 
 /** Total duration of the timeline: end of the last clip across all tracks. */
 export function docDuration(doc: TimelineDoc): number {
@@ -237,6 +238,9 @@ export function splitFreeClip<T extends TextClip | ImageClip | AudioClip | Overl
     (left as ImageClip).fadeOut = undefined;
     (right as ImageClip).fadeIn = undefined;
   }
+  // Placement keyframes: each half keeps its own part of the motion.
+  Object.assign(left, placeKeyframesWindow(clip, 0, offset));
+  Object.assign(right, placeKeyframesWindow(clip, offset, clip.duration));
   if (clip.type === "text" && clip.keyframes?.length) {
     (left as TextClip).keyframes = clip.keyframes.filter((k) => k.t < offset);
     (right as TextClip).keyframes = clip.keyframes.filter((k) => k.t >= offset).map((k) => ({ ...k, t: k.t - offset }));
@@ -273,7 +277,7 @@ export function trimAtPlayhead<T extends AnyClip>(clip: T, t: number, removeSide
     if (clip.type === "text" && clip.keyframes?.length) {
       (kept as TextClip).keyframes = clip.keyframes.filter((k) => k.t < offset);
     }
-    return kept;
+    return { ...kept, ...placeKeyframesWindow(clip, 0, offset) } as T;
   }
   const next = { ...clip, timelineStart: t, duration: clip.duration - offset } as T;
   if ("srcIn" in clip) {
@@ -283,6 +287,7 @@ export function trimAtPlayhead<T extends AnyClip>(clip: T, t: number, removeSide
   if (clip.type === "text" && clip.keyframes?.length) {
     (next as TextClip).keyframes = clip.keyframes.filter((k) => k.t >= offset).map((k) => ({ ...k, t: k.t - offset }));
   }
+  Object.assign(next, placeKeyframesWindow(clip, offset, clip.duration));
   if (clip.type === "caption" && clip.words?.length) {
     const ms = offset * 1000;
     (next as CaptionClip).words = clip.words
@@ -322,3 +327,5 @@ export function exportView(doc: TimelineDoc): TimelineDoc {
     },
   };
 }
+
+export * from "./place-keyframes";

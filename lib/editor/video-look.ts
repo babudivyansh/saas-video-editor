@@ -8,7 +8,7 @@ const fmt = (n: number) => String(Math.round(n * 1000) / 1000);
 
 export function isNeutral(a: VideoAdjust | undefined): boolean {
   if (!a) return true;
-  return a.brightness === 0 && a.contrast === 1 && a.saturation === 1 && a.warmth === 0;
+  return a.brightness === 0 && a.contrast === 1 && a.saturation === 1 && a.warmth === 0 && !a.sharpen && !a.vignette;
 }
 
 /** ffmpeg filters for the fine-tune (empty when neutral). */
@@ -24,6 +24,9 @@ export function adjustFilters(a: VideoAdjust | undefined): string[] {
     // lit picture, so warmth showed in the preview but not the export.
     out.push(`colorbalance=rm=${fmt(k)}:gm=${fmt(k * 0.15)}:bm=${fmt(-k)}`);
   }
+  if (a.sharpen) out.push(`unsharp=5:5:${fmt(a.sharpen * 1.5)}:5:5:0`);
+  // vignette's angle sets how far the darkening reaches (ffmpeg default PI/5).
+  if (a.vignette) out.push(`vignette=angle=${fmt(0.15 + a.vignette * 0.85)}`);
   return out;
 }
 
