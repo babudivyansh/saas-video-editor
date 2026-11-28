@@ -29,8 +29,16 @@ export default function RecordPanel() {
     return () => clearInterval(id);
   }, [state]);
 
-  // Release the microphone if the panel closes mid-take.
-  useEffect(() => () => rec.current?.stream.getTracks().forEach((t) => t.stop()), []);
+  // Closing the panel mid-take discards the take and releases the microphone
+  // (stopping the tracks ends the recorder, whose onstop must not save it).
+  const cancelled = useRef(false);
+  useEffect(
+    () => () => {
+      cancelled.current = true;
+      rec.current?.stream.getTracks().forEach((t) => t.stop());
+    },
+    [],
+  );
 
   const start = async () => {
     setError(null);
@@ -59,7 +67,7 @@ export default function RecordPanel() {
 
   const finish = async () => {
     const r = rec.current;
-    if (!r) return;
+    if (!r || cancelled.current) return;
     const duration = nowSec() - r.started;
     setState("uploading");
     try {
