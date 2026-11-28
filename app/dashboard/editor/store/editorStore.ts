@@ -6,7 +6,7 @@
 // call the *Transient variants per-frame and commit once on pointer-up.
 
 import { create } from "zustand";
-import type { AnyClip, Aspect, AudioClip, CaptionClip, FrameRate, ImageClip, Marker, OverlayClip, TextClip, TimelineDoc, TrackKind, TrackState, VideoClip } from "@/lib/editor/types";
+import type { AnyClip, Aspect, AudioClip, CaptionClip, ExportSize, FrameRate, ImageClip, Marker, OverlayClip, TextClip, TimelineDoc, TrackKind, TrackState, VideoClip } from "@/lib/editor/types";
 import { DEFAULT_DOC, MAX_CAPTION_CLIPS_PER_TRACK, MAX_CLIPS_PER_TRACK, MAX_MARKERS, normalizeDoc } from "@/lib/editor/types";
 import { showPanelToast } from "../components/ui/PanelToast";
 import {
@@ -25,6 +25,7 @@ import { emptyHistory, pushHistory, redo, undo, type HistoryState } from "./hist
 import { realignWords } from "@/lib/editor/caption-words";
 import { rippleCut, type TimeRange } from "@/lib/editor/ripple-cut";
 import { applyCopilotPlan, type CopilotAction } from "@/lib/editor/copilot";
+import { templateDoc, type ProjectTemplate } from "@/lib/editor/templates";
 import { constrainTiming, repairOverlaps, TIMING_KEYS, trimPatch } from "./trim";
 import { sourceDuration } from "./sourceDurations";
 
@@ -152,6 +153,8 @@ interface EditorState {
   loopPlayback: boolean;
   /** WebGL preview for the main lane (beta; remembered in this browser). */
   gpuPreview: boolean;
+  /** Colour scopes under the preview (needs the GPU preview). */
+  scopesOpen: boolean;
   /** "Replace media" target: the next asset picked in the Media panel replaces this clip's source. */
   replaceTarget: Selection | null;
   playing: boolean;
@@ -273,8 +276,12 @@ interface EditorState {
   setSafeZone: (z: SafeZone) => void;
   setLoopPlayback: (on: boolean) => void;
   setGpuPreview: (on: boolean) => void;
+  setScopesOpen: (on: boolean) => void;
   setBackground: (hex: string | undefined) => void;
   setNormalizeAudio: (on: boolean) => void;
+  setExportOptions: (opts: { exportRange?: boolean; exportSize?: ExportSize }) => void;
+  /** Starts the project from a template (empty projects only; one undo step). */
+  applyTemplate: (t: ProjectTemplate) => void;
   /** Applies an AI copilot plan as one undo step (lib/editor/copilot.ts). */
   applyCopilot: (plan: CopilotAction[]) => void;
   /** Adds markers at these times (beat detection), skipping ones already there. */
@@ -300,6 +307,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   previewZoom: "fit",
   safeZone: "none",
   loopPlayback: false,
+  scopesOpen: false,
   gpuPreview: typeof window !== "undefined" && window.localStorage?.getItem("editor-gpu-preview") === "1",
   playing: false,
   currentTime: 0,
@@ -974,6 +982,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setPreviewZoom: (z) => set({ previewZoom: z }),
   setSafeZone: (z) => set({ safeZone: z }),
   setLoopPlayback: (on) => set({ loopPlayback: on }),
+  setScopesOpen: (on) => set({ scopesOpen: on }),
   setGpuPreview: (on) => {
     try {
       window.localStorage.setItem("editor-gpu-preview", on ? "1" : "0");
@@ -992,6 +1001,15 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       else get().setActivePanel(({ captions: "caption", music: "audio", voiceover: "voiceover", effects: "effect" } as const)[open.panel]);
     }
   },
+  applyTemplate: (t) =>
+    set((s) => ({ history: pushHistory(s.history, s.doc), doc: templateDoc(t, () => crypto.randomUUID()), saveState: "dirty", selection: null, extraSelection: [] })),
+  setExportOptions: (opts) =>
+    set((s) => {
+      const next = { ...s.doc, ...opts } as TimelineDoc;
+      if (!next.exportRange) delete next.exportRange;
+      if (!next.exportSize || next.exportSize === "balanced") delete next.exportSize;
+      return { history: pushHistory(s.history, s.doc), doc: next, saveState: "dirty" };
+    }),
   setNormalizeAudio: (on) =>
     set((s) => {
       const next = { ...s.doc } as TimelineDoc;

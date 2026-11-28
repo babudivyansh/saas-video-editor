@@ -15,6 +15,7 @@ import fs from "fs";
 import { logger } from "@/lib/logger";
 import path from "path";
 import type { TextClip, TimelineDoc, TransitionPreset, VideoClip } from "./types";
+import { EXPORT_SIZES } from "./types";
 import {
   docDimensions,
   EFFECT_PRESETS,
@@ -613,6 +614,17 @@ export function buildFilterGraph(input: FiltergraphInput): FiltergraphResult {
     videoOut = outLabel;
   }
 
+  // ── In/out range (Phase 8): cut the finished picture and mix to it ──
+  let outDuration = total;
+  const range = doc.exportRange && doc.range ? exportRangeOf(doc.range, total) : null;
+  if (range) {
+    filters.push(`${videoOut}trim=start=${num(range.start)}:end=${num(range.end)},setpts=PTS-STARTPTS[vrange]`);
+    filters.push(`${audioOut}atrim=start=${num(range.start)}:end=${num(range.end)},asetpts=PTS-STARTPTS[arange]`);
+    videoOut = "[vrange]";
+    audioOut = "[arange]";
+    outDuration = range.end - range.start;
+  }
+
   const filterComplex = filters.join(";");
 
   args.push(
@@ -634,16 +646,23 @@ export function buildFilterGraph(input: FiltergraphInput): FiltergraphResult {
     "-threads", "1",
     "-c:v", "libx264",
     "-preset", "superfast",
-    "-crf", "23",
+    "-crf", String(EXPORT_SIZES[doc.exportSize ?? "balanced"].crf),
     "-pix_fmt", "yuv420p",
     "-c:a", "aac",
     "-b:a", "192k",
-    "-t", String(num(total)),
+    "-t", String(num(outDuration)),
     "-movflags", "+faststart",
     outputPath,
   );
 
-  return { args, filterComplex, durationSec: total };
+  return { args, filterComplex, durationSec: outDuration };
+}
+
+/** The range clamped into the timeline, or null when it leaves nothing. */
+export function exportRangeOf(r: { start: number; end: number }, total: number): { start: number; end: number } | null {
+  const start = Math.max(0, Math.min(r.start, total));
+  const end = Math.max(start, Math.min(r.end, total));
+  return end - start >= 0.1 ? { start, end } : null;
 }
 
 /**

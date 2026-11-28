@@ -4,7 +4,10 @@
 // (editor Phase 4). Once a clip has a keyframe, every change here (and on the
 // canvas) is written to the keyframe at the playhead — the CapCut model.
 
-import React from "react";
+import React, { useState } from "react";
+import { Crosshair } from "lucide-react";
+import { trackClipMotion } from "../../engine/trackMotion";
+import { useAssets } from "../panels/shared/assetData";
 import { ChevronLeft, ChevronRight, Diamond, FlipHorizontal2, FlipVertical2, Trash2 } from "lucide-react";
 import { useEditorStore } from "../../store/editorStore";
 import type { ImageClip, OverlayClip } from "@/lib/editor/types";
@@ -24,6 +27,22 @@ export default function PlacementControls({ clip, track }: { clip: Placed; track
   const onKey = hasPlaceKeyframeAt(clip, local);
   const set = (patch: Parameters<typeof placementPatch>[2]) => updateClip(track, clip.id, placementPatch(clip, local, patch));
   const maxSize = track === "image" ? 3 : 1.5;
+  const { assets: videos } = useAssets("video");
+  const [tracking, setTracking] = useState<number | null>(null);
+  const [trackError, setTrackError] = useState<string | null>(null);
+  const pin = async () => {
+    setTrackError(null);
+    setTracking(0);
+    try {
+      const doc = useEditorStore.getState().doc;
+      const keyframes = await trackClipMotion(doc, clip, (id) => videos.find((v) => v.id === id)?.url, setTracking);
+      updateClip(track, clip.id, { keyframes });
+    } catch (e) {
+      setTrackError(e instanceof Error ? e.message : "Tracking failed");
+    } finally {
+      setTracking(null);
+    }
+  };
 
   const kfs = clip.keyframes ?? [];
   const prev = [...kfs].reverse().find((k) => k.t < local - 1 / 30);
@@ -55,6 +74,10 @@ export default function PlacementControls({ clip, track }: { clip: Placed; track
             </Button>
           )}
         </div>
+        <Button variant="subtle" size="sm" onClick={pin} disabled={tracking !== null} className={tracking !== null ? "editor-thinking" : ""}>
+          <Crosshair className="h-3.5 w-3.5" /> {tracking !== null ? `Tracking… ${Math.round(tracking * 100)}%` : "Pin to object (track motion)"}
+        </Button>
+        {trackError && <p role="alert" className="text-xs text-red-400">{trackError}</p>}
         <p className="text-[10px] leading-snug text-editor-text-faint">
           {animated
             ? `${kfs.length} keyframe${kfs.length === 1 ? "" : "s"}. Changes below go to the keyframe at the playhead.`

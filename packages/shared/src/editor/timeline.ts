@@ -220,6 +220,33 @@ export interface VideoAdjust {
   sharpen?: number;
   /** 0..1 darkened corners (export: vignette). */
   vignette?: number;
+  /** Colour wheels (Phase 9): a hue (0..360°) and strength (0..1) per tone range. */
+  grade?: ColorGrade;
+}
+
+export interface GradeWheel {
+  hue: number; // 0..360, the colour the range is pushed toward
+  amount: number; // 0..1
+}
+export interface ColorGrade {
+  shadows?: GradeWheel;
+  mids?: GradeWheel;
+  highlights?: GradeWheel;
+}
+/** How far a full-strength wheel pushes a channel (colorbalance units). */
+export const GRADE_MAX_SHIFT = 0.3;
+
+/** A wheel as per-channel colorbalance shifts (r, g, b), each -GRADE_MAX_SHIFT..+GRADE_MAX_SHIFT. */
+export function wheelToRgb(w: GradeWheel | undefined): [number, number, number] {
+  if (!w || !w.amount) return [0, 0, 0];
+  const h = (w.hue * Math.PI) / 180;
+  // The three primaries sit 120° apart; a push toward hue h lifts the
+  // channels near it and lowers the ones opposite, keeping brightness even.
+  const k = w.amount * GRADE_MAX_SHIFT;
+  const r = Math.round(k * Math.cos(h) * 1000) / 1000;
+  const g = Math.round(k * Math.cos(h - (2 * Math.PI) / 3) * 1000) / 1000;
+  const b = Math.round(k * Math.cos(h + (2 * Math.PI) / 3) * 1000) / 1000;
+  return [r, g, b];
 }
 export const NEUTRAL_ADJUST: VideoAdjust = { brightness: 0, contrast: 1, saturation: 1, warmth: 0 };
 
@@ -365,6 +392,9 @@ export interface TrackState {
   /** Clips on this track are left out of preview and export. */
   hidden?: boolean;
 }
+
+export const EXPORT_SIZES = { small: { label: "Smaller file", crf: 28 }, balanced: { label: "Balanced", crf: 23 }, best: { label: "Best quality", crf: 19 } } as const;
+export type ExportSize = keyof typeof EXPORT_SIZES;
 
 export const FRAME_RATES = [24, 25, 30, 60] as const;
 export type FrameRate = (typeof FRAME_RATES)[number];
@@ -646,6 +676,10 @@ export interface TimelineDoc {
   /** Main-track magnet: deleting a main-lane clip closes the gap. */
   magnet?: boolean;
   markers?: Marker[];
+  /** Export only doc.range instead of the whole timeline (Phase 8). */
+  exportRange?: boolean;
+  /** Export file size vs quality (x264 CRF 28 / 23 / 19); default balanced. */
+  exportSize?: ExportSize;
   /** Normalise the exported mix to -14 LUFS (social platforms' target). */
   normalizeAudio?: boolean;
   /** Canvas colour behind everything (gaps, letterboxing, shrunk clips); default black. */
@@ -762,6 +796,8 @@ export function validateDoc(doc: unknown): string | null {
   if (d.magnet !== undefined && typeof d.magnet !== "boolean") return "invalid magnet";
   if (d.background !== undefined && !HEX_COLOR.test(d.background)) return "invalid background";
   if (d.normalizeAudio !== undefined && typeof d.normalizeAudio !== "boolean") return "invalid normalizeAudio";
+  if (d.exportRange !== undefined && typeof d.exportRange !== "boolean") return "invalid exportRange";
+  if (d.exportSize !== undefined && !(d.exportSize in EXPORT_SIZES)) return "invalid exportSize";
   if (d.range !== undefined) {
     const r = d.range;
     if (typeof r !== "object" || r === null || !isFiniteNonNeg(r.start) || !isFiniteNonNeg(r.end) || r.end <= r.start) return "invalid range";
@@ -844,6 +880,14 @@ export function validateDoc(doc: unknown): string | null {
         return "video clip invalid adjust";
       if ((a.sharpen !== undefined && !isFiniteInRange(a.sharpen, 0, 1)) || (a.vignette !== undefined && !isFiniteInRange(a.vignette, 0, 1)))
         return "video clip invalid adjust";
+      if (a.grade !== undefined) {
+        if (typeof a.grade !== "object" || a.grade === null) return "video clip invalid grade";
+        for (const k of ["shadows", "mids", "highlights"] as const) {
+          const w = a.grade[k];
+          if (w !== undefined && (typeof w !== "object" || w === null || !isFiniteInRange(w.hue, 0, 360) || !isFiniteInRange(w.amount, 0, 1)))
+            return "video clip invalid grade";
+        }
+      }
     }
   }
   for (const t of d.tracks.text) {
