@@ -112,3 +112,19 @@ describe("markers and track switches", () => {
     expect(st().doc.trackState?.video).toBeUndefined();
   });
 });
+
+describe("trimming a keyframed image by its edge (review fix)", () => {
+  it("cuts the keyframes to the new length", async () => {
+    const { trimPatch } = await import("./trim");
+    const image = {
+      type: "image", id: "i", assetId: "a", timelineStart: 0, duration: 4, x: 0.5, y: 0.5, scalePct: 0.3, opacity: 1,
+      keyframes: [{ t: 0, x: 0.1, y: 0.5, scale: 1, opacity: 1, rotation: 0 }, { t: 4, x: 0.9, y: 0.5, scale: 1, opacity: 1, rotation: 0 }],
+    } as const;
+    const right = trimPatch("image", image as never, [image as never], "right", 2) as { duration: number; keyframes: { t: number }[] };
+    expect(right.duration).toBe(2);
+    expect(right.keyframes.map((k) => k.t)).toEqual([0, 2]);
+    const left = trimPatch("image", image as never, [image as never], "left", 1) as { duration: number; keyframes: { t: number; x: number }[] };
+    expect(left.keyframes[0]).toMatchObject({ t: 0 });
+    expect(left.keyframes[0]!.x).toBeCloseTo(0.3);
+  });
+});
