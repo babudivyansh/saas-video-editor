@@ -73,6 +73,24 @@ export interface Selection {
   track: TrackKind;
 }
 
+/** Look/placement fields "Paste attributes" copies between clips of one type
+ *  (never timing, source or content). */
+const ATTRIBUTE_KEYS: Partial<Record<TrackKind, string[]>> = {
+  video: ["filter", "adjust", "effect", "effectStrength", "fit", "focusX", "focusY", "speed", "fadeIn", "fadeOut", "volume", "muted",
+    "scale", "offsetX", "offsetY", "rotationDeg", "flipH", "flipV", "opacity", "transitionOut", "transitionDurationSec"],
+  overlay: ["x", "y", "scalePct", "rotationDeg", "flipH", "flipV", "opacity", "fadeIn", "fadeOut", "speed", "volume", "muted"],
+  image: ["x", "y", "scalePct", "opacity", "fadeIn", "fadeOut", "rotationDeg", "flipH", "flipV"],
+  audio: ["volume", "fadeIn", "fadeOut", "duck", "duckLevel"],
+  text: ["fontFamily", "fontSizePct", "color", "bold", "align", "x", "y", "bgColor", "strokeColor", "strokeWidthPct", "shadow", "opacity",
+    "lineHeight", "textTransform", "gradient", "letterSpacingPx", "rotationDeg", "entrance", "loop", "exit"],
+  caption: ["fontFamily", "fontSizePct", "color", "bold", "bgColor", "x", "y", "strokeColor", "strokeWidthPct", "shadow", "opacity",
+    "lineHeight", "textTransform", "letterSpacingPx", "positionPreset", "safeMarginPct", "highlightMode", "highlightColor",
+    "activeWordScale", "activeWordOpacity", "highlightSpeed", "templateId", "templateAccent", "entrance", "loop", "exit"],
+};
+
+/** How long a freeze frame inserted at the playhead lasts. */
+export const FREEZE_FRAME_SEC = 2;
+
 const FREE_TRACKS = ["text", "audio", "image", "overlay"] as const;
 type FreeTrack = (typeof FREE_TRACKS)[number];
 const isFreeTrack = (t: TrackKind): t is FreeTrack => (FREE_TRACKS as readonly string[]).includes(t);
@@ -117,6 +135,10 @@ interface EditorState {
   /** Shift/Ctrl-clicked clips besides `selection` (Phase 1 multi-select). */
   extraSelection: Selection[];
   clipboard: AnyClip | null;
+  /** Copied look/placement fields and the clip type they came from. */
+  attributeClipboard: { track: TrackKind; values: Record<string, unknown> } | null;
+  /** "Replace media" target: the next asset picked in the Media panel replaces this clip's source. */
+  replaceTarget: Selection | null;
   playing: boolean;
   currentTime: number; // throttled mirror of the rAF clock (UI text etc.)
   zoom: number; // timeline px per second
@@ -217,6 +239,21 @@ interface EditorState {
   setMagnet: (on: boolean) => void;
   groupSelected: () => void;
   ungroupSelected: () => void;
+  /** Splits the main clip at the playhead and inserts a frozen frame there, pushing later main clips right. */
+  freezeAtPlayhead: () => void;
+  copyAttributes: () => void;
+  /** Pastes copied look/placement onto every selected clip of the same type. */
+  pasteAttributes: () => void;
+  setReplaceTarget: (sel: Selection | null) => void;
+  /** Swaps the target clip's media, keeping its place (duration clamped to the new source). */
+  replaceClipAsset: (assetId: string, sourceDuration?: number) => void;
+  /** Moves every clip in a group by `delta` seconds from where they were in `before` (one drag). */
+  moveGroupTransient: (groupId: string, delta: number, before: TimelineDoc) => void;
+  /** Slip: moves the source window under a fixed clip (Alt+drag). */
+  slipClipTransient: (track: TrackKind, clipId: string, srcIn: number) => void;
+  /** I / O: sets the range start or end at the playhead; clearRange removes it. */
+  markRange: (edge: "in" | "out") => void;
+  clearRange: () => void;
   copySelected: () => void;
   duplicateSelected: () => void;
   pasteAtPlayhead: () => void;
@@ -233,6 +270,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   selection: null,
   extraSelection: [],
   clipboard: null,
+  attributeClipboard: null,
+  replaceTarget: null,
   playing: false,
   currentTime: 0,
   zoom: 60,
@@ -743,6 +782,172 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   setMagnet: (on) =>
     set((s) => ({ history: pushHistory(s.history, s.doc), doc: { ...s.doc, magnet: on }, saveState: "dirty" })),
+
+  freezeAtPlayhead: () =>
+    set((s) => {
+      const t = s.currentTime;
+      const clip = videoClipAt(s.doc, t);
+      if (!clip || isLocked(s.doc, "video", clip)) {
+        showPanelToast("Put the playhead over a video clip to freeze a frame.");
+        return s;
+      }
+      if (s.doc.tracks.video.length + 2 > MAX_CLIPS_PER_TRACK) {
+        showPanelToast(`The video track is full (${MAX_CLIPS_PER_TRACK} clips).`);
+        return s;
+      }
+      const speed = clip.speed ?? 1;
+      const srcAt = clip.reverse
+        ? clip.srcIn + (clip.duration - (t - clip.timelineStart)) * speed
+        : clip.srcIn + (t - clip.timelineStart) * speed;
+      const parts = splitVideoClip(clip, t, crypto.randomUUID());
+      const freeze: VideoClip = {
+        ...clip,
+        id: crypto.randomUUID(),
+        timelineStart: t,
+        duration: FREEZE_FRAME_SEC,
+        srcIn: srcAt,
+        freeze: true,
+        reverse: undefined,
+        speed: undefined,
+        fadeIn: undefined,
+        fadeOut: undefined,
+        transitionOut: undefined,
+        transitionDurationSec: undefined,
+      };
+      // Everything from the playhead on moves right by the freeze length.
+      const later = s.doc.tracks.video
+        .filter((c) => c.id !== clip.id && c.timelineStart >= t - 0.001)
+        .map((c) => ({ ...c, timelineStart: c.timelineStart + FREEZE_FRAME_SEC }));
+      const earlier = s.doc.tracks.video.filter((c) => c.id !== clip.id && c.timelineStart < t - 0.001);
+      const pieces = parts
+        ? [parts[0], freeze, { ...parts[1], timelineStart: parts[1].timelineStart + FREEZE_FRAME_SEC }]
+        : t - clip.timelineStart < 0.05
+          ? [freeze, { ...clip, timelineStart: clip.timelineStart + FREEZE_FRAME_SEC }]
+          : [clip, { ...freeze, timelineStart: clip.timelineStart + clip.duration }];
+      const video = [...earlier, ...pieces, ...later].sort((a, b) => a.timelineStart - b.timelineStart);
+      return {
+        history: pushHistory(s.history, s.doc),
+        doc: { ...s.doc, tracks: { ...s.doc.tracks, video } },
+        selection: { clipId: freeze.id, track: "video" },
+        extraSelection: [],
+        saveState: "dirty",
+      };
+    }),
+
+  copyAttributes: () =>
+    set((s) => {
+      if (!s.selection) return s;
+      const { track, clipId } = s.selection;
+      const clip = (s.doc.tracks[track] as AnyClip[]).find((c) => c.id === clipId) as Record<string, unknown> | undefined;
+      const keys = ATTRIBUTE_KEYS[track];
+      if (!clip || !keys) return s;
+      const values = Object.fromEntries(keys.map((k) => [k, clip[k]]));
+      showPanelToast("Attributes copied");
+      return { attributeClipboard: { track, values } };
+    }),
+
+  pasteAttributes: () =>
+    set((s) => {
+      const clipboard = s.attributeClipboard;
+      if (!clipboard) return s;
+      const targets = selectedClips(s.doc, s.selection, s.extraSelection).filter((p) => p.track === clipboard.track);
+      if (targets.length === 0) {
+        showPanelToast(`Select a ${clipboard.track} clip to paste onto.`);
+        return s;
+      }
+      const ids = new Set(targets.map((p) => p.clipId));
+      const list = (s.doc.tracks[clipboard.track] as AnyClip[]).map((c) =>
+        ids.has(c.id) && !isLocked(s.doc, clipboard.track, c) ? ({ ...c, ...clipboard.values } as AnyClip) : c,
+      );
+      return {
+        history: pushHistory(s.history, s.doc),
+        doc: { ...s.doc, tracks: { ...s.doc.tracks, [clipboard.track]: list } },
+        saveState: "dirty",
+      };
+    }),
+
+  setReplaceTarget: (sel) => set({ replaceTarget: sel, ...(sel ? { activePanel: "media" as PanelKind } : {}) }),
+
+  replaceClipAsset: (assetId, sourceDuration) =>
+    set((s) => {
+      const target = s.replaceTarget;
+      if (!target) return s;
+      const list = s.doc.tracks[target.track] as AnyClip[];
+      const clip = list.find((c) => c.id === target.clipId);
+      if (!clip || !("assetId" in clip)) return { replaceTarget: null };
+      const next = { ...clip, assetId } as AnyClip;
+      if ("srcIn" in next) (next as VideoClip).srcIn = 0;
+      if (sourceDuration && "srcIn" in next) {
+        const speed = "speed" in next && next.speed ? next.speed : 1;
+        next.duration = Math.max(0.05, Math.min(next.duration, sourceDuration / speed));
+      }
+      return {
+        history: pushHistory(s.history, s.doc),
+        doc: { ...s.doc, tracks: { ...s.doc.tracks, [target.track]: list.map((c) => (c.id === clip.id ? next : c)) } },
+        replaceTarget: null,
+        saveState: "dirty",
+      };
+    }),
+
+  moveGroupTransient: (groupId, delta, before) =>
+    set((s) => {
+      // The whole group stops at 0 together, keeping its spacing.
+      let minStart = Infinity;
+      for (const list of Object.values(before.tracks)) {
+        for (const c of list as AnyClip[]) if (c.groupId === groupId) minStart = Math.min(minStart, c.timelineStart);
+      }
+      const d = Math.max(delta, -minStart);
+      const tracks = Object.fromEntries(
+        (Object.keys(s.doc.tracks) as TrackKind[]).map((k) => {
+          const src = (before.tracks[k] ?? []) as AnyClip[];
+          const moved = new Map(src.filter((c) => c.groupId === groupId).map((c) => [c.id, c.timelineStart + d]));
+          let list = (s.doc.tracks[k] as AnyClip[]).map((c) => (moved.has(c.id) ? { ...c, timelineStart: moved.get(c.id)! } : c));
+          if (k === "video") for (const id of moved.keys()) {
+            const c = list.find((x) => x.id === id) as VideoClip | undefined;
+            if (c) list = placeVideoClip(list as VideoClip[], c);
+          }
+          if (k === "caption") for (const id of moved.keys()) {
+            const c = list.find((x) => x.id === id) as CaptionClip | undefined;
+            if (c) list = placeCaptionClip(list as CaptionClip[], c);
+          }
+          return [k, list];
+        }),
+      ) as TimelineDoc["tracks"];
+      return { doc: { ...s.doc, tracks } };
+    }),
+
+  slipClipTransient: (track, clipId, srcIn) =>
+    set((s) => {
+      const list = s.doc.tracks[track] as AnyClip[];
+      return {
+        doc: {
+          ...s.doc,
+          tracks: { ...s.doc.tracks, [track]: list.map((c) => (c.id === clipId && "srcIn" in c ? ({ ...c, srcIn: Math.max(0, srcIn) } as AnyClip) : c)) },
+        },
+      };
+    }),
+
+  markRange: (edge) =>
+    set((s) => {
+      const t = s.currentTime;
+      const cur = s.doc.range;
+      let start = edge === "in" ? t : cur?.start ?? 0;
+      let end = edge === "out" ? t : cur?.end ?? docDuration(s.doc);
+      if (end <= start) {
+        // Marking past the other edge starts a fresh range from here.
+        if (edge === "in") end = docDuration(s.doc);
+        else start = 0;
+      }
+      if (end - start < 0.05) return s;
+      return { history: pushHistory(s.history, s.doc), doc: { ...s.doc, range: { start, end } }, saveState: "dirty" };
+    }),
+
+  clearRange: () =>
+    set((s) => {
+      if (!s.doc.range) return s;
+      const { range: _r, ...rest } = s.doc;
+      return { history: pushHistory(s.history, s.doc), doc: rest as TimelineDoc, saveState: "dirty" };
+    }),
 
   groupSelected: () =>
     set((s) => {

@@ -19,7 +19,7 @@ import {
   docDimensions,
   EFFECT_PRESETS,
   FILTER_PRESETS,
-  TRANSITION_DURATION_SEC,
+  transitionDuration,
   TRANSITION_PRESETS,
 } from "./types";
 import { docDuration, exportView, videoSegments } from "./doc-utils";
@@ -232,7 +232,7 @@ export function buildFilterGraph(input: FiltergraphInput): FiltergraphResult {
   // ── Video chain: segments (clips + black gaps) → concat/xfade ──
   const segments = videoSegments(doc);
   if (segments.length === 0) throw new Error("No video segments");
-  const segLabels: { v: string; a: string; duration: number; transitionOut?: TransitionPreset }[] = [];
+  const segLabels: { v: string; a: string; duration: number; transitionOut?: TransitionPreset; transitionSec?: number }[] = [];
 
   // xfade requires all inputs to share timebase and pixel format; only pay
   // for the extra normalization when a transition is actually in play.
@@ -268,12 +268,22 @@ export function buildFilterGraph(input: FiltergraphInput): FiltergraphResult {
       const preset = FILTER_PRESETS[clip.filter ?? "none"];
       const effect = EFFECT_PRESETS[clip.effect ?? "none"];
 
-      const timing = [
-        `trim=start=${from}:end=${to}`,
-        `setpts=PTS-STARTPTS`,
-        ...(speed !== 1 ? [`setpts=PTS/${num(speed)}`] : []),
-        `fps=${F}`,
-      ];
+      const timing = clip.freeze
+        ? [
+            // Freeze frame: one frame at srcIn, held for the clip's length.
+            `trim=start=${from}:duration=${num(1 / F)}`,
+            `setpts=PTS-STARTPTS`,
+            `fps=${F}`,
+            `tpad=stop_mode=clone:stop_duration=${num(clip.duration)}`,
+            `trim=duration=${num(clip.duration)}`,
+          ]
+        : [
+            `trim=start=${from}:end=${to}`,
+            `setpts=PTS-STARTPTS`,
+            ...(clip.reverse ? ["reverse", "setpts=PTS-STARTPTS"] : []),
+            ...(speed !== 1 ? [`setpts=PTS/${num(speed)}`] : []),
+            `fps=${F}`,
+          ];
       const look = [`setsar=1`, ...(preset.ffmpeg ? [preset.ffmpeg] : []), ...adjustFilters(clip.adjust)];
       // "fit" needs a split (sharp copy over a blurred one), so it becomes its
       // own statements and the rest of the chain starts from its output label.
@@ -311,10 +321,11 @@ export function buildFilterGraph(input: FiltergraphInput): FiltergraphResult {
         filters.push(...transformStatements(clip, `[${outLabel}]`, W, H, F, `[${vLabel}]`, `${vLabel}tr`, xfadeNormalize));
       }
 
-      if (asset.hasAudio && !clip.muted && clip.volume > 0) {
+      if (asset.hasAudio && !clip.muted && clip.volume > 0 && !clip.freeze) {
         const aChain = [
           `atrim=start=${from}:end=${to}`,
           `asetpts=PTS-STARTPTS`,
+          ...(clip.reverse ? ["areverse"] : []),
           ...(speed !== 1 ? [atempoChain(speed)] : []),
           `aformat=sample_rates=44100:channel_layouts=stereo`,
           `volume=${num(clip.volume)}`,
@@ -331,6 +342,7 @@ export function buildFilterGraph(input: FiltergraphInput): FiltergraphResult {
       a: `[${aLabel}]`,
       duration: seg.kind === "clip" ? seg.clip.duration : seg.duration,
       transitionOut: seg.kind === "clip" ? seg.clip.transitionOut : undefined,
+      transitionSec: seg.kind === "clip" ? transitionDuration(seg.clip) : undefined,
     });
   });
 
@@ -362,7 +374,7 @@ export function buildFilterGraph(input: FiltergraphInput): FiltergraphResult {
       const next = segLabels[i];
       const xfade = prev.transitionOut ? TRANSITION_PRESETS[prev.transitionOut].xfade : null;
       // xfade can't run longer than the incoming segment; skip degenerate cases.
-      const dur = Math.min(TRANSITION_DURATION_SEC, next.duration);
+      const dur = Math.min(prev.transitionSec ?? transitionDuration({}), next.duration);
       const out = `[vx${i}]`;
       if (xfade && dur >= 0.1) {
         const padded = `[vpad${i}]`;

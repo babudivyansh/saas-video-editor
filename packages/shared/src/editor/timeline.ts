@@ -168,6 +168,12 @@ export interface VideoClip extends ClipBase, ClipTransform {
   /** Colour fine-tune on top of the filter preset. */
   adjust?: VideoAdjust;
   transitionOut?: TransitionPreset;
+  /** Length of transitionOut in seconds, MIN..MAX_TRANSITION_SEC (default TRANSITION_DURATION_SEC). */
+  transitionDurationSec?: number;
+  /** Freeze frame: the frame at srcIn held for the whole clip (no sound). */
+  freeze?: boolean;
+  /** Plays the trimmed range backwards (picture and sound). */
+  reverse?: boolean;
   /**
    * "fill" (default) crops the video to cover the frame; "fit" shows all of it
    * over a blurred, zoomed copy of itself. Applied by filtergraph.ts and
@@ -381,6 +387,16 @@ export type EffectPreset = keyof typeof EFFECT_PRESETS;
 // timings stay valid). `xfade: null` = not yet supported by the pipeline
 // (hidden in the picker).
 export const TRANSITION_DURATION_SEC = 0.5;
+export const MIN_TRANSITION_SEC = 0.2;
+export const MAX_TRANSITION_SEC = 2;
+/** Reversing holds the whole range in memory at export; longer clips are refused. */
+export const MAX_REVERSE_SEC = 60;
+
+/** A clip's transition length, clamped to the allowed range. */
+export function transitionDuration(c: { transitionDurationSec?: number }): number {
+  const d = c.transitionDurationSec ?? TRANSITION_DURATION_SEC;
+  return Math.min(MAX_TRANSITION_SEC, Math.max(MIN_TRANSITION_SEC, d));
+}
 export const TRANSITION_PRESETS = {
   none: { label: "Cut (none)", xfade: null },
   fade: { label: "Fade", xfade: "fade" },
@@ -517,6 +533,12 @@ export type AnyClip = VideoClip | TextClip | AudioClip | ImageClip | CaptionClip
 export type TrackKind = "video" | "text" | "audio" | "image" | "caption" | "overlay";
 export const TRACK_KINDS: readonly TrackKind[] = ["video", "overlay", "image", "text", "caption", "audio"];
 
+/** An in/out range on the timeline (I / O). */
+export interface TimeRangeMark {
+  start: number;
+  end: number;
+}
+
 export interface TimelineDoc {
   version: 1;
   aspect: Aspect;
@@ -529,6 +551,8 @@ export interface TimelineDoc {
   /** Main-track magnet: deleting a main-lane clip closes the gap. */
   magnet?: boolean;
   markers?: Marker[];
+  /** In/out range (I/O keys): loop playback (Phase 3) and export a part (Phase 8). */
+  range?: TimeRangeMark;
   trackState?: Partial<Record<TrackKind, TrackState>>;
   tracks: {
     video: VideoClip[]; // sorted by timelineStart, non-overlapping
@@ -620,6 +644,10 @@ export function validateDoc(doc: unknown): string | null {
   if (captionStyleErr) return captionStyleErr;
 
   if (d.magnet !== undefined && typeof d.magnet !== "boolean") return "invalid magnet";
+  if (d.range !== undefined) {
+    const r = d.range;
+    if (typeof r !== "object" || r === null || !isFiniteNonNeg(r.start) || !isFiniteNonNeg(r.end) || r.end <= r.start) return "invalid range";
+  }
   if (d.markers !== undefined) {
     if (!Array.isArray(d.markers) || d.markers.length > MAX_MARKERS) return "invalid markers";
     for (const m of d.markers) {
@@ -682,6 +710,11 @@ export function validateDoc(doc: unknown): string | null {
     if (v.fit !== undefined && v.fit !== "fill" && v.fit !== "fit") return "video clip invalid fit";
     if (v.focusX !== undefined && !isFiniteInRange(v.focusX, 0, 1)) return "video clip invalid focusX";
     if (v.focusY !== undefined && !isFiniteInRange(v.focusY, 0, 1)) return "video clip invalid focusY";
+    if (v.transitionDurationSec !== undefined && !isFiniteInRange(v.transitionDurationSec, MIN_TRANSITION_SEC, MAX_TRANSITION_SEC))
+      return "video clip invalid transitionDurationSec";
+    if (v.freeze !== undefined && typeof v.freeze !== "boolean") return "video clip invalid freeze";
+    if (v.reverse !== undefined && typeof v.reverse !== "boolean") return "video clip invalid reverse";
+    if (v.reverse && v.duration * (v.speed ?? 1) > MAX_REVERSE_SEC) return "video clip too long to reverse";
     if (v.scale !== undefined && !isFiniteInRange(v.scale, TRANSFORM_LIMITS.scale[0], TRANSFORM_LIMITS.scale[1])) return "video clip invalid scale";
     if (v.offsetX !== undefined && !isFiniteInRange(v.offsetX, -1, 1)) return "video clip invalid offsetX";
     if (v.offsetY !== undefined && !isFiniteInRange(v.offsetY, -1, 1)) return "video clip invalid offsetY";

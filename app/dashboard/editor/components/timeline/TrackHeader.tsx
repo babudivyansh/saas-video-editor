@@ -47,12 +47,14 @@ function Toggle({ on, label, onClick, children }: { on: boolean; label: string; 
   );
 }
 
-export default function TrackHeader({ kind, label, height }: { kind: TrackKind; label: string; height: string }) {
+export default function TrackHeader({ kind, label, height, switches = true }: { kind: TrackKind; label: string; height: string; switches?: boolean }) {
   const state = useEditorStore((s) => s.doc.trackState?.[kind]);
   const setTrackState = useEditorStore((s) => s.setTrackState);
   const hidden = !!state?.hidden;
   const locked = !!state?.locked;
   const muted = !!state?.muted;
+  // The switches act on the whole track, even on a lane row ("Overlay 2").
+  const name = kind === "overlay" ? "Overlay" : label;
 
   return (
     <div className={`flex ${height} w-[4.5rem] flex-shrink-0 flex-col items-center justify-center gap-0.5 ${hidden ? "opacity-50" : ""}`}>
@@ -60,19 +62,19 @@ export default function TrackHeader({ kind, label, height }: { kind: TrackKind; 
         <span className={TRACK_TEXT_COLOR[kind]}>{TRACK_ICONS[kind]}</span>
         <span className="text-[9px] font-medium text-editor-text-faint">{label}</span>
       </div>
-      <div className="flex items-center gap-0.5">
-        <Toggle on={hidden} label={hidden ? `Show ${label} track` : `Hide ${label} track`} onClick={() => setTrackState(kind, { hidden: !hidden })}>
+      {switches && <div className="flex items-center gap-0.5">
+        <Toggle on={hidden} label={hidden ? `Show ${name} track` : `Hide ${name} track`} onClick={() => setTrackState(kind, { hidden: !hidden })}>
           {hidden ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
         </Toggle>
-        <Toggle on={locked} label={locked ? `Unlock ${label} track` : `Lock ${label} track`} onClick={() => setTrackState(kind, { locked: !locked })}>
+        <Toggle on={locked} label={locked ? `Unlock ${name} track` : `Lock ${name} track`} onClick={() => setTrackState(kind, { locked: !locked })}>
           {locked ? <Lock className="h-3 w-3" /> : <LockOpen className="h-3 w-3" />}
         </Toggle>
         {HAS_AUDIO.includes(kind) && (
-          <Toggle on={muted} label={muted ? `Unmute ${label} track` : `Mute ${label} track`} onClick={() => setTrackState(kind, { muted: !muted })}>
+          <Toggle on={muted} label={muted ? `Unmute ${name} track` : `Mute ${name} track`} onClick={() => setTrackState(kind, { muted: !muted })}>
             {muted ? <VolumeX className="h-3 w-3" /> : <Volume2 className="h-3 w-3" />}
           </Toggle>
         )}
-      </div>
+      </div>}
     </div>
   );
 }
