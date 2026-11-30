@@ -7,7 +7,8 @@
 // path and the caption path can't drift apart in how they do it.
 
 import { GoogleGenerativeAI } from "@google/generative-ai";
-import { withRetry } from "@/lib/with-retry";
+import { generateWithOverloadFallback } from "@/lib/gemini-overload";
+import { AI_PRIMARY_MODEL, AI_FALLBACK_MODEL } from "@/lib/autoclip-ai/gemini";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { CAPTION_LANGUAGES, captionLanguageName } from "@/lib/languages";
@@ -36,7 +37,6 @@ export async function translateTranscript(words: WordTiming[], targetLang: strin
   if (!env.GEMINI_API_KEY) throw new Error("Translation is not configured on this server");
 
   const genAI = new GoogleGenerativeAI(env.GEMINI_API_KEY);
-  const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
   const targetLangName = captionLanguageName(targetLang);
 
   const out: WordTiming[] = [];
@@ -59,7 +59,18 @@ Input:
 ${JSON.stringify(batch.map((w) => ({ word: w.word, start: w.start, end: w.end })))}`;
 
     try {
-      const result = await withRetry((signal) => model.generateContent(prompt, { signal }), { timeoutMs: 45_000 });
+      // A busy or slow primary (503, or the 45s timeout that aborted every
+      // batch in Sentry CLIPIRO-WEB-22) moves to the lighter fallback model,
+      // which has its own capacity, instead of failing the batch.
+      const result = await generateWithOverloadFallback({
+        call: (name, signal) => genAI.getGenerativeModel({ model: name }).generateContent(prompt, { signal }),
+        primary: AI_PRIMARY_MODEL,
+        fallback: AI_FALLBACK_MODEL,
+        timeoutMs: 45_000,
+        primaryBackoffMs: [4_000],
+        fallbackBackoffMs: [5_000],
+        onFallback: () => logger.warn("caption-translate", `${AI_PRIMARY_MODEL} busy or slow, using ${AI_FALLBACK_MODEL}`),
+      });
       const match = result.response.text().trim().match(/\[[\s\S]*\]/);
       if (!match) throw new Error("no JSON array in translation response");
       const parsed = JSON.parse(match[0]) as WordTiming[];

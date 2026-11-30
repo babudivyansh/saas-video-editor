@@ -40,6 +40,19 @@ export const TIER_LABEL: Record<Exclude<TierId, "free">, string> = {
  *  2026-11-20: Free -> Starter, Studio -> Agency. */
 export const PLAN_NAME: Record<TierId, string> = { free: "Starter", ...TIER_LABEL };
 
+/**
+ * Short plan tag for a model or feature gated by `allowedTiers`, shown next to
+ * it in pickers: "All plans" when the free tier has it, "Agency only" for the
+ * top tier alone, else "<lowest plan>+" (e.g. "Pro+"). Same lowest-tier rule
+ * the server enforces in checkModelAccess.
+ */
+export function planTagLabel(allowedTiers: readonly TierId[]): string {
+  const need = lowestTier(allowedTiers);
+  if (need === "free") return "All plans";
+  if (need === "studio") return `${TIER_LABEL.studio} only`;
+  return `${TIER_LABEL[need]}+`;
+}
+
 // Per-tier Assets-library storage cap, in GB. Server-enforced via
 // storageLimitBytesForTier in lib/asset-service.ts (assertUnderStorageQuota)
 // — the storage meter shown in app/dashboard/assets/page.tsx and

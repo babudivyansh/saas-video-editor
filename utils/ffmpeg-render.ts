@@ -283,9 +283,67 @@ export function redactUrlQueries(text: string): string {
   return text.replace(/(https?:\/\/[^\s'"?]+)\?[^\s'"]*/gi, "$1?[redacted]");
 }
 
+// ── Transient OS resource failures ───────────────────────────────────────────
+//
+// Sentry CLIPIRO-WEB-14/-24/-25/-C (2026-11-24/25): with several AutoClip
+// jobs rendering at once, Hostinger's per-account process/thread limit was
+// hit. The kernel then refuses a new process (`spawn … EAGAIN`) or ffmpeg a
+// new filter thread ("Failed to configure output pad … Resource temporarily
+// unavailable"), and the whole job failed on its first retry-less attempt.
+// Both clear as soon as another render finishes, so they are waited out and
+// retried, and heavy renders are capped per process (FFMPEG_MAX_RENDERS).
+
+const RESOURCE_RETRY_DELAYS_MS = [3_000, 10_000, 25_000];
+
+/** True for a failure caused by the host running out of processes/threads/memory, not by the input. */
+export function isTransientResourceError(err: unknown): boolean {
+  const e = err as { code?: unknown; message?: unknown } | null;
+  if (e && (e.code === "EAGAIN" || e.code === "ENOMEM")) return true;
+  const msg = typeof e?.message === "string" ? e.message : String(err);
+  return /\bEAGAIN\b|Resource temporarily unavailable|Cannot allocate memory|pthread_create/i.test(msg);
+}
+
+/** Runs `fn`, retrying with backoff while it fails for lack of OS resources. */
+export async function withResourceRetry<T>(tag: string, fn: () => Promise<T>, delays: readonly number[] = RESOURCE_RETRY_DELAYS_MS): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fn();
+    } catch (err) {
+      if (attempt >= delays.length || !isTransientResourceError(err)) throw err;
+      logger.warn(tag, `ffmpeg hit a host resource limit, retrying in ${delays[attempt]}ms (attempt ${attempt + 1}/${delays.length})`);
+      await new Promise((r) => setTimeout(r, delays[attempt]));
+    }
+  }
+}
+
+/** Heavy (encoding) ffmpeg runs allowed at once in this process. */
+export function ffmpegMaxRenders(): number {
+  const n = parseInt(process.env.FFMPEG_MAX_RENDERS || "", 10);
+  return Number.isFinite(n) && n > 0 ? n : 4;
+}
+
+const renderSlots = ((globalThis as unknown as { __ffmpegRenderSlots?: { active: number; waiters: (() => void)[] } }).__ffmpegRenderSlots ??= { active: 0, waiters: [] });
+
+async function withRenderSlot<T>(fn: () => Promise<T>): Promise<T> {
+  while (renderSlots.active >= ffmpegMaxRenders()) {
+    await new Promise<void>((r) => renderSlots.waiters.push(r));
+  }
+  renderSlots.active++;
+  try {
+    return await fn();
+  } finally {
+    renderSlots.active--;
+    renderSlots.waiters.shift()?.();
+  }
+}
+
 // ── Generic FFmpeg runner ────────────────────────────────────────────────────
 
 export function runFFmpegArgs(args: string[], timeoutMs = DEFAULT_FFMPEG_TIMEOUT_MS): Promise<void> {
+  return withResourceRetry("ffmpeg", () => runFFmpegArgsOnce(args, timeoutMs));
+}
+
+function runFFmpegArgsOnce(args: string[], timeoutMs: number): Promise<void> {
   return new Promise((resolve, reject) => {
     const proc = spawnFfmpeg(ffmpegBin!, args, { stdio: ["ignore", "pipe", "pipe"] });
     const clearWatchdog = killAfterTimeout(proc, timeoutMs, () => {
@@ -324,7 +382,21 @@ export interface DurationProbe {
  * a missing ffmpeg binary, a truncated download, or an unreadable container.
  * That misdiagnosis reached production.
  */
-export function probeMediaDuration(filePath: string, timeoutMs = 30_000): Promise<DurationProbe> {
+export async function probeMediaDuration(filePath: string, timeoutMs = 30_000): Promise<DurationProbe> {
+  // A probe resolves with its failure instead of throwing; only a refused
+  // spawn (EAGAIN) is worth another go.
+  for (let attempt = 0; ; attempt++) {
+    const probe = await probeMediaDurationOnce(filePath, timeoutMs);
+    if (!probe.spawnFailedTransient || attempt >= RESOURCE_RETRY_DELAYS_MS.length) {
+      const { spawnFailedTransient: _t, ...rest } = probe;
+      return rest;
+    }
+    logger.warn("ffmpeg", `duration probe could not start ffmpeg (EAGAIN), retrying in ${RESOURCE_RETRY_DELAYS_MS[attempt]}ms`);
+    await new Promise((r) => setTimeout(r, RESOURCE_RETRY_DELAYS_MS[attempt]));
+  }
+}
+
+function probeMediaDurationOnce(filePath: string, timeoutMs: number): Promise<DurationProbe & { spawnFailedTransient?: boolean }> {
   return new Promise((resolve) => {
     let fileBytes = 0;
     try { fileBytes = fs.existsSync(filePath) ? fs.statSync(filePath).size : 0; } catch { /* reported below */ }
@@ -379,6 +451,7 @@ export function probeMediaDuration(filePath: string, timeoutMs = 30_000): Promis
         reason: `could not run ffmpeg (${ffmpegBin}): ${err.message}`,
         stderrTail: "",
         fileBytes,
+        spawnFailedTransient: isTransientResourceError(err),
       });
     });
   });
@@ -586,6 +659,14 @@ export function runFFmpegWithProgress(
   args: string[],
   onProgress: (pct: number) => void,
   options: number | FfmpegProgressOptions = {},
+): Promise<void> {
+  return withRenderSlot(() => withResourceRetry("ffmpeg", () => runFFmpegWithProgressOnce(args, onProgress, options)));
+}
+
+function runFFmpegWithProgressOnce(
+  args: string[],
+  onProgress: (pct: number) => void,
+  options: number | FfmpegProgressOptions,
 ): Promise<void> {
   const opts = typeof options === "number" ? { timeoutMs: options } : options;
   const timeoutMs = opts.timeoutMs ?? DEFAULT_FFMPEG_TIMEOUT_MS;

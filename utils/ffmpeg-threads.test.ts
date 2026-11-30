@@ -30,3 +30,29 @@ describe("capFfmpegArgs", () => {
     expect(ffmpegThreads()).toBe(2);
   });
 });
+
+// CLIPIRO-WEB-14/-24/-25 (2026-11-24/25): parallel renders hit the host's
+// process/thread limit; those failures are retried, input errors are not.
+describe("isTransientResourceError / withResourceRetry", () => {
+  it("recognises spawn EAGAIN and ffmpeg's thread-allocation failure", async () => {
+    const { isTransientResourceError } = await import("./ffmpeg-render");
+    expect(isTransientResourceError(Object.assign(new Error("spawn /x/ffmpeg EAGAIN"), { code: "EAGAIN" }))).toBe(true);
+    expect(isTransientResourceError(new Error("FFmpeg exited 1:\nFailed to inject frame into filter network: Resource temporarily unavailable"))).toBe(true);
+    expect(isTransientResourceError(new Error("FFmpeg exited 1:\nInvalid data found when processing input"))).toBe(false);
+  });
+
+  it("retries a transient failure and gives up on any other at once", async () => {
+    const { withResourceRetry } = await import("./ffmpeg-render");
+    let calls = 0;
+    const ok = await withResourceRetry("t", async () => {
+      if (++calls < 3) throw Object.assign(new Error("spawn EAGAIN"), { code: "EAGAIN" });
+      return "done";
+    }, [0, 0, 0]);
+    expect(ok).toBe("done");
+    expect(calls).toBe(3);
+
+    let other = 0;
+    await expect(withResourceRetry("t", async () => { other++; throw new Error("Invalid data"); }, [0, 0])).rejects.toThrow("Invalid data");
+    expect(other).toBe(1);
+  });
+});

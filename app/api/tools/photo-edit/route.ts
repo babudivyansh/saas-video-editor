@@ -260,7 +260,7 @@ async function handlePOST(req: NextRequest) {
 
       if (action === "edit" && model!.integration === "direct-gemini") {
         const inputs = [photo, ...refImages];
-        outputs = await Promise.all(Array.from({ length: q.images }, () => geminiEdit(inputs, finalPrompt, abort.signal)));
+        outputs = await Promise.all(Array.from({ length: q.images }, () => geminiEdit(inputs, finalPrompt, abort.signal, { onSubmitted })));
       } else if (action === "edit") {
         const m = model!;
         const urls = await Promise.all([photo, ...refImages].map(upload));

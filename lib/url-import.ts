@@ -130,6 +130,12 @@ export const DOWNLOAD_ATTEMPTS: ReadonlyArray<{ delayMs: number; flags: YtDlpFla
   { delayMs: 0, flags: {} },
   { delayMs: 3_000, flags: {} },
   { delayMs: 3_000, flags: { extractorArgs: "youtube:player_client=mweb" } },
+  // CLIPIRO-WEB-1M kept firing after mweb went in (2026-11-21: "HTTP Error
+  // 403: Forbidden" on every attempt). The Android VR and TV clients need no
+  // PO token and are served to datacenter IPs that web/mweb are refused on;
+  // if these 403 too, the server's IP itself is blocked and only
+  // YTDLP_COOKIES_B64 / YTDLP_PROXY will help.
+  { delayMs: 3_000, flags: { extractorArgs: "youtube:player_client=android_vr,tv" } },
 ];
 
 async function downloadWithRetries(url: string, baseFlags: YtDlpFlags, tmpPath: string, attempts = DOWNLOAD_ATTEMPTS): Promise<void> {

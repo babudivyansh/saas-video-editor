@@ -13,6 +13,8 @@ import { Modal } from "@/app/components/ui/Modal";
 import { Button } from "@/app/components/ui/Button";
 import { ToolWorkspace, ToolBadge, ToolField, CostRow, StageEmpty, StageProgress } from "@/app/components/tools/ToolWorkspace";
 import { downloadFile } from "@/lib/download-file";
+import { planTagLabel, tierAtLeast, lowestTier, PLAN_NAME, type TierId } from "@/lib/plans/tiers";
+import { useOpenPlans } from "./billing/BillingOverlayContext";
 
 // Aspect ratios are per model (lib/models/imageModels.ts, from each provider's
 // schema). The old shared list offered "Original" and ratios most models ignored.
@@ -70,8 +72,38 @@ function priceOf(m: { id: string; creditCost: number }, overrides: ModelOverride
   return overrides[m.id]?.creditCost ?? m.creditCost;
 }
 
+function IcLock() {
+  return <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>;
+}
+
+/** Whether a signed-in user's plan can use this model. Signed-out visitors see
+ *  every model unlocked: the sign-in prompt comes first. */
+function canUse(m: { allowedTiers: readonly TierId[] }, userTier: TierId | null): boolean {
+  return userTier === null || tierAtLeast(userTier, lowestTier(m.allowedTiers));
+}
+
+/** Plan tag: which plans can use the model, emerald when this user can. */
+function PlanTag({ allowedTiers, locked }: { allowedTiers: readonly TierId[]; locked: boolean }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1 text-[10px] font-semibold rounded-md px-1.5 py-0.5 whitespace-nowrap ${
+        locked ? "text-fg-subtle bg-surface-3" : "text-brand bg-brand/10"
+      }`}
+    >
+      {locked && <IcLock />}
+      {planTagLabel(allowedTiers)}
+    </span>
+  );
+}
+
 // ── Custom dropdown ──────────────────────────────────────────────────────────
-function ModelDropdown({ value, onChange, overrides }: { value: string; onChange: (v: string) => void; overrides: ModelOverrideMap }) {
+function ModelDropdown({ value, onChange, overrides, userTier, onLocked }: {
+  value: string;
+  onChange: (v: string) => void;
+  overrides: ModelOverrideMap;
+  userTier: TierId | null;
+  onLocked: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const ref = useRef<HTMLDivElement>(null);
@@ -95,6 +127,7 @@ function ModelDropdown({ value, onChange, overrides }: { value: string; onChange
         className="flex items-center gap-2 w-full rounded-xl border border-line bg-panel px-3.5 py-2.5 text-[13.5px] font-medium text-fg hover:border-line-strong transition-colors cursor-pointer"
       >
         <span className="flex-1 text-left">{selected.displayName}</span>
+        <PlanTag allowedTiers={selected.allowedTiers} locked={!canUse(selected, userTier)} />
         <span className="text-[10px] font-semibold text-fg-muted bg-surface-3 rounded-md px-1.5 py-0.5 whitespace-nowrap">{creditLabel(priceOf(selected, overrides))}</span>
         <IcChevron />
       </button>
@@ -111,17 +144,24 @@ function ModelDropdown({ value, onChange, overrides }: { value: string; onChange
             />
           </div>
           <div className="max-h-72 overflow-y-auto">
-            {filtered.map(m => (
-              <button
-                key={m.id}
-                onClick={() => { onChange(m.id); setOpen(false); setSearch(""); }}
-                className="w-full flex items-center gap-2 px-3.5 py-2.5 text-[13.5px] text-left hover:bg-surface-2 transition-colors cursor-pointer"
-              >
-                {value === m.id ? <span className="text-brand"><IcCheck /></span> : <span className="w-3.5 h-3.5" />}
-                <span className="flex-1 font-medium text-fg">{m.displayName}</span>
-                <span className="text-[10px] font-semibold text-fg-subtle bg-surface-3 rounded-md px-1.5 py-0.5 whitespace-nowrap">{creditLabel(priceOf(m, overrides))}</span>
-              </button>
-            ))}
+            {filtered.map(m => {
+              const locked = !canUse(m, userTier);
+              return (
+                <button
+                  key={m.id}
+                  // A locked model opens the plans instead of being picked:
+                  // the server would refuse it with a 403 anyway.
+                  onClick={() => { setOpen(false); setSearch(""); if (locked) onLocked(); else onChange(m.id); }}
+                  title={locked ? `${m.displayName} needs the ${PLAN_NAME[lowestTier(m.allowedTiers)]} plan or higher. Click to see plans.` : undefined}
+                  className="w-full flex items-center gap-2 px-3.5 py-2.5 text-[13.5px] text-left hover:bg-surface-2 transition-colors cursor-pointer"
+                >
+                  {value === m.id ? <span className="text-brand"><IcCheck /></span> : <span className="w-3.5 h-3.5" />}
+                  <span className={`flex-1 font-medium ${locked ? "text-fg-muted" : "text-fg"}`}>{m.displayName}</span>
+                  <PlanTag allowedTiers={m.allowedTiers} locked={locked} />
+                  <span className="text-[10px] font-semibold text-fg-subtle bg-surface-3 rounded-md px-1.5 py-0.5 whitespace-nowrap">{creditLabel(priceOf(m, overrides))}</span>
+                </button>
+              );
+            })}
             {filtered.length === 0 && (
               <p className="px-3.5 py-3 text-[12.5px] text-fg-subtle text-center">No models found</p>
             )}
@@ -198,6 +238,7 @@ export default function ImageGeneratorTool() {
   const modKey = useModKey();
   const job = useJobPolling({ toolSlug: "image-generator", token });
   const fireReviewPrompt = useReviewPromptTrigger();
+  const openPlans = useOpenPlans();
 
   const [model, setModel] = useState(DEFAULT_IMAGE_MODEL_ID);
   const [ratio, setRatio] = useState("9:16");
@@ -401,7 +442,7 @@ export default function ImageGeneratorTool() {
             <div className="flex items-end gap-3">
               <div className="min-w-0 flex-1">
                 <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Model</p>
-                <ModelDropdown value={model} onChange={setModel} overrides={overrides} />
+                <ModelDropdown value={model} onChange={setModel} overrides={overrides} userTier={user?.tier ?? null} onLocked={openPlans} />
               </div>
               {supports("aspectRatio") && (modelEntry.aspectRatios?.length ?? 0) > 0 && (
                 <div>

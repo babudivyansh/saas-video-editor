@@ -3,7 +3,8 @@ import { GoogleGenerativeAI } from "@google/generative-ai";
 import { env } from "@/lib/env";
 import { withRateLimit } from "@/lib/with-rate-limit";
 import { getAuthUser } from "@/lib/auth";
-import { withRetry } from "@/lib/with-retry";
+import { generateWithOverloadFallback, isGeminiOverloaded, isTimeout } from "@/lib/gemini-overload";
+import { AI_PRIMARY_MODEL, AI_FALLBACK_MODEL } from "@/lib/autoclip-ai/gemini";
 import { logger } from "@/lib/logger";
 import { geminiText, GeminiBlockedError, GEMINI_BLOCKED_MESSAGE } from "@/lib/gemini-text";
 
@@ -39,17 +40,23 @@ async function handlePOST(req: NextRequest) {
   }
 
   const genAI = new GoogleGenerativeAI(env.GEMINI_API_KEY);
-  const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
 
   const instruction =
     `You are an expert AI image prompt engineer. Rewrite the following image prompt to be more detailed, vivid, and descriptive. Add specific details about lighting, style, atmosphere, colors, and composition. Keep the core subject and intent identical. Return ONLY the enhanced prompt text — no explanations, no quotes, no prefixes.\n\nOriginal prompt: ${prompt}`;
   // No try/catch here used to mean a blocked prompt or a Gemini timeout was an
   // unhandled 500 (CLIPIRO-WEB-13).
   try {
-    // Worst case 2 x 12s + backoff, inside maxDuration (30s).
-    const result = await withRetry((signal) => model.generateContent(instruction, { signal }), {
-      timeoutMs: 12_000,
-      maxAttempts: 2,
+    // A 503 "high demand" on the primary (Sentry CLIPIRO-WEB-21) moves to the
+    // lighter fallback model. Worst case 8s + 2s + 8s on the primary, then
+    // one 8s try on the fallback: 26s, inside maxDuration (30s).
+    const result = await generateWithOverloadFallback({
+      call: (name, signal) => genAI.getGenerativeModel({ model: name }).generateContent(instruction, { signal }),
+      primary: AI_PRIMARY_MODEL,
+      fallback: AI_FALLBACK_MODEL,
+      timeoutMs: 8_000,
+      primaryBackoffMs: [2_000],
+      fallbackBackoffMs: [],
+      onFallback: () => logger.warn("enhance-prompt", `${AI_PRIMARY_MODEL} busy, using ${AI_FALLBACK_MODEL}`),
     });
     const enhanced = geminiText(result).trim();
     if (!enhanced) throw new Error("empty response");
@@ -59,7 +66,8 @@ async function handlePOST(req: NextRequest) {
       logger.warn("enhance-prompt", "blocked by Gemini", { reason: err.reason });
       return NextResponse.json({ error: GEMINI_BLOCKED_MESSAGE }, { status: 422 });
     }
-    logger.error("enhance-prompt", "enhancement failed", err);
+    // Both models busy is Google's capacity, not a fault of ours: a warning.
+    (isGeminiOverloaded(err) || isTimeout(err) ? logger.warn : logger.error)("enhance-prompt", "enhancement failed", err);
     return NextResponse.json({ error: "Couldn't enhance the prompt just now. Please try again." }, { status: 502 });
   }
 }

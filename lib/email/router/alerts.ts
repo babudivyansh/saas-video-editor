@@ -49,10 +49,30 @@ export function alertKey(kind: AlertKind, provider?: ProviderName | null, suffix
   return [kind, provider ?? "all", suffix].filter(Boolean).join(":");
 }
 
+/**
+ * The alert's text for Sentry, without per-instance ids: provider error codes
+ * are often request UUIDs, and each new one opened a NEW Sentry issue for the
+ * same broken Mailjet key (CLIPIRO-WEB-1T, then -27). The full message still
+ * goes to the EmailAlert row and the log meta.
+ */
+export function sentryAlertMessage(a: Pick<AlertInput, "kind" | "provider" | "message">): string {
+  const message = a.message.replace(/\s*\([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\)/gi, "");
+  return `${a.kind}${a.provider ? ` [${a.provider}]` : ""}: ${message}`;
+}
+
+/**
+ * Only alerts that need a person go to Sentry as errors. A quota nearly or
+ * fully used for the day is routine on a free-tier provider: the router
+ * already moved to the next one (CLIPIRO-WEB-26 was Brevo at 270/300).
+ */
+export function alertIsError(a: Pick<AlertInput, "kind" | "severity">): boolean {
+  return a.severity === "critical" && !a.kind.startsWith("quota_");
+}
+
 export const dbAlertSink: AlertSink = {
   async raise(a) {
     const dedupeKey = a.dedupeKey ?? alertKey(a.kind, a.provider);
-    const log = a.severity === "critical" ? logger.error : logger.warn;
+    const log = alertIsError(a) ? logger.error : logger.warn;
     try {
       const existing = await prisma.emailAlert.findUnique({ where: { dedupeKey } });
       const now = new Date();
@@ -68,7 +88,7 @@ export const dbAlertSink: AlertSink = {
         create: { dedupeKey, kind: a.kind, severity: a.severity, provider: a.provider ?? null, message: a.message },
         update: { resolvedAt: null, count: 1, firstAt: now, lastAt: now, message: a.message, severity: a.severity },
       });
-      log("email:alert", `${a.kind}${a.provider ? ` [${a.provider}]` : ""}: ${a.message}`);
+      log("email:alert", sentryAlertMessage(a), { message: a.message, dedupeKey });
       if (a.severity !== "info") {
         await notifyAdmins("admin_email_alert", `Email: ${a.message}`, undefined, "/admin/email?tab=alerts", {
           kind: a.kind,
