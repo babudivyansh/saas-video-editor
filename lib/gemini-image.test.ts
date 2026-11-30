@@ -106,3 +106,28 @@ describe("postGeminiImage", () => {
     expect(logger.error).toHaveBeenCalledTimes(1);
   });
 });
+
+// CLIPIRO-WEB-12 (2026-11-30): the key's project is free tier (limit 0), so
+// callers rerun the same model on fal; with that fallback the refusal is a
+// warning, and it is a typed error callers can tell apart from "busy".
+describe("postGeminiImage with a fal fallback", () => {
+  const fetchMock = vi.fn();
+  beforeEach(() => {
+    vi.stubGlobal("fetch", fetchMock);
+    fetchMock.mockReset();
+    vi.mocked(logger.error).mockClear();
+    vi.mocked(logger.warn).mockClear();
+    resetGeminiImageCooldown();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("throws GeminiImageQuotaError, warns instead of paging, and reports direct calls unavailable", async () => {
+    const { GeminiImageQuotaError, geminiImageDirectAvailable } = await import("./gemini-image");
+    expect(geminiImageDirectAvailable()).toBe(true);
+    fetchMock.mockResolvedValue(new Response(quotaBody("GenerateContentInputTokensPerModelPerMinute-FreeTier"), { status: 429 }));
+    await expect(postGeminiImage({}, { tag: "t", hasFallback: true })).rejects.toBeInstanceOf(GeminiImageQuotaError);
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+    expect(geminiImageDirectAvailable()).toBe(false);
+  });
+});

@@ -1,5 +1,5 @@
 import { userMessage, rawErrorText, UserFacingError } from "@/lib/user-facing-error";
-import { postGeminiImage } from "@/lib/gemini-image";
+import { postGeminiImage, geminiImageDirectAvailable, GeminiImageQuotaError, GEMINI_IMAGE_FAL_ENDPOINT } from "@/lib/gemini-image";
 import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import { getAuthUser } from "@/lib/auth";
@@ -96,7 +96,8 @@ async function handlePOST(req: NextRequest) {
   const aspectRatio = resolveImageAspectRatio(modelEntry, body.ratio);
 
   if (modelEntry.integration === "direct-gemini") {
-    if (!env.GEMINI_API_KEY) {
+    // Either Google's API or the same model on fal will do.
+    if (!env.GEMINI_API_KEY && !env.FAL_KEY) {
       return NextResponse.json({ error: "Image generation is not configured (missing GEMINI_API_KEY)" }, { status: 503 });
     }
   } else if (!env.FAL_KEY) {
@@ -144,7 +145,50 @@ async function handlePOST(req: NextRequest) {
 
   (async () => {
     try {
-      let imageUrl: string;
+      let imageUrl = "";
+
+      // Submit, poll and store one fal generation. Shared by the fal models
+      // and by Gemini 2.5 Flash Image when Google refuses our key.
+      const runFal = async (endpoint: string, input: Record<string, unknown>, resultPath: string[]): Promise<boolean> => {
+        const request = await falSubmit(endpoint, input);
+        const abort = new AbortController();
+        job.onCancel = () => { abort.abort(); return falCancel(request); };
+        if ((job.status as string) === "cancelled") { await job.onCancel(); return false; }
+        job.progress = Math.max(job.progress, 25);
+        if (job.generationId) void updateGenerationProgress(job.generationId, job.progress);
+
+        const ticker = setInterval(() => {
+          if (job.progress < 85) job.progress += 5;
+          if (job.generationId) void updateGenerationProgress(job.generationId, job.progress);
+        }, 3000);
+        let raw: unknown;
+        try {
+          // Runs after the response was sent, so maxDuration doesn't bound it;
+          // a 90s deadline failed (and refunded) jobs fal still billed for.
+          raw = await falPollUntilDone(request, { deadlineMs: 5 * 60_000, signal: abort.signal });
+        } finally {
+          clearInterval(ticker);
+        }
+        if ((job.status as string) === "cancelled") return false;
+        const resultUrl = extractResultUrl(raw, resultPath);
+        // The result is the user's from here: a cancel would refund it anyway.
+        job.finalizing = true;
+        job.progress = 90;
+
+        const dlRes = await fetch(resultUrl, { signal: AbortSignal.timeout(FETCH_TIMEOUT.transfer) });
+        if (!dlRes.ok) throw new Error("Failed to download image from fal.ai");
+        const buffer = Buffer.from(await dlRes.arrayBuffer());
+        const key = `generated-images/${auth.userId}/${randomUUID()}.png`;
+        imageUrl = await uploadBufferToS3(buffer, key, "image/png", "generated-image.png");
+        return true;
+      };
+
+      // Gemini 2.5 Flash Image on fal: same model, same price as Google's.
+      const runGeminiOnFal = () => runFal(
+        GEMINI_IMAGE_FAL_ENDPOINT,
+        { prompt, num_images: 1, output_format: "png", ...(aspectRatio ? { aspect_ratio: aspectRatio } : {}) },
+        ["images.0.url", "image.url"],
+      );
 
       if (modelEntry.integration === "fal") {
         const bodyValues: Partial<Record<typeof modelEntry.supportedParameters[number], string | number>> = {
@@ -165,62 +209,46 @@ async function handlePOST(req: NextRequest) {
         }
 
         job.progress = 15;
-        const request = await falSubmit(modelEntry.falEndpoint, input);
-        const abort = new AbortController();
-        job.onCancel = () => { abort.abort(); return falCancel(request); };
-        if ((job.status as string) === "cancelled") { await job.onCancel(); return; }
-        job.progress = 25;
-        if (job.generationId) void updateGenerationProgress(job.generationId, job.progress);
-
-        const ticker = setInterval(() => {
-          if (job.progress < 85) job.progress += 5;
-          if (job.generationId) void updateGenerationProgress(job.generationId, job.progress);
-        }, 3000);
-        let raw: unknown;
-        try {
-          // Runs after the response was sent, so maxDuration doesn't bound it;
-          // a 90s deadline failed (and refunded) jobs fal still billed for.
-          raw = await falPollUntilDone(request, { deadlineMs: 5 * 60_000, signal: abort.signal });
-        } finally {
-          clearInterval(ticker);
-        }
-        if ((job.status as string) === "cancelled") return;
-        const resultUrl = extractResultUrl(raw, modelEntry.resultPath);
-        // The result is the user's from here: a cancel would refund it anyway.
-        job.finalizing = true;
-        job.progress = 90;
-
-        const dlRes = await fetch(resultUrl, { signal: AbortSignal.timeout(FETCH_TIMEOUT.transfer) });
-        if (!dlRes.ok) throw new Error("Failed to download image from fal.ai");
-        const buffer = Buffer.from(await dlRes.arrayBuffer());
-        const key = `generated-images/${auth.userId}/${randomUUID()}.png`;
-        imageUrl = await uploadBufferToS3(buffer, key, "image/png", "generated-image.png");
+        if (!(await runFal(modelEntry.falEndpoint, input, modelEntry.resultPath))) return;
+      } else if (!geminiImageDirectAvailable() && env.FAL_KEY) {
+        // No usable Google key (unset, or refused within the cooldown).
+        job.progress = 15;
+        if (!(await runGeminiOnFal())) return;
       } else {
         // 503s and short rate limits are retried; a daily/free-tier quota is
-        // reported once and refused (lib/gemini-image.ts, CLIPIRO-WEB-W/-V).
+        // reported once and refused (lib/gemini-image.ts, CLIPIRO-WEB-W/-V),
+        // then the same model runs on fal.
         job.progress = 15;
-        const geminiRes = await postGeminiImage(
-          {
-            contents: [{ parts: [{ text: prompt }] }],
-            ...(aspectRatio ? { generationConfig: { imageConfig: { aspectRatio } } } : {}),
-          },
-          { tag: "image-generator", onRetry: () => { job.progress = Math.min(70, job.progress + 15); } },
-        );
-
+        let geminiRes: Response | null = null;
+        try {
+          geminiRes = await postGeminiImage(
+            {
+              contents: [{ parts: [{ text: prompt }] }],
+              ...(aspectRatio ? { generationConfig: { imageConfig: { aspectRatio } } } : {}),
+            },
+            { tag: "image-generator", hasFallback: !!env.FAL_KEY, onRetry: () => { job.progress = Math.min(70, job.progress + 15); } },
+          );
+        } catch (err) {
+          if (!(err instanceof GeminiImageQuotaError) || !env.FAL_KEY) throw err;
+        }
         if ((job.status as string) === "cancelled") return;
-        job.finalizing = true;
 
-        job.progress = 75;
-        const json = (await geminiRes.json()) as {
-          candidates?: { content: { parts: { inlineData?: { data: string; mimeType: string } }[] } }[];
-        };
-        const b64 = json.candidates?.[0]?.content?.parts?.find(p => p.inlineData)?.inlineData?.data;
-        if (!b64) throw new Error("No image returned");
+        if (!geminiRes) {
+          if (!(await runGeminiOnFal())) return;
+        } else {
+          job.finalizing = true;
+          job.progress = 75;
+          const json = (await geminiRes.json()) as {
+            candidates?: { content: { parts: { inlineData?: { data: string; mimeType: string } }[] } }[];
+          };
+          const b64 = json.candidates?.[0]?.content?.parts?.find(p => p.inlineData)?.inlineData?.data;
+          if (!b64) throw new Error("No image returned");
 
-        job.progress = 90;
-        const buffer = Buffer.from(b64, "base64");
-        const key = `generated-images/${auth.userId}/${randomUUID()}.png`;
-        imageUrl = await uploadBufferToS3(buffer, key, "image/png", "generated-image.png");
+          job.progress = 90;
+          const buffer = Buffer.from(b64, "base64");
+          const key = `generated-images/${auth.userId}/${randomUUID()}.png`;
+          imageUrl = await uploadBufferToS3(buffer, key, "image/png", "generated-image.png");
+        }
       }
 
       if ((job.status as string) === "cancelled") return;

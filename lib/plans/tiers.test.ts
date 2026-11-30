@@ -89,3 +89,13 @@ describe("2026-10-30 restructure", async () => {
     expect(billableCaptionMinutes(600)).toBe(5);
   });
 });
+
+describe("planTagLabel", () => {
+  it("names the lowest plan that can use a model", async () => {
+    const { planTagLabel } = await import("./tiers");
+    expect(planTagLabel(["free", "creator", "pro", "studio"])).toBe("All plans");
+    expect(planTagLabel(["creator", "pro", "studio"])).toBe("Creator+");
+    expect(planTagLabel(["pro", "studio"])).toBe("Pro+");
+    expect(planTagLabel(["studio"])).toBe("Agency only");
+  });
+});

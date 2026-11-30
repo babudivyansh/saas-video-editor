@@ -18,6 +18,7 @@ import { EDIT_MODELS, MAX_VARIATIONS, getEditModel } from "@/lib/models/editMode
 import { quote, FREE_DAILY_EDITS, type PhotoEditAction } from "@/lib/photo-edit/pricing";
 import { EXPAND_RATIOS, type ExpandRatio } from "@/lib/photo-edit/ratios";
 import { downloadFile } from "@/lib/download-file";
+import { planTagLabel } from "@/lib/plans/tiers";
 
 // Photo Edit workspace. One photo, a chain of versions: every edit applies to
 // the version on screen and adds a new one, which the strip below lets the user
@@ -372,7 +373,7 @@ export default function PhotoEditTool() {
             <option value="auto">Auto (best fit, {creditLabel(quote({ action: "edit", model: "auto" })!.creditsPerImage)})</option>
             {pickableModels.map((m) => (
               <option key={m.id} value={m.id}>
-                {m.displayName} ({creditLabel(m.creditCost)}{m.allowedTiers[0] === "studio" ? ", Agency only" : m.allowedTiers[0] !== "free" ? `, ${m.allowedTiers[0][0].toUpperCase()}${m.allowedTiers[0].slice(1)}+` : ""})
+                {m.displayName} ({creditLabel(m.creditCost)}, {planTagLabel(m.allowedTiers)})
               </option>
             ))}
           </select>

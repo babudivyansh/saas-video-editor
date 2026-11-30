@@ -1,7 +1,8 @@
-import { postGeminiImage } from "@/lib/gemini-image";
+import { postGeminiImage, geminiImageDirectAvailable, GeminiImageQuotaError, GEMINI_IMAGE_FAL_EDIT_ENDPOINT } from "@/lib/gemini-image";
+import { env } from "@/lib/env";
 import { FETCH_TIMEOUT } from "@/lib/fetch-timeout";
 import { UserFacingError } from "@/lib/user-facing-error";
-import { falSubmit, falPollUntilDone, falCancel, type FalRequest } from "@/lib/fal";
+import { falSubmit, falPollUntilDone, falCancel, falUpload, type FalRequest } from "@/lib/fal";
 import { POLICY_MESSAGES } from "@/lib/photo-edit/policy";
 
 // The two ways an edit reaches a model: Google's API directly for Gemini
@@ -20,7 +21,17 @@ export async function geminiEdit(
   images: { buffer: Buffer; mimeType: string }[],
   prompt: string,
   signal?: AbortSignal,
+  opts: { onSubmitted?: (req: FalRequest) => void } = {},
 ): Promise<Buffer> {
+  // Google refused our key (free-tier project: zero image quota, Sentry
+  // CLIPIRO-WEB-12) or there is none: the same model runs on fal.
+  const viaFal = async () => {
+    const image_urls = await Promise.all(images.map((img) => falUpload(img.buffer, img.mimeType)));
+    const [out] = await falEdit(GEMINI_IMAGE_FAL_EDIT_ENDPOINT, { prompt, image_urls, num_images: 1, output_format: "png" }, ["images.0.url"], { signal, onSubmitted: opts.onSubmitted });
+    return out;
+  };
+  if (!geminiImageDirectAvailable() && env.FAL_KEY) return viaFal();
+
   const body = {
     contents: [{
       parts: [
@@ -32,7 +43,13 @@ export async function geminiEdit(
   };
   // Retries 503s and short rate limits; a daily/free-tier quota is reported
   // once and refused (lib/gemini-image.ts).
-  const res = await postGeminiImage(body, { tag: "photo-edit", signal });
+  let res: Response;
+  try {
+    res = await postGeminiImage(body, { tag: "photo-edit", signal, hasFallback: !!env.FAL_KEY });
+  } catch (err) {
+    if (err instanceof GeminiImageQuotaError && env.FAL_KEY) return viaFal();
+    throw err;
+  }
 
   const json = (await res.json()) as GeminiResponse;
   if (json.promptFeedback?.blockReason) throw new UserFacingError(POLICY_MESSAGES.router);

@@ -9,7 +9,10 @@ vi.mock("@/lib/env", () => ({ env: { GEMINI_API_KEY: "test-key" } }));
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 vi.mock("@/lib/logger", () => ({ logger }));
 vi.mock("@/lib/with-rate-limit", () => ({ withRateLimit: (h: unknown) => h }));
-vi.mock("@/lib/with-retry", () => ({ withRetry: (fn: (s: AbortSignal) => unknown) => fn(new AbortController().signal) }));
+vi.mock("@/lib/with-retry", () => ({
+  withRetry: (fn: (s: AbortSignal) => unknown) => fn(new AbortController().signal),
+  RetryTimeoutError: class RetryTimeoutError extends Error {},
+}));
 
 const generateContent = vi.fn();
 vi.mock("@google/generative-ai", () => ({
@@ -57,9 +60,29 @@ describe("POST /api/tools/enhance-prompt", () => {
   });
 
   it("answers 502, not an unhandled throw, when Gemini fails", async () => {
-    generateContent.mockRejectedValue(new Error("503 overloaded"));
+    generateContent.mockRejectedValue(new Error("400 API key not valid"));
     const res = await POST(req("a cat"));
     expect(res.status).toBe(502);
     expect(logger.error).toHaveBeenCalled();
+  });
+
+  // CLIPIRO-WEB-21: a 503 "high demand" moves to the fallback model, and only
+  // both models busy fails, as a warning (Google's capacity, not our fault).
+  it("falls back to the lighter model when the primary is overloaded", async () => {
+    generateContent
+      .mockRejectedValueOnce(new Error("[503 Service Unavailable] This model is currently experiencing high demand"))
+      .mockResolvedValue({ response: { text: () => "a cat, enhanced" } });
+    const res = await POST(req("a cat"));
+    expect(res.status).toBe(200);
+    expect((await res.json()).prompt).toBe("a cat, enhanced");
+  });
+
+  it("warns, not errors, when both models stay overloaded", async () => {
+    vi.mocked(logger.error).mockClear();
+    generateContent.mockRejectedValue(new Error("503 overloaded"));
+    const res = await POST(req("a cat"));
+    expect(res.status).toBe(502);
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalled();
   });
 });

@@ -61,12 +61,20 @@ describe("url import", () => {
 
   it("downloads with site extractors only, on every attempt", async () => {
     await expect(runImport()).rejects.toThrow("We couldn't download that video");
-    expect(downloads()).toHaveLength(3);
+    expect(downloads()).toHaveLength(4);
     for (const d of downloads()) expect(d.flags.useExtractors).toBe("default,-generic");
   });
 
   // CLIPIRO-WEB-T / WEB-1M: YouTube served an empty body for the web formats.
-  it("retries, and asks the mobile-web client last", async () => {
+  // WEB-1M kept 403ing after mweb (2026-11-21): the no-PO-token clients go last.
+  it("asks the Android VR and TV clients after mweb", async () => {
+    downloadPlan = [false, false, false, true];
+    const result = await runImport();
+    expect(result.url).toBe("https://s3/stored.mp4");
+    expect(downloads()[3].flags.extractorArgs).toBe("youtube:player_client=android_vr,tv");
+  });
+
+  it("retries, then asks the mobile-web client", async () => {
     downloadPlan = [false, false, true];
     const result = await runImport();
     expect(result.url).toBe("https://s3/stored.mp4");

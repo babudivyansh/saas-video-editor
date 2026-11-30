@@ -15,6 +15,15 @@ import { UserFacingError } from "@/lib/user-facing-error";
 // another model.
 
 export const GEMINI_IMAGE_MODEL = "gemini-2.5-flash-image";
+
+// The same model hosted on fal ($0.039/image, the price Google charges).
+// Sentry CLIPIRO-WEB-12 (2026-11-18 → 11-30): the production key's Google
+// project has no billing, and a free-tier project's image quota is ZERO
+// ("limit: 0, model: gemini-2.5-flash-preview-image"), so Gemini 2.5 never
+// generated a single image. When Google refuses the key (or there is no key)
+// the Image Generator and Photo Edit now run the identical model through fal.
+export const GEMINI_IMAGE_FAL_ENDPOINT = "fal-ai/nano-banana";
+export const GEMINI_IMAGE_FAL_EDIT_ENDPOINT = "fal-ai/nano-banana/edit";
 const URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_IMAGE_MODEL}:generateContent`;
 
 const MAX_ATTEMPTS = 3;
@@ -27,6 +36,17 @@ export const GEMINI_IMAGE_BUSY =
   "The image service is busy right now. Your credits were refunded. Try again in a moment, or pick another model.";
 
 /**
+ * Google refused the key outright (free tier / daily cap), as opposed to a
+ * busy model. Callers with a fal fallback catch this and switch provider.
+ */
+export class GeminiImageQuotaError extends UserFacingError {
+  constructor() {
+    super(GEMINI_IMAGE_UNAVAILABLE);
+    this.name = "GeminiImageQuotaError";
+  }
+}
+
+/**
  * After a hard-cap 429 the key stays unusable for a while (a free-tier key has
  * no image quota at all). Calls in this window fail fast, without hitting
  * Google and without paging again: CLIPIRO-WEB-12 was five Sentry events from
@@ -34,6 +54,11 @@ export const GEMINI_IMAGE_BUSY =
  */
 export const HARD_CAP_COOLDOWN_MS = 15 * 60 * 1000;
 const breaker = ((globalThis as unknown as { __geminiImageBreaker?: { until: number } }).__geminiImageBreaker ??= { until: 0 });
+
+/** Whether a direct Google call can be tried now: a key is set and no hard-cap cooldown is running. */
+export function geminiImageDirectAvailable(): boolean {
+  return !!env.GEMINI_API_KEY && Date.now() >= breaker.until;
+}
 
 /** Test hook. */
 export function resetGeminiImageCooldown(): void {
@@ -80,10 +105,16 @@ export function parseQuotaError(bodyText: string): QuotaInfo {
  */
 export async function postGeminiImage(
   body: unknown,
-  opts: { tag: string; signal?: AbortSignal; onRetry?: (attempt: number) => void },
+  opts: {
+    tag: string;
+    signal?: AbortSignal;
+    onRetry?: (attempt: number) => void;
+    /** The caller will rerun the request on fal, so a refused key is a warning, not an outage. */
+    hasFallback?: boolean;
+  },
 ): Promise<Response> {
   if (!env.GEMINI_API_KEY) throw new Error("GEMINI_API_KEY is not set");
-  if (Date.now() < breaker.until) throw new UserFacingError(GEMINI_IMAGE_UNAVAILABLE);
+  if (Date.now() < breaker.until) throw new GeminiImageQuotaError();
   const payload = JSON.stringify(body);
 
   for (let attempt = 1; ; attempt++) {
@@ -119,9 +150,12 @@ export async function postGeminiImage(
         // Reported once per cooldown: parallel images all get this 429.
         const alreadyReported = Date.now() < breaker.until;
         breaker.until = Date.now() + Math.max(HARD_CAP_COOLDOWN_MS, quota.retryDelayMs ?? 0);
-        if (alreadyReported) throw new UserFacingError(GEMINI_IMAGE_UNAVAILABLE);
-        logger.error(opts.tag, `${GEMINI_IMAGE_MODEL} quota exhausted (${quota.quotaIds.join(", ") || "unknown quota"}) — the Gemini API key needs billing or a higher quota`, text.slice(0, 500));
-        throw new UserFacingError(GEMINI_IMAGE_UNAVAILABLE);
+        if (alreadyReported) throw new GeminiImageQuotaError();
+        // With a fal fallback the user still gets their image, so this is a
+        // cost/config note (enable billing on the key's Google project, or
+        // unset the key) rather than a failure.
+        (opts.hasFallback ? logger.warn : logger.error)(opts.tag, `${GEMINI_IMAGE_MODEL} quota exhausted (${quota.quotaIds.join(", ") || "unknown quota"}) — the Gemini API key needs billing or a higher quota${opts.hasFallback ? "; using fal instead" : ""}`, text.slice(0, 500));
+        throw new GeminiImageQuotaError();
       }
       const wait = Math.min(quota.retryDelayMs ?? 2000 * attempt, MAX_WAIT_MS);
       if (!last) {
