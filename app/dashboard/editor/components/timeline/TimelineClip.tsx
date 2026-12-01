@@ -252,10 +252,12 @@ export default function TimelineClip({
           ))}
         </div>
       )}
-      {/* Hover toolbar on every clip: rename/duplicate/delete/lock/hide. */}
+      {/* Hover toolbar on every clip: rename/duplicate/delete/lock/hide.
+          Inside the clip's right end: the clip clips its overflow, so the
+          old spot above it (-top-6) showed only a dark bar over the name. */}
       {!renaming && (
         <div
-          className={`pointer-events-none absolute -top-6 left-0 z-10 flex gap-0.5 rounded-editor-sm border border-editor-border bg-editor-elevated p-0.5 shadow-editor-sm transition-opacity ${
+          className={`pointer-events-none absolute right-2 top-1/2 z-10 flex -translate-y-1/2 items-center gap-px rounded-editor-sm border border-editor-border bg-editor-elevated/95 p-px shadow-editor-sm transition-opacity [&_button]:h-5 [&_button]:w-5 [&_button]:min-h-0 [&_button]:min-w-0 ${
             selected ? "opacity-100 pointer-events-auto" : "opacity-0 group-hover/clip:opacity-100 group-hover/clip:pointer-events-auto"
           }`}
           onPointerDown={(e) => e.stopPropagation()}

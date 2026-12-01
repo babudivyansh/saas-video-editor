@@ -4,7 +4,7 @@
 // Pair with useContextMenu() for the open/position state; renders via
 // DropdownItem so context-menu and dropdown-menu rows look identical.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { DropdownItem } from "./Dropdown";
@@ -62,12 +62,32 @@ export function ContextMenu({ open, x, y, onClose, children }: ContextMenuProps)
     };
   }, [open, onClose]);
 
+  // Keep the whole menu on screen, measured once it renders: the old fixed
+  // 200×220 guess let taller menus (the editor's clip menu has nine rows)
+  // run off the bottom when opened low on the screen, e.g. on the timeline.
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  useLayoutEffect(() => {
+    if (!open) {
+      setPos(null);
+      return;
+    }
+    const el = panelRef.current;
+    const w = el?.offsetWidth ?? 200;
+    const h = el?.offsetHeight ?? 220;
+    const pad = 8;
+    setPos({
+      left: Math.max(pad, Math.min(x, window.innerWidth - w - pad)),
+      // Open upward from the cursor when there isn't room below.
+      top: y + h + pad > window.innerHeight ? Math.max(pad, Math.min(y - h, window.innerHeight - h - pad)) : y,
+    });
+  }, [open, x, y]);
+
   if (typeof document === "undefined") return null;
 
-  // Clamp so the menu never renders off-screen near the right/bottom edge.
-  const style = {
+  const style: React.CSSProperties = pos ?? {
     left: Math.min(x, window.innerWidth - 200),
     top: Math.min(y, window.innerHeight - 220),
+    visibility: "hidden",
   };
 
   return createPortal(
@@ -81,7 +101,7 @@ export function ContextMenu({ open, x, y, onClose, children }: ContextMenuProps)
           exit={{ opacity: 0, scale: 0.96 }}
           transition={{ duration: 0.1 }}
           style={style}
-          className="fixed z-[150] min-w-[11rem] rounded-2xl border border-card-border bg-panel shadow-xl overflow-hidden py-1"
+          className="fixed z-[150] max-h-[calc(100dvh-16px)] overflow-y-auto min-w-[11rem] rounded-2xl border border-card-border bg-panel shadow-xl py-1"
           onMouseDown={(e) => e.stopPropagation()}
         >
           {children}

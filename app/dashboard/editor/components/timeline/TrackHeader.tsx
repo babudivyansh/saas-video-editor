@@ -57,12 +57,12 @@ export default function TrackHeader({ kind, label, height, switches = true }: { 
   const name = kind === "overlay" ? "Overlay" : label;
 
   return (
-    <div className={`flex ${height} w-[4.5rem] flex-shrink-0 flex-col items-center justify-center gap-0.5 ${hidden ? "opacity-50" : ""}`}>
+    <div className={`flex ${height} w-[5.25rem] flex-shrink-0 flex-col items-start justify-center gap-0.5 pl-2 ${hidden ? "opacity-50" : ""}`}>
       <div className="flex items-center gap-1">
         <span className={TRACK_TEXT_COLOR[kind]}>{TRACK_ICONS[kind]}</span>
-        <span className="text-[9px] font-medium text-editor-text-faint">{label}</span>
+        <span className="truncate text-[9px] font-medium text-editor-text-muted">{label}</span>
       </div>
-      {switches && <div className="flex items-center gap-0.5">
+      {switches && <div className="-ml-0.5 flex items-center gap-0.5">
         <Toggle on={hidden} label={hidden ? `Show ${name} track` : `Hide ${name} track`} onClick={() => setTrackState(kind, { hidden: !hidden })}>
           {hidden ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
         </Toggle>

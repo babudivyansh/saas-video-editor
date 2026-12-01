@@ -10,7 +10,7 @@ import { useEditorStore } from "../../store/editorStore";
 import { clientAuthToken } from "@/lib/client-session";
 import { registerAsset, type AssetRow } from "./shared/assetData";
 import { recordSourceDuration } from "../../store/sourceDurations";
-import { Button, showPanelToast, Switch } from "../ui";
+import { Button, FieldRow, showPanelToast, Switch } from "../ui";
 import { playUiSound } from "../../hooks/useUiSound";
 
 /** Wall-clock seconds (module-level so it isn't mistaken for render work). */
@@ -110,7 +110,9 @@ export default function RecordPanel() {
           </Button>
         )}
       </div>
-      <Switch checked={playAlong} label="Play the video while recording" onChange={setPlayAlong} />
+      <FieldRow label="Play the video while recording">
+        <Switch checked={playAlong} label="Play the video while recording" onChange={setPlayAlong} />
+      </FieldRow>
       <p className="text-[11px] text-editor-text-faint">The take starts at the playhead and is saved to your Assets.</p>
       {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
     </div>

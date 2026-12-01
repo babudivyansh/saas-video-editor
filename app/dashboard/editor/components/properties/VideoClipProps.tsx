@@ -68,7 +68,9 @@ export default function VideoClipProps({ clip, activeTab }: { clip: VideoClip; a
           {clip.freeze ? (
             <p className="text-[11px] leading-snug text-editor-text-muted">Freeze frame: holds one frame for the whole clip. Trim in picks the frame.</p>
           ) : (
-            <Switch checked={!!clip.reverse} label="Play in reverse" onChange={(on) => patch({ reverse: on ? true : undefined })} />
+            <FieldRow label="Play in reverse">
+              <Switch checked={!!clip.reverse} label="Play in reverse" onChange={(on) => patch({ reverse: on ? true : undefined })} />
+            </FieldRow>
           )}
           {clip.reverse && (
             <p className="text-[10px] leading-snug text-editor-text-faint">The preview steps backwards without sound; the export plays it reversed with sound.</p>

@@ -49,7 +49,7 @@ export default function AssetCard({
       onClick={onClick}
       disabled={adding}
       title={attribution}
-      className="editor-tile group overflow-hidden rounded-editor-md border border-editor-border bg-editor-card text-left transition-colors hover:border-editor-accent disabled:opacity-50 cursor-pointer"
+      className="editor-tile group block w-full min-w-0 overflow-hidden rounded-editor-md border border-editor-border bg-editor-card text-left transition-colors hover:border-editor-accent disabled:opacity-50 cursor-pointer"
     >
       <div
         className={`relative flex ${aspect === "square" ? "aspect-square" : "aspect-video"} items-center justify-center bg-black`}

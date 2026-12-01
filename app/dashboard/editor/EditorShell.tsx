@@ -86,7 +86,7 @@ export default function EditorShell() {
       {/* Top bar — the "command header" from the 2026-10 redesign (A):
           project + title menu on the left, undo/redo and the command bar in
           the middle, shape, credits and Export on the right. */}
-      <header className="flex h-14 flex-shrink-0 items-center gap-1.5 border-b border-editor-border bg-editor-glass px-2 backdrop-blur-editor-glass md:gap-3 md:px-3">
+      <header className="relative z-40 flex h-14 flex-shrink-0 items-center gap-1.5 border-b border-editor-border bg-editor-glass px-2 backdrop-blur-editor-glass md:gap-3 md:px-3">
         <div className="flex min-w-0 items-center gap-1.5">
           <Link
             href="/dashboard"
@@ -99,7 +99,7 @@ export default function EditorShell() {
           <Link href="/dashboard/projects" className="hidden text-[13px] text-editor-text-faint transition-colors hover:text-editor-text md:inline">Projects</Link>
           <span className="hidden text-editor-text-faint md:inline">/</span>
           <ProjectTitle />
-          <span className="ml-1 hidden items-center gap-1.5 whitespace-nowrap text-[11.5px] text-editor-text-muted sm:flex">
+          <span className="ml-1 hidden min-w-[7.5rem] items-center gap-1.5 whitespace-nowrap text-[11.5px] text-editor-text-muted sm:flex">
             <span className={`h-1.5 w-1.5 rounded-full ${save.dot}`} />
             {save.text}
           </span>

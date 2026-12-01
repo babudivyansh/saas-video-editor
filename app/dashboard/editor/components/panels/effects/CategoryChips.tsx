@@ -7,7 +7,7 @@ import React from "react";
 
 export default function CategoryChips({ labels, value, onChange }: { labels: string[]; value: string; onChange: (v: string) => void }) {
   return (
-    <div role="tablist" aria-label="Categories" className="-mx-0.5 flex gap-1 overflow-x-auto px-0.5 pb-0.5">
+    <div role="tablist" aria-label="Categories" className="editor-chip-scroll -mx-0.5 flex gap-1 overflow-x-auto px-0.5 pr-6 pb-0.5">
       {["All", ...labels].map((l) => (
         <button
           key={l}
