@@ -184,8 +184,11 @@
   from { background-position: 100% 0; }
   to { background-position: -100% 0; }
 }
+/* Fill "backwards", not "both": an animation that keeps filling after it ends
+   leaves every row its own stacking context, so a later sibling (the asset
+   grid) painted over a menu opened from an earlier row (the Media "+" menu). */
 .editor-stagger > *,
-.editor-stagger-grid > * { animation: editor-in-up 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.editor-stagger-grid > * { animation: editor-in-up 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
 /* Grid items default to min-width: auto, so one long file name widened its
    card past the column and clipped the panel. Let cards shrink to the track. */
 .editor-stagger-grid > * { min-width: 0; }

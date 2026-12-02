@@ -165,7 +165,7 @@ export default function MediaPanel({ kind }: { kind?: "audio" } = {}) {
         }}
       />
       {/* Toolbar: search, type, sort and the "+" menu (upload, generate). */}
-      <div className="flex items-center gap-1.5">
+      <div className="relative z-20 flex items-center gap-1.5">
         <div className="min-w-0 flex-1">
           <SearchField value={query} onChange={setQuery} placeholder={kind ? "Search your audio…" : "Search media…"} />
         </div>
