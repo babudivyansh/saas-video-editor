@@ -86,6 +86,13 @@ export interface CaptionTemplateGalleryProps {
    * while the pointer was over the cards.
    */
   scrollInside?: boolean;
+  /**
+   * Controlled family filter. With `onFamilyChange` the caller owns the
+   * filter (the editor draws it as one Filter dropdown) and the chip row is
+   * not drawn here.
+   */
+  family?: CaptionFamilyId | "all";
+  onFamilyChange?: (family: CaptionFamilyId | "all") => void;
 }
 
 export default function CaptionTemplateGallery({
@@ -96,9 +103,14 @@ export default function CaptionTemplateGallery({
   columns = 4,
   maxHeightClass = "max-h-[460px]",
   scrollInside = true,
+  family: familyProp,
+  onFamilyChange,
 }: CaptionTemplateGalleryProps) {
   const { templates, families } = useCaptionTemplates();
-  const [family, setFamily] = useState<CaptionFamilyId | "all">("all");
+  const [familyState, setFamilyState] = useState<CaptionFamilyId | "all">("all");
+  const controlled = !!onFamilyChange;
+  const family = controlled ? familyProp ?? "all" : familyState;
+  const setFamily = (f: CaptionFamilyId | "all") => (controlled ? onFamilyChange?.(f) : setFamilyState(f));
   const [focus, setFocus] = useState<string | null>(null);
 
   const tabs = useMemo(() => families.filter((f) => templates.some((t) => t.family === f.id)), [families, templates]);
@@ -108,7 +120,7 @@ export default function CaptionTemplateGallery({
 
   return (
     <div className="space-y-2.5">
-      <div
+      {!controlled && <div
         className={`flex gap-1 ${columns === 2 ? "-mx-1 overflow-x-auto px-1 pb-1 [scrollbar-width:thin]" : "flex-wrap"}`}
         role="tablist"
         aria-label="Caption template families"
@@ -130,7 +142,7 @@ export default function CaptionTemplateGallery({
             {f.name}
           </button>
         ))}
-      </div>
+      </div>}
 
       <div className={scrollInside ? `${maxHeightClass} overflow-y-auto overscroll-contain pr-1` : undefined}>
         <div className={`grid ${cols} gap-2.5`}>

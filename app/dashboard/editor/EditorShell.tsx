@@ -10,7 +10,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import dynamic from "next/dynamic";
-import { ChevronLeft, Coins, Sparkles, User as UserIcon, LogOut, Undo2, Redo2, Search } from "lucide-react";
+import { ChevronLeft, Coins, Keyboard, User as UserIcon, LogOut, Undo2, Redo2, Search } from "lucide-react";
 import { useAuth } from "@/app/components/AuthContext";
 import { LAYOUT_LIMITS, TIMELINE_MAX_SHARE, useLayoutPrefs } from "./store/layoutPrefs";
 import { useIsPhoneEditor } from "./hooks/useIsPhoneEditor";
@@ -70,6 +70,7 @@ export default function EditorShell() {
   const canUndo = useEditorStore((s) => s.history.past.length > 0);
   const canRedo = useEditorStore((s) => s.history.future.length > 0);
   const setPaletteOpen = useEditorStore((s) => s.setPaletteOpen);
+  const setShortcutsOpen = useEditorStore((s) => s.setShortcutsOpen);
   const { user } = useAuth();
   const modKey = useModKey();
 
@@ -83,57 +84,68 @@ export default function EditorShell() {
       {/* Top bar: back + project title on the left, undo/redo and the
           command search in the middle, credits, Export and the account on
           the right. The canvas shape lives in the player's title bar. */}
-      <header className="relative z-40 flex h-11 flex-shrink-0 items-center gap-1.5 px-2 md:gap-3">
+      {/* Top bar, CapCut-style: home and history on the left, the project
+          title truly centred (with its menu and save state), tools, credits,
+          Export and the account on the right. */}
+      <header className="relative z-40 grid h-12 flex-shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 px-2 md:px-3">
         <div className="flex min-w-0 items-center gap-1">
           <Link
             href="/dashboard"
             aria-label="Back to dashboard"
-            className="editor-focus flex h-8 items-center gap-1 rounded-editor-sm px-1 text-editor-text-muted transition-colors hover:bg-white/5 hover:text-editor-text"
+            title="Back to dashboard"
+            className="editor-focus flex h-8 items-center gap-1.5 rounded-editor-sm pl-1 pr-2 text-editor-text-muted transition-colors hover:bg-white/5 hover:text-editor-text"
           >
             <ChevronLeft className="h-4 w-4" />
-            <span className="flex h-6 w-6 items-center justify-center rounded-[5px] bg-[var(--primary)] text-[12px] font-extrabold text-editor-bg">C</span>
+            <span className="flex h-7 w-7 items-center justify-center rounded-[7px] bg-[var(--primary)] text-[13px] font-extrabold text-editor-bg">C</span>
+            <span className="hidden text-[13px] font-semibold text-editor-text lg:inline">Clipiro</span>
           </Link>
-          <Link href="/dashboard/projects" className="hidden text-[12.5px] text-editor-text-faint transition-colors hover:text-editor-text md:inline">Projects</Link>
-          <span className="hidden text-editor-text-faint md:inline">/</span>
-          <ProjectTitle />
-          <span className="ml-1 hidden min-w-[7.5rem] items-center gap-1.5 whitespace-nowrap text-[12px] text-editor-text-muted sm:flex" aria-live="polite">
-            <span className={`h-1.5 w-1.5 rounded-full ${save.dot}`} />
-            {save.text}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-0.5">
+          <span aria-hidden="true" className="mx-1 hidden h-5 w-px bg-editor-border md:block" />
           <button type="button" onClick={undoAction} disabled={!canUndo} aria-label="Undo" title="Undo (Ctrl+Z)" className="editor-focus flex h-8 w-8 items-center justify-center rounded-editor-sm text-editor-text-muted transition-colors hover:bg-white/5 hover:text-editor-text disabled:pointer-events-none disabled:opacity-35"><Undo2 className="h-4 w-4" /></button>
           <button type="button" onClick={redoAction} disabled={!canRedo} aria-label="Redo" title="Redo (Ctrl+Y)" className="editor-focus max-md:hidden flex h-8 w-8 items-center justify-center rounded-editor-sm text-editor-text-muted transition-colors hover:bg-white/5 hover:text-editor-text disabled:pointer-events-none disabled:opacity-35"><Redo2 className="h-4 w-4" /></button>
         </div>
 
-        <div className="flex flex-1 justify-center">
+        <div className="flex min-w-0 items-center justify-center gap-2">
+          <ProjectTitle />
+          <span
+            className="hidden items-center gap-1.5 whitespace-nowrap text-[11.5px] text-editor-text-faint sm:flex"
+            aria-live="polite"
+            title={save.text}
+          >
+            <span className={`h-1.5 w-1.5 rounded-full ${save.dot}`} />
+            <span className="max-xl:sr-only">{save.text}</span>
+          </span>
+        </div>
+
+        <div className="flex min-w-0 items-center justify-end gap-1.5">
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
-            className="editor-focus hidden h-8 w-full max-w-[260px] items-center gap-2 whitespace-nowrap rounded-editor-sm border border-white/[0.07] bg-editor-panel px-3 text-[12.5px] text-editor-text-faint transition-colors hover:border-editor-border-strong hover:text-editor-text-muted lg:flex"
+            aria-label="Search or run a command"
+            title={`Search or run a command (${modKey} K)`}
+            className="editor-focus flex h-8 items-center gap-2 rounded-editor-sm px-2 text-[12.5px] text-editor-text-muted transition-colors hover:bg-white/5 hover:text-editor-text"
           >
-            <Sparkles className="h-3.5 w-3.5 text-[var(--primary)]" aria-hidden="true" />
-            <span className="truncate">Search or run a command…</span>
-            <kbd className="ml-auto rounded-[4px] border border-editor-border-strong px-1.5 py-px text-[11px] text-editor-text-muted">{modKey} K</kbd>
-          </button>
-          <button type="button" onClick={() => setPaletteOpen(true)} aria-label="Command bar" className="editor-focus flex h-8 w-8 items-center justify-center rounded-editor-sm text-editor-text-muted hover:bg-white/5 hover:text-editor-text lg:hidden">
             <Search className="h-4 w-4" />
+            <kbd className="hidden rounded-[4px] border border-editor-border-strong px-1.5 py-px font-sans text-[11px] text-editor-text-faint xl:inline">{modKey} K</kbd>
           </button>
-        </div>
-
-        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShortcutsOpen(true)}
+            aria-label="Keyboard shortcuts"
+            title="Keyboard shortcuts (?)"
+            className="editor-focus hidden h-8 w-8 items-center justify-center rounded-editor-sm text-editor-text-muted transition-colors hover:bg-white/5 hover:text-editor-text md:flex"
+          >
+            <Keyboard className="h-4 w-4" />
+          </button>
           {user && (
-            <span className="hidden items-center gap-1.5 whitespace-nowrap text-[12px] text-editor-text-muted xl:inline-flex" title="Clip Minutes and AI credits left">
-              <Coins className="h-3.5 w-3.5 text-editor-text-faint" aria-hidden="true" />
+            <span className="ml-1 hidden items-center gap-1.5 whitespace-nowrap rounded-full bg-white/[0.05] px-2.5 py-1 text-[12px] text-editor-text-muted xl:inline-flex" title="Clip Minutes and AI credits left">
+              <Coins className="h-3.5 w-3.5 text-editor-accent" aria-hidden="true" />
               <b className="font-semibold text-editor-text">{(user.minutes ?? 0).toLocaleString()}</b> min
               <span className="text-editor-text-faint">·</span>
               <b className="font-semibold text-editor-text">{(user.credits ?? 0).toLocaleString()}</b> credits
             </span>
           )}
-
+          <span aria-hidden="true" className="mx-1 hidden h-5 w-px bg-editor-border md:block" />
           <ExportSplitButton title="captions" />
-
           <ProfileChip />
         </div>
       </header>
@@ -177,7 +189,7 @@ export default function EditorShell() {
           style={
             isPhone
               ? undefined
-              : { height: `min(${dockHeight}px, ${TIMELINE_MAX_SHARE * 100}dvh, calc(100dvh - 44px - 260px))` }
+              : { height: `min(${dockHeight}px, ${TIMELINE_MAX_SHARE * 100}dvh, calc(100dvh - 48px - 260px))` }
           }
         >
           <Timeline />
@@ -228,7 +240,7 @@ function ProjectTitle() {
       onChange={(e) => setTitle(e.target.value)}
       onBlur={commit}
       onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-      className="w-28 truncate rounded-editor-sm md:w-44 border border-transparent bg-transparent px-2 py-1 text-[13px] font-medium tracking-tight text-editor-text outline-none transition-colors hover:border-editor-border focus:border-editor-accent"
+      className="w-32 truncate rounded-editor-sm border border-transparent bg-transparent px-2 py-1 text-center text-[13.5px] font-semibold tracking-tight text-editor-text outline-none transition-colors hover:border-editor-border focus:border-editor-accent md:w-56"
       aria-label="Project title"
     />
     <TitleMenu titleInputId="editor-project-title" title={title} />
