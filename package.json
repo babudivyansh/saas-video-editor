@@ -109,6 +109,16 @@
     "vitest": "^4.1.12"
   },
   "overrides": {
-    "uuid": "^14.0.0"
+    "uuid": "^14.0.0",
+    "mysql2": "^3.26.0",
+    "@sentry/bundler-plugins": {
+      "glob": "^14.0.2"
+    },
+    "@typescript-eslint/typescript-estree": {
+      "minimatch": "^11.0.8"
+    },
+    "@prisma/config": {
+      "effect": "^3.22.1"
+    }
   }
 }
