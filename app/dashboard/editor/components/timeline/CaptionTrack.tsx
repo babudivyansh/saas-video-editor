@@ -10,23 +10,27 @@
 import React, { useMemo } from "react";
 import { useEditorStore } from "../../store/editorStore";
 import CaptionTimelineClip from "./CaptionTimelineClip";
+import { LaneWell } from "./TimelineTrack";
+import { TIMELINE_ORIGIN_PX } from "./geometry";
 
 export default function CaptionTrack({ scrollLeft, viewportWidth }: { scrollLeft: number; viewportWidth: number }) {
   const clips = useEditorStore((s) => s.doc.tracks.caption);
   const zoom = useEditorStore((s) => s.zoom);
 
   const visible = useMemo(() => {
-    const startSec = scrollLeft / zoom;
+    // viewportWidth is the lanes' visible width (past the header column).
+    const startSec = (scrollLeft - TIMELINE_ORIGIN_PX) / zoom;
     const endSec = (scrollLeft + viewportWidth) / zoom;
     const pad = 100 / zoom; // small buffer so clips don't pop in right at the viewport edge
     return clips.filter((c) => c.timelineStart + c.duration >= startSec - pad && c.timelineStart <= endSec + pad);
   }, [clips, scrollLeft, viewportWidth, zoom]);
 
+  const hidden = useEditorStore((s) => !!s.doc.trackState?.caption?.hidden);
   return (
-    <div className="relative h-9 rounded-editor-sm bg-editor-elevated">
+    <LaneWell kind="caption" hidden={hidden}>
       {visible.map((clip) => (
         <CaptionTimelineClip key={clip.id} clip={clip} />
       ))}
-    </div>
+    </LaneWell>
   );
 }

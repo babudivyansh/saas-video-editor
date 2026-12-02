@@ -23,7 +23,8 @@ import CaptionTemplateRender, { type PreviewWord } from "@/app/components/captio
 import { templateCaptionGroups } from "@clipiro/shared/captions";
 import { planEmoji } from "@clipiro/shared/caption-emoji";
 import { effectiveCaptionTemplate } from "@clipiro/shared/caption-style";
-import PreviewControls from "./PreviewControls";
+import PreviewControls, { PlayerTitleBar } from "./PreviewControls";
+import { X } from "lucide-react";
 import SelectionHandles from "./SelectionHandles";
 import SafeZoneOverlay from "./SafeZoneOverlay";
 import ScopesPanel from "./ScopesPanel";
@@ -187,12 +188,14 @@ export default function PreviewStage() {
     doc.tracks.caption.length === 0;
 
   return (
-    <div className="flex h-full w-full flex-col items-center justify-center gap-3">
-      <div className={`flex min-h-0 w-full flex-1 ${previewZoom === "fit" ? "items-center justify-center" : "overflow-auto"}`}>
+    <div className="flex h-full min-h-0 w-full flex-col">
+      <PlayerTitleBar />
+      {/* The stage: the darkest surface, the canvas centred on it. */}
+      <div className={`editor-scroll flex min-h-0 w-full flex-1 bg-editor-stage p-3 md:p-4 ${previewZoom === "fit" ? "items-center justify-center" : "overflow-auto"}`}>
         <div
           ref={stageRef}
           data-testid="preview-stage"
-          className={`relative flex-shrink-0 overflow-hidden rounded-xl shadow-[0_0_0_1px_rgba(255,255,255,0.06)] ${previewZoom === "fit" ? "max-h-full" : "m-auto"}`}
+          className={`relative flex-shrink-0 overflow-hidden rounded-[4px] shadow-[0_0_0_1px_rgba(255,255,255,0.08),0_12px_40px_rgba(0,0,0,0.6)] ${previewZoom === "fit" ? "max-h-full" : "m-auto"}`}
           style={{
             aspectRatio: `${aspectRatio}`,
             height: previewZoom === "fit" ? "100%" : `${previewZoom * 100}%`,
@@ -424,8 +427,8 @@ export default function PreviewStage() {
           ))}
 
           {/* Centre guides while dragging something on the canvas. */}
-          {guides.v && <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-1/2 z-40 w-px bg-editor-accent" />}
-          {guides.h && <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/2 z-40 h-px bg-editor-accent" />}
+          {guides.v && <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-1/2 z-40 w-px bg-pink-400 shadow-[0_0_3px_rgba(244,114,182,0.8)]" />}
+          {guides.h && <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/2 z-40 h-px bg-pink-400 shadow-[0_0_3px_rgba(244,114,182,0.8)]" />}
           <SelectionHandles stageW={stageW} stageH={stageH} />
           {safeZone !== "none" && <SafeZoneOverlay zone={safeZone} />}
 
@@ -439,7 +442,20 @@ export default function PreviewStage() {
         </div>
       </div>
 
-      {scopesOpen && gpuPreview && <ScopesPanel source={() => registry.current.glCanvas} />}
+      {scopesOpen && gpuPreview && (
+        <div className="relative flex-shrink-0 border-t border-editor-border bg-editor-panel px-3 py-2">
+          <ScopesPanel source={() => registry.current.glCanvas} />
+          <button
+            type="button"
+            onClick={() => useEditorStore.getState().setScopesOpen(false)}
+            aria-label="Close scopes"
+            title="Close scopes"
+            className="editor-focus absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-editor-sm text-editor-text-muted hover:bg-white/5 hover:text-editor-text cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
       <PreviewControls totalDuration={docDuration(doc)} />
     </div>
   );

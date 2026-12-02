@@ -12,6 +12,7 @@ import React, { useRef } from "react";
 import { useEditorStore } from "../../store/editorStore";
 import { snapCandidates, snapTime } from "@/lib/editor/doc-utils";
 import type { CaptionClip, TimelineDoc } from "@/lib/editor/types";
+import { xOf } from "./geometry";
 
 const SNAP_PX = 8;
 const DRAG_THRESHOLD_PX = 3;
@@ -94,10 +95,10 @@ export default function CaptionTimelineClip({ clip }: { clip: CaptionClip }) {
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
-      className={`absolute bottom-0.5 top-0.5 flex touch-none items-center overflow-hidden rounded-editor-sm border border-editor-track-caption bg-editor-track-caption/80 transition-shadow ${
+      className={`absolute inset-y-[3px] flex touch-none items-center overflow-hidden rounded-[5px] border border-editor-track-caption/60 bg-editor-track-caption/75 transition-shadow ${
         clip.locked ? "cursor-default" : "cursor-grab"
-      } ${clip.hidden ? "opacity-40" : ""} ${selected ? "ring-2 ring-editor-accent shadow-editor-glow" : ""}`}
-      style={{ left: clip.timelineStart * zoom, width: Math.max(clip.duration * zoom, 8) }}
+      } ${clip.hidden ? "opacity-40" : ""} ${selected ? "z-10 outline outline-2 outline-editor-accent shadow-editor-glow" : ""}`}
+      style={{ left: xOf(clip.timelineStart, zoom), width: Math.max(clip.duration * zoom, 6) }}
     >
       {!clip.locked && (
         <span

@@ -15,6 +15,7 @@ export default function AssetCard({
   attribution,
   layout = "grid",
   aspect = "video",
+  dragData,
 }: {
   thumb: React.ReactNode;
   title?: string;
@@ -24,7 +25,18 @@ export default function AssetCard({
   attribution?: string;
   layout?: "grid" | "row";
   aspect?: "video" | "square";
+  /** When set, the card can be dragged onto the timeline (UI overhaul U4). */
+  dragData?: { mime: string; value: string };
 }) {
+  const drag = dragData
+    ? {
+        draggable: true,
+        onDragStart: (e: React.DragEvent) => {
+          e.dataTransfer.setData(dragData.mime, dragData.value);
+          e.dataTransfer.effectAllowed = "copy";
+        },
+      }
+    : {};
   if (layout === "row") {
     return (
       <button
@@ -48,6 +60,7 @@ export default function AssetCard({
       type="button"
       onClick={onClick}
       disabled={adding}
+      {...drag}
       title={attribution}
       className="editor-tile group block w-full min-w-0 overflow-hidden rounded-editor-md border border-editor-border bg-editor-card text-left transition-colors hover:border-editor-accent disabled:opacity-50 cursor-pointer"
     >

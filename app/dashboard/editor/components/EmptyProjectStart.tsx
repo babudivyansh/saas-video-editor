@@ -57,7 +57,7 @@ export default function EmptyProjectStart() {
 
   return (
     <div className="flex min-h-0 w-full flex-1 justify-center overflow-y-auto">
-      <div className="my-auto flex w-full max-w-[560px] flex-col gap-5 py-4">
+      <div className="my-auto flex w-full max-w-[560px] flex-col gap-4 py-2">
         <div className="text-center">
           <h2 className="text-lg font-semibold text-editor-text">Start your video</h2>
           <p className="mt-1 text-[13px] text-editor-text-muted">Add a clip and it goes straight onto the timeline.</p>
@@ -74,7 +74,7 @@ export default function EmptyProjectStart() {
             setDragOver(false);
             onFiles(e.dataTransfer.files);
           }}
-          className={`flex flex-col items-center gap-3 rounded-editor-lg border border-dashed px-6 py-6 text-center transition-colors ${
+          className={`flex flex-col items-center gap-2.5 rounded-editor-lg border border-dashed px-6 py-5 text-center transition-colors ${
             dragOver ? "border-editor-accent bg-editor-accent/10" : "border-editor-border bg-editor-card"
           }`}
         >
@@ -128,7 +128,7 @@ export default function EmptyProjectStart() {
                   aria-checked={on}
                   aria-label={`${a.label} · ${a.hint}`}
                   onClick={() => setAspect(a.value)}
-                  className={`flex flex-col items-center gap-1.5 rounded-editor-md border px-2 py-3 ${
+                  className={`flex flex-col items-center gap-1 rounded-editor-md border px-2 py-2 ${
                     on ? "border-editor-accent bg-editor-accent/10" : "border-editor-border bg-editor-card hover:bg-editor-elevated"
                   }`}
                 >

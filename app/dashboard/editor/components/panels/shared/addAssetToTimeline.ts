@@ -10,15 +10,20 @@ import { playUiSound } from "../../../hooks/useUiSound";
 import { showPanelToast } from "../../ui/PanelToast";
 import { recordSourceDuration } from "../../../store/sourceDurations";
 
-export async function addAssetToTimeline(asset: AssetRow, opts?: { asOverlay?: boolean }): Promise<void> {
+/** MIME type of a library asset dragged onto the timeline (UI overhaul U4). */
+export const ASSET_DRAG_MIME = "application/x-clipiro-asset";
+
+export async function addAssetToTimeline(asset: AssetRow, opts?: { asOverlay?: boolean; at?: number }): Promise<void> {
   const store = useEditorStore.getState();
+  // A drop on the timeline places at the drop point; otherwise the playhead.
+  const placeAt = () => opts?.at ?? useEditorStore.getState().currentTime;
   if (asset.kind === "video" && opts?.asOverlay) {
     // Picture-in-picture at the playhead, top-right quarter, on the lowest
     // lane that is free at that time.
     const duration = asset.duration ?? (await probeDuration(asset.url, "video"));
     recordSourceDuration(asset.id, duration);
     const doc = useEditorStore.getState().doc;
-    const at = useEditorStore.getState().currentTime;
+    const at = placeAt();
     const busy = new Set(
       doc.tracks.overlay.filter((o) => at < o.timelineStart + o.duration && at + duration > o.timelineStart).map((o) => o.lane),
     );
@@ -64,7 +69,7 @@ export async function addAssetToTimeline(asset: AssetRow, opts?: { asOverlay?: b
       type: "audio",
       id: crypto.randomUUID(),
       assetId: asset.id,
-      timelineStart: useEditorStore.getState().currentTime,
+      timelineStart: placeAt(),
       duration,
       srcIn: 0,
       volume: 0.5,
@@ -74,7 +79,7 @@ export async function addAssetToTimeline(asset: AssetRow, opts?: { asOverlay?: b
       type: "image",
       id: crypto.randomUUID(),
       assetId: asset.id,
-      timelineStart: useEditorStore.getState().currentTime,
+      timelineStart: placeAt(),
       duration: 4,
       x: 0.5,
       y: 0.5,

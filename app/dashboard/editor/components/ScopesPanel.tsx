@@ -84,7 +84,7 @@ export default function ScopesPanel({ source }: { source: () => HTMLCanvasElemen
   }, []);
 
   return (
-    <div className="flex w-full flex-wrap items-end justify-center gap-3 rounded-editor-md border border-editor-border bg-editor-card px-3 py-2" aria-label="Colour scopes">
+    <div className="flex w-full flex-wrap items-end justify-center gap-3" aria-label="Colour scopes">
       <figure className="flex flex-col items-center gap-0.5">
         <canvas ref={histRef} width={W} height={H} className="rounded-[3px] bg-black/60" />
         <figcaption className="text-[10px] text-editor-text-faint">Histogram</figcaption>

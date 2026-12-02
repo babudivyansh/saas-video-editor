@@ -21,7 +21,7 @@ import {
 import { Button, PillGroup, SelectField, showPanelToast } from "../ui";
 import { recordSourceDuration } from "../../store/sourceDurations";
 import AssetCard from "./shared/AssetCard";
-import { addAssetToTimeline } from "./shared/addAssetToTimeline";
+import { ASSET_DRAG_MIME, addAssetToTimeline } from "./shared/addAssetToTimeline";
 import SearchField from "./shared/SearchField";
 import PanelStatus from "./shared/PanelStatus";
 
@@ -157,7 +157,14 @@ export default function MediaPanel({ kind }: { kind?: "audio" } = {}) {
       />
 
       {isLoading ? (
-        <PanelStatus state="loading" message="Loading library…" />
+        <div className="grid grid-cols-2 gap-2 @[380px]:grid-cols-3" role="status" aria-label="Loading library">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <span key={i} className="flex flex-col gap-1.5">
+              <span className="editor-skeleton aspect-video" />
+              <span className="editor-skeleton h-2.5 w-3/4" />
+            </span>
+          ))}
+        </div>
       ) : shown.length === 0 ? (
         <PanelStatus
           state="empty"
@@ -165,7 +172,7 @@ export default function MediaPanel({ kind }: { kind?: "audio" } = {}) {
           message={isSearching ? "No matches. Try a different search." : kind ? "No audio yet. Upload a voiceover or song." : "Nothing here yet. Upload a file to get started."}
         />
       ) : (
-        <div className="editor-stagger-grid grid grid-cols-2 gap-2">
+        <div className="editor-stagger-grid grid grid-cols-2 gap-2 @[380px]:grid-cols-3">
           {shown.map((a) => (
             <div key={a.id} className="group/media relative">
             {a.kind === "video" && (
@@ -190,6 +197,7 @@ export default function MediaPanel({ kind }: { kind?: "audio" } = {}) {
             )}
             <AssetCard
               onClick={() => addToTimeline(a)}
+              dragData={replaceTarget ? undefined : { mime: ASSET_DRAG_MIME, value: JSON.stringify(a) }}
               adding={adding === a.id}
               title={a.name}
               durationLabel={a.duration != null ? fmtDuration(a.duration) : undefined}

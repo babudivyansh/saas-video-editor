@@ -4,6 +4,8 @@
 // Enter. Lists everything the toolbars, panels and shortcuts can already do,
 // so a user who doesn't know where something lives can still find it.
 
+import { useLayoutPrefs, useTimelineUi } from "../store/layoutPrefs";
+import { ZOOM_FIT_EVENT } from "./timeline/geometry";
 import React, { useMemo, useRef, useState } from "react";
 import { Search, Sparkles } from "lucide-react";
 import { clientAuthToken } from "@/lib/client-session";
@@ -17,7 +19,7 @@ import { removeFillerWords } from "@/lib/editor/ai-text";
 interface Command {
   id: string;
   label: string;
-  group: "AI" | "Edit" | "Add" | "Look" | "Project";
+  group: "Recent" | "AI" | "Edit" | "Add" | "Look" | "View" | "Project";
   keys?: string;
   /** Extra words that should match ("cut" finds Split). */
   words?: string;
@@ -25,6 +27,8 @@ interface Command {
   run: () => void;
 }
 
+
+const RECENT_KEY = "clipiro.editor.recentCommands";
 export default function CommandPalette() {
   const open = useEditorStore((s) => s.paletteOpen);
   const setOpen = useEditorStore((s) => s.setPaletteOpen);
@@ -100,13 +104,33 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
       { id: "srt", group: "Project", label: "Download captions (.srt)", words: "subtitles file", disabled: s.doc.tracks.caption.length === 0, run: () => downloadCaptionsSrt(s.doc) },
       { id: "history", group: "Project", label: "Version history", words: "restore undo earlier backup versions", run: () => s.setHistoryOpen(true) },
       { id: "shortcuts", group: "Project", label: "Keyboard shortcuts", keys: "?", words: "help keys", run: () => s.setShortcutsOpen(true) },
+      { id: "zoom-fit", group: "View", label: "Fit the whole edit in the timeline", keys: "Shift Z", words: "zoom timeline overview", run: () => window.dispatchEvent(new Event(ZOOM_FIT_EVENT)) },
+      { id: "blade", group: "View", label: "Blade tool (click a clip to cut it)", keys: "B", words: "razor cut tool", run: () => useTimelineUi.getState().setTool("blade") },
+      { id: "empty-tracks", group: "View", label: "Show or hide empty tracks", words: "lanes rows timeline", run: () => { const l = useLayoutPrefs.getState(); l.setShowEmptyTracks(!l.showEmptyTracks); } },
+      { id: "reset-layout", group: "View", label: "Reset panel layout", words: "panels sizes default workspace", run: () => useLayoutPrefs.getState().resetLayout() },
     ];
   }, [s]);
 
+  // Recently run commands come first when the box is empty.
+  const [recent] = useState<string[]>(() => {
+    try {
+      const v = JSON.parse(window.localStorage.getItem(RECENT_KEY) ?? "[]");
+      return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+    } catch {
+      return [];
+    }
+  });
+
   const q = query.trim().toLowerCase();
+  const recentCommands = q
+    ? []
+    : recent
+        .map((id) => commands.find((c) => c.id === id))
+        .filter((c): c is Command => !!c)
+        .map((c): Command => ({ ...c, id: `recent-${c.id}`, group: "Recent" }));
   const matches = q
     ? commands.filter((c) => `${c.label} ${c.words ?? ""} ${c.group}`.toLowerCase().includes(q))
-    : commands;
+    : [...recentCommands, ...commands];
   // Anything longer than a word or two can go to the AI copilot.
   const results: Command[] =
     q.length >= 6 && q.includes(" ")
@@ -117,6 +141,12 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
   const run = (c: Command | undefined) => {
     if (!c || c.disabled) return;
     if (c.id === "ask-ai") return c.run(); // stays open to show the plan
+    const id = c.id.replace(/^recent-/, "");
+    try {
+      window.localStorage.setItem(RECENT_KEY, JSON.stringify([id, ...recent.filter((x) => x !== id)].slice(0, 4)));
+    } catch {
+      // storage full or blocked: recents are a nicety
+    }
     onClose();
     c.run();
   };

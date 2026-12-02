@@ -140,7 +140,15 @@ export default function SelectionHandles({ stageW, stageH }: { stageW: number; s
     drag.current = null;
   };
 
-  const handle = "absolute h-3 w-3 rounded-full border-2 border-editor-accent bg-editor-bg shadow-editor-sm";
+  // White handles with an accent ring: corners and edge midpoints all scale
+  // about the centre (clips keep their proportions); the knob rotates.
+  const handle = "absolute h-2.5 w-2.5 rounded-full border-[1.5px] border-editor-accent bg-white shadow-[0_1px_3px_rgba(0,0,0,0.6)]";
+  const edges = [
+    { k: "n", style: { left: "50%", top: -5, marginLeft: -5 }, cursor: "cursor-ns-resize" },
+    { k: "s", style: { left: "50%", bottom: -5, marginLeft: -5 }, cursor: "cursor-ns-resize" },
+    { k: "w", style: { top: "50%", left: -5, marginTop: -5 }, cursor: "cursor-ew-resize" },
+    { k: "e", style: { top: "50%", right: -5, marginTop: -5 }, cursor: "cursor-ew-resize" },
+  ] as const;
   return (
     <div
       ref={frameRef}
@@ -158,21 +166,32 @@ export default function SelectionHandles({ stageW, stageH }: { stageW: number; s
           onPointerCancel={end}
           className={`${handle} pointer-events-auto ${c === "nw" || c === "se" ? "cursor-nwse-resize" : "cursor-nesw-resize"}`}
           style={{
-            left: c.endsWith("w") ? -6 : undefined,
-            right: c.endsWith("e") ? -6 : undefined,
-            top: c.startsWith("n") ? -6 : undefined,
-            bottom: c.startsWith("s") ? -6 : undefined,
+            left: c.endsWith("w") ? -5 : undefined,
+            right: c.endsWith("e") ? -5 : undefined,
+            top: c.startsWith("n") ? -5 : undefined,
+            bottom: c.startsWith("s") ? -5 : undefined,
           }}
         />
       ))}
-      <span className="absolute left-1/2 top-[-22px] h-4 w-px -translate-x-1/2 bg-editor-accent/80" />
+      {w > 60 && h > 60 && edges.map((ed) => (
+        <span
+          key={ed.k}
+          onPointerDown={(e) => begin(e, "scale")}
+          onPointerMove={move}
+          onPointerUp={end}
+          onPointerCancel={end}
+          className={`${handle} pointer-events-auto ${ed.cursor}`}
+          style={ed.style}
+        />
+      ))}
+      <span className="absolute left-1/2 top-[-20px] h-3.5 w-px -translate-x-1/2 bg-editor-accent/80" />
       <span
         onPointerDown={(e) => begin(e, "rotate")}
         onPointerMove={move}
         onPointerUp={end}
         onPointerCancel={end}
         title="Rotate"
-        className={`${handle} pointer-events-auto left-1/2 top-[-30px] -translate-x-1/2 cursor-grab`}
+        className={`${handle} pointer-events-auto left-1/2 top-[-28px] h-3 w-3 -translate-x-1/2 cursor-grab`}
       />
     </div>
   );

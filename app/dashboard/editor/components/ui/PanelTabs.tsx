@@ -31,7 +31,7 @@ export function PanelHeader<T extends string>({
 }) {
   const [muted, setMuted] = useSoundsMuted();
   return (
-    <div className="sticky top-0 z-10 flex flex-col gap-3 border-b border-editor-border bg-editor-bg/95 px-3 pb-3 pt-3 backdrop-blur">
+    <div className="sticky top-0 z-10 flex flex-col gap-2.5 border-b border-editor-border bg-editor-panel/95 px-3 pb-2.5 pt-2.5 backdrop-blur">
       <div className="flex items-center justify-between">
         <p className="text-[14px] font-bold text-editor-text">{title}</p>
         <button

@@ -1,131 +1,92 @@
 "use client";
 
-// Bottom timeline dock: toolbar + [frozen track headers | ruler + tracks +
-// playhead, scrollable together]. Time↔pixel mapping is linear: x = t * zoom
-// (px/second).
+// Bottom timeline dock (UI overhaul U1): toolbar, then ONE scroller holding a
+// sticky ruler row and lane rows whose header cells are sticky on the left.
+// One scroller for both axes keeps headers level with their lanes and the
+// ruler in view while the lanes scroll. Time↔pixel: geometry.ts (xOf/tOf),
+// with second 0 TIMELINE_ORIGIN_PX into the lanes.
 
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ZoomIn, ZoomOut } from "lucide-react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useEditorStore } from "../../store/editorStore";
+import { useLayoutPrefs, useTimelineUi } from "../../store/layoutPrefs";
 import { docDuration } from "@/lib/editor/doc-utils";
 import type { TrackKind } from "@/lib/editor/types";
-import { IconButton } from "../ui";
-import { SLIDER_THUMB_CLASSES, sliderTrackStyle } from "../ui/sliderStyles";
 import TimeRuler from "./TimeRuler";
-import TimelineTrack, { TRACK_HEIGHT } from "./TimelineTrack";
+import TimelineTrack, { TRACK_HEIGHT_PX } from "./TimelineTrack";
 import CaptionTrack from "./CaptionTrack";
 import TrackHeader from "./TrackHeader";
-import Playhead from "./Playhead";
+import PlayheadLine, { PlayheadHead } from "./Playhead";
 import EditToolbar from "../EditToolbar";
 import { useScrub } from "./useScrub";
+import { RULER_PX, TRACK_HEADER_PX, ZOOM_FIT_EVENT, fitZoom, timeAtClientX, xOf } from "./geometry";
+import { ASSET_DRAG_MIME, addAssetToTimeline } from "../panels/shared/addAssetToTimeline";
+import type { AssetRow } from "../panels/shared/assetData";
+import { showPanelToast } from "../ui/PanelToast";
 
-function fmtLength(sec: number) {
-  const s = Math.max(0, Math.round(sec));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-}
-
-const TRACKS = [
-  { kind: "video" as const, label: "Video" },
-  { kind: "image" as const, label: "Image" },
-  { kind: "text" as const, label: "Text" },
-  { kind: "audio" as const, label: "Audio" },
-];
-
-const HEIGHT_KEY = "clipiro.editor.timelineHeight";
-const MIN_HEIGHT = 160;
-
-/**
- * The timeline's height on desktop, dragged from its top edge (CapCut-style)
- * and remembered. The fixed 240px showed barely three lanes on a laptop.
- * null = the default (CSS md:h-60).
- */
-function useTimelineHeight() {
-  const [height, setHeight] = useState<number | null>(null);
-  useEffect(() => {
-    const saved = Number(window.localStorage.getItem(HEIGHT_KEY));
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reading a client-only preference after mount
-    if (saved >= MIN_HEIGHT) setHeight(saved);
-  }, []);
-  const startDrag = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    const root = e.currentTarget.parentElement;
-    if (!root) return;
-    const startY = e.clientY;
-    const startH = root.getBoundingClientRect().height;
-    const max = Math.max(MIN_HEIGHT, window.innerHeight * 0.7);
-    let last = startH;
-    const move = (ev: PointerEvent) => {
-      last = Math.round(Math.min(max, Math.max(MIN_HEIGHT, startH + (startY - ev.clientY))));
-      setHeight(last);
-    };
-    const up = () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-      document.body.style.cursor = "";
-      window.localStorage.setItem(HEIGHT_KEY, String(last));
-    };
-    document.body.style.cursor = "row-resize";
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
-  };
-  const reset = () => {
-    setHeight(null);
-    window.localStorage.removeItem(HEIGHT_KEY);
-  };
-  return { height, startDrag, reset };
-}
+type Row = { key: string; kind: TrackKind; label: string; lane?: number; switches?: boolean; main?: boolean; count: number };
 
 export default function Timeline() {
-  const resize = useTimelineHeight();
   const doc = useEditorStore((s) => s.doc);
   const zoom = useEditorStore((s) => s.zoom);
-  const setZoom = useEditorStore((s) => s.setZoom);
   const setCurrentTime = useEditorStore((s) => s.setCurrentTime);
   const select = useEditorStore((s) => s.select);
+  const showEmpty = useLayoutPrefs((s) => s.showEmptyTracks);
+  const snapAt = useTimelineUi((s) => s.snapAt);
+  const dragTip = useTimelineUi((s) => s.dragTip);
 
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  // Feeds CaptionTrack's viewport time-range windowing — recomputed on
-  // scroll/resize, same ResizeObserver pattern PreviewStage.tsx uses for stageH.
+  // Feeds CaptionTrack's viewport windowing — recomputed on scroll/resize.
   const [scrollLeft, setScrollLeft] = useState(0);
   const [viewportWidth, setViewportWidth] = useState(0);
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setViewportWidth(el.clientWidth));
+    const ro = new ResizeObserver(() => setViewportWidth(Math.max(0, el.clientWidth - TRACK_HEADER_PX)));
     ro.observe(el);
-    setViewportWidth(el.clientWidth);
+    setViewportWidth(Math.max(0, el.clientWidth - TRACK_HEADER_PX));
     return () => ro.disconnect();
   }, []);
 
-  const total = Math.max(docDuration(doc), 10);
-  const clipCount = doc.tracks.video.length + doc.tracks.text.length + doc.tracks.audio.length + doc.tracks.image.length + doc.tracks.overlay.length;
-  const contentWidth = total * zoom + 240; // trailing space to drop clips into
+  const length = docDuration(doc);
+  const total = Math.max(length, 10);
+  const laneWidth = xOf(total, zoom) + 240; // trailing space to drop clips into
 
   const scrub = useScrub(zoom, scrollRef);
 
-  // One row per overlay lane in use (top lane drawn first), at least one.
-  const laneCount = Math.max(1, ...doc.tracks.overlay.map((o) => o.lane + 1));
-  const overlayLanes = Array.from({ length: laneCount }, (_, i) => laneCount - 1 - i);
+  // Lanes: the main video lane always; the rest only when they hold clips
+  // (CapCut) unless "Show empty tracks" is on.
+  const tracks = doc.tracks;
+  const laneCount = Math.max(1, ...tracks.overlay.map((o) => o.lane + 1));
+  const rows: Row[] = [];
+  const show = (n: number) => n > 0 || showEmpty;
+  if (show(tracks.overlay.length)) {
+    for (let lane = laneCount - 1; lane >= 0; lane--) {
+      const n = tracks.overlay.filter((o) => o.lane === lane).length;
+      rows.push({ key: `overlay-${lane}`, kind: "overlay", lane, label: laneCount > 1 ? `Overlay ${lane + 1}` : "Overlay", switches: lane === laneCount - 1, count: n });
+    }
+  }
+  if (show(tracks.text.length)) rows.push({ key: "text", kind: "text", label: "Text", count: tracks.text.length });
+  if (show(tracks.image.length)) rows.push({ key: "image", kind: "image", label: "Image", count: tracks.image.length });
+  rows.push({ key: "video", kind: "video", label: "Video", main: true, count: tracks.video.length });
+  if (show(tracks.audio.length)) rows.push({ key: "audio", kind: "audio", label: "Audio", count: tracks.audio.length });
+  if (show(tracks.caption.length)) rows.push({ key: "caption", kind: "caption", label: "Captions", count: tracks.caption.length });
 
   // Box select: a drag on empty lane space draws a rectangle; on release every
   // clip it touches is selected (the first as primary).
   const lanesRef = useRef<HTMLDivElement>(null);
   const marqueeStart = useRef<{ x: number; y: number } | null>(null);
   const [marquee, setMarquee] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
-  // The same rectangle in the lanes' own coordinates, for drawing.
   const [marqueeBox, setMarqueeBox] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
 
   // Clicking empty lane space moves the playhead there and clears the
   // selection. Clips stop pointer-down propagation, so this only sees presses
   // on the lane background (buttons like the transition chips are skipped).
   const onLanePointerDown = (e: React.PointerEvent) => {
-    if (e.button !== 0 || (e.target as HTMLElement).closest("button, input")) return;
+    if (e.button !== 0 || (e.target as HTMLElement).closest("button, input, [role=rowheader]")) return;
     const scroller = scrollRef.current;
     if (!scroller) return;
-    const rect = scroller.getBoundingClientRect();
-    setCurrentTime((e.clientX - rect.left + scroller.scrollLeft) / zoom);
+    setCurrentTime(timeAtClientX(e.clientX, scroller, zoom));
     select(null);
     marqueeStart.current = { x: e.clientX, y: e.clientY };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -168,22 +129,23 @@ export default function Timeline() {
     for (const h of hits.slice(1)) s.toggleSelect(h);
   };
 
-
-  // Zooming keeps the playhead where it is on screen instead of letting the
-  // view drift away from it.
+  // Zooming keeps an anchor time where it is on screen: the pointer for a
+  // wheel zoom, otherwise the playhead.
   const prevZoom = useRef(zoom);
+  const wheelAnchor = useRef<number | null>(null);
   useLayoutEffect(() => {
     const scroller = scrollRef.current;
     const old = prevZoom.current;
     prevZoom.current = zoom;
     if (!scroller || old === zoom) return;
-    const t = useEditorStore.getState().currentTime;
-    const screenX = t * old - scroller.scrollLeft;
-    scroller.scrollLeft = Math.max(0, t * zoom - screenX);
+    const t = wheelAnchor.current ?? useEditorStore.getState().currentTime;
+    wheelAnchor.current = null;
+    const screenX = xOf(t, old) - scroller.scrollLeft;
+    scroller.scrollLeft = Math.max(0, xOf(t, zoom) - screenX);
   }, [zoom]);
 
   // Ctrl/⌘ + wheel (and trackpad pinch, which browsers report as ctrl+wheel)
-  // zooms the timeline. Needs a non-passive listener to stop the page zoom.
+  // zooms around the pointer. Needs a non-passive listener to stop page zoom.
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
@@ -191,112 +153,139 @@ export default function Timeline() {
       if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
       const s = useEditorStore.getState();
+      wheelAnchor.current = timeAtClientX(e.clientX, el, s.zoom);
       s.setZoom(s.zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15));
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
   }, []);
 
+  const zoomToFit = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const s = useEditorStore.getState();
+    s.setZoom(fitZoom(docDuration(s.doc) || 10, el.clientWidth - TRACK_HEADER_PX));
+    requestAnimationFrame(() => {
+      if (scrollRef.current) scrollRef.current.scrollLeft = 0;
+    });
+  }, []);
+  useEffect(() => {
+    window.addEventListener(ZOOM_FIT_EVENT, zoomToFit);
+    return () => window.removeEventListener(ZOOM_FIT_EVENT, zoomToFit);
+  }, [zoomToFit]);
+
+  // Library → timeline drag and drop (U4): video lands on the main lane
+  // (or as an overlay when dropped on an overlay row), audio and images at
+  // the drop time.
+  const [dropHint, setDropHint] = useState<{ key: string; t: number } | null>(null);
+  const rowAt = (target: EventTarget | null) => (target as HTMLElement | null)?.closest<HTMLElement>("[data-row]")?.dataset.row ?? null;
+  const onDragOver = (e: React.DragEvent) => {
+    if (!e.dataTransfer.types.includes(ASSET_DRAG_MIME)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "copy";
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    setDropHint({ key: rowAt(e.target) ?? "video", t: timeAtClientX(e.clientX, scroller, zoom) });
+  };
+  const onDrop = async (e: React.DragEvent) => {
+    const raw = e.dataTransfer.getData(ASSET_DRAG_MIME);
+    setDropHint(null);
+    if (!raw) return;
+    e.preventDefault();
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    const t = timeAtClientX(e.clientX, scroller, zoom);
+    try {
+      const asset = JSON.parse(raw) as AssetRow;
+      const onOverlay = (rowAt(e.target) ?? "").startsWith("overlay");
+      await addAssetToTimeline(asset, { at: t, asOverlay: asset.kind === "video" && onOverlay });
+    } catch {
+      showPanelToast("Couldn't add that file");
+    }
+  };
+
   return (
-    <div
-      className="relative flex h-44 flex-shrink-0 flex-col border-t md:h-60 md:[height:var(--tl-h,15rem)] border-editor-border bg-editor-panel"
-      style={resize.height ? ({ "--tl-h": `${resize.height}px` } as React.CSSProperties) : undefined}
-    >
-      {/* Drag to resize (desktop); double-click restores the default. */}
+    <div className="flex h-full min-h-0 flex-col">
+      <EditToolbar onZoomToFit={zoomToFit} />
+
       <div
-        role="separator"
-        aria-orientation="horizontal"
-        aria-label="Resize timeline"
-        title="Drag to resize the timeline · double-click to reset"
-        onPointerDown={resize.startDrag}
-        onDoubleClick={resize.reset}
-        className="absolute inset-x-0 -top-1 z-40 hidden h-2 cursor-row-resize after:absolute after:inset-x-0 after:top-1 after:h-px after:bg-transparent after:transition-colors hover:after:bg-editor-accent md:block"
-      />
-      {/* Toolbar: edit tools left, zoom right */}
-      <div className="flex h-10 flex-shrink-0 items-center justify-between border-b border-editor-border px-3">
-        <EditToolbar />
-        {/* On a phone the slider is hidden (−/+ remain): the row was wider
-            than the screen and pushed Zoom in off the edge. */}
-        <div className="flex flex-shrink-0 items-center gap-1 sm:gap-2">
-          <span className="mr-2 hidden whitespace-nowrap rounded-editor-full border border-editor-border px-2 py-0.5 font-mono text-[11px] text-editor-text-muted md:inline">
-            {clipCount} clip{clipCount === 1 ? "" : "s"} · {fmtLength(docDuration(doc))}
-          </span>
-          <IconButton icon={<ZoomOut className="h-3.5 w-3.5" />} label="Zoom out" size="sm" onClick={() => setZoom(zoom - 20)} />
-          <input
-            type="range"
-            min={10}
-            max={300}
-            value={zoom}
-            onChange={(e) => setZoom(parseInt(e.target.value))}
-            style={sliderTrackStyle(zoom, 10, 300)}
-            className={`hidden h-1.5 w-24 cursor-pointer appearance-none sm:block rounded-editor-full border border-editor-border outline-none focus-visible:ring-2 focus-visible:ring-editor-accent focus-visible:ring-offset-1 focus-visible:ring-offset-editor-bg ${SLIDER_THUMB_CLASSES}`}
-            aria-label="Timeline zoom"
-          />
-          <IconButton icon={<ZoomIn className="h-3.5 w-3.5" />} label="Zoom in" size="sm" onClick={() => setZoom(zoom + 20)} />
-        </div>
-      </div>
-
-      {/* Track area: frozen headers column + scrollable ruler/tracks/playhead.
-          Scrolls vertically as a whole when the tracks don't fit (the
-          shorter phone timeline), so headers stay level with their lanes. */}
-      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-      <div className="flex min-h-full">
-        <div className="flex flex-shrink-0 flex-col border-r border-editor-border bg-editor-panel">
-          <div className="h-6 w-[5.25rem] flex-shrink-0" />
-          <div className="flex flex-col gap-1 py-1">
-            {overlayLanes.map((lane, i) => (
-              <TrackHeader
-                key={`overlay-${lane}`}
-                kind="overlay"
-                label={laneCount > 1 ? `Overlay ${lane + 1}` : "Overlay"}
-                height={TRACK_HEIGHT.overlay}
-                switches={i === 0}
-              />
-            ))}
-            {TRACKS.map((t) => (
-              <TrackHeader key={t.kind} kind={t.kind} label={t.label} height={TRACK_HEIGHT[t.kind]} />
-            ))}
-            <TrackHeader kind="caption" label="Caption" height={TRACK_HEIGHT.caption} />
-          </div>
-        </div>
-
-        <div
-          ref={scrollRef}
-          onScroll={(e) => setScrollLeft(e.currentTarget.scrollLeft)}
-          className="relative flex-1 overflow-x-auto overflow-y-hidden bg-editor-bg"
-        >
-          <div className="relative" style={{ width: contentWidth, minWidth: "100%" }}>
-            <div className="touch-none" {...scrub.handlers}>
+        ref={scrollRef}
+        onScroll={(e) => setScrollLeft(e.currentTarget.scrollLeft)}
+        onDragOver={onDragOver}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropHint(null);
+        }}
+        onDrop={onDrop}
+        role="grid"
+        aria-label="Timeline"
+        className="editor-scroll relative min-h-0 flex-1 overflow-auto bg-editor-bg"
+      >
+        <div className="relative flex min-h-full flex-col" style={{ width: TRACK_HEADER_PX + laneWidth, minWidth: "100%" }}>
+          {/* Ruler row: sticky on top; its corner cell sticky on the left. */}
+          <div className="sticky top-0 z-30 flex border-b border-editor-border bg-editor-panel" style={{ height: RULER_PX }}>
+            <div className="sticky left-0 z-20 flex flex-shrink-0 items-center border-r border-editor-border bg-editor-panel px-2.5 font-mono text-[10px] tabular-nums text-editor-text-faint" style={{ width: TRACK_HEADER_PX }}>
+              {rows.length} track{rows.length === 1 ? "" : "s"}
+            </div>
+            <div className="relative flex-1 touch-none" {...scrub.handlers}>
               <TimeRuler totalSeconds={total} zoom={zoom} />
+              <PlayheadHead zoom={zoom} scrollRef={scrollRef} />
             </div>
-            <div
-              ref={lanesRef}
-              className="relative flex flex-col gap-1 py-1"
-              onPointerDown={onLanePointerDown}
-              onPointerMove={onLanePointerMove}
-              onPointerUp={onLanePointerUp}
-              onPointerCancel={onLanePointerUp}
-            >
-              {overlayLanes.map((lane) => (
-                <TimelineTrack key={`overlay-${lane}`} kind="overlay" lane={lane} />
-              ))}
-              {TRACKS.map((t) => (
-                <TimelineTrack key={t.kind} kind={t.kind} />
-              ))}
-              {marqueeBox && (
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute z-30 rounded-editor-sm border border-editor-accent bg-editor-accent/10"
-                  style={marqueeBox}
-                />
-              )}
-              <CaptionTrack scrollLeft={scrollLeft} viewportWidth={viewportWidth} />
-            </div>
-            <Playhead zoom={zoom} scrollRef={scrollRef} />
+          </div>
+
+          <div
+            ref={lanesRef}
+            className="relative flex flex-1 flex-col py-1"
+            onPointerDown={onLanePointerDown}
+            onPointerMove={onLanePointerMove}
+            onPointerUp={onLanePointerUp}
+            onPointerCancel={onLanePointerUp}
+          >
+            {rows.map((row) => (
+              <div key={row.key} role="row" data-row={row.key} className="flex">
+                <TrackHeader kind={row.kind} label={row.label} heightPx={TRACK_HEIGHT_PX[row.kind]} switches={row.switches ?? true} main={row.main} clipCount={row.count} />
+                <div className={`relative flex-1 py-[3px] pr-2 ${dropHint?.key === row.key ? "[&>.editor-lane]:outline [&>.editor-lane]:outline-1 [&>.editor-lane]:outline-editor-accent/70" : ""}`}>
+                  {row.kind === "caption" ? (
+                    <CaptionTrack scrollLeft={scrollLeft} viewportWidth={viewportWidth} />
+                  ) : (
+                    <TimelineTrack kind={row.kind} lane={row.lane} />
+                  )}
+                </div>
+              </div>
+            ))}
+            {/* Header column filler under the last row, so the column runs to the bottom. */}
+            <div className="sticky left-0 z-20 min-h-6 flex-1 border-r border-editor-border bg-editor-panel" style={{ width: TRACK_HEADER_PX }} />
+
+            {marqueeBox && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute z-30 rounded-[4px] border border-editor-accent bg-editor-accent/10"
+                style={marqueeBox}
+              />
+            )}
+            {/* Snap line while a drag is snapped. */}
+            {snapAt !== null && (
+              <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 z-20 w-px bg-sky-300" style={{ left: TRACK_HEADER_PX + xOf(snapAt, zoom) }} />
+            )}
+            {/* Drop position while dragging media from the library. */}
+            {dropHint && (
+              <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 z-20 w-0.5 bg-editor-accent/80" style={{ left: TRACK_HEADER_PX + xOf(dropHint.t, zoom) }} />
+            )}
+            <PlayheadLine zoom={zoom} scrollRef={scrollRef} />
           </div>
         </div>
       </div>
-      </div>
+
+      {/* Readout beside the pointer during a drag or trim. */}
+      {dragTip && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed z-[120] -translate-x-1/2 rounded-[4px] border border-editor-border-strong bg-editor-elevated px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-editor-text shadow-editor-md"
+          style={{ left: dragTip.x, top: dragTip.y - 30 }}
+        >
+          {dragTip.text}
+        </div>
+      )}
     </div>
   );
 }
+

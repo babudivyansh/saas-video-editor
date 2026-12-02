@@ -52,7 +52,7 @@ export default function StockImagePanel() {
       {loading && items.length === 0 && <PanelStatus state="loading" message="Searching…" />}
 
       {items.length > 0 && (
-        <div className="editor-stagger-grid grid grid-cols-2 gap-2">
+        <div className="editor-stagger-grid grid grid-cols-2 gap-2 @[380px]:grid-cols-3">
           {items.map((item) => (
             <AssetCard
               key={item.id}

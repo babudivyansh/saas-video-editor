@@ -7,6 +7,8 @@
 // ←/→ = nudge playhead one frame (1/30s), with shift = 1s · Home/End = start/end
 // Ctrl+K = command bar (works while typing too) · ? = shortcuts sheet
 
+import { useTimelineUi } from "../store/layoutPrefs";
+import { ZOOM_FIT_EVENT } from "../components/timeline/geometry";
 import { useEffect } from "react";
 import { useEditorStore } from "../store/editorStore";
 import { docDuration } from "@/lib/editor/doc-utils";
@@ -46,6 +48,18 @@ export function useKeyboardShortcuts() {
       if (e.code === "Space") {
         e.preventDefault();
         s.setPlaying(!s.playing);
+      } else if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && (e.key === "b" || e.key === "B")) {
+        // Blade tool: a click on a clip cuts it there (V returns to select).
+        e.preventDefault();
+        const ui = useTimelineUi.getState();
+        ui.setTool(ui.tool === "blade" ? "select" : "blade");
+      } else if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && (e.key === "v" || e.key === "V")) {
+        e.preventDefault();
+        useTimelineUi.getState().setTool("select");
+      } else if (e.shiftKey && !e.ctrlKey && !e.metaKey && (e.key === "z" || e.key === "Z")) {
+        // Fit the whole edit in the timeline view.
+        e.preventDefault();
+        window.dispatchEvent(new Event(ZOOM_FIT_EVENT));
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "g") {
         e.preventDefault();
         if (e.shiftKey) s.ungroupSelected();
