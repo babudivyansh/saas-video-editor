@@ -2,7 +2,7 @@
 // concern, reused across clip types. Each clip type only lists the tabs it
 // actually has content for (see PropertiesPanelShell.tsx).
 
-import { SlidersHorizontal, Move, Wand2, Sparkles, Volume2, Layers, Bot, Highlighter } from "lucide-react";
+import { SlidersHorizontal, Move, Wand2, Sparkles, Volume2, Layers, Bot, Highlighter, Gauge } from "lucide-react";
 import type { TabItem } from "../ui";
 
 const TAB_DEFS: Record<string, Omit<TabItem, "id">> = {
@@ -20,8 +20,11 @@ function items(ids: string[]): TabItem[] {
   return ids.map((id) => ({ id, ...TAB_DEFS[id] }));
 }
 
+// The video "animation" tab holds playback, speed and fades: named Speed.
 // "ai": Phase 7 AI video tools (AiVideoCard.tsx).
-export const VIDEO_TAB_ITEMS = items(["basic", "transform", "animation", "adjust", "audio", "effects", "ai"]);
+export const VIDEO_TAB_ITEMS = items(["basic", "transform", "animation", "adjust", "audio", "effects", "ai"]).map((t) =>
+  t.id === "animation" ? { ...t, label: "Speed", icon: <Gauge className="h-4 w-4" /> } : t,
+);
 export const OVERLAY_TAB_ITEMS = items(["basic", "transform", "animation", "audio", "ai"]);
 export const TEXT_TAB_ITEMS = items(["basic", "adjust", "transform", "animation", "ai"]);
 export const IMAGE_TAB_ITEMS = items(["basic", "transform", "animation"]);

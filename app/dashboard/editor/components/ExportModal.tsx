@@ -164,13 +164,15 @@ export default function ExportModal() {
   };
 
   return (
-    <Modal open onClose={busy ? () => {} : close} title="Export" variant="fullscreen">
-      <div className="mx-auto grid w-full max-w-5xl gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
+    // A compact dialog over the editor (UI overhaul U6): the full-screen
+    // page left two thirds of the screen empty.
+    <Modal open onClose={busy ? () => {} : close} title="Export" maxWidth="max-w-[820px]">
+      <div className="grid w-full gap-5 md:grid-cols-[minmax(0,1fr)_340px]">
         {/* Left: what's going out, and what we checked */}
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-4">
           <section>
             <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">What you&apos;re exporting</p>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2">
               <Stat label="Shape" value={doc.aspect === "original" ? "Original" : doc.aspect} />
               <Stat label="Length" value={fmtLen(duration)} />
               <Stat label="Resolution" value={resolution} />
@@ -197,10 +199,10 @@ export default function ExportModal() {
         </div>
 
         {/* Right: the action and its progress */}
-        <aside className="flex flex-col gap-4 rounded-2xl border border-line bg-panel p-5">
+        <aside className="flex flex-col gap-3.5 rounded-xl border border-line bg-surface-1/40 p-4">
           {stage === "confirm" && (
             <>
-              <h2 className="text-[20px] font-bold text-fg">Ready to export</h2>
+              <h2 className="text-[17px] font-bold text-fg">Ready to export</h2>
               <p className="text-[13px] leading-relaxed text-fg-muted">
                 Rendering happens on our servers — you can keep editing while it runs. Preview and export are closely matched, though text may differ by a pixel or two.
               </p>
@@ -285,7 +287,7 @@ export default function ExportModal() {
 
           {(busy || stage === "done") && (
             <>
-              <h2 className="text-[20px] font-bold text-fg">{stage === "done" ? "Your video is ready" : "Rendering your video"}</h2>
+              <h2 className="text-[17px] font-bold text-fg">{stage === "done" ? "Your video is ready" : "Rendering your video"}</h2>
               <div role="status" aria-live="polite" className="flex flex-col gap-3">
                 <div className="flex items-baseline justify-between text-[13px]">
                   <b className="text-[15px] text-fg">{stage === "done" ? 100 : progress}%</b>
@@ -319,7 +321,7 @@ export default function ExportModal() {
 
           {stage === "error" && (
             <>
-              <h2 className="text-[20px] font-bold text-fg">Export didn&apos;t finish</h2>
+              <h2 className="text-[17px] font-bold text-fg">Export didn&apos;t finish</h2>
               <p role="alert" className="text-sm text-error">{error}</p>
               <Button type="button" onClick={() => { setError(null); setStage("confirm"); }} className="w-full">Try again</Button>
               <Button type="button" variant="secondary" onClick={close} className="w-full">Back to editing</Button>
@@ -333,9 +335,9 @@ export default function ExportModal() {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-line bg-surface-1 px-3.5 py-3">
-      <p className="text-[11.5px] text-fg-subtle">{label}</p>
-      <p className="mt-0.5 text-[16px] font-semibold text-fg">{value}</p>
+    <div className="rounded-lg border border-line bg-surface-1 px-3 py-2.5">
+      <p className="text-[11px] text-fg-subtle">{label}</p>
+      <p className="mt-0.5 text-[14.5px] font-semibold tabular-nums text-fg">{value}</p>
     </div>
   );
 }

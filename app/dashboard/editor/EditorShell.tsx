@@ -1,18 +1,20 @@
 "use client";
 
-// Top-level editor chrome: header bar + [sidebar | preview | properties] grid
-// with the timeline docked along the bottom. All panes read from the shared
-// Zustand store; this component owns none of the document state itself.
+// Top-level editor workspace (UI overhaul U4): a 44px top bar, then rounded
+// regions floating on the window colour, 4px apart — library | player |
+// inspector on top, the timeline across the full width below, every split
+// drag-resizable and remembered (store/layoutPrefs.ts). All panes read from
+// the shared Zustand store; this component owns none of the document state.
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import dynamic from "next/dynamic";
-import { motion } from "framer-motion";
 import { ChevronLeft, Sparkles, User as UserIcon, LogOut, Undo2, Redo2, Search } from "lucide-react";
-import { originalFrame, type Aspect } from "@/lib/editor/types";
-import { probeVideoSize, useAssets } from "./components/panels/shared/assetData";
 import { useAuth } from "@/app/components/AuthContext";
+import { LAYOUT_LIMITS, TIMELINE_MAX_SHARE, useLayoutPrefs } from "./store/layoutPrefs";
+import { useIsPhoneEditor } from "./hooks/useIsPhoneEditor";
+import ResizeHandle from "./components/ui/ResizeHandle";
 import { useModKey } from "./hooks/useModKey";
 import { useEditorStore } from "./store/editorStore";
 import { useAutosave } from "./hooks/useAutosave";
@@ -34,14 +36,6 @@ import { ExportSplitButton, TitleMenu } from "./components/header/HeaderMenus";
 import SaveConflictBanner from "./components/SaveConflictBanner";
 import { clientAuthToken } from "@/lib/client-session";
 
-const ASPECTS: { value: Aspect; label: string }[] = [
-  { value: "9:16", label: "9:16" },
-  { value: "4:5", label: "4:5" },
-  { value: "1:1", label: "1:1" },
-  { value: "16:9", label: "16:9" },
-  { value: "original", label: "Original" },
-];
-
 const SAVE_LABEL: Record<string, { text: string; dot: string }> = {
   saved: { text: "Saved", dot: "bg-emerald-500" },
   dirty: { text: "Unsaved changes", dot: "bg-amber-400" },
@@ -50,21 +44,19 @@ const SAVE_LABEL: Record<string, { text: string; dot: string }> = {
   conflict: { text: "Not saved — pick a version", dot: "bg-red-500" },
 };
 
+/** Default timeline height before the person drags it. */
+const TIMELINE_DEFAULT = LAYOUT_LIMITS.timeline.def;
+
 export default function EditorShell() {
-  const aspect = useEditorStore((s) => s.doc.aspect);
   const docIsEmpty = useEditorStore((s) => Object.values(s.doc.tracks).every((t) => t.length === 0));
-  const setAspect = useEditorStore((s) => s.setAspect);
-  const firstVideoAssetId = useEditorStore((s) => s.doc.tracks.video[0]?.assetId ?? null);
-  const { assets: videoAssets } = useAssets("video");
-  const firstVideoUrl = videoAssets.find((a) => a.id === firstVideoAssetId)?.url ?? null;
-  // "Original" takes the first video's own shape, read from the file itself.
-  const pickAspect = (a: Aspect) => {
-    if (a !== "original") return setAspect(a);
-    if (!firstVideoUrl) return;
-    probeVideoSize(firstVideoUrl)
-      .then(({ w, h }) => setAspect("original", originalFrame(w, h)))
-      .catch(() => {});
-  };
+  const isPhone = useIsPhoneEditor();
+  const timelineHeight = useLayoutPrefs((s) => s.timelineHeight);
+  const setTimelineHeight = useLayoutPrefs((s) => s.setTimelineHeight);
+  // Region sizes live in localStorage; read them once mounted.
+  useEffect(() => {
+    void useLayoutPrefs.persist.rehydrate();
+  }, []);
+  const timelineRef = useRef<HTMLElement>(null);
   const saveState = useEditorStore((s) => s.saveState);
   const exportOpen = useEditorStore((s) => s.exportOpen);
   const undoAction = useEditorStore((s) => s.undoAction);
@@ -82,78 +74,54 @@ export default function EditorShell() {
   const save = SAVE_LABEL[saveState];
 
   return (
-    <div className="clipiro-editor flex h-[100dvh] flex-col overflow-hidden bg-editor-bg font-sans text-editor-text">
-      {/* Top bar — the "command header" from the 2026-10 redesign (A):
-          project + title menu on the left, undo/redo and the command bar in
-          the middle, shape, credits and Export on the right. */}
-      <header className="relative z-40 flex h-14 flex-shrink-0 items-center gap-1.5 border-b border-editor-border bg-editor-glass px-2 backdrop-blur-editor-glass md:gap-3 md:px-3">
-        <div className="flex min-w-0 items-center gap-1.5">
+    <div className="clipiro-editor flex h-[100dvh] flex-col overflow-hidden bg-editor-window font-sans text-editor-text">
+      {/* Top bar: back + project title on the left, undo/redo and the
+          command search in the middle, credits, Export and the account on
+          the right. The canvas shape lives in the player's title bar. */}
+      <header className="relative z-40 flex h-11 flex-shrink-0 items-center gap-1.5 px-2 md:gap-3">
+        <div className="flex min-w-0 items-center gap-1">
           <Link
             href="/dashboard"
             aria-label="Back to dashboard"
-            className="flex h-9 items-center gap-1 rounded-editor-sm px-1.5 text-editor-text-muted transition-colors hover:bg-editor-card hover:text-editor-text"
+            className="editor-focus flex h-8 items-center gap-1 rounded-editor-sm px-1 text-editor-text-muted transition-colors hover:bg-white/5 hover:text-editor-text"
           >
             <ChevronLeft className="h-4 w-4" />
-            <span className="flex h-7 w-7 items-center justify-center rounded-editor-sm bg-[var(--primary)] text-[13px] font-extrabold text-editor-bg">C</span>
+            <span className="flex h-6 w-6 items-center justify-center rounded-[5px] bg-[var(--primary)] text-[12px] font-extrabold text-editor-bg">C</span>
           </Link>
-          <Link href="/dashboard/projects" className="hidden text-[13px] text-editor-text-faint transition-colors hover:text-editor-text md:inline">Projects</Link>
+          <Link href="/dashboard/projects" className="hidden text-[12.5px] text-editor-text-faint transition-colors hover:text-editor-text md:inline">Projects</Link>
           <span className="hidden text-editor-text-faint md:inline">/</span>
           <ProjectTitle />
-          <span className="ml-1 hidden min-w-[7.5rem] items-center gap-1.5 whitespace-nowrap text-[11.5px] text-editor-text-muted sm:flex">
+          <span className="ml-1 hidden min-w-[7.5rem] items-center gap-1.5 whitespace-nowrap text-[11px] text-editor-text-muted sm:flex" aria-live="polite">
             <span className={`h-1.5 w-1.5 rounded-full ${save.dot}`} />
             {save.text}
           </span>
         </div>
 
         <div className="flex items-center gap-0.5">
-          <button type="button" onClick={undoAction} disabled={!canUndo} aria-label="Undo" title="Undo (Ctrl+Z)" className="flex h-9 w-9 items-center justify-center rounded-editor-md text-editor-text-muted transition-colors hover:bg-editor-card hover:text-editor-text disabled:pointer-events-none disabled:opacity-35"><Undo2 className="h-4 w-4" /></button>
-          <button type="button" onClick={redoAction} disabled={!canRedo} aria-label="Redo" title="Redo (Ctrl+Y)" className="max-md:hidden flex h-9 w-9 items-center justify-center rounded-editor-md text-editor-text-muted transition-colors hover:bg-editor-card hover:text-editor-text disabled:pointer-events-none disabled:opacity-35"><Redo2 className="h-4 w-4" /></button>
+          <button type="button" onClick={undoAction} disabled={!canUndo} aria-label="Undo" title="Undo (Ctrl+Z)" className="editor-focus flex h-8 w-8 items-center justify-center rounded-editor-sm text-editor-text-muted transition-colors hover:bg-white/5 hover:text-editor-text disabled:pointer-events-none disabled:opacity-35"><Undo2 className="h-4 w-4" /></button>
+          <button type="button" onClick={redoAction} disabled={!canRedo} aria-label="Redo" title="Redo (Ctrl+Y)" className="editor-focus max-md:hidden flex h-8 w-8 items-center justify-center rounded-editor-sm text-editor-text-muted transition-colors hover:bg-white/5 hover:text-editor-text disabled:pointer-events-none disabled:opacity-35"><Redo2 className="h-4 w-4" /></button>
         </div>
 
         <div className="flex flex-1 justify-center">
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
-            className="hidden h-9 w-full max-w-[300px] items-center gap-2 rounded-editor-md border border-editor-border bg-editor-panel px-3 text-[13px] text-editor-text-faint transition-colors hover:border-editor-border-strong hover:text-editor-text-muted lg:flex"
+            className="editor-focus hidden h-8 w-full max-w-[320px] items-center gap-2 rounded-editor-sm border border-white/[0.07] bg-editor-panel px-3 text-[12.5px] text-editor-text-faint transition-colors hover:border-editor-border-strong hover:text-editor-text-muted lg:flex"
           >
-            <Sparkles className="h-4 w-4 text-[var(--primary)]" aria-hidden="true" />
+            <Sparkles className="h-3.5 w-3.5 text-[var(--primary)]" aria-hidden="true" />
             Search or run a command…
-            <kbd className="ml-auto rounded-editor-sm border border-editor-border-strong px-1.5 py-0.5 text-[11px] text-editor-text-muted">{modKey} K</kbd>
+            <kbd className="ml-auto rounded-[4px] border border-editor-border-strong px-1.5 py-px text-[10.5px] text-editor-text-muted">{modKey} K</kbd>
           </button>
-          <button type="button" onClick={() => setPaletteOpen(true)} aria-label="Command bar" className="flex h-9 w-9 items-center justify-center rounded-editor-md text-editor-text-muted hover:bg-editor-card hover:text-editor-text lg:hidden">
+          <button type="button" onClick={() => setPaletteOpen(true)} aria-label="Command bar" className="editor-focus flex h-8 w-8 items-center justify-center rounded-editor-sm text-editor-text-muted hover:bg-white/5 hover:text-editor-text lg:hidden">
             <Search className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="flex items-center gap-2.5">
-          {/* Aspect picker */}
-          <div role="group" aria-label="Aspect ratio" className="max-md:hidden flex items-center rounded-editor-md border border-editor-border bg-editor-panel p-0.5">
-            {ASPECTS.map(({ value: a, label }) => (
-              <button
-                key={a}
-                type="button"
-                aria-pressed={aspect === a}
-                disabled={a === "original" && !firstVideoUrl}
-                title={a === "original" ? (firstVideoUrl ? "Keep the first video's own shape" : "Add a video first") : undefined}
-                onClick={() => pickAspect(a)}
-                className="relative rounded-editor-sm px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-editor-accent disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                {aspect === a && (
-                  <motion.span
-                    layoutId="aspect-active"
-                    transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                    className="absolute inset-0 rounded-editor-sm bg-editor-card"
-                  />
-                )}
-                <span className={`relative ${aspect === a ? "text-editor-text" : "text-editor-text-muted"}`}>{label}</span>
-              </button>
-            ))}
-          </div>
-
+        <div className="flex items-center gap-2">
           {user && (
-            <span className="hidden whitespace-nowrap rounded-editor-full border border-editor-border bg-editor-panel px-3 py-1.5 text-[12px] text-editor-text-muted xl:inline">
+            <span className="hidden whitespace-nowrap rounded-editor-full border border-white/[0.07] bg-editor-panel px-2.5 py-1 text-[11.5px] text-editor-text-muted xl:inline" title="Clip Minutes and AI credits left">
               <b className="font-semibold text-editor-text">{(user.minutes ?? 0).toLocaleString()}</b> min
-              <span className="mx-1.5 text-editor-text-faint">|</span>
+              <span className="mx-1.5 text-editor-text-faint">·</span>
               <b className="font-semibold text-editor-text">{(user.credits ?? 0).toLocaleString()}</b> credits
             </span>
           )}
@@ -166,20 +134,48 @@ export default function EditorShell() {
 
       <SaveConflictBanner />
 
-      {/* Main panes — sidebar spans the full remaining height, alongside
-          both the preview row and the timeline row below it. On a phone the
-          sidebar becomes a bottom tool bar instead (SidebarTabs). */}
-      <div className="flex min-h-0 flex-1 max-md:flex-col">
-        <SidebarTabs />
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="flex min-h-0 flex-1">
-            <main className="flex min-w-0 flex-1 flex-col items-center justify-center gap-3 bg-editor-bg p-2 md:p-4">
-              {docIsEmpty ? <EmptyProjectStart /> : <PreviewStage />}
-            </main>
-            <PropertiesPanel />
-          </div>
-          <Timeline />
+      {/* Workspace. Desktop: [library | player | inspector] over the
+          timeline, each a rounded region with a 4px gutter that resizes the
+          split. Phone: the player, the timeline and a bottom tool bar. */}
+      <div className="flex min-h-0 flex-1 flex-col px-1 pb-1 max-md:p-0">
+        {/* On a phone this row dissolves (contents) so the bottom tool bar
+            (order-last) lands under the timeline. */}
+        <div className="flex min-h-0 flex-1 max-md:contents">
+          <SidebarTabs />
+          <main aria-label="Player" className="editor-region flex min-h-0 min-w-0 flex-1 flex-col max-md:rounded-none max-md:border-0">
+            {docIsEmpty ? (
+              <div className="editor-scroll flex min-h-0 flex-1 flex-col items-center overflow-y-auto bg-editor-stage p-3 md:p-5">
+                <EmptyProjectStart />
+              </div>
+            ) : (
+              <PreviewStage />
+            )}
+          </main>
+          <PropertiesPanel />
         </div>
+        {!isPhone && (
+          <ResizeHandle
+            direction="y"
+            invert
+            label="Resize timeline"
+            getSize={() => timelineRef.current?.getBoundingClientRect().height ?? TIMELINE_DEFAULT}
+            onResize={(h) => setTimelineHeight(Math.min(h, window.innerHeight * TIMELINE_MAX_SHARE))}
+            onReset={() => setTimelineHeight(null)}
+            className="w-full"
+          />
+        )}
+        <section
+          ref={timelineRef}
+          aria-label="Timeline"
+          className="editor-region flex-shrink-0 max-md:h-44 max-md:rounded-none max-md:border-x-0"
+          style={
+            isPhone
+              ? undefined
+              : { height: `min(${timelineHeight ?? TIMELINE_DEFAULT}px, ${TIMELINE_MAX_SHARE * 100}dvh, calc(100dvh - 44px - 260px))` }
+          }
+        >
+          <Timeline />
+        </section>
       </div>
 
       {exportOpen && <ExportModal />}

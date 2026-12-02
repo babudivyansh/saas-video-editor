@@ -352,7 +352,7 @@ export default function TextClipProps({ clip, activeTab }: { clip: TextClip; act
           step={0.5}
           onChange={(v) => patch({ fontSizePct: v / 100 })}
         />
-        <FieldRow label="Bold">
+        <FieldRow label="Bold (whole text)">
           <Switch checked={clip.bold} onChange={(v) => patch({ bold: v })} />
         </FieldRow>
         <ColorField label="Color" value={clip.color} onChange={(v) => v && patch({ color: v })} />

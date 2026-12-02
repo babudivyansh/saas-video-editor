@@ -1,13 +1,40 @@
 "use client";
 
+// Slider + typed number (UI overhaul U0). The readout beside the track is an
+// input: type an exact value, Enter or blur commits it, Escape restores it.
+// The unit comes from the label — "(°)" degrees, "(s)" seconds, otherwise a
+// percentage of a 0–1 style value — or from `unit`. Double-clicking the track
+// resets to `defaultValue` when one is given.
+
+import React, { useState } from "react";
 import FieldRow from "./FieldRow";
 import { SLIDER_THUMB_CLASSES, sliderTrackStyle } from "./sliderStyles";
 
-/** The readout beside the track: degrees and seconds by the label's unit, else a percentage. */
-function formatValue(label: string, value: number): string {
-  if (label.includes("(°)")) return `${Math.round(value)}°`;
-  if (label.includes("(s)")) return `${value.toFixed(1)}s`;
-  return `${Math.round(value * 100)}%`;
+type Unit = "%" | "°" | "s" | "×" | "";
+
+function unitFor(label: string, unit?: Unit): Unit {
+  if (unit !== undefined) return unit;
+  if (label.includes("(°)")) return "°";
+  if (label.includes("(s)")) return "s";
+  return "%";
+}
+
+/** Store value → the number shown. */
+function toDisplay(v: number, u: Unit): number {
+  if (u === "%") return Math.round(v * 100);
+  if (u === "s") return Math.round(v * 10) / 10;
+  if (u === "°") return Math.round(v);
+  return Math.round(v * 100) / 100;
+}
+
+/** Typed number → store value. */
+const fromDisplay = (n: number, u: Unit) => (u === "%" ? n / 100 : n);
+
+/** The readout text for a value, as the label's unit shows it. */
+export function formatSliderValue(label: string, value: number, unit?: Unit): string {
+  const u = unitFor(label, unit);
+  const n = toDisplay(value, u);
+  return u === "s" ? `${n.toFixed(1)}s` : `${n}${u}`;
 }
 
 export default function Slider({
@@ -17,6 +44,8 @@ export default function Slider({
   min,
   max,
   step,
+  defaultValue,
+  unit,
 }: {
   label: string;
   value: number;
@@ -24,9 +53,23 @@ export default function Slider({
   min: number;
   max: number;
   step: number;
+  /** Double-click the track to return here. */
+  defaultValue?: number;
+  unit?: Unit;
 }) {
+  const u = unitFor(label, unit);
+  const [draft, setDraft] = useState<string | null>(null);
+  const shown = draft ?? String(toDisplay(value, u));
+
+  const commit = () => {
+    if (draft === null) return;
+    const n = parseFloat(draft);
+    setDraft(null);
+    if (Number.isFinite(n)) onChange(Math.min(max, Math.max(min, fromDisplay(n, u))));
+  };
+
   return (
-    <FieldRow label={label}>
+    <FieldRow label={label.replace(/\s*\((°|s)\)$/, "")}>
       <span className="flex items-center gap-2">
         <input
           type="range"
@@ -34,11 +77,32 @@ export default function Slider({
           min={min}
           max={max}
           step={step}
+          aria-label={label}
           onChange={(e) => onChange(parseFloat(e.target.value))}
+          onDoubleClick={defaultValue !== undefined ? () => onChange(defaultValue) : undefined}
+          title={defaultValue !== undefined ? "Double-click to reset" : undefined}
           style={sliderTrackStyle(value, min, max)}
           className={`h-1.5 w-24 cursor-pointer appearance-none rounded-editor-full border border-editor-border outline-none focus-visible:ring-2 focus-visible:ring-editor-accent focus-visible:ring-offset-1 focus-visible:ring-offset-editor-bg ${SLIDER_THUMB_CLASSES}`}
         />
-        <span className="w-9 text-right text-[10px] tabular-nums text-editor-text-muted">{formatValue(label, value)}</span>
+        <span className="flex h-6 w-[3.25rem] items-center rounded-[4px] border border-editor-border bg-editor-bg/60 pr-1.5 focus-within:border-editor-accent">
+          <input
+            inputMode="decimal"
+            value={shown}
+            aria-label={`${label} value`}
+            onChange={(e) => setDraft(e.target.value)}
+            onFocus={(e) => e.currentTarget.select()}
+            onBlur={commit}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") e.currentTarget.blur();
+              else if (e.key === "Escape") {
+                setDraft(null);
+                e.currentTarget.blur();
+              }
+            }}
+            className="w-full min-w-0 bg-transparent pl-1.5 text-right text-[10.5px] tabular-nums text-editor-text outline-none"
+          />
+          {u && <span className="text-[10px] text-editor-text-faint">{u}</span>}
+        </span>
       </span>
     </FieldRow>
   );

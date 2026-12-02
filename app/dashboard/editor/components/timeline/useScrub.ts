@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import type React from "react";
 import { useEditorStore } from "../../store/editorStore";
+import { timeAtClientX } from "./geometry";
 
 export function useScrub(zoom: number, scrollRef: React.RefObject<HTMLDivElement | null>) {
   const state = useRef<{ resume: boolean } | null>(null);
@@ -20,9 +21,7 @@ export function useScrub(zoom: number, scrollRef: React.RefObject<HTMLDivElement
     const seekTo = (clientX: number) => {
       const scroller = scrollRef.current;
       if (!scroller) return;
-      const rect = scroller.getBoundingClientRect();
-      const x = clientX - rect.left + scroller.scrollLeft;
-      useEditorStore.getState().setCurrentTime(x / zoomRef.current);
+      useEditorStore.getState().setCurrentTime(timeAtClientX(clientX, scroller, zoomRef.current));
     };
     const end = () => {
       const s = state.current;

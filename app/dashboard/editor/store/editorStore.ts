@@ -373,7 +373,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       return { extraSelection: has ? s.extraSelection.filter((e) => e.clipId !== sel.clipId) : [...s.extraSelection, sel] };
     }),
   setActivePanel: (p) => set({ activePanel: p }),
-  setZoom: (z) => set({ zoom: Math.min(300, Math.max(10, z)) }),
+  setZoom: (z) => set({ zoom: Math.min(300, Math.max(2, z)) }),
   toggleSnap: () => set((s) => ({ snapEnabled: !s.snapEnabled })),
   setExportOpen: (open) => set({ exportOpen: open, paletteOpen: false }),
   setPaletteOpen: (open) => set({ paletteOpen: open }),

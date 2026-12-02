@@ -131,7 +131,7 @@ export default function StockVideoPanel() {
       {loading && items.length === 0 && <PanelStatus state="loading" message="Searching…" />}
 
       {shown.length > 0 && (
-        <div className="editor-stagger-grid grid grid-cols-2 gap-2">
+        <div className="editor-stagger-grid grid grid-cols-2 gap-2 @[380px]:grid-cols-3">
           {shown.map((item) => {
             const isBusy = busy?.id === item.id;
             const isSaved = saved.has(item.id);

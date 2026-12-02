@@ -1,41 +1,77 @@
 "use client";
 
-// Playhead line + drag head. Position updates via a rAF-driven transform on a
-// ref (no React re-render per frame); dragging seeks the store clock. While
-// playing, the track area scrolls to keep the playhead in view.
+// The playhead, in two parts that share one clock (UI overhaul U1): the
+// handle lives in the sticky ruler, the line runs down the lanes. Both move
+// via a rAF-driven transform (no React re-render per frame). The line also
+// keeps the playhead in view while playing.
 
 import React, { useEffect, useRef } from "react";
 import { useEditorStore } from "../../store/editorStore";
 import { useScrub } from "./useScrub";
+import { TRACK_HEADER_PX, xOf } from "./geometry";
 
 /** While playing, page the view once the playhead is this close to the right edge. */
 const FOLLOW_EDGE_PX = 40;
 
-export default function Playhead({
-  zoom,
-  scrollRef,
-}: {
-  zoom: number;
-  scrollRef: React.RefObject<HTMLDivElement | null>;
-}) {
+function fmtTip(t: number) {
+  const m = Math.floor(t / 60);
+  const s = t - m * 60;
+  return `${m}:${s.toFixed(2).padStart(5, "0")}`;
+}
+
+export function PlayheadHead({ zoom, scrollRef }: { zoom: number; scrollRef: React.RefObject<HTMLDivElement | null> }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const tipRef = useRef<HTMLSpanElement>(null);
+  const scrub = useScrub(zoom, scrollRef);
+
+  useEffect(() => {
+    let raf = 0;
+    const tick = () => {
+      const t = useEditorStore.getState().currentTime;
+      if (ref.current) ref.current.style.transform = `translateX(${xOf(t, zoom)}px)`;
+      if (tipRef.current) tipRef.current.textContent = fmtTip(t);
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [zoom]);
+
+  return (
+    <div ref={ref} className="pointer-events-none absolute inset-y-0 left-0 z-10 w-0">
+      <div
+        className="group/ph pointer-events-auto absolute bottom-0 -left-[6px] flex h-4 w-3 cursor-ew-resize touch-none flex-col items-center"
+        {...scrub.handlers}
+        aria-hidden="true"
+      >
+        <span className="h-3 w-3 rounded-[3px] rounded-b-none bg-editor-accent shadow-editor-glow" />
+        <span className="h-0 w-0 border-x-[6px] border-t-[4px] border-x-transparent border-t-editor-accent" />
+        <span
+          ref={tipRef}
+          className="pointer-events-none absolute bottom-full mb-1 hidden whitespace-nowrap rounded-[4px] bg-editor-accent px-1 py-px font-mono text-[9.5px] font-semibold text-editor-bg group-active/ph:block"
+        />
+      </div>
+      <div className="absolute bottom-0 h-2 w-px bg-editor-accent" />
+    </div>
+  );
+}
+
+export default function PlayheadLine({ zoom, scrollRef }: { zoom: number; scrollRef: React.RefObject<HTMLDivElement | null> }) {
   const lineRef = useRef<HTMLDivElement>(null);
   const scrub = useScrub(zoom, scrollRef);
 
-  // Follow the store clock without re-rendering per frame.
   useEffect(() => {
     let raf = 0;
     const tick = () => {
       const el = lineRef.current;
       if (el) {
         const { currentTime: t, playing } = useEditorStore.getState();
-        const x = t * zoom;
+        const x = xOf(t, zoom);
         el.style.transform = `translateX(${x}px)`;
         const scroller = scrollRef.current;
         if (playing && scroller && !scrub.active()) {
+          // Lane coordinates visible right now (the header column is sticky).
           const left = scroller.scrollLeft;
-          const right = left + scroller.clientWidth;
-          // Ran off the right edge → page forward; behind the view (the
-          // rewind at the end, or a seek) → bring it back into view.
+          const right = left + scroller.clientWidth - TRACK_HEADER_PX;
           if (x > right - FOLLOW_EDGE_PX || x < left) scroller.scrollLeft = Math.max(0, x - FOLLOW_EDGE_PX);
         }
       }
@@ -46,13 +82,12 @@ export default function Playhead({
   }, [zoom, scrollRef, scrub]);
 
   return (
-    <div ref={lineRef} className="pointer-events-none absolute bottom-0 top-0 left-0 z-10 w-0">
-      <div
-        className="pointer-events-auto absolute -top-0 -left-[7px] h-3.5 w-3.5 cursor-ew-resize touch-none rounded-t-full rounded-b-sm bg-editor-accent shadow-editor-glow"
-        {...scrub.handlers}
-        aria-hidden="true"
-      />
-      <div className="absolute top-0 bottom-0 w-px bg-editor-accent" />
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-y-0 z-10"
+      style={{ left: TRACK_HEADER_PX }}
+    >
+      <div ref={lineRef} className="absolute inset-y-0 left-0 w-px bg-editor-accent shadow-[0_0_6px_rgba(32,214,138,0.6)]" />
     </div>
   );
 }

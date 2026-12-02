@@ -17,3 +17,7 @@ export { default as PreviewOnlyBadge } from "./PreviewOnlyBadge";
 export { PanelHeader, PanelScreen, PanelSection } from "./PanelTabs";
 export type { PanelTab } from "./PanelTabs";
 export { PanelToaster, showPanelToast } from "./PanelToast";
+export { default as Dropdown } from "./Dropdown";
+export type { DropdownOption } from "./Dropdown";
+export { default as Segmented } from "./Segmented";
+export { default as ResizeHandle } from "./ResizeHandle";

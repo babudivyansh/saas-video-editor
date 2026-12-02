@@ -1,14 +1,12 @@
 "use client";
 
-// Controlled, icon-only tab strip with a sliding accent underline
-// (framer-motion layoutId shared-layout animation). Give each Tabs instance
-// a distinct layoutId so unrelated tab bars don't animate into each other.
-// Tabs share the strip's width, so a clip type with seven tabs (video, since
-// the Phase 7 AI tab) still fits the inspector.
+// Inspector tab strip (UI overhaul U5): icon + text label on every tab —
+// icon-only tabs hid what each one held — with a sliding accent underline.
+// Scrolls sideways when the inspector is narrow and sticks under the clip
+// header. Give each instance its own layoutId.
 
 import React from "react";
 import { motion } from "framer-motion";
-import Tooltip from "./Tooltip";
 
 export interface TabItem {
   id: string;
@@ -27,30 +25,44 @@ export default function Tabs({
   onChange: (id: string) => void;
   layoutId: string;
 }) {
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    e.preventDefault();
+    const i = items.findIndex((t) => t.id === value);
+    const next = items[(i + (e.key === "ArrowRight" ? 1 : -1) + items.length) % items.length];
+    if (next) onChange(next.id);
+  };
   return (
-    <div className="flex items-center gap-0.5 border-b border-editor-border px-2">
+    <div
+      role="tablist"
+      aria-label="Clip properties"
+      onKeyDown={onKeyDown}
+      className="editor-chip-scroll sticky top-12 z-10 flex items-center gap-0.5 overflow-x-auto border-b border-editor-border bg-editor-panel/95 px-2 backdrop-blur"
+    >
       {items.map((item) => {
         const active = value === item.id;
         return (
-          <Tooltip key={item.id} content={item.label} side="bottom">
-            <button
-              type="button"
-              onClick={() => onChange(item.id)}
-              aria-label={item.label}
-              className={`relative flex min-w-0 flex-1 items-center justify-center px-1 py-2.5 transition-colors cursor-pointer ${
-                active ? "text-editor-accent" : "text-editor-text-muted hover:text-editor-text"
-              }`}
-            >
-              {item.icon}
-              {active && (
-                <motion.span
-                  layoutId={layoutId}
-                  transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                  className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-editor-accent"
-                />
-              )}
-            </button>
-          </Tooltip>
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            tabIndex={active ? 0 : -1}
+            onClick={() => onChange(item.id)}
+            className={`editor-focus relative flex h-9 flex-shrink-0 items-center gap-1.5 px-2 text-[11.5px] font-semibold transition-colors cursor-pointer [&>svg]:h-3.5 [&>svg]:w-3.5 ${
+              active ? "text-editor-text [&>svg]:text-editor-accent" : "text-editor-text-muted hover:text-editor-text"
+            }`}
+          >
+            {item.icon}
+            {item.label}
+            {active && (
+              <motion.span
+                layoutId={layoutId}
+                transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                className="absolute inset-x-1.5 -bottom-px h-0.5 rounded-full bg-editor-accent"
+              />
+            )}
+          </button>
         );
       })}
     </div>
