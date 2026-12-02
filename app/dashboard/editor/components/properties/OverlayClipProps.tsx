@@ -8,7 +8,7 @@ import React from "react";
 import { useEditorStore } from "../../store/editorStore";
 import type { OverlayClip } from "@/lib/editor/types";
 import { MAX_FADE_SEC, MAX_OVERLAY_LANES, SPEED_OPTIONS } from "@/lib/editor/types";
-import { NumberField, PillGroup, PropertyCard, Slider, Switch } from "../ui";
+import { FieldRow, NumberField, PillGroup, PropertyCard, Slider, Switch } from "../ui";
 import PlacementControls from "./PlacementControls";
 
 export default function OverlayClipProps({ clip, activeTab }: { clip: OverlayClip; activeTab: string }) {
@@ -46,7 +46,9 @@ export default function OverlayClipProps({ clip, activeTab }: { clip: OverlayCli
     return (
       <div className="flex flex-col gap-3 p-3">
         <PropertyCard title="Sound" collapsible={false}>
-          <Switch checked={clip.muted} label="Mute this overlay" onChange={(on) => patch({ muted: on })} />
+          <FieldRow label="Mute this overlay">
+        <Switch checked={clip.muted} label="Mute this overlay" onChange={(on) => patch({ muted: on })} />
+      </FieldRow>
           <Slider label="Volume" value={clip.volume} min={0} max={1} step={0.05} onChange={(v) => patch({ volume: v })} />
         </PropertyCard>
       </div>

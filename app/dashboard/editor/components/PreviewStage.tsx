@@ -223,10 +223,13 @@ export default function PreviewStage() {
           />
           {usedVideoAssetIds.filter((id) => assetUrl(id)).map((assetId) => (
             <video
-              key={assetId}
+              // Keyed by the CORS mode: an element already loaded without CORS
+              // stays tainted when crossOrigin is added later, so turning the
+              // GPU preview on left WebGL (and the scopes) unable to read it.
+              key={`${assetId}:${gpuPreview ? "cors" : "plain"}`}
               ref={(el) => {
                 if (el) registry.current.videos.set(assetId, el);
-                else registry.current.videos.delete(assetId);
+                else if (!registry.current.videos.get(assetId)?.isConnected) registry.current.videos.delete(assetId);
               }}
               src={assetUrl(assetId)}
               // WebGL can only read frames fetched with CORS; asked for only

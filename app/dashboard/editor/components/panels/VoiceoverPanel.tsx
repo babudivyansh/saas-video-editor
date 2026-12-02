@@ -17,7 +17,7 @@ import { wordsToCaptionCues, type RawWordTiming } from "@/lib/editor/caption-gen
 import type { VideoClip } from "@/lib/editor/types";
 import { registerAsset, type AssetRow } from "./shared/assetData";
 import { recordSourceDuration } from "../../store/sourceDurations";
-import { Button, SelectField, showPanelToast, Switch } from "../ui";
+import { Button, FieldRow, SelectField, showPanelToast, Switch } from "../ui";
 import { playUiSound } from "../../hooks/useUiSound";
 
 export default function VoiceoverPanel() {
@@ -106,7 +106,9 @@ export default function VoiceoverPanel() {
         options={TTS_LANGUAGES.map((l) => l.label)}
         onChange={(label) => setLanguage(TTS_LANGUAGES.find((l) => l.label === label)?.code ?? "auto")}
       />
-      <Switch checked={withCaptions} label="Add captions timed to the voice" onChange={setWithCaptions} />
+      <FieldRow label="Add captions timed to the voice">
+        <Switch checked={withCaptions} label="Add captions timed to the voice" onChange={setWithCaptions} />
+      </FieldRow>
       <Button variant="primary" onClick={generate} disabled={working || !script.trim()} className={working ? "editor-thinking" : "editor-press"}>
         <Mic2 className="h-4 w-4" /> {working ? "Generating voice…" : `Generate voiceover · ${credits} credit${credits === 1 ? "" : "s"}`}
       </Button>

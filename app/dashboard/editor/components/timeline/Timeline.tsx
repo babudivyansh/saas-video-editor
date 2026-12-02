@@ -31,7 +31,53 @@ const TRACKS = [
   { kind: "audio" as const, label: "Audio" },
 ];
 
+const HEIGHT_KEY = "clipiro.editor.timelineHeight";
+const MIN_HEIGHT = 160;
+
+/**
+ * The timeline's height on desktop, dragged from its top edge (CapCut-style)
+ * and remembered. The fixed 240px showed barely three lanes on a laptop.
+ * null = the default (CSS md:h-60).
+ */
+function useTimelineHeight() {
+  const [height, setHeight] = useState<number | null>(null);
+  useEffect(() => {
+    const saved = Number(window.localStorage.getItem(HEIGHT_KEY));
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reading a client-only preference after mount
+    if (saved >= MIN_HEIGHT) setHeight(saved);
+  }, []);
+  const startDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const root = e.currentTarget.parentElement;
+    if (!root) return;
+    const startY = e.clientY;
+    const startH = root.getBoundingClientRect().height;
+    const max = Math.max(MIN_HEIGHT, window.innerHeight * 0.7);
+    let last = startH;
+    const move = (ev: PointerEvent) => {
+      last = Math.round(Math.min(max, Math.max(MIN_HEIGHT, startH + (startY - ev.clientY))));
+      setHeight(last);
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      document.body.style.cursor = "";
+      window.localStorage.setItem(HEIGHT_KEY, String(last));
+    };
+    document.body.style.cursor = "row-resize";
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+  const reset = () => {
+    setHeight(null);
+    window.localStorage.removeItem(HEIGHT_KEY);
+  };
+  return { height, startDrag, reset };
+}
+
 export default function Timeline() {
+  const resize = useTimelineHeight();
   const doc = useEditorStore((s) => s.doc);
   const zoom = useEditorStore((s) => s.zoom);
   const setZoom = useEditorStore((s) => s.setZoom);
@@ -152,7 +198,20 @@ export default function Timeline() {
   }, []);
 
   return (
-    <div className="flex h-44 flex-shrink-0 flex-col border-t md:h-60 border-editor-border bg-editor-panel">
+    <div
+      className="relative flex h-44 flex-shrink-0 flex-col border-t md:h-60 md:[height:var(--tl-h,15rem)] border-editor-border bg-editor-panel"
+      style={resize.height ? ({ "--tl-h": `${resize.height}px` } as React.CSSProperties) : undefined}
+    >
+      {/* Drag to resize (desktop); double-click restores the default. */}
+      <div
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label="Resize timeline"
+        title="Drag to resize the timeline · double-click to reset"
+        onPointerDown={resize.startDrag}
+        onDoubleClick={resize.reset}
+        className="absolute inset-x-0 -top-1 z-40 hidden h-2 cursor-row-resize after:absolute after:inset-x-0 after:top-1 after:h-px after:bg-transparent after:transition-colors hover:after:bg-editor-accent md:block"
+      />
       {/* Toolbar: edit tools left, zoom right */}
       <div className="flex h-10 flex-shrink-0 items-center justify-between border-b border-editor-border px-3">
         <EditToolbar />
@@ -183,7 +242,7 @@ export default function Timeline() {
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
       <div className="flex min-h-full">
         <div className="flex flex-shrink-0 flex-col border-r border-editor-border bg-editor-panel">
-          <div className="h-6 w-[4.5rem] flex-shrink-0" />
+          <div className="h-6 w-[5.25rem] flex-shrink-0" />
           <div className="flex flex-col gap-1 py-1">
             {overlayLanes.map((lane, i) => (
               <TrackHeader

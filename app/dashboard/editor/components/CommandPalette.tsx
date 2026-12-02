@@ -173,7 +173,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
             )}
           </div>
         )}
-        <div ref={listRef} id="command-results" role="listbox" aria-label="Commands" className="max-h-[52vh] overflow-y-auto p-2">
+        <div ref={listRef} id="command-results" role="listbox" aria-label="Commands" className="h-[min(52vh,420px)] overflow-y-auto p-2">
           {results.length === 0 && <p className="px-3 py-6 text-center text-sm text-editor-text-muted">No command matches “{query}”.</p>}
           {results.map((c, i) => {
             const header = c.group !== lastGroup ? c.group : null;

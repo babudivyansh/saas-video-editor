@@ -3,6 +3,13 @@
 import FieldRow from "./FieldRow";
 import { SLIDER_THUMB_CLASSES, sliderTrackStyle } from "./sliderStyles";
 
+/** The readout beside the track: degrees and seconds by the label's unit, else a percentage. */
+function formatValue(label: string, value: number): string {
+  if (label.includes("(°)")) return `${Math.round(value)}°`;
+  if (label.includes("(s)")) return `${value.toFixed(1)}s`;
+  return `${Math.round(value * 100)}%`;
+}
+
 export default function Slider({
   label,
   value,
@@ -31,7 +38,7 @@ export default function Slider({
           style={sliderTrackStyle(value, min, max)}
           className={`h-1.5 w-24 cursor-pointer appearance-none rounded-editor-full border border-editor-border outline-none focus-visible:ring-2 focus-visible:ring-editor-accent focus-visible:ring-offset-1 focus-visible:ring-offset-editor-bg ${SLIDER_THUMB_CLASSES}`}
         />
-        <span className="w-8 text-right text-[10px] text-editor-text-muted">{Math.round(value * 100)}%</span>
+        <span className="w-9 text-right text-[10px] tabular-nums text-editor-text-muted">{formatValue(label, value)}</span>
       </span>
     </FieldRow>
   );

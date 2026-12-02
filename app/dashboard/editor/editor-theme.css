@@ -174,6 +174,9 @@
 }
 .editor-stagger > *,
 .editor-stagger-grid > * { animation: editor-in-up 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+/* Grid items default to min-width: auto, so one long file name widened its
+   card past the column and clipped the panel. Let cards shrink to the track. */
+.editor-stagger-grid > * { min-width: 0; }
 .editor-stagger > :nth-child(2), .editor-stagger-grid > :nth-child(2) { animation-delay: 0.04s; }
 .editor-stagger > :nth-child(3), .editor-stagger-grid > :nth-child(3) { animation-delay: 0.08s; }
 .editor-stagger > :nth-child(4), .editor-stagger-grid > :nth-child(4) { animation-delay: 0.12s; }
@@ -257,3 +260,8 @@
   .editor-tile:hover, .editor-tile:active, .editor-press:active { transform: none; }
   .editor-fx-tile .editor-fx-frame, .editor-tx-tile .editor-tx-incoming { animation: none !important; }
 }
+
+/* Horizontally scrolling chip rows (moods, effect categories): no chunky
+   scrollbar under the chips; a soft fade at the edge says there's more. */
+.editor-chip-scroll { scrollbar-width: none; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
+.editor-chip-scroll::-webkit-scrollbar { display: none; }

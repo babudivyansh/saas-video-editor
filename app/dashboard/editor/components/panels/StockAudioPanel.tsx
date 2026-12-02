@@ -87,7 +87,7 @@ export default function StockAudioPanel() {
   return (
     <div className="editor-stagger flex flex-col gap-3 p-3">
       <SearchField value={query} onChange={setQuery} placeholder="Search stock music…" />
-      <div className="flex gap-1.5 overflow-x-auto pb-0.5" role="group" aria-label="Moods">
+      <div className="editor-chip-scroll flex gap-1.5 overflow-x-auto pr-6 pb-0.5" role="group" aria-label="Moods">
         {MOODS.map((m) => {
           const on = query.trim().toLowerCase() === m || (!query.trim() && m === "lofi");
           return (

@@ -19,7 +19,7 @@ export default function Switch({
       aria-label={label}
       onClick={() => onChange(!checked)}
       className={`relative h-5 w-9 flex-shrink-0 rounded-editor-full transition-colors cursor-pointer ${
-        checked ? "bg-editor-accent" : "bg-editor-card border border-editor-border"
+        checked ? "bg-editor-accent" : "bg-white/15 hover:bg-white/20"
       }`}
     >
       <motion.span

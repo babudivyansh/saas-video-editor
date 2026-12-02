@@ -55,7 +55,7 @@ export default function AddTextSection() {
           >
             <span className="flex aspect-[16/10] items-center justify-center overflow-hidden bg-editor-elevated px-2 text-center text-editor-text">
               <span
-                className="truncate"
+                className="line-clamp-2 break-words leading-tight"
                 style={{
                   fontFamily: preset.partial.fontFamily,
                   fontWeight: preset.partial.bold ? 700 : 400,

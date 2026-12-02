@@ -9,8 +9,8 @@ const st = () => useEditorStore.getState();
 
 describe("timecode", () => {
   it("shows minutes, seconds and frames at the project rate", () => {
-    expect(fmtTimecode(61.5, 30)).toBe("1:01:15");
-    expect(fmtTimecode(2.999, 24)).toBe("0:02:23");
+    expect(fmtTimecode(61.5, 30)).toBe("00:01:01:15");
+    expect(fmtTimecode(2.999, 24)).toBe("00:00:02:23");
   });
 });
 

@@ -8,13 +8,17 @@ import React from "react";
 import { Activity, Cpu, Maximize2, Repeat, ScanLine, ZoomIn } from "lucide-react";
 import { useEditorStore, type PreviewZoom, type SafeZone } from "../store/editorStore";
 
-/** m:ss:ff at the project frame rate (the frame count resets each second). */
+/**
+ * hh:mm:ss:ff at the project frame rate, the pro-editor timecode. The old
+ * m:ss:ff read "0:38:26" for a 38-second clip, which looked like 38 minutes.
+ */
 export function fmtTimecode(t: number, fps: number): string {
   const whole = Math.floor(t);
-  const m = Math.floor(whole / 60);
+  const h = Math.floor(whole / 3600);
+  const m = Math.floor(whole / 60) % 60;
   const s = whole % 60;
   const f = Math.min(fps - 1, Math.floor((t - whole) * fps));
-  return `${m}:${s.toString().padStart(2, "0")}:${f.toString().padStart(2, "0")}`;
+  return [h, m, s, f].map((n) => n.toString().padStart(2, "0")).join(":");
 }
 
 const ZOOMS: { key: PreviewZoom; label: string }[] = [
@@ -87,8 +91,8 @@ export default function PreviewControls({ totalDuration }: { totalDuration: numb
             </svg>
           )}
         </button>
-        <span className="font-mono text-xs text-editor-text-muted" title="minutes:seconds:frames">
-          {fmtTimecode(currentTime, fps)} / {fmtTimecode(totalDuration, fps)}
+        <span className="font-mono text-xs tabular-nums text-editor-text-faint" title="hours:minutes:seconds:frames">
+          <span className="text-editor-text">{fmtTimecode(currentTime, fps)}</span> / {fmtTimecode(totalDuration, fps)}
         </span>
         <button
           type="button"
