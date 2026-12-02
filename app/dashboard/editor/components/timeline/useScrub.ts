@@ -5,6 +5,7 @@
 // scrubbing). Playback pauses for the scrub — the clock and the pointer would
 // otherwise fight over the playhead — and resumes on release if it was on.
 
+import { capturePointer } from "../../hooks/capturePointer";
 import { useEffect, useMemo, useRef } from "react";
 import type React from "react";
 import { useEditorStore } from "../../store/editorStore";
@@ -35,7 +36,7 @@ export function useScrub(zoom: number, scrollRef: React.RefObject<HTMLDivElement
         const st = useEditorStore.getState();
         state.current = { resume: st.playing };
         if (st.playing) st.setPlaying(false);
-        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        capturePointer(e.currentTarget as HTMLElement, e.pointerId);
         seekTo(e.clientX);
       },
       onPointerMove: (e: React.PointerEvent) => {

@@ -69,7 +69,11 @@ export function useStockSearch(
     const isDefault = !trimmed;
     const effectiveQuery = trimmed || DEFAULT_QUERIES[type];
 
-    const ctrl = new AbortController();
+    // A superseded search is ignored rather than aborted: aborting the
+    // in-flight fetch surfaced as an unhandled "signal is aborted without
+    // reason" rejection (through the instrumented fetch) on every quick
+    // switch of mood or panel.
+    let stale = false;
     const timer = setTimeout(
       async () => {
         setLoading(true);
@@ -77,9 +81,10 @@ export function useStockSearch(
           const token = clientAuthToken();
           const res = await fetch(
             `/api/editor/stock/search?type=${type}&q=${encodeURIComponent(effectiveQuery)}&page=${page}${orientation ? `&orientation=${orientation}` : ""}`,
-            { headers: { Authorization: `Bearer ${token}` }, signal: ctrl.signal },
+            { headers: { Authorization: `Bearer ${token}` } },
           );
           const data = await res.json();
+          if (stale) return;
           if (!res.ok) {
             // A "not configured" (missing API key) error is always shown,
             // even on the silent default query — otherwise the panel just
@@ -97,12 +102,10 @@ export function useStockSearch(
             setFallback(!!data.fallback);
             setHasMore(!data.fallback && fetched.length >= PAGE_SIZE);
           }
-        } catch (e) {
-          if (e instanceof Error && e.name !== "AbortError") {
-            if (!isDefault) setError("Search failed");
-          }
+        } catch {
+          if (!stale && !isDefault) setError("Search failed");
         } finally {
-          setLoading(false);
+          if (!stale) setLoading(false);
         }
       },
       // Only debounce a fresh (page 1) query — "load more" is a deliberate
@@ -112,7 +115,7 @@ export function useStockSearch(
 
     return () => {
       clearTimeout(timer);
-      ctrl.abort();
+      stale = true;
     };
   }, [query, type, page, orientation]);
 

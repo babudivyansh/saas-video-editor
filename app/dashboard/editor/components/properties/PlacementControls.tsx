@@ -29,6 +29,8 @@ export default function PlacementControls({ clip, track }: { clip: Placed; track
   // Each row's ◆ adds or removes the pose keyframe at the playhead (a keyframe
   // holds position, size, rotation and opacity together).
   const kfToggle = {
+    // Only while the playhead is over this clip (else it keyed the clip's end).
+    disabled: !inClip,
     on: onKey,
     onToggle: () => updateClip(track, clip.id, { keyframes: onKey ? removePlaceKeyframe(clip, local) : setPlaceKeyframe(clip, local) }),
   };

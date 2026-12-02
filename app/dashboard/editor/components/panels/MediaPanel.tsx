@@ -53,6 +53,26 @@ export default function MediaPanel({ kind }: { kind?: "audio" } = {}) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [adding, setAdding] = useState<string | null>(null);
   const [plusOpen, setPlusOpen] = useState(false);
+  const plusRef = useRef<HTMLDivElement>(null);
+  // The "+" menu closes on Escape and on a press outside it (it used to close
+  // only when its button lost focus, so Escape left it open).
+  useEffect(() => {
+    if (!plusOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (!plusRef.current?.contains(e.target as Node)) setPlusOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setPlusOpen(false);
+      plusRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [plusOpen]);
   const [showGenerate, setShowGenerate] = useState(false);
   const [dragOver, setDragOver] = useState(false);
 
@@ -168,7 +188,7 @@ export default function MediaPanel({ kind }: { kind?: "audio" } = {}) {
           options={SORTS.map((o) => ({ value: o.key, label: o.label }))}
           className="[&>span.truncate]:hidden"
         />
-        <div className="relative">
+        <div ref={plusRef} className="relative">
           <button
             type="button"
             aria-label="Add media"
@@ -176,7 +196,6 @@ export default function MediaPanel({ kind }: { kind?: "audio" } = {}) {
             aria-expanded={plusOpen}
             title="Upload or generate"
             onClick={() => setPlusOpen((o) => !o)}
-            onBlur={() => setTimeout(() => setPlusOpen(false), 150)}
             className={`editor-focus flex h-8 w-8 items-center justify-center rounded-editor-sm bg-editor-accent text-editor-bg transition-colors hover:bg-editor-accent-hover cursor-pointer ${uploading ? "editor-thinking" : ""}`}
           >
             <Plus className="h-4 w-4" />

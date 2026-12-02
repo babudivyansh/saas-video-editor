@@ -89,6 +89,11 @@ export default function TextClipProps({ clip, activeTab }: { clip: TextClip; act
       setAiError(`${label} left nothing behind — not applied.`);
       return;
     }
+    // Say so instead of silently doing nothing (e.g. no word here has an emoji).
+    if (result === clip.text) {
+      setAiError(`${label}: nothing to change in this text.`);
+      return;
+    }
     patch({ text: result, richText: undefined });
   }
 

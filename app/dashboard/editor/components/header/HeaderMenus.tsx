@@ -84,7 +84,20 @@ export function TitleMenu({ titleInputId, title }: { titleInputId: string; title
     >
       {({ close }) => (
         <div className="py-1">
-          <MenuItem icon={<Pencil className="h-4 w-4" />} onClick={() => { close(); document.getElementById(titleInputId)?.focus(); }}>Rename</MenuItem>
+          <MenuItem
+            icon={<Pencil className="h-4 w-4" />}
+            onClick={() => {
+              close();
+              // After the menu has closed and handed focus back to its button.
+              setTimeout(() => {
+                const input = document.getElementById(titleInputId) as HTMLInputElement | null;
+                input?.focus();
+                input?.select();
+              }, 50);
+            }}
+          >
+            Rename
+          </MenuItem>
           <MenuItem icon={<Copy className="h-4 w-4" />} disabled={!projectId || busy} onClick={() => { void duplicate(); }}>
             {busy ? "Duplicating…" : "Duplicate project"}
           </MenuItem>

@@ -58,7 +58,7 @@ export default function Slider({
   defaultValue?: number;
   unit?: Unit;
   /** A ◆ toggle for the keyframe at the playhead (properties that animate). */
-  keyframe?: { on: boolean; onToggle: () => void };
+  keyframe?: { on: boolean; onToggle: () => void; disabled?: boolean };
 }) {
   const u = unitFor(label, unit);
   const [draft, setDraft] = useState<string | null>(null);
@@ -110,15 +110,16 @@ export default function Slider({
           <button
             type="button"
             aria-pressed={keyframe.on}
+            disabled={keyframe.disabled}
             aria-label={keyframe.on ? "Remove keyframe at playhead" : "Add keyframe at playhead"}
-            title={keyframe.on ? "Remove keyframe at playhead" : "Add keyframe at playhead"}
+            title={keyframe.disabled ? "Move the playhead over this clip to keyframe it" : keyframe.on ? "Remove keyframe at playhead" : "Add keyframe at playhead"}
             onClick={(e) => {
               e.preventDefault();
               keyframe.onToggle();
             }}
             className={`editor-focus flex h-6 w-5 flex-shrink-0 items-center justify-center text-[12px] leading-none transition-colors cursor-pointer ${
               keyframe.on ? "text-warning" : "text-editor-text-faint hover:text-editor-text"
-            }`}
+            } disabled:cursor-not-allowed disabled:opacity-30`}
           >
             ◆
           </button>

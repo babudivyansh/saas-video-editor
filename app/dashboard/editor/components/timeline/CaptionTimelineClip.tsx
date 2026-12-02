@@ -8,6 +8,7 @@
 // of cues needs this row to stay cheap to mount, not carry the same
 // always-present chrome a handful of video/text/audio/image clips can afford.
 
+import { capturePointer } from "../../hooks/capturePointer";
 import React, { useRef } from "react";
 import { useEditorStore } from "../../store/editorStore";
 import { snapCandidates, snapTime } from "@/lib/editor/doc-utils";
@@ -47,7 +48,7 @@ export default function CaptionTimelineClip({ clip }: { clip: CaptionClip }) {
       before: structuredClone(useEditorStore.getState().doc),
       moved: false,
     };
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    capturePointer(e.currentTarget as HTMLElement, e.pointerId);
   };
 
   const originClip = (doc: TimelineDoc) => doc.tracks.caption.find((c) => c.id === clip.id);

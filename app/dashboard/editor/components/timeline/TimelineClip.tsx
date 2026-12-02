@@ -10,6 +10,7 @@
 // state badges top-right, trim brackets, fade ramps, keyframes along the
 // bottom when selected. Focusable: arrows nudge by a frame (Shift: 1 s).
 
+import { capturePointer } from "../../hooks/capturePointer";
 import React, { useRef, useState } from "react";
 import { Pencil, Copy, Trash2, Lock, LockOpen, Eye, EyeOff, Scissors, ClipboardCopy, Snowflake, Rewind, Replace, Paintbrush, ClipboardPaste, Type, Image as ImageIcon, Wand2, Palette, VolumeX, Sparkles } from "lucide-react";
 import AudioWaveform from "./AudioWaveform";
@@ -148,7 +149,7 @@ export default function TimelineClip({
       origFade: mode === "fade-in" ? ("fadeIn" in clip ? clip.fadeIn ?? 0 : 0) : mode === "fade-out" ? ("fadeOut" in clip ? clip.fadeOut ?? 0 : 0) : 0,
       origVolume: "volume" in clip ? clip.volume : 1,
     };
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    capturePointer(e.currentTarget as HTMLElement, e.pointerId);
   };
 
   const commitRename = () => {
@@ -446,7 +447,8 @@ export default function TimelineClip({
             />
           )}
           <IconButton icon={<Copy className="h-3 w-3" />} label="Duplicate" size="sm" onClick={duplicateThis} />
-          <IconButton icon={<Trash2 className="h-3 w-3" />} label="Delete" size="sm" onClick={deleteThis} />
+          {/* A locked clip (or one on a locked track) can't be deleted, so no Delete. */}
+          {!locked && <IconButton icon={<Trash2 className="h-3 w-3" />} label="Delete" size="sm" onClick={deleteThis} />}
           <IconButton
             icon={clip.locked ? <Lock className="h-3 w-3" /> : <LockOpen className="h-3 w-3" />}
             label={clip.locked ? "Unlock" : "Lock"}
@@ -539,9 +541,11 @@ export default function TimelineClip({
             {clip.hidden ? "Show" : "Hide"}
           </ContextMenuItem>
         )}
-        <ContextMenuItem danger icon={<Trash2 className="h-4 w-4" />} onClick={() => { menu.close(); deleteThis(); }}>
-          Delete
-        </ContextMenuItem>
+        {!locked && (
+          <ContextMenuItem danger icon={<Trash2 className="h-4 w-4" />} onClick={() => { menu.close(); deleteThis(); }}>
+            Delete
+          </ContextMenuItem>
+        )}
       </ContextMenu>
       {/* Left trim handle */}
       {!locked && (

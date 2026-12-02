@@ -5,6 +5,7 @@
 // from the centre the strength. Exported as one colorbalance (video-look.ts)
 // that the GPU preview runs from the same numbers; double-click resets.
 
+import { capturePointer } from "../../hooks/capturePointer";
 import React, { useRef } from "react";
 import type { ColorGrade, GradeWheel } from "@/lib/editor/types";
 import { Button, PropertyCard } from "../ui";
@@ -43,7 +44,7 @@ function Wheel({ label, value, onChange }: { label: string; value: GradeWheel | 
         tabIndex={0}
         onPointerDown={(e) => {
           dragging.current = true;
-          (e.target as HTMLElement).setPointerCapture(e.pointerId);
+          capturePointer(e.target as HTMLElement, e.pointerId);
           setFrom(e);
         }}
         onPointerMove={(e) => dragging.current && setFrom(e)}
