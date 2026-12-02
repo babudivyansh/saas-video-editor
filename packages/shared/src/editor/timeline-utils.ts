@@ -1,8 +1,8 @@
 // Pure helpers over TimelineDoc — no React, no DOM, no server imports.
 // Used by the client store/preview and the server filtergraph builder.
 
-import type { AnyClip, AudioClip, CaptionClip, CaptionWord, ImageClip, OverlayClip, TextClip, TimelineDoc, TrackKind, VideoClip } from "./timeline";
-import { MIN_CLIP_DURATION } from "./timeline";
+import type { AnyClip, AudioClip, CaptionClip, CaptionWord, FocusKeyframe, ImageClip, OverlayClip, TextClip, TimelineDoc, TrackKind, VideoClip } from "./timeline";
+import { MAX_FOCUS_KEYFRAMES, MIN_CLIP_DURATION, focusAt } from "./timeline";
 import { placeKeyframesWindow } from "./place-keyframes";
 
 /** Total duration of the timeline: end of the last clip across all tracks. */
@@ -112,7 +112,26 @@ export function splitVideoClip(clip: VideoClip, t: number, newId: string): [Vide
     // Source time advances speed× faster than timeline time.
     srcIn: clip.srcIn + offset * speed,
   };
+  // A Smart reframe path: each half keeps its own part of the camera move.
+  if (clip.focusKeyframes?.length) {
+    left.focusKeyframes = focusKeyframesWindow(clip, 0, offset);
+    right.focusKeyframes = focusKeyframesWindow(clip, offset, clip.duration);
+  }
   return [left, right];
+}
+
+/**
+ * A video clip's focus keyframes between clip-local `from` and `to`, re-based
+ * to `from`, with the path's value pinned at both edges so the cut part moves
+ * exactly as it did before the cut.
+ */
+export function focusKeyframesWindow(clip: VideoClip, from: number, to: number): FocusKeyframe[] | undefined {
+  const kfs = clip.focusKeyframes;
+  if (!kfs?.length) return undefined;
+  const r = (n: number) => Math.round(n * 1000) / 1000;
+  const inside = kfs.filter((k) => k.t > from + 0.001 && k.t < to - 0.001).map((k) => ({ ...k, t: r(k.t - from) }));
+  const edge = (t: number) => ({ t: r(t - from), ...focusAt(clip, t) });
+  return [edge(from), ...inside, edge(to)].slice(0, MAX_FOCUS_KEYFRAMES);
 }
 
 /** Snap t to nearby clip edges / playhead within tolerance (in seconds). */
@@ -277,6 +296,9 @@ export function trimAtPlayhead<T extends AnyClip>(clip: T, t: number, removeSide
     if (clip.type === "text" && clip.keyframes?.length) {
       (kept as TextClip).keyframes = clip.keyframes.filter((k) => k.t < offset);
     }
+    if (clip.type === "video" && clip.focusKeyframes?.length) {
+      (kept as VideoClip).focusKeyframes = focusKeyframesWindow(clip, 0, offset);
+    }
     return { ...kept, ...placeKeyframesWindow(clip, 0, offset) } as T;
   }
   const next = { ...clip, timelineStart: t, duration: clip.duration - offset } as T;
@@ -286,6 +308,9 @@ export function trimAtPlayhead<T extends AnyClip>(clip: T, t: number, removeSide
   }
   if (clip.type === "text" && clip.keyframes?.length) {
     (next as TextClip).keyframes = clip.keyframes.filter((k) => k.t >= offset).map((k) => ({ ...k, t: k.t - offset }));
+  }
+  if (clip.type === "video" && clip.focusKeyframes?.length) {
+    (next as VideoClip).focusKeyframes = focusKeyframesWindow(clip, offset, clip.duration);
   }
   Object.assign(next, placeKeyframesWindow(clip, offset, clip.duration));
   if (clip.type === "caption" && clip.words?.length) {

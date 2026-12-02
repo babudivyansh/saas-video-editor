@@ -19,7 +19,7 @@ import { notify } from "@/lib/notify";
 import type { TimelineDoc } from "./types";
 import { normalizeDoc, validateDoc } from "./types";
 import { exportView } from "./doc-utils";
-import { buildFilterGraph, maybeUseFilterScript, writeTextFiles, type ClipInput } from "./filtergraph";
+import { buildFilterGraph, maybeUseFilterScript, parseProbe, writeTextFiles, type ClipInput } from "./filtergraph";
 import { generateCaptionASS } from "./caption-ass";
 import { docDimensions } from "./types";
 import { templateCaptionGroups } from "@clipiro/shared/captions";
@@ -60,7 +60,15 @@ export interface EditorRenderPayload {
 }
 
 // Probe whether a media file has an audio stream by parsing ffmpeg -i stderr.
-export function hasAudioStream(filePath: string): Promise<boolean> {
+export async function hasAudioStream(filePath: string): Promise<boolean> {
+  return (await probeInputStreams(filePath)).hasAudio;
+}
+
+/**
+ * One `ffmpeg -i` probe: an audio stream, and VP9 carrying alpha (WebM's
+ * alpha_mode tag), which must be decoded with libvpx to keep the cut-out.
+ */
+export function probeInputStreams(filePath: string): Promise<{ hasAudio: boolean; vp9Alpha: boolean }> {
   return new Promise((resolve) => {
     // Use the one resolved, exec-bit-restored binary from ffmpeg-render. The
     // previous `require("ffmpeg-static")` returned Next's rewritten "\ROOT\…"
@@ -72,15 +80,15 @@ export function hasAudioStream(filePath: string): Promise<boolean> {
     // A probe should be near-instant; if it hangs, kill it rather than let it
     // block the render queue behind it (see utils/ffmpeg-render.ts).
     const timer = setTimeout(() => { proc.kill("SIGKILL"); }, 30_000);
-    const finish = (value: boolean) => {
+    const finish = (value: { hasAudio: boolean; vp9Alpha: boolean }) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
       resolve(value);
     };
     proc.stderr.on("data", (d) => (stderr += d.toString()));
-    proc.on("close", () => finish(/Stream #\d+:\d+.*Audio/.test(stderr)));
-    proc.on("error", () => finish(false));
+    proc.on("close", () => finish(parseProbe(stderr)));
+    proc.on("error", () => finish({ hasAudio: false, vp9Alpha: false }));
   });
 }
 
@@ -163,8 +171,8 @@ export async function renderTimeline({ doc: rawDoc, userId, assetUrls, tag, outP
     await downloadFile(url, localPath);
     tempFiles.push(localPath);
     const isImage = imageAssetIds.has(assetId);
-    const hasAudio = isImage ? false : await hasAudioStream(localPath);
-    assets.set(assetId, { filePath: localPath, hasAudio, isImage });
+    const probe = isImage ? { hasAudio: false, vp9Alpha: false } : await probeInputStreams(localPath);
+    assets.set(assetId, { filePath: localPath, hasAudio: probe.hasAudio, isImage, ...(probe.vp9Alpha ? { vp9Alpha: true } : {}) });
     const pct = 5 + Math.round(((i + 1) / entries.length) * 15);
     await onProgress("downloading", pct);
   }

@@ -209,6 +209,38 @@ export interface VideoClip extends ClipBase, ClipTransform {
   /** Fill only: which part of an over-sized video stays in frame, 0..1 (0.5 = centre). */
   focusX?: number;
   focusY?: number;
+  /**
+   * Fill only: an animated focus point (Smart reframe, editor Phase 7), sorted
+   * by t in clip-local seconds. Overrides focusX/focusY; linear in between.
+   */
+  focusKeyframes?: FocusKeyframe[];
+}
+
+/** Where a filled video's focus point is at clip-local time t (both 0..1). */
+export interface FocusKeyframe {
+  t: number;
+  x: number;
+  y: number;
+}
+/** Smart reframe simplifies its camera path to at most this many points. */
+export const MAX_FOCUS_KEYFRAMES = 60;
+
+/** The focus point of a video clip at clip-local time `local` (preview and export share this curve). */
+export function focusAt(clip: Pick<VideoClip, "focusX" | "focusY" | "focusKeyframes">, local: number): { x: number; y: number } {
+  const kfs = clip.focusKeyframes;
+  if (!kfs || kfs.length === 0) return { x: clip.focusX ?? 0.5, y: clip.focusY ?? 0.5 };
+  if (local <= kfs[0]!.t) return { x: kfs[0]!.x, y: kfs[0]!.y };
+  const last = kfs[kfs.length - 1]!;
+  if (local >= last.t) return { x: last.x, y: last.y };
+  for (let i = 0; i < kfs.length - 1; i++) {
+    const a = kfs[i]!;
+    const b = kfs[i + 1]!;
+    if (local >= a.t && local <= b.t) {
+      const f = b.t > a.t ? (local - a.t) / (b.t - a.t) : 0;
+      return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
+    }
+  }
+  return { x: last.x, y: last.y };
 }
 
 export interface VideoAdjust {
@@ -864,6 +896,15 @@ export function validateDoc(doc: unknown): string | null {
     if (v.fit !== undefined && v.fit !== "fill" && v.fit !== "fit") return "video clip invalid fit";
     if (v.focusX !== undefined && !isFiniteInRange(v.focusX, 0, 1)) return "video clip invalid focusX";
     if (v.focusY !== undefined && !isFiniteInRange(v.focusY, 0, 1)) return "video clip invalid focusY";
+    if (v.focusKeyframes !== undefined) {
+      if (!Array.isArray(v.focusKeyframes) || v.focusKeyframes.length > MAX_FOCUS_KEYFRAMES) return "video clip invalid focusKeyframes";
+      let prev = -1;
+      for (const k of v.focusKeyframes) {
+        if (typeof k !== "object" || k === null || !isFiniteNonNeg(k.t) || k.t < prev || !isFiniteInRange(k.x, 0, 1) || !isFiniteInRange(k.y, 0, 1))
+          return "video clip invalid focusKeyframes";
+        prev = k.t;
+      }
+    }
     if (v.transitionDurationSec !== undefined && !isFiniteInRange(v.transitionDurationSec, MIN_TRANSITION_SEC, MAX_TRANSITION_SEC))
       return "video clip invalid transitionDurationSec";
     if (v.freeze !== undefined && typeof v.freeze !== "boolean") return "video clip invalid freeze";

@@ -51,6 +51,10 @@ const SOURCE_LABELS: Record<string, string> = {
   "subtitle-remover": "Subtitle Remover",
   "cut-and-crop": "Cut & Crop",
   "photo-edit": "AI Photo Editor",
+  "video-upscale": "Editor · Upscale",
+  "video-bg-remover": "Editor · Remove background",
+  "editor-broll": "Editor · AI B-roll",
+  "editor-dub": "Editor · Dub",
 };
 
 function AssetPlayer({ asset }: { asset: Asset }) {

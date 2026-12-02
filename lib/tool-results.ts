@@ -17,7 +17,7 @@ import { uploadBufferToS3, uploadFileToS3 } from "@/utils/s3-upload";
 // failure here is logged and never turns into a failed, refunded job. Over the
 // storage quota, the result is still recorded, just not added to the library.
 
-export type ToolResultSlug = "image-generator" | "voiceover" | "enhance-speech" | "vocal-remover" | "voice-changer" | "background-remover" | "face-swap" | "subtitle-remover" | "cut-and-crop" | "photo-edit";
+export type ToolResultSlug = "image-generator" | "voiceover" | "enhance-speech" | "vocal-remover" | "voice-changer" | "background-remover" | "face-swap" | "subtitle-remover" | "cut-and-crop" | "photo-edit" | "video-upscale" | "video-bg-remover" | "editor-broll" | "editor-dub";
 
 export interface ToolResultInput {
   userId: string;
@@ -38,7 +38,7 @@ export interface ToolResult {
   assetId: string | null;
 }
 
-const EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "audio/mpeg": "mp3", "audio/wav": "wav", "video/mp4": "mp4" };
+const EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "audio/mpeg": "mp3", "audio/wav": "wav", "video/mp4": "mp4", "video/webm": "webm" };
 
 export async function saveToolResult(o: ToolResultInput): Promise<ToolResult> {
   let url: string | null = null;

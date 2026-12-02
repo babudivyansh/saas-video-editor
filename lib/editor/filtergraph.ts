@@ -14,7 +14,7 @@
 import fs from "fs";
 import { logger } from "@/lib/logger";
 import path from "path";
-import type { TextClip, TimelineDoc, TransitionPreset, VideoClip } from "./types";
+import type { FocusKeyframe, TextClip, TimelineDoc, TransitionPreset, VideoClip } from "./types";
 import { EXPORT_SIZES } from "./types";
 import {
   docDimensions,
@@ -36,6 +36,19 @@ export interface ClipInput {
   hasAudio: boolean;
   /** still image (drawn with -loop 1 instead of decoded as a video stream) */
   isImage?: boolean;
+  /**
+   * VP9 with an alpha channel (a cut-out from video background removal).
+   * ffmpeg's native vp9 decoder drops alpha, so these are decoded by libvpx.
+   */
+  vp9Alpha?: boolean;
+}
+
+/** Reads `ffmpeg -i` stderr for what an input needs (render-job.ts probes each download). */
+export function parseProbe(stderr: string): { hasAudio: boolean; vp9Alpha: boolean } {
+  return {
+    hasAudio: /Stream #\d+:\d+.*Audio/.test(stderr),
+    vp9Alpha: /Stream #\d+:\d+.*Video: vp9/.test(stderr) && /alpha_mode\s*:\s*1/i.test(stderr),
+  };
 }
 
 export interface FiltergraphInput {
@@ -170,14 +183,33 @@ function atempoChain(speed: number): string {
  * part survives (0.5 = centre, the old fixed behaviour, which keeps crop's
  * own centring so existing exports are byte-identical).
  */
-export function fillFilters(clip: Pick<VideoClip, "focusX" | "focusY">, W: number, H: number): string[] {
+export function fillFilters(clip: Pick<VideoClip, "focusX" | "focusY" | "focusKeyframes">, W: number, H: number): string[] {
+  const scale = `scale=${W}:${H}:force_original_aspect_ratio=increase`;
+  // Smart reframe: the focus point moves. The chain has been re-timed to
+  // clip-local seconds by now (setpts), so `t` is the keyframes' own clock.
+  const kfs = clip.focusKeyframes;
+  if (kfs && kfs.length > 0) {
+    return [scale, `crop=${W}:${H}:x='(in_w-out_w)*(${focusExpr(kfs, "x")})':y='(in_h-out_h)*(${focusExpr(kfs, "y")})'`];
+  }
   const fx = clip.focusX ?? 0.5;
   const fy = clip.focusY ?? 0.5;
   const centred = fx === 0.5 && fy === 0.5;
   return [
-    `scale=${W}:${H}:force_original_aspect_ratio=increase`,
+    scale,
     centred ? `crop=${W}:${H}` : `crop=${W}:${H}:x=(in_w-out_w)*${num(fx)}:y=(in_h-out_h)*${num(fy)}`,
   ];
+}
+
+/** Piecewise-linear ffmpeg expression in clip-local t, the same curve as focusAt(). */
+export function focusExpr(kfs: FocusKeyframe[], axis: "x" | "y"): string {
+  let expr = String(num(kfs[kfs.length - 1]![axis]));
+  for (let i = kfs.length - 2; i >= 0; i--) {
+    const a = kfs[i]!;
+    const b = kfs[i + 1]!;
+    const span = Math.max(1e-6, b.t - a.t);
+    expr = `if(lt(t,${num(b.t)}),${num(a[axis])}+(${num(b[axis] - a[axis])})*(t-${num(a.t)})/${num(span)},${expr})`;
+  }
+  return `if(lt(t,${num(kfs[0]!.t)}),${num(kfs[0]![axis])},${expr})`;
 }
 
 /**
@@ -228,6 +260,7 @@ export function buildFilterGraph(input: FiltergraphInput): FiltergraphResult {
     // Stills need -loop 1 to behave as an (infinite) video stream; the
     // overlay's own enable window bounds how long it's actually visible.
     if (asset.isImage) args.push("-loop", "1", "-i", asset.filePath);
+    else if (asset.vp9Alpha) args.push("-c:v", "libvpx-vp9", "-i", asset.filePath);
     else args.push("-i", asset.filePath);
     inputIndex.set(assetId, idx++);
   }
