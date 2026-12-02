@@ -14,12 +14,16 @@
   /* Background layers — the surface ladder (UI overhaul U0), darkest first:
      window (the gutters between regions) < stage (behind the canvas) <
      panel < card (lane wells, inputs) < elevated (clips, menus). */
-  --editor-window: #030605;
-  --editor-stage: #070b0a;
-  --editor-bg: #050908;
-  --editor-panel: #0b1210;
-  --editor-card: #101815;
-  --editor-elevated: #16211d;
+  /* Round 2 (R1): real steps between surfaces — panel/window 1.22:1 (was
+     1.07:1), card/panel 1.27:1 — still a dark, slightly green graphite. */
+  --editor-window: #050706;
+  --editor-stage: #0b0e0d;
+  --editor-bg: #0e1211;
+  --editor-panel: #1a201e;
+  --editor-raised: #212826;
+  --editor-card: #2a3330;
+  --editor-hover: #333d39;
+  --editor-elevated: #2a3330;
 
   /* Accent — emerald, matching the rest of the app. Was #7c5cff; the editor
      predates the emerald system and was the last surface still on its own hue. */
@@ -27,16 +31,16 @@
   --editor-accent-hover: #3be5a0;
 
   /* Borders */
-  --editor-border: rgba(255, 255, 255, 0.06);
-  --editor-border-strong: rgba(255, 255, 255, 0.12);
+  --editor-border: rgba(255, 255, 255, 0.09);
+  --editor-border-strong: rgba(255, 255, 255, 0.16);
 
   /* Text */
-  --editor-text: #f2f2f5;
-  --editor-text-muted: #8b8b96;
+  --editor-text: #edefee;
+  --editor-text-muted: #a3aba8;
   /* Was #55555f (~2.6:1 on the panels) — used for real labels and values,
      not decoration, so it has to clear 4.5:1. #7d8783 is ~5:1 on
      --editor-panel and stays visibly quieter than --editor-text-muted. */
-  --editor-text-faint: #7d8783;
+  --editor-text-faint: #969f9b;
 
   /* Shadows (elevation scale) */
   --editor-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
@@ -45,7 +49,7 @@
   --editor-shadow-glow: 0 0 0 1px rgba(32, 214, 138, 0.4), 0 4px 20px rgba(32, 214, 138, 0.25);
 
   /* Glass */
-  --editor-glass-bg: rgba(11, 18, 16, 0.72);
+  --editor-glass-bg: rgba(26, 32, 30, 0.8);
   --editor-glass-blur: 12px;
 
   /* Timeline track colors — one hue per track kind, used with Tailwind's
@@ -67,6 +71,8 @@
   --color-editor-bg: var(--editor-bg);
   --color-editor-panel: var(--editor-panel);
   --color-editor-card: var(--editor-card);
+  --color-editor-raised: var(--editor-raised);
+  --color-editor-hover: var(--editor-hover);
   --color-editor-elevated: var(--editor-elevated);
   --color-editor-accent: var(--editor-accent);
   --color-editor-accent-hover: var(--editor-accent-hover);
@@ -275,15 +281,15 @@
 /* ── Workspace (UI overhaul U0/U4) ──
    Regions are rounded panels floating on the window colour, 4px apart —
    the gutters, not 1px lines, separate them. */
-.editor-region { background: var(--editor-panel); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 8px; overflow: hidden; }
-.editor-region-title { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border-bottom: 1px solid var(--editor-border); font-size: 11.5px; font-weight: 600; color: var(--editor-text-muted); flex-shrink: 0; }
+.editor-region { background: var(--editor-panel); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 8px; overflow: hidden; }
+.editor-region-title { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border-bottom: 1px solid var(--editor-border); background: var(--editor-raised); font-size: 12.5px; font-weight: 600; color: var(--editor-text-muted); flex-shrink: 0; }
 
 /* Keyboard focus ring for custom controls (hidden for mouse clicks). */
 .editor-focus:focus-visible { outline: 2px solid var(--editor-accent); outline-offset: 1px; }
 
 /* One surface for every menu and listbox: dropdowns, right-click menus. */
-.editor-menu { border-radius: 8px; border: 1px solid var(--editor-border-strong); background: var(--editor-elevated); padding: 4px; box-shadow: var(--editor-shadow-lg); color: var(--editor-text); }
-.editor-menu-item { display: flex; width: 100%; align-items: center; gap: 8px; height: 28px; padding: 0 8px; border-radius: 5px; font-size: 12px; text-align: left; color: var(--editor-text-muted); cursor: pointer; }
+.editor-menu { border-radius: 8px; border: 1px solid var(--editor-border-strong); background: var(--editor-raised); padding: 4px; box-shadow: var(--editor-shadow-lg); color: var(--editor-text); }
+.editor-menu-item { display: flex; width: 100%; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: 5px; font-size: 12.5px; text-align: left; color: var(--editor-text-muted); cursor: pointer; }
 .editor-menu-item:hover, .editor-menu-item:focus-visible { background: rgba(255, 255, 255, 0.06); color: var(--editor-text); outline: none; }
 .editor-menu-item:disabled { opacity: 0.4; cursor: not-allowed; }
 .editor-menu-sep { height: 1px; margin: 4px 2px; background: var(--editor-border); }
@@ -293,7 +299,7 @@
 .editor-skeleton { background: var(--editor-card); border-radius: 6px; animation: editor-skeleton 1.4s ease-in-out infinite; }
 
 /* Timeline lane well and clip ripple (U1/U2). */
-.editor-lane { background: var(--editor-card); border-radius: 6px; box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.35); }
+.editor-lane { background: var(--editor-raised); border-radius: 6px; box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.35); }
 .editor-clip-anim { transition: left 0.16s cubic-bezier(0.2, 0.8, 0.2, 1), width 0.16s cubic-bezier(0.2, 0.8, 0.2, 1); }
 
 /* Thin scrollbars inside the editor regions. */
@@ -304,3 +310,12 @@
   .editor-clip-anim { transition: none; }
 }
 body.editor-resizing * { transition: none !important; }
+
+/* R1: once a panel has been shown, revisiting it doesn't replay the stagger. */
+.editor-seen .editor-stagger > *, .editor-seen .editor-stagger-grid > * { animation: none; }
+
+/* R6: shared right-click menus drawn on the editor surface. */
+.editor-ctx [role="menuitem"] { height: 30px; padding: 0 8px; border-radius: 5px; font-size: 12.5px; gap: 8px; color: var(--editor-text-muted); background: transparent; }
+.editor-ctx [role="menuitem"]:hover, .editor-ctx [role="menuitem"]:focus-visible { background: rgba(255, 255, 255, 0.06); color: var(--editor-text); }
+.editor-ctx [role="menuitem"] svg { width: 15px; height: 15px; }
+.editor-ctx [role="menuitem"][class*="text-error"] { color: #f87171; }

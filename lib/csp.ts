@@ -60,7 +60,7 @@ export function buildCsp(): string {
     // (the hosts in lib/stock-hosts.ts) until the user adds one.
     // The YouTube/Instagram downloaders preview the video's own thumbnail,
     // which comes from YouTube's and Instagram's image CDNs.
-    `img-src 'self' data: blob: ${assets} https://lh3.googleusercontent.com https://images.pexels.com https://*.giphy.com ${DOWNLOADER_THUMBNAIL_HOSTS.join(" ")}`,
+    `img-src 'self' data: blob: ${assets} https://lh3.googleusercontent.com https://images.pexels.com https://usercontent.jamendo.com https://*.giphy.com ${DOWNLOADER_THUMBNAIL_HOSTS.join(" ")}`,
     `media-src 'self' blob: ${assets} https://storage.googleapis.com https://videos.pexels.com https://player.vimeo.com https://*.jamendo.com`,
     `connect-src 'self' blob: ${assets} https://api.razorpay.com https://*.razorpay.com https://*.sentry.io https://*.ingest.sentry.io`,
     "frame-src 'self' https://api.razorpay.com https://*.razorpay.com",

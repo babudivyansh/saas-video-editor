@@ -90,7 +90,7 @@ export default function TrackHeader({
     >
       <div className="flex min-w-0 items-center gap-1.5">
         <span className={`flex-shrink-0 ${TRACK_TEXT_COLOR[kind]}`}>{TRACK_ICONS[kind]}</span>
-        <span className="truncate text-[11px] font-medium text-editor-text-muted">{label}</span>
+        <span className="truncate text-[12px] font-medium text-editor-text-muted">{label}</span>
         {main && magnet && (
           <span title="Main track magnet on" className="ml-auto flex-shrink-0 text-editor-accent">
             <Magnet className="h-3 w-3" />
@@ -98,7 +98,7 @@ export default function TrackHeader({
         )}
       </div>
       {switches && (
-        <div className="-ml-0.5 flex items-center gap-0.5 opacity-80 transition-opacity group-hover/th:opacity-100">
+        <div className={`-ml-0.5 flex items-center gap-0.5 transition-opacity group-hover/th:opacity-100 group-focus-within/th:opacity-100 ${locked || hidden || muted ? "opacity-100" : "opacity-40"}`}>
           <Toggle on={locked} label={locked ? `Unlock ${name} track` : `Lock ${name} track`} onClick={() => setTrackState(kind, { locked: !locked })}>
             {locked ? <Lock className="h-3 w-3" /> : <LockOpen className="h-3 w-3" />}
           </Toggle>
@@ -112,7 +112,7 @@ export default function TrackHeader({
           )}
         </div>
       )}
-      <ContextMenu open={menu.open} x={menu.x} y={menu.y} onClose={menu.close}>
+      <ContextMenu surface="editor" open={menu.open} x={menu.x} y={menu.y} onClose={menu.close}>
         <ContextMenuItem icon={locked ? <LockOpen className="h-4 w-4" /> : <Lock className="h-4 w-4" />} onClick={() => { menu.close(); setTrackState(kind, { locked: !locked }); }}>
           {locked ? `Unlock ${name} track` : `Lock ${name} track`}
         </ContextMenuItem>

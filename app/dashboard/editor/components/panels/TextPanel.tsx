@@ -20,7 +20,7 @@ export default function TextPanel({ tab }: { tab: "basic" | "templates" | "ai" }
       {tab === "templates" && <TemplatesGallery />}
       {tab === "ai" && <AiWriteSection />}
       {tab === "basic" && (
-        <p className="px-0.5 text-[10.5px] leading-snug text-editor-text-faint">
+        <p className="px-0.5 text-[11px] leading-snug text-editor-text-faint">
           Text is added at the playhead. Drag it on the preview to position it; edit words, font and animation on the right.
         </p>
       )}

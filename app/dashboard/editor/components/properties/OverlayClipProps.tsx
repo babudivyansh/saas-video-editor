@@ -26,7 +26,7 @@ export default function OverlayClipProps({ clip, activeTab }: { clip: OverlayCli
 
   if (activeTab === "transform") {
     return (
-      <div className="flex flex-col gap-3 p-3">
+      <div className="flex flex-col gap-1 px-3.5 pb-3">
         <PlacementControls clip={clip} track="overlay" />
       </div>
     );
@@ -34,7 +34,7 @@ export default function OverlayClipProps({ clip, activeTab }: { clip: OverlayCli
 
   if (activeTab === "animation") {
     return (
-      <div className="flex flex-col gap-3 p-3">
+      <div className="flex flex-col gap-1 px-3.5 pb-3">
         <PropertyCard title="Speed">
           <PillGroup
             layoutId="overlay-speed"
@@ -53,7 +53,7 @@ export default function OverlayClipProps({ clip, activeTab }: { clip: OverlayCli
 
   if (activeTab === "audio") {
     return (
-      <div className="flex flex-col gap-3 p-3">
+      <div className="flex flex-col gap-1 px-3.5 pb-3">
         <PropertyCard title="Sound" collapsible={false}>
           <FieldRow label="Mute this overlay">
         <Switch checked={clip.muted} label="Mute this overlay" onChange={(on) => patch({ muted: on })} />
@@ -65,7 +65,7 @@ export default function OverlayClipProps({ clip, activeTab }: { clip: OverlayCli
   }
 
   return (
-    <div className="flex flex-col gap-3 p-3">
+    <div className="flex flex-col gap-1 px-3.5 pb-3">
       <PropertyCard title="Overlay clip" collapsible={false}>
         <NumberField label="Start (s)" value={clip.timelineStart} min={0} step={0.1} onChange={(v) => patch({ timelineStart: v })} />
         <NumberField label="Duration (s)" value={clip.duration} min={0.05} step={0.1} onChange={(v) => patch({ duration: v })} />
@@ -78,7 +78,7 @@ export default function OverlayClipProps({ clip, activeTab }: { clip: OverlayCli
           onChange={(lane) => patch({ lane })}
           options={Array.from({ length: MAX_OVERLAY_LANES }, (_, i) => ({ key: i, label: i === 0 ? "Bottom" : i === MAX_OVERLAY_LANES - 1 ? "Top" : `${i + 1}` }))}
         />
-        <p className="text-[10px] leading-snug text-editor-text-faint">Higher layers draw over lower ones.</p>
+        <p className="text-[11px] leading-snug text-editor-text-faint">Higher layers draw over lower ones.</p>
       </PropertyCard>
     </div>
   );

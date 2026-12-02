@@ -93,7 +93,8 @@ export default function AudioWaveform({
     if (!ctx) return;
     ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+    // Round 2 (R5): a bright waveform on the dark audio clip.
+    ctx.fillStyle = "rgba(110, 231, 183, 0.85)";
     const mid = h / 2;
     for (let x = 0; x < w; x++) {
       const t = srcIn + (x / w) * duration * speed;

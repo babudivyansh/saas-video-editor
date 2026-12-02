@@ -67,7 +67,7 @@ export default function CaptionListSection() {
               } ${clip.hidden ? "opacity-40" : ""}`}
             >
               <div className="min-w-0 flex-1 py-1.5">
-                <p className="text-[9px] font-semibold text-editor-text-faint">
+                <p className="text-[10px] font-semibold text-editor-text-faint">
                   {fmtDuration(clip.timelineStart)} – {fmtDuration(clip.timelineStart + clip.duration)}
                 </p>
                 <CueTextInput clip={clip} />

@@ -23,7 +23,7 @@ import BrollSection from "./BrollSection";
 const LANGS = ["Spanish", "Hindi", "French", "German", "Portuguese", "Arabic", "Japanese"];
 
 const tag = (free: boolean) =>
-  `ml-auto flex-shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold ${free ? "bg-editor-accent/15 text-editor-accent" : "bg-editor-elevated text-editor-text-muted"}`;
+  `ml-auto flex-shrink-0 rounded px-1.5 py-0.5 text-[11px] font-bold ${free ? "bg-editor-accent/15 text-editor-accent" : "bg-editor-elevated text-editor-text-muted"}`;
 const row =
   "editor-press flex w-full items-center gap-2.5 rounded-editor-md border border-editor-border bg-editor-card px-3 py-2.5 text-left text-[12.5px] text-editor-text hover:border-editor-accent/50 disabled:cursor-not-allowed disabled:opacity-40";
 
@@ -63,7 +63,7 @@ function SelectionTab() {
     <div className="editor-stagger flex flex-col gap-3 p-3">
       {target ? (
         <div className={`rounded-editor-md border p-3 text-[12.5px] leading-snug text-editor-text transition-colors ${working ? "editor-thinking border-editor-accent/50" : "border-editor-border bg-editor-card"}`} aria-live="polite">
-          <span className={`mb-1 block text-[10.5px] font-bold uppercase tracking-wide ${selection?.track === "caption" ? "text-editor-track-caption" : "text-editor-track-text"}`}>
+          <span className={`mb-1 block text-[11px] font-bold uppercase tracking-wide ${selection?.track === "caption" ? "text-editor-track-caption" : "text-editor-track-text"}`}>
             {selection?.track === "caption" ? "Caption" : "Text"}
           </span>
           {working ? <span className="text-editor-text-muted">Thinking…</span> : <span key={target.text} className="editor-pop block">“{target.text.slice(0, 140)}{target.text.length > 140 ? "…" : ""}”</span>}
@@ -92,7 +92,7 @@ function SelectionTab() {
         </button>
       </div>
       {error && <p role="alert" className="text-[12px] text-red-400">{error}</p>}
-      <p className="px-0.5 text-[10.5px] leading-snug text-editor-text-faint">AI rewrites are free: 5 a day on the free plan, 50 on paid plans. “Instant” ones don&apos;t count.</p>
+      <p className="px-0.5 text-[11px] leading-snug text-editor-text-faint">AI rewrites are free: 5 a day on the free plan, 50 on paid plans. “Instant” ones don&apos;t count.</p>
     </div>
   );
 }
@@ -151,7 +151,7 @@ function TranslateAll() {
           {busy ? "Translating…" : "Translate"}
         </button>
       </div>
-      <p className="text-[10.5px] text-editor-text-faint">Keeps every caption&apos;s timing. Undo with Ctrl+Z.</p>
+      <p className="text-[11px] text-editor-text-faint">Keeps every caption&apos;s timing. Undo with Ctrl+Z.</p>
       {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
     </div>
   );
@@ -186,7 +186,7 @@ function AllCaptionsTab() {
             <Icon className="h-4 w-4 text-editor-accent" />
             <span className="min-w-0">
               <span className="block">{label}</span>
-              <span className="block text-[11px] text-editor-text-faint">{hint}</span>
+              <span className="block text-[12px] text-editor-text-faint">{hint}</span>
             </span>
             <span className={tag(true)}>INSTANT</span>
           </button>
@@ -198,7 +198,7 @@ function AllCaptionsTab() {
           <Scissors className="h-4 w-4 text-warning" /> Cut filler words out of the video too…
         </button>
       )}
-      <p className="flex items-start gap-1.5 px-0.5 text-[10.5px] leading-snug text-editor-text-faint">
+      <p className="flex items-start gap-1.5 px-0.5 text-[11px] leading-snug text-editor-text-faint">
         <Sparkles className="mt-0.5 h-3 w-3 flex-shrink-0" /> Every change can be undone with Ctrl+Z.
       </p>
     </div>
@@ -228,7 +228,7 @@ function VideoTab() {
         <Scissors className="h-4 w-4 text-editor-accent" />
         <span className="min-w-0">
           <span className="block">Remove silences</span>
-          <span className="block text-[11px] text-editor-text-faint">Find the pauses, preview, cut them in one go</span>
+          <span className="block text-[12px] text-editor-text-faint">Find the pauses, preview, cut them in one go</span>
         </span>
         <span className={tag(true)}>FREE</span>
       </button>
@@ -236,18 +236,18 @@ function VideoTab() {
         <Captions className="h-4 w-4 text-editor-accent" />
         <span className="min-w-0">
           <span className="block">Generate captions</span>
-          <span className="block text-[11px] text-editor-text-faint">From speech · opens the Captions panel</span>
+          <span className="block text-[12px] text-editor-text-faint">From speech · opens the Captions panel</span>
         </span>
         <span className={tag(false)}>1 MIN/MIN</span>
       </button>
       <button type="button" onClick={() => setPaletteOpen(true)} className={row}>
-        <Command className="h-4 w-4 text-[var(--primary)]" /> Find any command <span className="ml-auto text-[11px] text-editor-text-faint">Ctrl K</span>
+        <Command className="h-4 w-4 text-[var(--primary)]" /> Find any command <span className="ml-auto text-[12px] text-editor-text-faint">Ctrl K</span>
       </button>
-      {!hasVideo && <p className="px-0.5 text-[11px] text-editor-text-faint">Add a video clip first to remove its silences.</p>}
+      {!hasVideo && <p className="px-0.5 text-[12px] text-editor-text-faint">Add a video clip first to remove its silences.</p>}
       <BrollSection />
       {target && (
         <>
-          <p className="mt-1 px-0.5 text-[10.5px] font-bold uppercase tracking-wide text-editor-text-muted">AI video tools · {targetLabel}</p>
+          <p className="mt-1 px-0.5 text-[11px] font-bold uppercase tracking-wide text-editor-text-muted">AI video tools · {targetLabel}</p>
           <AiVideoCard key={target.clip.id} clip={target.clip} track={target.track} />
         </>
       )}

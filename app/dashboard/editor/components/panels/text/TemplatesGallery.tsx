@@ -19,7 +19,7 @@ export default function TemplatesGallery() {
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="px-0.5 text-[11.5px] text-editor-text-muted">
+      <p className="px-0.5 text-[12px] text-editor-text-muted">
         {clipId ? "Click a style to restyle the selected text — your words stay." : "Click a style to add it at the playhead. Select a text layer first to restyle it instead."}
       </p>
       <div className="editor-stagger-grid grid grid-cols-2 gap-2">
@@ -54,7 +54,7 @@ export default function TemplatesGallery() {
                 {tpl.preview}
               </span>
             </span>
-            <span className="px-2 py-1.5 text-[11px] font-medium text-editor-text-muted group-hover:text-editor-text">{tpl.label}</span>
+            <span className="px-2 py-1.5 text-[12px] font-medium text-editor-text-muted group-hover:text-editor-text">{tpl.label}</span>
           </button>
         ))}
       </div>

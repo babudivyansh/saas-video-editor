@@ -47,7 +47,7 @@ export function PlayheadHead({ zoom, scrollRef }: { zoom: number; scrollRef: Rea
         <span className="h-0 w-0 border-x-[6px] border-t-[4px] border-x-transparent border-t-editor-accent" />
         <span
           ref={tipRef}
-          className="pointer-events-none absolute bottom-full mb-1 hidden whitespace-nowrap rounded-[4px] bg-editor-accent px-1 py-px font-mono text-[9.5px] font-semibold text-editor-bg group-active/ph:block"
+          className="pointer-events-none absolute bottom-full mb-1 hidden whitespace-nowrap rounded-[4px] bg-editor-accent px-1 py-px font-mono text-[10.5px] font-semibold text-editor-bg group-active/ph:block"
         />
       </div>
       <div className="absolute bottom-0 h-2 w-px bg-editor-accent" />

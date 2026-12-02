@@ -61,7 +61,7 @@ export default function Tooltip({
                 exit={{ opacity: 0, scale: 0.96 }}
                 transition={{ duration: 0.12 }}
                 style={{ position: "fixed", top: pos.top, left: pos.left, zIndex: 100 }}
-                className="pointer-events-none rounded-editor-sm border border-editor-border bg-editor-elevated px-2 py-1 text-[11px] font-medium whitespace-nowrap text-editor-text shadow-editor-md"
+                className="pointer-events-none rounded-editor-sm border border-editor-border bg-editor-elevated px-2 py-1 text-[12px] font-medium whitespace-nowrap text-editor-text shadow-editor-md"
               >
                 {content}
               </motion.div>

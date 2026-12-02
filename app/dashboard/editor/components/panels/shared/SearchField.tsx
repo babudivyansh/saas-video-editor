@@ -25,7 +25,7 @@ export default function SearchField({
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         autoFocus={autoFocus}
-        className="w-full rounded-editor-md border border-editor-border bg-editor-card py-2 pr-3 pl-8 text-sm text-editor-text outline-none transition-colors placeholder:text-editor-text-faint focus:border-editor-accent"
+        className="h-8 w-full rounded-editor-sm border border-editor-border bg-editor-card pr-3 pl-8 text-[13px] text-editor-text outline-none transition-colors placeholder:text-editor-text-faint focus:border-editor-accent"
       />
     </div>
   );

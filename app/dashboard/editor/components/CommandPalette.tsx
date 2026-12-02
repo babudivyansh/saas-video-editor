@@ -174,7 +174,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
             aria-activedescendant={results[safeActive] ? `cmd-${results[safeActive].id}` : undefined}
             className="flex-1 bg-transparent text-[15px] text-editor-text outline-none placeholder:text-editor-text-faint"
           />
-          <kbd className="rounded-editor-sm border border-editor-border-strong px-1.5 py-0.5 text-[11px] text-editor-text-muted">Esc</kbd>
+          <kbd className="rounded-editor-sm border border-editor-border-strong px-1.5 py-0.5 text-[12px] text-editor-text-muted">Esc</kbd>
         </div>
         {(plan || aiBusy || aiError) && (
           <div className="border-b border-editor-border p-3" aria-live="polite">
@@ -197,7 +197,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
                   <button type="button" onClick={() => setPlan(null)} className="rounded-editor-md border border-editor-border px-3 py-1.5 text-[13px] text-editor-text-muted">
                     Cancel
                   </button>
-                  <span className="self-center text-[11.5px] text-editor-text-faint">One step — Ctrl+Z undoes all of it.</span>
+                  <span className="self-center text-[12px] text-editor-text-faint">One step — Ctrl+Z undoes all of it.</span>
                 </div>
               </div>
             )}
@@ -210,7 +210,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
             lastGroup = c.group;
             return (
               <React.Fragment key={c.id}>
-                {header && <p className="px-3 pb-1 pt-3 text-[10.5px] font-semibold uppercase tracking-wide text-editor-text-faint">{header}</p>}
+                {header && <p className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-editor-text-faint">{header}</p>}
                 <button
                   id={`cmd-${c.id}`}
                   type="button"
@@ -224,13 +224,13 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
                   } ${c.disabled ? "opacity-40" : ""}`}
                 >
                   <span className="flex-1">{c.label}</span>
-                  {c.keys ? <kbd className="rounded-editor-sm border border-editor-border-strong px-1.5 py-0.5 text-[11px] text-editor-text-muted">{c.keys}</kbd> : null}
+                  {c.keys ? <kbd className="rounded-editor-sm border border-editor-border-strong px-1.5 py-0.5 text-[12px] text-editor-text-muted">{c.keys}</kbd> : null}
                 </button>
               </React.Fragment>
             );
           })}
         </div>
-        <div className="flex items-center gap-4 border-t border-editor-border px-4 py-2.5 text-[11.5px] text-editor-text-faint">
+        <div className="flex items-center gap-4 border-t border-editor-border px-4 py-2.5 text-[12px] text-editor-text-faint">
           <span>↑ ↓ to move</span><span>Enter to run</span><span className="ml-auto">{results.length} command{results.length === 1 ? "" : "s"}</span>
         </div>
       </div>

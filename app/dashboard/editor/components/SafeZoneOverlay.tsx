@@ -22,7 +22,7 @@ export default function SafeZoneOverlay({ zone }: { zone: Exclude<SafeZone, "non
       <div className={`${shade} inset-x-0 top-0 border-b border-dashed`} style={{ height: `${z.top * 100}%` }} />
       <div className={`${shade} inset-x-0 bottom-0 border-t border-dashed`} style={{ height: `${z.bottom * 100}%` }} />
       <div className={`${shade} right-0 border-l border-dashed`} style={{ top: `${z.top * 100}%`, bottom: `${z.bottom * 100}%`, width: `${z.right * 100}%` }} />
-      <span className="absolute left-1.5 top-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-white">{z.label} UI</span>
+      <span className="absolute left-1.5 top-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[11px] font-semibold text-white">{z.label} UI</span>
     </div>
   );
 }

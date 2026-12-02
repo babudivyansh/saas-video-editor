@@ -55,6 +55,8 @@ export function useStockSearch(
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
+  /** The provider's search failed and these are its general listing instead. */
+  const [fallback, setFallback] = useState(false);
 
   // Reset to page 1 whenever the query or type changes — a fresh search
   // always starts over, "load more" is the only way page advances.
@@ -92,7 +94,8 @@ export function useStockSearch(
             const fetched: StockItem[] = data.items ?? [];
             setItems((prev) => (page === 1 ? fetched : [...prev, ...fetched]));
             setError(null);
-            setHasMore(fetched.length >= PAGE_SIZE);
+            setFallback(!!data.fallback);
+            setHasMore(!data.fallback && fetched.length >= PAGE_SIZE);
           }
         } catch (e) {
           if (e instanceof Error && e.name !== "AbortError") {
@@ -117,7 +120,7 @@ export function useStockSearch(
     if (!loading && hasMore) setPage((p) => p + 1);
   };
 
-  return { query, setQuery, items, loading, error, hasMore, loadMore };
+  return { query, setQuery, items, loading, error, hasMore, loadMore, fallback };
 }
 
 export async function importStockItem(

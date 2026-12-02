@@ -36,7 +36,7 @@ export default function AudioClipProps({ clip }: { clip: AudioClip }) {
   const fitLength = Math.max(0.5, videoEnd - clip.timelineStart);
 
   return (
-    <div className="flex flex-col gap-3 p-3">
+    <div className="flex flex-col gap-1 px-3.5 pb-3">
       <PropertyCard title="Volume" collapsible={false}>
         <Slider label="Volume" value={clip.volume} min={0} max={1} step={0.05} onChange={(v) => patch({ volume: v })} />
         <div className="flex items-center justify-between gap-3">
@@ -47,14 +47,14 @@ export default function AudioClipProps({ clip }: { clip: AudioClip }) {
           <>
             <Slider label="Level while talking" value={clip.duckLevel ?? DEFAULT_DUCK_LEVEL} min={0.05} max={1} step={0.05} onChange={(v) => patch({ duckLevel: v })} />
             {!hasSpeech && (
-              <p className="text-[11px] leading-snug text-warning">
+              <p className="text-[12px] leading-snug text-warning">
                 Speech is found from your captions — generate captions and the music will dip wherever someone talks.
               </p>
             )}
           </>
         )}
         <div className="rounded-editor-md border border-editor-border bg-editor-card px-2 py-1.5">
-          <p className="mb-0.5 text-[10.5px] text-editor-text-faint">Level over time</p>
+          <p className="mb-0.5 text-[11px] text-editor-text-faint">Level over time</p>
           <LevelGraph clip={clip} />
         </div>
       </PropertyCard>
@@ -71,7 +71,7 @@ export default function AudioClipProps({ clip }: { clip: AudioClip }) {
         <Button variant="subtle" size="sm" className="w-full" onClick={() => patch({ duration: fitLength })} disabled={Math.abs(fitLength - clip.duration) < 0.05}>
           Match the video&apos;s length ({fitLength.toFixed(1)} s)
         </Button>
-        <p className="text-[10.5px] leading-snug text-editor-text-faint">If the song is shorter than that, it ends early — it doesn&apos;t loop.</p>
+        <p className="text-[11px] leading-snug text-editor-text-faint">If the song is shorter than that, it ends early — it doesn&apos;t loop.</p>
       </PropertyCard>
       <AiAudioCard clip={clip} />
     </div>

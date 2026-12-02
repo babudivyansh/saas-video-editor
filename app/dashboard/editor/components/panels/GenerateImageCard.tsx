@@ -46,7 +46,7 @@ export default function GenerateImageCard() {
     <div className={`flex flex-col gap-2 rounded-editor-md border border-editor-border bg-editor-card p-2.5 ${running ? "editor-thinking" : ""}`}>
       <span className="flex items-center gap-2 text-[12.5px] font-semibold text-editor-text">
         <ImagePlus className="h-4 w-4 text-editor-accent" /> Generate image
-        <span className="ml-auto rounded bg-editor-elevated px-1.5 py-0.5 text-[10px] font-bold text-editor-text-muted">2 CREDITS</span>
+        <span className="ml-auto rounded bg-editor-elevated px-1.5 py-0.5 text-[11px] font-bold text-editor-text-muted">2 CREDITS</span>
       </span>
       <textarea
         value={prompt}
@@ -61,7 +61,7 @@ export default function GenerateImageCard() {
         {running ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
         {running ? `Drawing… ${running.progress > 0 ? `${running.progress}%` : ""}` : `Generate (${ratio}) and add at the playhead`}
       </Button>
-      {error && <p role="alert" className="text-[11.5px] text-error">{error}</p>}
+      {error && <p role="alert" className="text-[12px] text-error">{error}</p>}
     </div>
   );
 }

@@ -66,7 +66,7 @@ export default function AiAudioCard({ clip }: { clip: AudioClip }) {
       <Button variant="subtle" size="sm" onClick={beats} disabled={busy !== null}>
         <Activity className="h-3.5 w-3.5" /> {busy === "beats" ? "Finding beats…" : "Add beat markers"}
       </Button>
-      <p className="text-[10px] leading-snug text-editor-text-faint">
+      <p className="text-[11px] leading-snug text-editor-text-faint">
         Enhance voice uses the Enhance Speech tool and its price (files up to 90 s). Beat markers are free and snap clips to the beat.
       </p>
       {error && <p role="alert" className="text-xs text-red-400">{error}</p>}

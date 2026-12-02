@@ -51,7 +51,7 @@ export default function TransitionPanel() {
             >
               <LookFrame src={frame} />
               {key !== "none" && (
-                <span className={`editor-tx-incoming tx-${key} absolute inset-0 flex items-center justify-center bg-[#2e3b3a] text-[11px] font-bold text-editor-text`}>
+                <span className={`editor-tx-incoming tx-${key} absolute inset-0 flex items-center justify-center bg-[#2e3b3a] text-[12px] font-bold text-editor-text`}>
                   {key === "dipToBlack" ? "" : "NEXT"}
                 </span>
               )}
@@ -81,7 +81,7 @@ export default function TransitionPanel() {
           Use “{current === "none" ? "Cut" : TRANSITION_PRESETS[current].label}” on all {cuts} cut{cuts === 1 ? "" : "s"}
         </button>
       )}
-      <p className="px-0.5 text-[10.5px] leading-snug text-editor-text-faint">
+      <p className="px-0.5 text-[11px] leading-snug text-editor-text-faint">
         Exported as a transition into the next clip; drag the chip on the timeline to change its length. The canvas approximates it as a fade.
       </p>
     </div>

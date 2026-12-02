@@ -6,7 +6,7 @@
 
 export default function PreviewOnlyBadge() {
   return (
-    <span className="rounded-editor-sm bg-editor-card px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-editor-text-faint">
+    <span className="rounded-editor-sm bg-editor-card px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-editor-text-faint">
       Preview only
     </span>
   );

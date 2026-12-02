@@ -46,12 +46,12 @@ export default function TimeRuler({ totalSeconds, zoom }: { totalSeconds: number
   return (
     <div className="relative h-full cursor-pointer select-none">
       {minors.map((t) => (
-        <span key={`m${t}`} className="absolute bottom-0 h-1.5 w-px bg-white/10" style={{ left: xOf(t, zoom) }} />
+        <span key={`m${t}`} className="absolute bottom-0 h-1.5 w-px bg-white/20" style={{ left: xOf(t, zoom) }} />
       ))}
       {majors.map((t) => (
         <div key={t} className="absolute bottom-0 top-0 flex items-end" style={{ left: xOf(t, zoom) }}>
-          <span className="h-2.5 w-px bg-white/25" />
-          <span className="absolute top-1.5 left-1 whitespace-nowrap font-mono text-[9.5px] tabular-nums text-editor-text-faint">
+          <span className="h-3 w-px bg-white/45" />
+          <span className="absolute top-1.5 left-1 whitespace-nowrap font-mono text-[10.5px] tabular-nums text-editor-text-muted">
             {fmtRulerLabel(t, interval)}
           </span>
         </div>

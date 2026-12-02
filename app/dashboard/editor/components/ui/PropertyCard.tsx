@@ -24,13 +24,15 @@ export default function PropertyCard({
   const [open, setOpen] = useState(defaultOpen);
 
   return (
-    <div className="overflow-hidden rounded-editor-md border border-editor-border bg-editor-card">
+    // Round 2 (R1): a hairline section, not a boxed card — boxes on a panel
+    // of nearly the same colour read as noise.
+    <div className="border-b border-editor-border last:border-b-0">
       <button
         type="button"
         onClick={() => collapsible && setOpen((o) => !o)}
-        className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left ${collapsible ? "cursor-pointer" : "cursor-default"}`}
+        className={`flex h-10 w-full items-center justify-between gap-2 text-left ${collapsible ? "cursor-pointer" : "cursor-default"}`}
       >
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-editor-text-muted">{title}</span>
+        <span className="text-[11.5px] font-semibold uppercase tracking-[0.05em] text-editor-text-muted">{title}</span>
         <span className="flex items-center gap-2">
           {trailing}
           {collapsible && (
@@ -47,7 +49,7 @@ export default function PropertyCard({
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
             style={{ overflow: "hidden" }}
           >
-            <div className="flex flex-col gap-2.5 px-3 pb-3">{children}</div>
+            <div className="flex flex-col gap-3 pb-4">{children}</div>
           </motion.div>
         )}
       </AnimatePresence>

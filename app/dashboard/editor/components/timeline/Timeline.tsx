@@ -10,20 +10,49 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { useEditorStore } from "../../store/editorStore";
 import { useLayoutPrefs, useTimelineUi } from "../../store/layoutPrefs";
 import { docDuration } from "@/lib/editor/doc-utils";
-import type { TrackKind } from "@/lib/editor/types";
+import type { TimelineDoc, TrackKind } from "@/lib/editor/types";
 import TimeRuler from "./TimeRuler";
-import TimelineTrack, { TRACK_HEIGHT_PX } from "./TimelineTrack";
+import TimelineTrack from "./TimelineTrack";
 import CaptionTrack from "./CaptionTrack";
 import TrackHeader from "./TrackHeader";
 import PlayheadLine, { PlayheadHead } from "./Playhead";
 import EditToolbar from "../EditToolbar";
 import { useScrub } from "./useScrub";
-import { RULER_PX, TRACK_HEADER_PX, ZOOM_FIT_EVENT, fitZoom, timeAtClientX, xOf } from "./geometry";
+import { RULER_PX, TRACK_HEADER_PX, TRACK_HEIGHT_PX, ZOOM_FIT_EVENT, fitZoom, timeAtClientX, xOf } from "./geometry";
 import { ASSET_DRAG_MIME, addAssetToTimeline } from "../panels/shared/addAssetToTimeline";
 import type { AssetRow } from "../panels/shared/assetData";
 import { showPanelToast } from "../ui/PanelToast";
 
 type Row = { key: string; kind: TrackKind; label: string; lane?: number; switches?: boolean; main?: boolean; count: number };
+
+/** The lanes on show: the main video lane always, the rest when they hold clips (or "Show empty tracks"). */
+export function timelineRows(tracks: TimelineDoc["tracks"], showEmpty: boolean): Row[] {
+  const laneCount = Math.max(1, ...tracks.overlay.map((o) => o.lane + 1));
+  const rows: Row[] = [];
+  const show = (n: number) => n > 0 || showEmpty;
+  if (show(tracks.overlay.length)) {
+    for (let lane = laneCount - 1; lane >= 0; lane--) {
+      const n = tracks.overlay.filter((o) => o.lane === lane).length;
+      rows.push({ key: `overlay-${lane}`, kind: "overlay", lane, label: laneCount > 1 ? `Overlay ${lane + 1}` : "Overlay", switches: lane === laneCount - 1, count: n });
+    }
+  }
+  if (show(tracks.text.length)) rows.push({ key: "text", kind: "text", label: "Text", count: tracks.text.length });
+  if (show(tracks.image.length)) rows.push({ key: "image", kind: "image", label: "Image", count: tracks.image.length });
+  rows.push({ key: "video", kind: "video", label: "Video", main: true, count: tracks.video.length });
+  if (show(tracks.audio.length)) rows.push({ key: "audio", kind: "audio", label: "Audio", count: tracks.audio.length });
+  if (show(tracks.caption.length)) rows.push({ key: "caption", kind: "caption", label: "Captions", count: tracks.caption.length });
+  return rows;
+}
+
+/**
+ * The timeline's natural height (round 2, R4): toolbar, ruler and its lanes
+ * plus room to drop a new track. The dock never grows past this, so empty
+ * timeline space goes to the player instead.
+ */
+export function timelineNaturalHeight(tracks: TimelineDoc["tracks"], showEmpty: boolean): number {
+  const lanes = timelineRows(tracks, showEmpty).reduce((h, r) => h + TRACK_HEIGHT_PX[r.kind] + 6, 0);
+  return 36 + RULER_PX + 8 + lanes + 64;
+}
 
 export default function Timeline() {
   const doc = useEditorStore((s) => s.doc);
@@ -56,21 +85,7 @@ export default function Timeline() {
 
   // Lanes: the main video lane always; the rest only when they hold clips
   // (CapCut) unless "Show empty tracks" is on.
-  const tracks = doc.tracks;
-  const laneCount = Math.max(1, ...tracks.overlay.map((o) => o.lane + 1));
-  const rows: Row[] = [];
-  const show = (n: number) => n > 0 || showEmpty;
-  if (show(tracks.overlay.length)) {
-    for (let lane = laneCount - 1; lane >= 0; lane--) {
-      const n = tracks.overlay.filter((o) => o.lane === lane).length;
-      rows.push({ key: `overlay-${lane}`, kind: "overlay", lane, label: laneCount > 1 ? `Overlay ${lane + 1}` : "Overlay", switches: lane === laneCount - 1, count: n });
-    }
-  }
-  if (show(tracks.text.length)) rows.push({ key: "text", kind: "text", label: "Text", count: tracks.text.length });
-  if (show(tracks.image.length)) rows.push({ key: "image", kind: "image", label: "Image", count: tracks.image.length });
-  rows.push({ key: "video", kind: "video", label: "Video", main: true, count: tracks.video.length });
-  if (show(tracks.audio.length)) rows.push({ key: "audio", kind: "audio", label: "Audio", count: tracks.audio.length });
-  if (show(tracks.caption.length)) rows.push({ key: "caption", kind: "caption", label: "Captions", count: tracks.caption.length });
+  const rows = timelineRows(doc.tracks, showEmpty);
 
   // Box select: a drag on empty lane space draws a rectangle; on release every
   // clip it touches is selected (the first as primary).
@@ -223,7 +238,7 @@ export default function Timeline() {
         <div className="relative flex min-h-full flex-col" style={{ width: TRACK_HEADER_PX + laneWidth, minWidth: "100%" }}>
           {/* Ruler row: sticky on top; its corner cell sticky on the left. */}
           <div className="sticky top-0 z-30 flex border-b border-editor-border bg-editor-panel" style={{ height: RULER_PX }}>
-            <div className="sticky left-0 z-20 flex flex-shrink-0 items-center border-r border-editor-border bg-editor-panel px-2.5 font-mono text-[10px] tabular-nums text-editor-text-faint" style={{ width: TRACK_HEADER_PX }}>
+            <div className="sticky left-0 z-20 flex flex-shrink-0 items-center border-r border-editor-border bg-editor-panel px-2.5 font-mono text-[11px] tabular-nums text-editor-text-faint" style={{ width: TRACK_HEADER_PX }}>
               {rows.length} track{rows.length === 1 ? "" : "s"}
             </div>
             <div className="relative flex-1 touch-none" {...scrub.handlers}>
@@ -279,7 +294,7 @@ export default function Timeline() {
       {dragTip && (
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed z-[120] -translate-x-1/2 rounded-[4px] border border-editor-border-strong bg-editor-elevated px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-editor-text shadow-editor-md"
+          className="pointer-events-none fixed z-[120] -translate-x-1/2 rounded-[4px] border border-editor-border-strong bg-editor-elevated px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-editor-text shadow-editor-md"
           style={{ left: dragTip.x, top: dragTip.y - 30 }}
         >
           {dragTip.text}

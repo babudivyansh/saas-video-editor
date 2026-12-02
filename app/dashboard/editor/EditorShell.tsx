@@ -10,7 +10,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import dynamic from "next/dynamic";
-import { ChevronLeft, Sparkles, User as UserIcon, LogOut, Undo2, Redo2, Search } from "lucide-react";
+import { ChevronLeft, Coins, Sparkles, User as UserIcon, LogOut, Undo2, Redo2, Search } from "lucide-react";
 import { useAuth } from "@/app/components/AuthContext";
 import { LAYOUT_LIMITS, TIMELINE_MAX_SHARE, useLayoutPrefs } from "./store/layoutPrefs";
 import { useIsPhoneEditor } from "./hooks/useIsPhoneEditor";
@@ -23,7 +23,7 @@ import SidebarTabs from "./components/SidebarTabs";
 import PreviewStage from "./components/PreviewStage";
 import EmptyProjectStart from "./components/EmptyProjectStart";
 import PropertiesPanel from "./components/PropertiesPanel";
-import Timeline from "./components/timeline/Timeline";
+import Timeline, { timelineNaturalHeight } from "./components/timeline/Timeline";
 // Conditionally rendered ({exportOpen && ...} below), but a static import
 // still bundles it into the initial editor chunk regardless — React just
 // doesn't mount it early. Dynamic import defers the actual code fetch too.
@@ -51,6 +51,11 @@ export default function EditorShell() {
   const docIsEmpty = useEditorStore((s) => Object.values(s.doc.tracks).every((t) => t.length === 0));
   const isPhone = useIsPhoneEditor();
   const timelineHeight = useLayoutPrefs((s) => s.timelineHeight);
+  const showEmptyTracks = useLayoutPrefs((s) => s.showEmptyTracks);
+  const tracks = useEditorStore((s) => s.doc.tracks);
+  // R4: never taller than its lanes need, so spare height goes to the player.
+  const naturalHeight = Math.max(LAYOUT_LIMITS.timeline.min, timelineNaturalHeight(tracks, showEmptyTracks));
+  const dockHeight = Math.min(timelineHeight ?? TIMELINE_DEFAULT, naturalHeight);
   const setTimelineHeight = useLayoutPrefs((s) => s.setTimelineHeight);
   // Region sizes live in localStorage; read them once mounted.
   useEffect(() => {
@@ -91,7 +96,7 @@ export default function EditorShell() {
           <Link href="/dashboard/projects" className="hidden text-[12.5px] text-editor-text-faint transition-colors hover:text-editor-text md:inline">Projects</Link>
           <span className="hidden text-editor-text-faint md:inline">/</span>
           <ProjectTitle />
-          <span className="ml-1 hidden min-w-[7.5rem] items-center gap-1.5 whitespace-nowrap text-[11px] text-editor-text-muted sm:flex" aria-live="polite">
+          <span className="ml-1 hidden min-w-[7.5rem] items-center gap-1.5 whitespace-nowrap text-[12px] text-editor-text-muted sm:flex" aria-live="polite">
             <span className={`h-1.5 w-1.5 rounded-full ${save.dot}`} />
             {save.text}
           </span>
@@ -106,11 +111,11 @@ export default function EditorShell() {
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
-            className="editor-focus hidden h-8 w-full max-w-[320px] items-center gap-2 rounded-editor-sm border border-white/[0.07] bg-editor-panel px-3 text-[12.5px] text-editor-text-faint transition-colors hover:border-editor-border-strong hover:text-editor-text-muted lg:flex"
+            className="editor-focus hidden h-8 w-full max-w-[260px] items-center gap-2 whitespace-nowrap rounded-editor-sm border border-white/[0.07] bg-editor-panel px-3 text-[12.5px] text-editor-text-faint transition-colors hover:border-editor-border-strong hover:text-editor-text-muted lg:flex"
           >
             <Sparkles className="h-3.5 w-3.5 text-[var(--primary)]" aria-hidden="true" />
-            Search or run a command…
-            <kbd className="ml-auto rounded-[4px] border border-editor-border-strong px-1.5 py-px text-[10.5px] text-editor-text-muted">{modKey} K</kbd>
+            <span className="truncate">Search or run a command…</span>
+            <kbd className="ml-auto rounded-[4px] border border-editor-border-strong px-1.5 py-px text-[11px] text-editor-text-muted">{modKey} K</kbd>
           </button>
           <button type="button" onClick={() => setPaletteOpen(true)} aria-label="Command bar" className="editor-focus flex h-8 w-8 items-center justify-center rounded-editor-sm text-editor-text-muted hover:bg-white/5 hover:text-editor-text lg:hidden">
             <Search className="h-4 w-4" />
@@ -119,9 +124,10 @@ export default function EditorShell() {
 
         <div className="flex items-center gap-2">
           {user && (
-            <span className="hidden whitespace-nowrap rounded-editor-full border border-white/[0.07] bg-editor-panel px-2.5 py-1 text-[11.5px] text-editor-text-muted xl:inline" title="Clip Minutes and AI credits left">
+            <span className="hidden items-center gap-1.5 whitespace-nowrap text-[12px] text-editor-text-muted xl:inline-flex" title="Clip Minutes and AI credits left">
+              <Coins className="h-3.5 w-3.5 text-editor-text-faint" aria-hidden="true" />
               <b className="font-semibold text-editor-text">{(user.minutes ?? 0).toLocaleString()}</b> min
-              <span className="mx-1.5 text-editor-text-faint">·</span>
+              <span className="text-editor-text-faint">·</span>
               <b className="font-semibold text-editor-text">{(user.credits ?? 0).toLocaleString()}</b> credits
             </span>
           )}
@@ -171,7 +177,7 @@ export default function EditorShell() {
           style={
             isPhone
               ? undefined
-              : { height: `min(${timelineHeight ?? TIMELINE_DEFAULT}px, ${TIMELINE_MAX_SHARE * 100}dvh, calc(100dvh - 44px - 260px))` }
+              : { height: `min(${dockHeight}px, ${TIMELINE_MAX_SHARE * 100}dvh, calc(100dvh - 44px - 260px))` }
           }
         >
           <Timeline />

@@ -38,9 +38,11 @@ interface ContextMenuProps {
   y: number;
   onClose: () => void;
   children: React.ReactNode;
+  /** "editor": the video editor's own menu surface (its dark tokens, 30px rows). */
+  surface?: "app" | "editor";
 }
 
-export function ContextMenu({ open, x, y, onClose, children }: ContextMenuProps) {
+export function ContextMenu({ open, x, y, onClose, children, surface = "app" }: ContextMenuProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   useMenuNav(panelRef, open);
 
@@ -67,14 +69,15 @@ export function ContextMenu({ open, x, y, onClose, children }: ContextMenuProps)
   // run off the bottom when opened low on the screen, e.g. on the timeline.
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   useLayoutEffect(() => {
-    if (!open) {
-      setPos(null);
-      return;
-    }
+    // Measured again on every open (before paint), so a stale position from
+    // the last open never shows.
+    if (!open) return;
     const el = panelRef.current;
     const w = el?.offsetWidth ?? 200;
     const h = el?.offsetHeight ?? 220;
     const pad = 8;
+    // Measuring the rendered menu is the only way to know its size.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setPos({
       left: Math.max(pad, Math.min(x, window.innerWidth - w - pad)),
       // Open upward from the cursor when there isn't room below.
@@ -101,7 +104,11 @@ export function ContextMenu({ open, x, y, onClose, children }: ContextMenuProps)
           exit={{ opacity: 0, scale: 0.96 }}
           transition={{ duration: 0.1 }}
           style={style}
-          className="fixed z-[150] max-h-[calc(100dvh-16px)] overflow-y-auto min-w-[11rem] rounded-2xl border border-card-border bg-panel shadow-xl py-1"
+          className={
+            surface === "editor"
+              ? "clipiro-editor editor-menu editor-ctx fixed z-[150] max-h-[calc(100dvh-16px)] min-w-[12rem] overflow-y-auto"
+              : "fixed z-[150] max-h-[calc(100dvh-16px)] overflow-y-auto min-w-[11rem] rounded-2xl border border-card-border bg-panel shadow-xl py-1"
+          }
           onMouseDown={(e) => e.stopPropagation()}
         >
           {children}

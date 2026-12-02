@@ -53,7 +53,7 @@ export default function MatchColoursCard({ clip }: { clip: VideoClip }) {
 
   return (
     <PropertyCard title="Match colours" collapsible={false}>
-      <p className="text-[11px] leading-snug text-editor-text-muted">
+      <p className="text-[12px] leading-snug text-editor-text-muted">
         Makes this clip look like another one — handy when b-roll and the main take were shot differently.
       </p>
       <SelectField label="Look like" value={chosen.label} options={others.map((o) => o.label)} onChange={setPick} />
@@ -62,7 +62,7 @@ export default function MatchColoursCard({ clip }: { clip: VideoClip }) {
         {busy ? "Measuring both clips…" : `Match ${chosen.label.split(" · ")[0]}`}
       </Button>
       {message && (
-        <p role={message.ok ? "status" : "alert"} className={`text-[11px] ${message.ok ? "text-editor-text-muted" : "text-error"}`}>
+        <p role={message.ok ? "status" : "alert"} className={`text-[12px] ${message.ok ? "text-editor-text-muted" : "text-error"}`}>
           {message.text}
         </p>
       )}

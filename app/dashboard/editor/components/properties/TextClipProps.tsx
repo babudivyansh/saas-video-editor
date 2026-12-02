@@ -94,11 +94,11 @@ export default function TextClipProps({ clip, activeTab }: { clip: TextClip; act
 
   if (activeTab === "transform") {
     return (
-      <div className="flex flex-col gap-3 p-3">
+      <div className="flex flex-col gap-1 px-3.5 pb-3">
         <PropertyCard title="Position" collapsible={false}>
           <NumberField label="X (%)" value={clip.x * 100} min={0} max={100} step={1} onChange={(v) => patch({ x: v / 100 })} />
           <NumberField label="Y (%)" value={clip.y * 100} min={0} max={100} step={1} onChange={(v) => patch({ y: v / 100 })} />
-          <p className="text-[10px] leading-snug text-editor-text-faint">Tip: drag the text directly on the preview.</p>
+          <p className="text-[11px] leading-snug text-editor-text-faint">Tip: drag the text directly on the preview.</p>
         </PropertyCard>
         <PropertyCard title="Rotation" trailing={<PreviewOnlyBadge />}>
           <NumberField label="Angle (°)" value={clip.rotationDeg ?? 0} min={-180} max={180} step={1} onChange={(v) => patch({ rotationDeg: v })} />
@@ -109,7 +109,7 @@ export default function TextClipProps({ clip, activeTab }: { clip: TextClip; act
 
   if (activeTab === "adjust") {
     return (
-      <div className="flex flex-col gap-3 p-3">
+      <div className="flex flex-col gap-1 px-3.5 pb-3">
         <PropertyCard title="Gradient" trailing={<PreviewOnlyBadge />} defaultOpen={false}>
           <FieldRow label="Enabled">
             <Switch
@@ -185,7 +185,7 @@ export default function TextClipProps({ clip, activeTab }: { clip: TextClip; act
                 step={1}
                 onChange={(v) => patch({ shadow: { ...clip.shadow!, blurPx: v } })}
               />
-              <p className="text-[10px] leading-snug text-editor-text-faint">Blur is preview-only — export uses a sharp offset shadow.</p>
+              <p className="text-[11px] leading-snug text-editor-text-faint">Blur is preview-only — export uses a sharp offset shadow.</p>
             </>
           )}
         </PropertyCard>
@@ -218,7 +218,7 @@ export default function TextClipProps({ clip, activeTab }: { clip: TextClip; act
 
   if (activeTab === "animation") {
     return (
-      <div className="flex flex-col gap-3 p-3">
+      <div className="flex flex-col gap-1 px-3.5 pb-3">
         <KeyframesCard clip={clip} />
         <PropertyCard title="Entrance" trailing={<PreviewOnlyBadge />}>
           <PillGroup
@@ -299,7 +299,7 @@ export default function TextClipProps({ clip, activeTab }: { clip: TextClip; act
 
   if (activeTab === "ai") {
     return (
-      <div className="flex flex-col gap-3 p-3">
+      <div className="flex flex-col gap-1 px-3.5 pb-3">
         <PropertyCard title="AI Tools" collapsible={false}>
           <div className="flex flex-col gap-1.5">
             {AI_LLM_TOOLS.map(({ label, operation }) => (
@@ -340,7 +340,7 @@ export default function TextClipProps({ clip, activeTab }: { clip: TextClip; act
 
   // activeTab === "basic"
   return (
-    <div className="flex flex-col gap-3 p-3">
+    <div className="flex flex-col gap-1 px-3.5 pb-3">
       <PropertyCard title="Text" collapsible={false}>
         <LexicalTextEditor clip={clip} />
         <SelectField label="Font" value={clip.fontFamily} options={FONT_WHITELIST} onChange={(v) => patch({ fontFamily: v as FontFamily })} />

@@ -1,9 +1,8 @@
 "use client";
 
-// Inspector tab strip (UI overhaul U5): icon + text label on every tab —
-// icon-only tabs hid what each one held — with a sliding accent underline.
-// Scrolls sideways when the inspector is narrow and sticks under the clip
-// header. Give each instance its own layoutId.
+// Inspector tabs (round 2, R3): icon over label in a grid of up to four per
+// row, so every tab is always visible — the scrolling strip hid Audio,
+// Effects and AI past the panel's edge. Sticks under the clip header.
 
 import React from "react";
 import { motion } from "framer-motion";
@@ -25,6 +24,7 @@ export default function Tabs({
   onChange: (id: string) => void;
   layoutId: string;
 }) {
+  const cols = Math.min(4, items.length);
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
     e.preventDefault();
@@ -37,7 +37,8 @@ export default function Tabs({
       role="tablist"
       aria-label="Clip properties"
       onKeyDown={onKeyDown}
-      className="editor-chip-scroll sticky top-12 z-10 flex items-center gap-0.5 overflow-x-auto border-b border-editor-border bg-editor-panel/95 px-2 backdrop-blur"
+      className="sticky top-12 z-10 grid gap-1 border-b border-editor-border bg-editor-panel/95 p-2 backdrop-blur"
+      style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
     >
       {items.map((item) => {
         const active = value === item.id;
@@ -49,19 +50,19 @@ export default function Tabs({
             aria-selected={active}
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(item.id)}
-            className={`editor-focus relative flex h-9 flex-shrink-0 items-center gap-1.5 px-2 text-[11.5px] font-semibold transition-colors cursor-pointer [&>svg]:h-3.5 [&>svg]:w-3.5 ${
-              active ? "text-editor-text [&>svg]:text-editor-accent" : "text-editor-text-muted hover:text-editor-text"
+            className={`editor-focus relative flex h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-[6px] text-[11.5px] font-semibold transition-colors cursor-pointer [&_svg]:h-4 [&_svg]:w-4 ${
+              active ? "text-editor-text [&_svg]:text-editor-accent" : "text-editor-text-muted hover:bg-white/[0.04] hover:text-editor-text"
             }`}
           >
-            {item.icon}
-            {item.label}
             {active && (
               <motion.span
                 layoutId={layoutId}
                 transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                className="absolute inset-x-1.5 -bottom-px h-0.5 rounded-full bg-editor-accent"
+                className="absolute inset-0 rounded-[6px] bg-editor-card"
               />
             )}
+            <span className="relative">{item.icon}</span>
+            <span className="relative w-full truncate px-1 text-center">{item.label}</span>
           </button>
         );
       })}

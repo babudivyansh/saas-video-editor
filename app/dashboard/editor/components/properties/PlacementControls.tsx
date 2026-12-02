@@ -26,6 +26,12 @@ export default function PlacementControls({ clip, track }: { clip: Placed; track
   const animated = !!clip.keyframes?.length;
   const onKey = hasPlaceKeyframeAt(clip, local);
   const set = (patch: Parameters<typeof placementPatch>[2]) => updateClip(track, clip.id, placementPatch(clip, local, patch));
+  // Each row's ◆ adds or removes the pose keyframe at the playhead (a keyframe
+  // holds position, size, rotation and opacity together).
+  const kfToggle = {
+    on: onKey,
+    onToggle: () => updateClip(track, clip.id, { keyframes: onKey ? removePlaceKeyframe(clip, local) : setPlaceKeyframe(clip, local) }),
+  };
   const maxSize = track === "image" ? 3 : 1.5;
   const { assets: videos } = useAssets("video");
   const [tracking, setTracking] = useState<number | null>(null);
@@ -78,7 +84,7 @@ export default function PlacementControls({ clip, track }: { clip: Placed; track
           <Crosshair className="h-3.5 w-3.5" /> {tracking !== null ? `Tracking… ${Math.round(tracking * 100)}%` : "Pin to object (track motion)"}
         </Button>
         {trackError && <p role="alert" className="text-xs text-red-400">{trackError}</p>}
-        <p className="text-[10px] leading-snug text-editor-text-faint">
+        <p className="text-[11px] leading-snug text-editor-text-faint">
           {animated
             ? `${kfs.length} keyframe${kfs.length === 1 ? "" : "s"}. Changes below go to the keyframe at the playhead.`
             : "Add a keyframe, move the playhead, change position, size, rotation or opacity: the clip animates between them."}
@@ -92,11 +98,12 @@ export default function PlacementControls({ clip, track }: { clip: Placed; track
           max={maxSize}
           step={0.01}
           onChange={(v) => set({ scale: v / clip.scalePct })}
+          keyframe={kfToggle}
         />
-        <Slider label="Left ↔ right" value={ps.x} min={0} max={1} step={0.01} onChange={(v) => set({ x: v })} />
-        <Slider label="Top ↕ bottom" value={ps.y} min={0} max={1} step={0.01} onChange={(v) => set({ y: v })} />
-        <Slider label="Rotation (°)" value={ps.rotation} min={-180} max={180} step={1} onChange={(v) => set({ rotation: Math.round(v) })} />
-        <Slider label="Opacity" value={ps.opacity} min={0} max={1} step={0.05} onChange={(v) => set({ opacity: v })} />
+        <Slider label="Left ↔ right" value={ps.x} min={0} max={1} step={0.01} onChange={(v) => set({ x: v })} keyframe={kfToggle} />
+        <Slider label="Top ↕ bottom" value={ps.y} min={0} max={1} step={0.01} onChange={(v) => set({ y: v })} keyframe={kfToggle} />
+        <Slider label="Rotation (°)" value={ps.rotation} min={-180} max={180} step={1} onChange={(v) => set({ rotation: Math.round(v) })} keyframe={kfToggle} />
+        <Slider label="Opacity" value={ps.opacity} min={0} max={1} step={0.05} onChange={(v) => set({ opacity: v })} keyframe={kfToggle} />
         <div className="flex flex-wrap gap-1.5">
           <Button variant={clip.flipH ? "primary" : "subtle"} size="sm" onClick={() => updateClip(track, clip.id, { flipH: clip.flipH ? undefined : true })}>
             <FlipHorizontal2 className="h-3.5 w-3.5" /> Flip horizontal
@@ -105,7 +112,7 @@ export default function PlacementControls({ clip, track }: { clip: Placed; track
             <FlipVertical2 className="h-3.5 w-3.5" /> Flip vertical
           </Button>
         </div>
-        <p className="text-[10px] leading-snug text-editor-text-faint">Or drag, resize and rotate it on the preview.</p>
+        <p className="text-[11px] leading-snug text-editor-text-faint">Or drag, resize and rotate it on the preview.</p>
       </PropertyCard>
     </>
   );

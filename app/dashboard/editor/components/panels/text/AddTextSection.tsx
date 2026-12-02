@@ -67,7 +67,7 @@ export default function AddTextSection() {
                 {preset.label === "Body Text" ? "Body text" : preset.text}
               </span>
             </span>
-            <span className="px-2 py-1.5 text-[11px] font-medium text-editor-text-muted group-hover:text-editor-text">{preset.label}</span>
+            <span className="px-2 py-1.5 text-[12px] font-medium text-editor-text-muted group-hover:text-editor-text">{preset.label}</span>
           </button>
         ))}
       </div>

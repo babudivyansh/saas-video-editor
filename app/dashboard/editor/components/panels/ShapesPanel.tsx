@@ -78,7 +78,7 @@ export default function ShapesPanel() {
   return (
     <div className="editor-stagger flex flex-col gap-3 p-3">
       <div className="flex flex-col gap-2">
-        <p className="px-0.5 text-[11px] font-bold uppercase tracking-wide text-editor-text-muted">Fill</p>
+        <p className="px-0.5 text-[12px] font-bold uppercase tracking-wide text-editor-text-muted">Fill</p>
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Shape colour">
           {SHAPE_COLORS.map((c) => (
             <button
@@ -108,12 +108,12 @@ export default function ShapesPanel() {
             className="editor-tile group relative flex aspect-square flex-col items-center justify-center gap-1 rounded-editor-md border border-editor-border bg-editor-card hover:border-editor-accent/50 disabled:cursor-wait"
           >
             {busy === shape.id ? <Loader2 className="h-5 w-5 animate-spin text-editor-accent" /> : <ShapePreview shape={shape} color={color} />}
-            <span className="absolute inset-x-1 bottom-1 truncate text-center text-[10px] font-medium text-editor-text-muted">{shape.label}</span>
+            <span className="absolute inset-x-1 bottom-1 truncate text-center text-[11px] font-medium text-editor-text-muted">{shape.label}</span>
           </button>
         ))}
       </div>
       {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
-      <p className="px-0.5 text-[10.5px] leading-snug text-editor-text-faint">Shapes go on the image track. Drag, resize and fade them like any overlay.</p>
+      <p className="px-0.5 text-[11px] leading-snug text-editor-text-faint">Shapes go on the image track. Drag, resize and fade them like any overlay.</p>
     </div>
   );
 }

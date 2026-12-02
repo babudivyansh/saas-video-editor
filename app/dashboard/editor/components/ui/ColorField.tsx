@@ -20,7 +20,7 @@ export default function ColorField({
           <button
             type="button"
             onClick={() => onChange(null)}
-            className={`rounded-editor-sm px-1.5 py-0.5 text-[10px] cursor-pointer transition-colors ${
+            className={`rounded-editor-sm px-1.5 py-0.5 text-[11px] cursor-pointer transition-colors ${
               value === null ? "bg-editor-accent/15 text-editor-accent" : "text-editor-text-muted hover:text-editor-text"
             }`}
           >

@@ -111,7 +111,7 @@ export default function Dropdown<T extends string | number>({
     }
   };
 
-  const h = size === "xs" ? "h-7 text-[11px]" : "h-8 text-xs";
+  const h = size === "xs" ? "h-7 text-[12px]" : "h-8 text-xs";
 
   return (
     <>
@@ -156,7 +156,7 @@ export default function Dropdown<T extends string | number>({
               >
                 <span className="flex w-3.5 flex-shrink-0 justify-center">{o.value === value && <Check className="h-3.5 w-3.5 text-editor-accent" />}</span>
                 <span className="flex-1 truncate">{o.label}</span>
-                {o.hint && <span className="text-[10.5px] text-editor-text-faint">{o.hint}</span>}
+                {o.hint && <span className="text-[11px] text-editor-text-faint">{o.hint}</span>}
               </button>
             ))}
           </div>,

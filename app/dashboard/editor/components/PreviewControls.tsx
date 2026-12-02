@@ -7,7 +7,7 @@
 // and full screen on the right. Every select is the editor Dropdown.
 
 import React from "react";
-import { Activity, ChevronFirst, ChevronLast, Cpu, Maximize2, Repeat, ScanLine, StepBack, StepForward, ZoomIn, RectangleHorizontal } from "lucide-react";
+import { Activity, Check, ChevronFirst, ChevronLast, Cpu, Eye, Maximize2, Repeat, ScanLine, StepBack, StepForward, ZoomIn, RectangleHorizontal } from "lucide-react";
 import { useEditorStore, type PreviewZoom, type SafeZone } from "../store/editorStore";
 import { docDuration } from "@/lib/editor/doc-utils";
 import { originalFrame, type Aspect } from "@/lib/editor/types";
@@ -47,22 +47,6 @@ const ASPECTS: { value: Aspect; label: string; hint: string }[] = [
   { value: "original", label: "Original", hint: "First video's shape" },
 ];
 
-function ToggleChip({ on, onClick, title, children }: { on: boolean; onClick: () => void; title: string; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={on}
-      title={title}
-      className={`editor-focus flex h-7 items-center gap-1 rounded-editor-sm px-2 text-[11px] font-semibold transition-colors cursor-pointer ${
-        on ? "bg-editor-accent/15 text-editor-accent" : "text-editor-text-muted hover:bg-white/5 hover:text-editor-text"
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
-
 export function PlayerTitleBar() {
   const aspect = useEditorStore((s) => s.doc.aspect);
   const setAspect = useEditorStore((s) => s.setAspect);
@@ -87,10 +71,29 @@ export function PlayerTitleBar() {
       .catch(() => {});
   };
 
+  // Round 2 (R4): the shape stays out front; everything else about how the
+  // preview looks lives in one View menu.
+  const [viewOpen, setViewOpen] = React.useState(false);
+  const viewRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (!viewOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (!viewRef.current?.contains(e.target as Node)) setViewOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setViewOpen(false);
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [viewOpen]);
+  const viewActive = safeZone !== "none" || gpu || scopes;
+
   return (
     <div className="editor-region-title justify-between">
       <span className="text-editor-text">Player</span>
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-1.5">
         <Dropdown
           size="xs"
           ariaLabel="Aspect ratio"
@@ -101,42 +104,64 @@ export function PlayerTitleBar() {
           onChange={pickAspect}
           options={ASPECTS.map((a) => ({ ...a, disabled: a.value === "original" && !firstVideoUrl }))}
         />
-        <span className="max-md:hidden">
-          <Dropdown
-            size="xs"
-            ariaLabel="Safe zone"
-            title="Show where each app's buttons and captions cover the video"
-            icon={<ScanLine className="h-3.5 w-3.5" />}
-            value={safeZone}
-            onChange={setSafeZone}
-            options={SAFE_ZONES}
-          />
-        </span>
-        <span className="mx-0.5 h-4 w-px bg-editor-border max-md:hidden" />
-        <span className="flex items-center gap-0.5 max-md:hidden">
-          <ToggleChip on={gpu} onClick={() => setGpu(!gpu)} title={gpu ? "GPU preview on (beta): colour comes from the export's own filter settings" : "GPU preview (beta)"}>
-            <Cpu className="h-3.5 w-3.5" /> GPU
-          </ToggleChip>
-          <ToggleChip
-            on={scopes}
-            onClick={() => {
-              // Scopes read the GPU preview's graded frame, so they turn it on.
-              if (!scopes && !gpu) setGpu(true);
-              setScopes(!scopes);
-            }}
-            title="Colour scopes: histogram, waveform, vectorscope"
+        <div ref={viewRef} className="relative">
+          <button
+            type="button"
+            aria-haspopup="menu"
+            aria-expanded={viewOpen}
+            onClick={() => setViewOpen((o) => !o)}
+            className={`editor-focus inline-flex h-7 items-center gap-1.5 rounded-editor-sm border px-2 text-[12px] font-medium transition-colors cursor-pointer ${
+              viewActive ? "border-editor-accent/50 text-editor-accent" : "border-editor-border bg-editor-card text-editor-text hover:border-editor-border-strong"
+            }`}
           >
-            <Activity className="h-3.5 w-3.5" /> Scopes
-          </ToggleChip>
-        </span>
-        <label
-          className="editor-focus relative ml-0.5 flex h-6 w-6 cursor-pointer items-center justify-center overflow-hidden rounded-[5px] border border-editor-border-strong"
-          title="Canvas colour (shows behind gaps and shrunk clips, and is exported)"
-          style={{ background }}
-        >
-          <span className="sr-only">Canvas colour</span>
-          <input type="color" value={background} onChange={(e) => setBackground(e.target.value)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
-        </label>
+            <Eye className="h-3.5 w-3.5" /> View
+          </button>
+          {viewOpen && (
+            <div role="menu" aria-label="Preview view" className="editor-menu absolute right-0 top-full z-50 mt-1 w-60">
+              <p className="px-2 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-editor-text-faint">Safe zone</p>
+              {SAFE_ZONES.map((z) => (
+                <button
+                  key={z.value}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={safeZone === z.value}
+                  onClick={() => setSafeZone(z.value)}
+                  className="editor-menu-item"
+                >
+                  <span className="flex w-4 justify-center">{safeZone === z.value && <Check className="h-3.5 w-3.5 text-editor-accent" />}</span>
+                  <ScanLine className="h-3.5 w-3.5" /> {z.label}
+                </button>
+              ))}
+              <div className="editor-menu-sep" />
+              <button type="button" role="menuitemcheckbox" aria-checked={gpu} onClick={() => setGpu(!gpu)} className="editor-menu-item" title="Colour comes from the export's own filter settings">
+                <span className="flex w-4 justify-center">{gpu && <Check className="h-3.5 w-3.5 text-editor-accent" />}</span>
+                <Cpu className="h-3.5 w-3.5" /> GPU preview (beta)
+              </button>
+              <button
+                type="button"
+                role="menuitemcheckbox"
+                aria-checked={scopes}
+                onClick={() => {
+                  // Scopes read the GPU preview's graded frame, so they turn it on.
+                  if (!scopes && !gpu) setGpu(true);
+                  setScopes(!scopes);
+                }}
+                className="editor-menu-item"
+              >
+                <span className="flex w-4 justify-center">{scopes && <Check className="h-3.5 w-3.5 text-editor-accent" />}</span>
+                <Activity className="h-3.5 w-3.5" /> Colour scopes
+              </button>
+              <div className="editor-menu-sep" />
+              <label className="editor-menu-item" title="Shows behind gaps and shrunk clips, and is exported">
+                <span className="w-4" />
+                <span className="relative flex h-4 w-4 overflow-hidden rounded-[3px] border border-editor-border-strong" style={{ background }}>
+                  <input type="color" value={background} onChange={(e) => setBackground(e.target.value)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" aria-label="Canvas colour" />
+                </span>
+                Canvas colour
+              </label>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -166,9 +191,11 @@ export default function PreviewControls({ totalDuration }: { totalDuration: numb
 
   return (
     <div className="grid h-11 w-full flex-shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-t border-editor-border px-3">
-      <span className="truncate font-mono text-[11.5px] tabular-nums text-editor-text-faint" title="hours:minutes:seconds:frames">
-        <span className="text-editor-text">{fmtTimecode(currentTime, fps)}</span>
-        <span className="max-sm:hidden"> / {fmtTimecode(totalDuration, fps)}</span>
+      <span className="flex min-w-0">
+        <span className="truncate rounded-full border border-editor-border bg-editor-bg/60 px-2.5 py-1 font-mono text-[12px] tabular-nums text-editor-text-faint" title="hours:minutes:seconds:frames">
+          <span className="text-editor-text">{fmtTimecode(currentTime, fps)}</span>
+          <span className="max-sm:hidden"> / {fmtTimecode(totalDuration, fps)}</span>
+        </span>
       </span>
 
       <div className="flex items-center gap-0.5">

@@ -34,7 +34,7 @@ const DUB_CREDITS_PER_MIN = 20;
 const UPSCALE_LABEL: Record<UpscaleTarget, string> = { "1080p": "1080p", "1440p": "1440p", "2160p": "4K" };
 
 const tag = (text: string, tone: "free" | "paid" | "pro" = "paid") =>
-  <span className={`ml-auto flex-shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold ${tone === "free" ? "bg-editor-accent/15 text-editor-accent" : tone === "pro" ? "bg-warning/15 text-warning" : "bg-editor-elevated text-editor-text-muted"}`}>{text}</span>;
+  <span className={`ml-auto flex-shrink-0 rounded px-1.5 py-0.5 text-[11px] font-bold ${tone === "free" ? "bg-editor-accent/15 text-editor-accent" : tone === "pro" ? "bg-warning/15 text-warning" : "bg-editor-elevated text-editor-text-muted"}`}>{text}</span>;
 
 type Track = "video" | "overlay";
 
@@ -126,11 +126,11 @@ export default function AiVideoCard({ clip, track }: { clip: VideoClip | Overlay
           <div className="flex items-center gap-2 text-[12.5px] text-editor-text">
             <ScanFace className="h-4 w-4 text-editor-accent" /> Smart reframe {tag(`${REFRAME_CREDITS} CREDIT`)}
           </div>
-          <p className="text-[10.5px] leading-snug text-editor-text-faint">
+          <p className="text-[11px] leading-snug text-editor-text-faint">
             Finds the speaker and moves the crop to keep them in frame, like AutoClip does.
           </p>
           {!fixedAspect ? (
-            <p className="text-[11px] text-editor-text-muted">Pick a project shape (9:16, 1:1…) first — an “Original” project has nothing to crop.</p>
+            <p className="text-[12px] text-editor-text-muted">Pick a project shape (9:16, 1:1…) first — an “Original” project has nothing to crop.</p>
           ) : (
             actionButton("reframe", video.focusKeyframes?.length ? "Reframe again" : `Follow the speaker (${aspect})`, "Finding faces…", () =>
               void run("reframe", "Smart reframe", { ...clipRange(video), aspect }, (out) => `Reframe set: ${applyReframe(video.id, out)} camera points`))
@@ -159,7 +159,7 @@ export default function AiVideoCard({ clip, track }: { clip: VideoClip | Overlay
           <Sparkles className="h-4 w-4 text-editor-accent" /> Upscale {tag("PRO", "pro")}
         </div>
         {upscaleTargets.length === 0 ? (
-          <p className="text-[11px] text-editor-text-muted">This clip is already 4K.</p>
+          <p className="text-[12px] text-editor-text-muted">This clip is already 4K.</p>
         ) : (
           <>
             <PillGroup
@@ -175,7 +175,7 @@ export default function AiVideoCard({ clip, track }: { clip: VideoClip | Overlay
               () => void run("upscale", "Upscale", { ...clipRange(clip), target: upscaleTarget }, (out) => { swapClipAsset(track, clip.id, out); return `Upscaled to ${UPSCALE_LABEL[upscaleTarget!]}`; }),
               sourceSec > UPSCALE_MAX_SEC,
             )}
-            {sourceSec > UPSCALE_MAX_SEC && <p className="text-[10.5px] text-editor-text-faint">Upscale works on up to {UPSCALE_MAX_SEC} s at a time — split the clip first.</p>}
+            {sourceSec > UPSCALE_MAX_SEC && <p className="text-[11px] text-editor-text-faint">Upscale works on up to {UPSCALE_MAX_SEC} s at a time — split the clip first.</p>}
           </>
         )}
       </PropertyCard>
@@ -197,7 +197,7 @@ export default function AiVideoCard({ clip, track }: { clip: VideoClip | Overlay
           () => void run("remove-background", "Background removal", { ...clipRange(clip), subject }, (out) => { swapClipAsset(track, clip.id, out); return "Background removed"; }),
           sourceSec > BG_REMOVAL_MAX_SEC,
         )}
-        <p className="text-[10.5px] leading-snug text-editor-text-faint">
+        <p className="text-[11px] leading-snug text-editor-text-faint">
           {track === "overlay" ? "The cut-out shows the clips below it." : "Tip: on an overlay lane the cut-out sits on top of your other footage."}
         </p>
 
@@ -231,19 +231,19 @@ export default function AiVideoCard({ clip, track }: { clip: VideoClip | Overlay
             () => void run("dub", "Dubbing", { ...clipRange(video), targetLang: langCode }, (out) => { placeDub(video.id, out); return `Dubbed into ${lang}; the original sound is muted`; }),
             (video.speed ?? 1) !== 1 || sourceSec > DUB_MAX_SEC,
           )}
-          <p className="text-[10.5px] leading-snug text-editor-text-faint">
+          <p className="text-[11px] leading-snug text-editor-text-faint">
             {(video.speed ?? 1) !== 1 ? "Set the clip to 1× speed to dub it." : "Adds the new voice on the audio track and mutes this clip. Takes a few minutes."}
           </p>
         </PropertyCard>
       )}
 
       {error && (
-        <p role="alert" className="px-0.5 text-[11.5px] text-error">
+        <p role="alert" className="px-0.5 text-[12px] text-error">
           {error.text}{" "}
           {error.upgrade && <Link href="/pricing" className="font-semibold text-editor-accent hover:underline">See plans</Link>}
         </p>
       )}
-      <p className="px-0.5 text-[10.5px] leading-snug text-editor-text-faint">
+      <p className="px-0.5 text-[11px] leading-snug text-editor-text-faint">
         {anyRunning ? "You can keep editing — the result lands on this clip when it’s ready. " : ""}
         Works on the part of the clip that&apos;s on the timeline. Results are saved to Assets; Ctrl+Z puts the original back.
       </p>

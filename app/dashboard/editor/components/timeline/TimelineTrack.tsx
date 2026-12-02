@@ -48,7 +48,7 @@ export default function TimelineTrack({ kind, lane }: { kind: TrackKind; lane?: 
       hidden={hidden}
       empty={
         kind === "video" && clips.length === 0 ? (
-          <span className="pointer-events-none absolute inset-y-1.5 right-2 flex items-center justify-center rounded-[5px] border border-dashed border-white/15 text-[11px] text-editor-text-faint" style={{ left: TIMELINE_ORIGIN_PX }}>
+          <span className="pointer-events-none absolute inset-y-1.5 right-2 flex items-center justify-center rounded-[5px] border border-dashed border-white/15 text-[12px] text-editor-text-faint" style={{ left: TIMELINE_ORIGIN_PX }}>
             Drag a video here from the library, or click it to add
           </span>
         ) : null
@@ -113,7 +113,7 @@ export default function TimelineTrack({ kind, lane }: { kind: TrackKind; lane?: 
                 select({ track: "video", clipId: clip.id });
                 setActivePanel("transition");
               }}
-              className={`absolute top-1/2 z-20 flex h-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-editor-bg px-1.5 text-[10px] font-bold ${t ? "cursor-ew-resize bg-[var(--primary)] text-editor-bg" : "w-5 bg-editor-elevated text-editor-text hover:bg-editor-card"}`}
+              className={`absolute top-1/2 z-20 flex h-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-editor-bg px-1.5 text-[11px] font-bold ${t ? "cursor-ew-resize bg-[var(--primary)] text-editor-bg" : "w-5 bg-editor-elevated text-editor-text hover:bg-editor-card"}`}
               style={{ left: xOf(at, zoom) }}
             >
               {t ? TRANSITION_PRESETS[t].label.split(" ")[0] : "+"}

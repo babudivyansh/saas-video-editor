@@ -7,11 +7,12 @@
 // with word-level karaoke data, instead of this clip's one-off plain-text
 // TextClips. Removed here rather than left as a second, now-redundant entry point.
 
+import { Crop, Shrink } from "lucide-react";
 import React from "react";
 import { useEditorStore } from "../../store/editorStore";
 import type { EffectPreset, FilterPreset, TransitionPreset, VideoAdjust, VideoClip } from "@/lib/editor/types";
 import { EFFECT_PRESETS, FILTER_PRESETS, MAX_FADE_SEC, NEUTRAL_ADJUST, SPEED_OPTIONS, TRANSITION_PRESETS } from "@/lib/editor/types";
-import { Button, FieldRow, NumberField, PillGroup, PropertyCard, Slider, Switch } from "../ui";
+import { Button, FieldRow, NumberField, PillGroup, PropertyCard, Segmented, Slider, Switch } from "../ui";
 import { isNeutral, withAdjust } from "@/lib/editor/video-look";
 import MatchColoursCard from "./MatchColoursCard";
 import AiVideoCard from "./AiVideoCard";
@@ -25,20 +26,21 @@ export default function VideoClipProps({ clip, activeTab }: { clip: VideoClip; a
 
   if (activeTab === "basic") {
     return (
-      <div className="flex flex-col gap-3 p-3">
+      <div className="flex flex-col gap-1 px-3.5 pb-3">
         <PropertyCard title="Video clip" collapsible={false}>
           <NumberField label="Start (s)" value={clip.timelineStart} min={0} step={0.1} onChange={(v) => patch({ timelineStart: v })} />
           <NumberField label="Duration (s)" value={clip.duration} min={0.05} step={0.1} onChange={(v) => patch({ duration: v })} />
           <NumberField label="Trim in (s)" value={clip.srcIn} min={0} step={0.1} onChange={(v) => patch({ srcIn: v })} />
         </PropertyCard>
         <PropertyCard title="Framing" collapsible={false}>
-          <PillGroup
-            layoutId="video-fit"
+          <Segmented
+            stretch
+            ariaLabel="Framing"
             value={clip.fit ?? "fill"}
             onChange={(key) => patch({ fit: key === "fit" ? "fit" : undefined })}
             options={[
-              { key: "fill", label: "Fill (crop)" },
-              { key: "fit", label: "Fit (blur)" },
+              { value: "fill", label: <><Crop className="h-3.5 w-3.5" /> Fill (crop)</> },
+              { value: "fit", label: <><Shrink className="h-3.5 w-3.5" /> Fit (blur)</> },
             ]}
           />
           {(clip.fit ?? "fill") === "fill" && (
@@ -63,7 +65,7 @@ export default function VideoClipProps({ clip, activeTab }: { clip: VideoClip; a
   if (activeTab === "transform") {
     // Exported by filtergraph.ts transformStatements; previewed by usePlayback.
     return (
-      <div className="flex flex-col gap-3 p-3">
+      <div className="flex flex-col gap-1 px-3.5 pb-3">
         <PlacementCard value={clip} onChange={(p) => patch(p)} />
         <OrientationCard value={clip} onChange={(p) => patch(p)} />
       </div>
@@ -72,17 +74,17 @@ export default function VideoClipProps({ clip, activeTab }: { clip: VideoClip; a
 
   if (activeTab === "animation") {
     return (
-      <div className="flex flex-col gap-3 p-3">
+      <div className="flex flex-col gap-1 px-3.5 pb-3">
         <PropertyCard title="Playback" collapsible={false}>
           {clip.freeze ? (
-            <p className="text-[11px] leading-snug text-editor-text-muted">Freeze frame: holds one frame for the whole clip. Trim in picks the frame.</p>
+            <p className="text-[12px] leading-snug text-editor-text-muted">Freeze frame: holds one frame for the whole clip. Trim in picks the frame.</p>
           ) : (
             <FieldRow label="Play in reverse">
               <Switch checked={!!clip.reverse} label="Play in reverse" onChange={(on) => patch({ reverse: on ? true : undefined })} />
             </FieldRow>
           )}
           {clip.reverse && (
-            <p className="text-[10px] leading-snug text-editor-text-faint">The preview steps backwards without sound; the export plays it reversed with sound.</p>
+            <p className="text-[11px] leading-snug text-editor-text-faint">The preview steps backwards without sound; the export plays it reversed with sound.</p>
           )}
         </PropertyCard>
         <PropertyCard title="Speed">
@@ -122,7 +124,7 @@ export default function VideoClipProps({ clip, activeTab }: { clip: VideoClip; a
       patch({ adjust: isNeutral(next) ? undefined : next });
     };
     return (
-      <div className="flex flex-col gap-3 p-3">
+      <div className="flex flex-col gap-1 px-3.5 pb-3">
         <PropertyCard title="Filter" collapsible={false}>
           <PillGroup
             layoutId="video-filter"
@@ -138,7 +140,7 @@ export default function VideoClipProps({ clip, activeTab }: { clip: VideoClip; a
           <Slider label="Warmth" value={adj.warmth} min={-1} max={1} step={0.05} onChange={(v) => setAdj({ warmth: v })} />
           <Slider label="Sharpen" value={adj.sharpen ?? 0} min={0} max={1} step={0.05} onChange={(v) => setAdj({ sharpen: v || undefined })} />
           <Slider label="Vignette" value={adj.vignette ?? 0} min={0} max={1} step={0.05} onChange={(v) => setAdj({ vignette: v || undefined })} />
-          {!!adj.sharpen && <p className="text-[10px] leading-snug text-editor-text-faint">Sharpening shows in the GPU preview and the export.</p>}
+          {!!adj.sharpen && <p className="text-[11px] leading-snug text-editor-text-faint">Sharpening shows in the GPU preview and the export.</p>}
           <div className="flex gap-1.5">
             <Button variant="subtle" size="sm" className="flex-1" disabled={isNeutral(clip.adjust)} onClick={() => patch({ adjust: undefined })}>Reset</Button>
             <Button variant="subtle" size="sm" className="flex-1" onClick={() => applyLookToAll({ filter: clip.filter, adjust: clip.adjust })}>Use on all video clips</Button>
@@ -152,7 +154,7 @@ export default function VideoClipProps({ clip, activeTab }: { clip: VideoClip; a
 
   if (activeTab === "audio") {
     return (
-      <div className="flex flex-col gap-3 p-3">
+      <div className="flex flex-col gap-1 px-3.5 pb-3">
         <PropertyCard title="Audio" collapsible={false}>
           <Slider label="Volume" value={clip.volume} min={0} max={1} step={0.05} onChange={(v) => patch({ volume: v })} />
           <FieldRow label="Mute">
@@ -166,7 +168,7 @@ export default function VideoClipProps({ clip, activeTab }: { clip: VideoClip; a
   if (activeTab === "effects") {
     const part = clip.effectStart !== undefined || clip.effectEnd !== undefined;
     return (
-      <div className="flex flex-col gap-3 p-3">
+      <div className="flex flex-col gap-1 px-3.5 pb-3">
         <PropertyCard title="Effect">
           <PillGroup
             layoutId="video-effect"
@@ -193,7 +195,7 @@ export default function VideoClipProps({ clip, activeTab }: { clip: VideoClip; a
               )}
             </>
           )}
-          <p className="text-[10px] leading-snug text-editor-text-faint">Applied in the export. The preview shows an approximation; strength shows only in the export.</p>
+          <p className="text-[11px] leading-snug text-editor-text-faint">Applied in the export. The preview shows an approximation; strength shows only in the export.</p>
         </PropertyCard>
         <PropertyCard title="Transition (out)">
           <PillGroup
@@ -202,7 +204,7 @@ export default function VideoClipProps({ clip, activeTab }: { clip: VideoClip; a
             onChange={(key) => patch({ transitionOut: key === "none" ? undefined : (key as TransitionPreset) })}
             options={(Object.keys(TRANSITION_PRESETS) as TransitionPreset[]).map((key) => ({ key, label: TRANSITION_PRESETS[key].label }))}
           />
-          <p className="text-[10px] leading-snug text-editor-text-faint">Applied in the export. The preview shows every transition as a fade.</p>
+          <p className="text-[11px] leading-snug text-editor-text-faint">Applied in the export. The preview shows every transition as a fade.</p>
         </PropertyCard>
       </div>
     );

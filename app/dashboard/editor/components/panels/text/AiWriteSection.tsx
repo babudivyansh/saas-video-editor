@@ -36,7 +36,7 @@ export default function AiWriteSection() {
 
   return (
     <div className="flex flex-col gap-3">
-      <label htmlFor="ai-write-brief" className="px-0.5 text-[11px] font-bold uppercase tracking-wide text-editor-text-muted">
+      <label htmlFor="ai-write-brief" className="px-0.5 text-[12px] font-bold uppercase tracking-wide text-editor-text-muted">
         What&apos;s the video about?
       </label>
       <textarea
@@ -95,7 +95,7 @@ export default function AiWriteSection() {
           ))}
         </div>
       )}
-      <p className="px-0.5 text-[10.5px] text-editor-text-faint">Free · counts toward your daily AI rewrites (5 on free, 50 on paid plans).</p>
+      <p className="px-0.5 text-[11px] text-editor-text-faint">Free · counts toward your daily AI rewrites (5 on free, 50 on paid plans).</p>
     </div>
   );
 }
