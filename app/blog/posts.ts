@@ -19,9 +19,11 @@ import { tiktokAiLikenessDetection } from "./content/tiktok-ai-likeness-detectio
 import { facebookCreatorFastTrack } from "./content/facebook-creator-fast-track";
 import { xVerticalVideoClips } from "./content/x-vertical-video-clips";
 import { youtubeShortsThumbnails } from "./content/youtube-shorts-thumbnails";
+import { aiVideoEditingByChat } from "./content/ai-video-editing-by-chat";
 
 export const BLOG_POSTS: BlogPost[] = [
-  // Time-limited (ends 30 Nov 2026): listed first while the sale runs.
+  aiVideoEditingByChat,
+  // Time-limited (ended 30 Nov 2026).
   blackFriday2026,
   youtubeShortsThumbnails,
   xVerticalVideoClips,
