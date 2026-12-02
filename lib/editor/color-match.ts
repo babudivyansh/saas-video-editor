@@ -56,3 +56,41 @@ export function averageStats(frames: ColorStats[]): ColorStats | null {
   const n = frames.length;
   return { y: sum.y / n, spread: sum.spread / n, sat: sum.sat / n, u: sum.u / n, v: sum.v / n };
 }
+
+/**
+ * "Auto-enhance colour" (editor Phase 7): match the clip against a gently
+ * corrected version of itself rather than another clip. Each stat moves only
+ * part of the way to a well-exposed, neutral norm, so good footage is barely
+ * touched and the result stays an ordinary, editable fine-tune.
+ *   exposure: average luma toward 118; contrast: a flat 10–90% spread toward
+ *   175; saturation: a washed-out picture toward 40 (a vivid one is left);
+ *   tint: half of any colour cast removed.
+ */
+export const ENHANCE_NORM = { y: 118, spread: 175, sat: 40 } as const;
+/** Below this saturation a clip is near-monochrome (a screen recording, a B&W look): leave its colour alone. */
+export const ENHANCE_MIN_SAT = 12;
+/** How far one click may push: auto-enhance is a nudge, not a grade. */
+const ENHANCE_LIMITS = { brightness: 0.12, contrast: [0.85, 1.25], saturation: [0.8, 1.35], warmth: 0.3 } as const;
+
+export function autoEnhanceTarget(src: ColorStats): ColorStats {
+  const toward = (v: number, goal: number, k: number) => v + (goal - v) * k;
+  return {
+    y: toward(src.y, ENHANCE_NORM.y, 0.6),
+    spread: src.spread < ENHANCE_NORM.spread ? toward(src.spread, ENHANCE_NORM.spread, 0.5) : src.spread,
+    sat: src.sat >= ENHANCE_MIN_SAT && src.sat < ENHANCE_NORM.sat ? toward(src.sat, ENHANCE_NORM.sat, 0.6) : src.sat,
+    // A near-monochrome clip has no cast worth chasing (its U/V noise would read as one).
+    u: src.sat < ENHANCE_MIN_SAT ? src.u : toward(src.u, 128, 0.5),
+    v: src.sat < ENHANCE_MIN_SAT ? src.v : toward(src.v, 128, 0.5),
+  };
+}
+
+export function autoEnhanceAdjust(src: ColorStats): VideoAdjust {
+  const a = matchAdjust(src, autoEnhanceTarget(src));
+  const L = ENHANCE_LIMITS;
+  return {
+    brightness: clamp(a.brightness, -L.brightness, L.brightness),
+    contrast: clamp(a.contrast, L.contrast[0], L.contrast[1]),
+    saturation: clamp(a.saturation, L.saturation[0], L.saturation[1]),
+    warmth: clamp(a.warmth, -L.warmth, L.warmth) || 0,
+  };
+}

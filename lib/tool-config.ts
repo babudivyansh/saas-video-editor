@@ -58,6 +58,11 @@ export const TOOL_DEFAULTS: ToolConfigMap = {
   // switch like every other tool. creditCost is display-only for both.
   "auto-clip":              { enabled: true, creditCost: TOOL_COSTS["auto-clip"].creditCost },
   "clip-dub":               { enabled: true, creditCost: TOOL_COSTS["clip-dub"].creditCost },
+  // Editor AI video tools (editor Phase 7): priced per clip, these are the kill switches.
+  "video-upscale":          { enabled: true, creditCost: TOOL_COSTS["video-upscale"].creditCost },
+  "video-bg-remover":       { enabled: true, creditCost: TOOL_COSTS["video-bg-remover"].creditCost },
+  "editor-broll":           { enabled: true, creditCost: TOOL_COSTS["editor-broll"].creditCost },
+  "smart-reframe":          { enabled: true, creditCost: TOOL_COSTS["smart-reframe"].creditCost },
 };
 
 export const TOOL_SERVICE: Record<string, string> = {
@@ -85,6 +90,10 @@ export const TOOL_SERVICE: Record<string, string> = {
   "photo-edit":            "7 edit models — Gemini, Qwen, FLUX Kontext, Seedream…",
   "auto-clip":             "Whisper/ElevenLabs + Gemini + GPU render",
   "clip-dub":              "ElevenLabs Dubbing",
+  "video-upscale":         "fal.ai SeedVR2 (editor)",
+  "video-bg-remover":      "fal.ai VEED matting (editor)",
+  "editor-broll":          "fal.ai image + FFmpeg (editor)",
+  "smart-reframe":         "Face detection (editor)",
 };
 
 async function loadFromDB(): Promise<ToolConfigMap> {

@@ -68,6 +68,11 @@ export type SourceFeature =
   | "subtitle-remover"
   | "cut-and-crop"
   | "photo-edit"
+  // Editor AI video tools (editor Phase 7).
+  | "video-upscale"
+  | "video-bg-remover"
+  | "editor-broll"
+  | "editor-dub"
   // A shared sample video picked on Home (lib/sample-projects.ts).
   | "sample";
 

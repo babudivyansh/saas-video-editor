@@ -21,10 +21,11 @@ function items(ids: string[]): TabItem[] {
 }
 
 // The video "animation" tab holds playback, speed and fades: named Speed.
-export const VIDEO_TAB_ITEMS = items(["basic", "transform", "animation", "adjust", "audio", "effects"]).map((t) =>
+// "ai": Phase 7 AI video tools (AiVideoCard.tsx).
+export const VIDEO_TAB_ITEMS = items(["basic", "transform", "animation", "adjust", "audio", "effects", "ai"]).map((t) =>
   t.id === "animation" ? { ...t, label: "Speed", icon: <Gauge className="h-4 w-4" /> } : t,
 );
-export const OVERLAY_TAB_ITEMS = items(["basic", "transform", "animation", "audio"]);
+export const OVERLAY_TAB_ITEMS = items(["basic", "transform", "animation", "audio", "ai"]);
 export const TEXT_TAB_ITEMS = items(["basic", "adjust", "transform", "animation", "ai"]);
 export const IMAGE_TAB_ITEMS = items(["basic", "transform", "animation"]);
 // No "ai" tab here — all 8 caption AI actions (fix grammar, remove filler

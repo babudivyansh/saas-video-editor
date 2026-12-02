@@ -3,7 +3,8 @@
 // "AI tools" rail tab — three tabs (header + tab bar live in SidebarTabs):
 //   Selection     rewrite / shorten / translate… the selected text clip or caption.
 //   All captions  one-click clean-ups across every caption.
-//   Video         remove silences, captions from speech, the command palette.
+//   Video         remove silences, captions from speech, B-roll, and the Phase 7
+//                 AI video tools for the selected clip (AiVideoCard), the palette.
 
 import React, { useState } from "react";
 import { Captions, Command, Languages, Scissors, Smile, Sparkles, WrapText } from "lucide-react";
@@ -16,6 +17,8 @@ import type { AiTextOperation } from "@/lib/editor/ai-text";
 import { realignWords } from "@/lib/editor/caption-words";
 import { showPanelToast } from "../ui";
 import { playUiSound } from "../../hooks/useUiSound";
+import AiVideoCard from "../properties/AiVideoCard";
+import BrollSection from "./BrollSection";
 
 const LANGS = ["Spanish", "Hindi", "French", "German", "Portuguese", "Arabic", "Japanese"];
 
@@ -207,6 +210,17 @@ function VideoTab() {
   const setPaletteOpen = useEditorStore((s) => s.setPaletteOpen);
   const setSilenceOpen = useEditorStore((s) => s.setSilenceOpen);
   const hasVideo = useEditorStore((s) => s.doc.tracks.video.length > 0);
+  const selection = useEditorStore((s) => s.selection);
+  const videos = useEditorStore((s) => s.doc.tracks.video);
+  const overlays = useEditorStore((s) => s.doc.tracks.overlay);
+  // The AI video tools act on the selected video (or overlay) clip, else the first one.
+  const selVideo = selection?.track === "video" ? videos.find((v) => v.id === selection.clipId) : undefined;
+  const selOverlay = selection?.track === "overlay" ? overlays.find((v) => v.id === selection.clipId) : undefined;
+  const target = selVideo ? { clip: selVideo, track: "video" as const }
+    : selOverlay ? { clip: selOverlay, track: "overlay" as const }
+    : videos[0] ? { clip: videos[0], track: "video" as const } : null;
+  const targetLabel = !target ? "" : target.track === "overlay" ? "the selected overlay"
+    : `clip ${videos.findIndex((v) => v.id === target.clip.id) + 1}${selVideo ? " (selected)" : ""}`;
 
   return (
     <div className="editor-stagger flex flex-col gap-3 p-3">
@@ -230,6 +244,13 @@ function VideoTab() {
         <Command className="h-4 w-4 text-[var(--primary)]" /> Find any command <span className="ml-auto text-[11px] text-editor-text-faint">Ctrl K</span>
       </button>
       {!hasVideo && <p className="px-0.5 text-[11px] text-editor-text-faint">Add a video clip first to remove its silences.</p>}
+      <BrollSection />
+      {target && (
+        <>
+          <p className="mt-1 px-0.5 text-[10.5px] font-bold uppercase tracking-wide text-editor-text-muted">AI video tools · {targetLabel}</p>
+          <AiVideoCard key={target.clip.id} clip={target.clip} track={target.track} />
+        </>
+      )}
     </div>
   );
 }

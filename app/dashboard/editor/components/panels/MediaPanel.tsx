@@ -24,6 +24,7 @@ import AssetCard from "./shared/AssetCard";
 import { ASSET_DRAG_MIME, addAssetToTimeline } from "./shared/addAssetToTimeline";
 import SearchField from "./shared/SearchField";
 import PanelStatus from "./shared/PanelStatus";
+import GenerateImageCard from "./GenerateImageCard";
 
 const FILTERS = [
   { key: "all" as const, label: "All" },
@@ -137,6 +138,7 @@ export default function MediaPanel({ kind }: { kind?: "audio" } = {}) {
         <span className="text-[10px] font-normal">{kind ? "MP3, WAV or M4A — drop a file here" : "video, image, or audio — drop a file here"}</span>
       </button>
       {error && <p className="text-xs text-red-400">{error}</p>}
+      {!kind && !replaceTarget && <GenerateImageCard />}
       {replaceTarget && (
         <div role="status" className="flex items-center justify-between gap-2 rounded-editor-md border border-editor-accent/40 bg-editor-accent/10 px-2.5 py-2 text-[11.5px] text-editor-text">
           <span>Pick {replaceKind === "audio" ? "an audio file" : replaceKind === "image" ? "an image" : "a video"} to replace the selected clip.</span>
