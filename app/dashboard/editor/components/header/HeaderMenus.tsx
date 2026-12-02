@@ -24,7 +24,7 @@ function MenuItem({ onClick, icon, children, hint, disabled }: { onClick: () => 
     >
       <span className="text-fg-muted">{icon}</span>
       <span className="flex-1">{children}</span>
-      {hint && <span className="text-[11.5px] text-fg-subtle">{hint}</span>}
+      {hint && <span className="text-[12px] text-fg-subtle">{hint}</span>}
     </button>
   );
 }

@@ -41,14 +41,14 @@ export default function AiToolsSection() {
         >
           <Icon className="h-4 w-4 text-editor-accent" />
           {label}
-          <span className="ml-auto rounded bg-editor-accent/15 px-1.5 py-0.5 text-[10px] font-bold text-editor-accent">INSTANT</span>
+          <span className="ml-auto rounded bg-editor-accent/15 px-1.5 py-0.5 text-[11px] font-bold text-editor-accent">INSTANT</span>
         </button>
       ))}
       <button type="button" onClick={() => setActivePanel("ai")} className={row}>
         <Sparkles className="h-4 w-4 text-[var(--primary)]" />
         Rewrite or translate a caption…
       </button>
-      <p className="px-0.5 text-[10.5px] text-editor-text-faint">Every change can be undone with Ctrl+Z.</p>
+      <p className="px-0.5 text-[11px] text-editor-text-faint">Every change can be undone with Ctrl+Z.</p>
     </div>
   );
 }

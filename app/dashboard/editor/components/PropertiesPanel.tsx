@@ -6,6 +6,7 @@
 // settings instead of an empty message. Docked and drag-resizable at xl
 // (260–440px, remembered); an overlay sheet below xl; full screen on a phone.
 
+import { useSoundsMuted } from "../hooks/useUiSound";
 import React, { useEffect } from "react";
 import { X, SlidersHorizontal, MoreHorizontal, Video, Type, Image as ImageIcon, Music2, Captions, PictureInPicture2, ClipboardCopy, ClipboardPaste, Copy, Trash2, Rows3, Settings2 } from "lucide-react";
 import type { AnyClip, Aspect, FrameRate, TrackKind } from "@/lib/editor/types";
@@ -77,7 +78,7 @@ function ClipHeader({ clip, track }: { clip: AnyClip; track: TrackKind }) {
         ) : (
           <span className="truncate text-[12.5px] font-semibold text-editor-text">{name}</span>
         )}
-        <span className="truncate text-[10.5px] text-editor-text-faint">
+        <span className="truncate text-[11px] text-editor-text-faint">
           {meta.label} · {fmtLen(clip.duration)}
         </span>
       </span>
@@ -90,7 +91,7 @@ function ClipHeader({ clip, track }: { clip: AnyClip; track: TrackKind }) {
       >
         <MoreHorizontal className="h-4 w-4" />
       </button>
-      <ContextMenu open={menu.open} x={menu.x} y={menu.y} onClose={menu.close}>
+      <ContextMenu surface="editor" open={menu.open} x={menu.x} y={menu.y} onClose={menu.close}>
         <ContextMenuItem icon={<ClipboardCopy className="h-4 w-4" />} onClick={() => { menu.close(); useEditorStore.getState().copyAttributes(); }}>
           Copy attributes
         </ContextMenuItem>
@@ -133,6 +134,7 @@ function ProjectSettings() {
   const showEmpty = useLayoutPrefs((s) => s.showEmptyTracks);
   const setShowEmpty = useLayoutPrefs((s) => s.setShowEmptyTracks);
   const resetLayout = useLayoutPrefs((s) => s.resetLayout);
+  const [soundsMuted, setSoundsMuted] = useSoundsMuted();
 
   return (
     <div className="flex flex-col">
@@ -142,10 +144,10 @@ function ProjectSettings() {
         </span>
         <span className="flex min-w-0 flex-col">
           <span className="text-[12.5px] font-semibold text-editor-text">Project</span>
-          <span className="text-[10.5px] text-editor-text-faint">Select a clip to edit it</span>
+          <span className="text-[11px] text-editor-text-faint">Select a clip to edit it</span>
         </span>
       </div>
-      <div className="flex flex-col gap-3 p-3">
+      <div className="flex flex-col gap-1 px-3.5 pb-3">
         <PropertyCard title="Canvas" collapsible={false}>
           <FieldRow label="Shape">
             <Segmented size="xs" ariaLabel="Canvas shape" value={aspect} onChange={(a) => setAspect(a)} options={ASPECTS} />
@@ -168,10 +170,15 @@ function ProjectSettings() {
             <Switch checked={normalize} label="Normalise loudness" onChange={setNormalize} />
           </FieldRow>
         </PropertyCard>
+        <PropertyCard title="Editor" collapsible={false}>
+          <FieldRow label="Interface sounds">
+            <Switch checked={!soundsMuted} label="Interface sounds" onChange={(on) => setSoundsMuted(!on)} />
+          </FieldRow>
+        </PropertyCard>
         <button
           type="button"
           onClick={resetLayout}
-          className="editor-focus flex h-8 items-center justify-center gap-1.5 rounded-editor-sm border border-editor-border text-[11.5px] font-semibold text-editor-text-muted transition-colors hover:border-editor-border-strong hover:text-editor-text cursor-pointer"
+          className="editor-focus flex h-8 items-center justify-center gap-1.5 rounded-editor-sm border border-editor-border text-[12px] font-semibold text-editor-text-muted transition-colors hover:border-editor-border-strong hover:text-editor-text cursor-pointer"
         >
           <Rows3 className="h-3.5 w-3.5" /> Reset panel layout
         </button>

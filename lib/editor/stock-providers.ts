@@ -96,29 +96,45 @@ export async function searchStockVideos(query: string, page = 1, orientation?: S
   });
 }
 
-export async function searchStockAudio(query: string, page = 1): Promise<StockItem[]> {
+type JamendoTrack = { id: string; name: string; artist_name: string; duration: number; image: string; audio: string };
+
+async function jamendoTracks(params: string, page: number): Promise<JamendoTrack[]> {
   const clientId = env.JAMENDO_CLIENT_ID;
   if (!clientId) throw new StockNotConfiguredError("Stock audio", "JAMENDO_CLIENT_ID");
-
   const offset = (page - 1) * 24;
   const res = await fetch(
-    `https://api.jamendo.com/v3.0/tracks/?client_id=${clientId}&format=json&limit=24&offset=${offset}` +
-      `&search=${encodeURIComponent(query)}&audioformat=mp32`,
+    `https://api.jamendo.com/v3.0/tracks/?client_id=${clientId}&format=json&limit=24&offset=${offset}${params}`,
     { signal: AbortSignal.timeout(FETCH_TIMEOUT.api) },
   );
   if (!res.ok) throw new Error(`Jamendo search failed (${res.status})`);
   const data = await res.json();
+  // Jamendo reports its own errors inside an HTTP 200 body.
+  if (data.headers?.status && data.headers.status !== "success") {
+    throw new Error(`Jamendo error: ${data.headers.error_message || data.headers.status}`);
+  }
+  return data.results ?? [];
+}
 
-  return (data.results ?? []).map((t: {
-    id: string; name: string; artist_name: string; duration: number; image: string; audio: string;
-  }) => ({
-    id: t.id,
-    name: `${t.name} — ${t.artist_name}`,
-    thumbUrl: t.image,
-    downloadUrl: t.audio,
-    durationSec: t.duration,
-    attribution: `"${t.name}" by ${t.artist_name} via Jamendo`,
-  }));
+const toStockAudio = (t: JamendoTrack): StockItem => ({
+  id: t.id,
+  name: `${t.name} — ${t.artist_name}`,
+  thumbUrl: t.image,
+  downloadUrl: t.audio,
+  durationSec: t.duration,
+  attribution: `"${t.name}" by ${t.artist_name} via Jamendo`,
+});
+
+/**
+ * Jamendo's newest tracks, no filters. Since 2026-12 every filtered query
+ * (search, tags, order) returns 0 results while this plain listing still
+ * works, so it is the fallback that keeps the Music tab from going empty.
+ */
+export async function listStockAudio(page = 1): Promise<StockItem[]> {
+  return (await jamendoTracks("", page)).map(toStockAudio);
+}
+
+export async function searchStockAudio(query: string, page = 1): Promise<StockItem[]> {
+  return (await jamendoTracks(`&search=${encodeURIComponent(query)}&audioformat=mp32`, page)).map(toStockAudio);
 }
 
 export async function searchStockStickers(query: string, page = 1): Promise<StockItem[]> {

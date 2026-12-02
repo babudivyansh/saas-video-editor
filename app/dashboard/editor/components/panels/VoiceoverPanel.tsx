@@ -112,7 +112,7 @@ export default function VoiceoverPanel() {
       <Button variant="primary" onClick={generate} disabled={working || !script.trim()} className={working ? "editor-thinking" : "editor-press"}>
         <Mic2 className="h-4 w-4" /> {working ? "Generating voice…" : `Generate voiceover · ${credits} credit${credits === 1 ? "" : "s"}`}
       </Button>
-      <p className="text-[11px] text-editor-text-faint">
+      <p className="text-[12px] text-editor-text-faint">
         Same voices and price as the AI Voiceover tool. You have {(user?.credits ?? 0).toLocaleString()} credits.
       </p>
       {error && <p role="alert" className="text-xs text-red-400">{error}</p>}

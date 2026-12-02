@@ -27,12 +27,12 @@ function Toggle({ on, onClick, title, icon, children }: { on: boolean; onClick: 
       onClick={onClick}
       aria-pressed={on}
       title={title}
-      className={`editor-focus flex h-7 items-center gap-1.5 rounded-editor-sm px-2 text-[11.5px] font-semibold transition-colors cursor-pointer ${
+      className={`editor-focus flex h-7 w-8 items-center justify-center rounded-editor-sm text-[12px] font-semibold transition-colors cursor-pointer ${
         on ? "bg-editor-accent/15 text-editor-accent" : "text-editor-text-muted hover:bg-white/5 hover:text-editor-text"
       }`}
     >
       {icon}
-      {children && <span className="max-lg:hidden">{children}</span>}
+      {children && <span className="sr-only">{children}</span>}
     </button>
   );
 }
@@ -129,7 +129,7 @@ export default function EditToolbar({ onZoomToFit }: { onZoomToFit: () => void }
       <Toggle on={showEmpty} onClick={() => setShowEmpty(!showEmpty)} title={showEmpty ? "Showing empty tracks" : "Show empty tracks"} icon={<Rows3 className="h-3.5 w-3.5" />} />
 
       <div className="ml-auto flex flex-shrink-0 items-center gap-1 sm:gap-1.5">
-        <span className="mr-1 hidden whitespace-nowrap rounded-editor-full border border-editor-border px-2 py-0.5 font-mono text-[10.5px] tabular-nums text-editor-text-muted md:inline">
+        <span className="mr-1 hidden whitespace-nowrap rounded-editor-full border border-editor-border px-2 py-0.5 font-mono text-[11px] tabular-nums text-editor-text-muted md:inline">
           {clipCount} clip{clipCount === 1 ? "" : "s"} · {fmtLength(docDuration(doc))}
         </span>
         <IconButton icon={<ZoomOut className="h-3.5 w-3.5" />} label="Zoom out (Ctrl+wheel)" size="sm" tooltipSide="top" onClick={() => setZoom(zoom / 1.4)} />
@@ -148,7 +148,7 @@ export default function EditToolbar({ onZoomToFit }: { onZoomToFit: () => void }
           type="button"
           onClick={onZoomToFit}
           title="Fit the whole edit (Shift+Z)"
-          className="editor-focus flex h-7 items-center gap-1 rounded-editor-sm px-2 text-[11.5px] font-semibold text-editor-text-muted transition-colors cursor-pointer hover:bg-white/5 hover:text-editor-text"
+          className="editor-focus flex h-7 items-center gap-1 rounded-editor-sm px-2 text-[12px] font-semibold text-editor-text-muted transition-colors cursor-pointer hover:bg-white/5 hover:text-editor-text"
         >
           <Maximize2 className="h-3.5 w-3.5" /> <span className="max-sm:hidden">Fit</span>
         </button>

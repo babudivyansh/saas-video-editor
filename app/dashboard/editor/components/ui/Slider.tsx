@@ -46,6 +46,7 @@ export default function Slider({
   step,
   defaultValue,
   unit,
+  keyframe,
 }: {
   label: string;
   value: number;
@@ -56,6 +57,8 @@ export default function Slider({
   /** Double-click the track to return here. */
   defaultValue?: number;
   unit?: Unit;
+  /** A ◆ toggle for the keyframe at the playhead (properties that animate). */
+  keyframe?: { on: boolean; onToggle: () => void };
 }) {
   const u = unitFor(label, unit);
   const [draft, setDraft] = useState<string | null>(null);
@@ -69,8 +72,8 @@ export default function Slider({
   };
 
   return (
-    <FieldRow label={label.replace(/\s*\((°|s)\)$/, "")}>
-      <span className="flex items-center gap-2">
+    <FieldRow stretch label={label.replace(/\s*\((°|s)\)$/, "")}>
+      <span className="flex w-full min-w-0 items-center gap-2">
         <input
           type="range"
           value={value}
@@ -82,7 +85,7 @@ export default function Slider({
           onDoubleClick={defaultValue !== undefined ? () => onChange(defaultValue) : undefined}
           title={defaultValue !== undefined ? "Double-click to reset" : undefined}
           style={sliderTrackStyle(value, min, max)}
-          className={`h-1.5 w-24 cursor-pointer appearance-none rounded-editor-full border border-editor-border outline-none focus-visible:ring-2 focus-visible:ring-editor-accent focus-visible:ring-offset-1 focus-visible:ring-offset-editor-bg ${SLIDER_THUMB_CLASSES}`}
+          className={`h-1.5 min-w-0 flex-1 cursor-pointer appearance-none rounded-editor-full border border-editor-border outline-none focus-visible:ring-2 focus-visible:ring-editor-accent focus-visible:ring-offset-1 focus-visible:ring-offset-editor-bg ${SLIDER_THUMB_CLASSES}`}
         />
         <span className="flex h-6 w-[3.25rem] items-center rounded-[4px] border border-editor-border bg-editor-bg/60 pr-1.5 focus-within:border-editor-accent">
           <input
@@ -99,10 +102,27 @@ export default function Slider({
                 e.currentTarget.blur();
               }
             }}
-            className="w-full min-w-0 bg-transparent pl-1.5 text-right text-[10.5px] tabular-nums text-editor-text outline-none"
+            className="w-full min-w-0 bg-transparent pl-1.5 text-right text-[11px] tabular-nums text-editor-text outline-none"
           />
-          {u && <span className="text-[10px] text-editor-text-faint">{u}</span>}
+          {u && <span className="text-[11px] text-editor-text-faint">{u}</span>}
         </span>
+        {keyframe && (
+          <button
+            type="button"
+            aria-pressed={keyframe.on}
+            aria-label={keyframe.on ? "Remove keyframe at playhead" : "Add keyframe at playhead"}
+            title={keyframe.on ? "Remove keyframe at playhead" : "Add keyframe at playhead"}
+            onClick={(e) => {
+              e.preventDefault();
+              keyframe.onToggle();
+            }}
+            className={`editor-focus flex h-6 w-5 flex-shrink-0 items-center justify-center text-[12px] leading-none transition-colors cursor-pointer ${
+              keyframe.on ? "text-warning" : "text-editor-text-faint hover:text-editor-text"
+            }`}
+          >
+            ◆
+          </button>
+        )}
       </span>
     </FieldRow>
   );

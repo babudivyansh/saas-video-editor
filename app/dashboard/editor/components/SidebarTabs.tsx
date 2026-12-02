@@ -177,7 +177,7 @@ function DesktopLibrary({ collapsed, setCollapsed, isCompact }: { collapsed: boo
                     setCollapsed(false);
                   }}
                   title={active ? `${tab.label} · click to collapse` : tab.label}
-                  className={`editor-focus relative flex w-12 flex-shrink-0 flex-col items-center gap-0.5 rounded-editor-sm py-1.5 text-[9.5px] font-semibold transition-colors cursor-pointer ${
+                  className={`editor-focus relative flex w-12 flex-shrink-0 flex-col items-center gap-1 rounded-editor-sm py-2 text-[11px] font-semibold transition-colors cursor-pointer ${
                     active
                       ? "bg-white/[0.06] text-editor-text [&>svg]:text-editor-accent"
                       : `text-editor-text-muted hover:bg-white/[0.04] hover:text-editor-text ${tab.ai ? "[&>svg]:text-[var(--primary)]" : ""}`
@@ -250,7 +250,7 @@ function PhoneTools({ collapsed, setCollapsed }: { collapsed: boolean; setCollap
             setCollapsed(true);
             setPropertiesOpen(true);
           }}
-          className={`flex min-w-0 flex-1 flex-col items-center gap-1 rounded-editor-md py-1.5 text-[10px] font-semibold ${hasSelection ? "text-editor-text" : "text-editor-text-muted"}`}
+          className={`flex min-w-0 flex-1 flex-col items-center gap-1 rounded-editor-md py-1.5 text-[11px] font-semibold ${hasSelection ? "text-editor-text" : "text-editor-text-muted"}`}
         >
           <SlidersHorizontal className="h-5 w-5" />
           Edit
@@ -267,7 +267,7 @@ function PhoneTools({ collapsed, setCollapsed }: { collapsed: boolean; setCollap
                 setPropertiesOpen(false);
                 setCollapsed(false);
               }}
-              className={`flex min-w-0 flex-1 flex-col items-center gap-1 rounded-editor-md py-1.5 text-[10px] font-semibold ${
+              className={`flex min-w-0 flex-1 flex-col items-center gap-1 rounded-editor-md py-1.5 text-[11px] font-semibold ${
                 active ? "bg-editor-card text-editor-text [&>svg]:text-editor-accent" : `text-editor-text-muted ${tab.ai ? "[&>svg]:text-[var(--primary)]" : ""}`
               }`}
             >

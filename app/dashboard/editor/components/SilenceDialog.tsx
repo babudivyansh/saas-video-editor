@@ -75,7 +75,7 @@ function Body({ onClose }: { onClose: () => void }) {
           Finds the quiet gaps in your video clips and cuts them out, moving everything after each gap up so captions and overlays stay in sync. A little room is left around every word.
         </p>
         <div className="flex flex-col gap-2">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Cut pauses longer than</p>
+          <p className="text-[12px] font-semibold uppercase tracking-wide text-fg-subtle">Cut pauses longer than</p>
           <div role="radiogroup" aria-label="Pause length" className="flex gap-2">
             {LENGTHS.map((l) => (
               <button key={l.sec} type="button" role="radio" aria-checked={minSec === l.sec} onClick={() => { setMinSec(l.sec); setCuts(null); }}
@@ -115,7 +115,7 @@ function Body({ onClose }: { onClose: () => void }) {
             <Button type="button" onClick={() => void scan()} loading={scanning} disabled={clips.length === 0}>{scanning ? "Listening…" : "Find pauses"}</Button>
           )}
         </div>
-        <p className="text-[11.5px] text-fg-subtle">Free. Ctrl+Z undoes the cut.</p>
+        <p className="text-[12px] text-fg-subtle">Free. Ctrl+Z undoes the cut.</p>
       </div>
     </Modal>
   );

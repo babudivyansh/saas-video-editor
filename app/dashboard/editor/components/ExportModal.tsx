@@ -171,7 +171,7 @@ export default function ExportModal() {
         {/* Left: what's going out, and what we checked */}
         <div className="flex flex-col gap-4">
           <section>
-            <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">What you&apos;re exporting</p>
+            <p className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-fg-subtle">What you&apos;re exporting</p>
             <div className="grid grid-cols-2 gap-2">
               <Stat label="Shape" value={doc.aspect === "original" ? "Original" : doc.aspect} />
               <Stat label="Length" value={fmtLen(duration)} />
@@ -180,11 +180,11 @@ export default function ExportModal() {
             </div>
           </section>
           <section>
-            <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Checked before export</p>
+            <p className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-fg-subtle">Checked before export</p>
             <ul className="flex flex-col gap-2">
               {checks.map((c) => (
                 <li key={c.id} className="flex items-start gap-3 rounded-xl border border-line bg-surface-1 px-3.5 py-2.5 text-[13.5px]">
-                  <span aria-hidden="true" className={`mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
+                  <span aria-hidden="true" className={`mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full text-[12px] font-bold ${
                     c.level === "ok" ? "bg-success/15 text-success" : c.level === "block" ? "bg-error/15 text-error" : c.level === "warn" ? "bg-warning/15 text-warning" : "bg-surface-3 text-fg-muted"
                   }`}>{c.level === "ok" ? "✓" : c.level === "info" ? "i" : "!"}</span>
                   <span className="flex-1 text-fg">{c.message}</span>
@@ -218,7 +218,7 @@ export default function ExportModal() {
                     onClick={() => (can4k ? setQuality("4k") : upgrade())}
                     className={`flex items-center justify-center gap-1.5 rounded-lg py-2 disabled:opacity-40 ${quality === "4k" ? "bg-fg text-bg" : "text-fg-muted hover:text-fg"}`}
                   >
-                    4K{!can4k && <span className="rounded-full border border-warning/30 bg-warning/10 px-1.5 text-[10px] text-warning">{TIER_LABEL[EXPORT_4K_MIN_TIER]}</span>}
+                    4K{!can4k && <span className="rounded-full border border-warning/30 bg-warning/10 px-1.5 text-[11px] text-warning">{TIER_LABEL[EXPORT_4K_MIN_TIER]}</span>}
                   </button>
                 </div>
                 {can4k && tooLong4k && <p className="text-[12px] text-fg-subtle">4K takes videos up to {EXPORT_4K_MAX_SECONDS / 60} minutes.</p>}
@@ -299,7 +299,7 @@ export default function ExportModal() {
                 <ol className="flex flex-col gap-2 text-[13px]">
                   {["Saving your latest changes", `Rendering ${resolution}`, "Saving to your Assets"].map((label, i) => (
                     <li key={label} className={`flex items-center gap-2.5 ${i > step ? "text-fg-subtle" : "text-fg"}`}>
-                      <span className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${i < step ? "bg-success/15 text-success" : i === step ? "bg-primary text-on-primary" : "bg-surface-3 text-fg-subtle"}`}>{i < step ? "✓" : i + 1}</span>
+                      <span className={`flex h-5 w-5 items-center justify-center rounded-full text-[12px] font-bold ${i < step ? "bg-success/15 text-success" : i === step ? "bg-primary text-on-primary" : "bg-surface-3 text-fg-subtle"}`}>{i < step ? "✓" : i + 1}</span>
                       {label}
                     </li>
                   ))}
@@ -336,7 +336,7 @@ export default function ExportModal() {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg border border-line bg-surface-1 px-3 py-2.5">
-      <p className="text-[11px] text-fg-subtle">{label}</p>
+      <p className="text-[12px] text-fg-subtle">{label}</p>
       <p className="mt-0.5 text-[14.5px] font-semibold tabular-nums text-fg">{value}</p>
     </div>
   );

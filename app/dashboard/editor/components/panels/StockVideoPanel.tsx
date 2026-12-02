@@ -35,7 +35,7 @@ function orientationOf(frame: { w: number; h: number }): Orientation {
 const SHORT_SEC = 15;
 
 const chip = (on: boolean) =>
-  `rounded-editor-full border px-2.5 py-1 text-[11.5px] font-semibold transition-colors ${
+  `rounded-editor-full border px-2.5 py-1 text-[12px] font-semibold transition-colors ${
     on ? "border-editor-accent bg-editor-accent/15 text-editor-text" : "border-editor-border text-editor-text-muted hover:text-editor-text"
   }`;
 
@@ -112,7 +112,7 @@ export default function StockVideoPanel() {
         <button type="button" aria-pressed={shortOnly} onClick={() => setShortOnly((v) => !v)} className={chip(shortOnly)}>
           Under {SHORT_SEC} s
         </button>
-        <span className="ml-auto text-[11px] text-editor-text-faint">from Pexels</span>
+        <span className="ml-auto text-[12px] text-editor-text-faint">from Pexels</span>
       </div>
 
       {error && <p className="text-xs text-error">{error}</p>}
@@ -160,7 +160,7 @@ export default function StockVideoPanel() {
                   )}
                 </button>
                 {item.durationSec != null && (
-                  <span className="pointer-events-none absolute right-1 top-1 rounded bg-black/65 px-1 text-[10px] text-white">
+                  <span className="pointer-events-none absolute right-1 top-1 rounded bg-black/65 px-1 text-[11px] text-white">
                     {fmtDuration(item.durationSec)}
                   </span>
                 )}
@@ -181,7 +181,7 @@ export default function StockVideoPanel() {
                   )}
                 </button>
                 <span
-                  className={`pointer-events-none absolute inset-x-1 bottom-1 flex items-center justify-center gap-1 rounded-editor-sm bg-editor-accent py-1 text-[11px] font-semibold text-editor-bg transition-opacity ${
+                  className={`pointer-events-none absolute inset-x-1 bottom-1 flex items-center justify-center gap-1 rounded-editor-sm bg-editor-accent py-1 text-[12px] font-semibold text-editor-bg transition-opacity ${
                     isBusy && busy?.action === "add" ? "opacity-100" : "opacity-0 group-hover:opacity-100"
                   }`}
                 >

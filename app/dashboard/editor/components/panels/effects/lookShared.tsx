@@ -51,7 +51,7 @@ export function ClipChip({ clip, index, frame, note }: { clip: VideoClip; index:
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-[12.5px] font-semibold text-editor-text">Clip {index + 1}</span>
-        <span className="block text-[11px] text-editor-text-faint">
+        <span className="block text-[12px] text-editor-text-faint">
           {fmtDuration(clip.timelineStart)} – {fmtDuration(clip.timelineStart + clip.duration)} · {note}
         </span>
       </span>
@@ -111,7 +111,7 @@ export function LookTile({
           </span>
         )}
       </span>
-      <span className={`mt-1.5 truncate text-[11px] font-medium ${active ? "text-editor-accent" : "text-editor-text-muted group-hover:text-editor-text"}`}>{label}</span>
+      <span className={`mt-1.5 truncate text-[12px] font-medium ${active ? "text-editor-accent" : "text-editor-text-muted group-hover:text-editor-text"}`}>{label}</span>
     </button>
   );
 }

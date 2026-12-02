@@ -134,7 +134,7 @@ export default function EmptyProjectStart() {
                 >
                   <span className={`${a.box} rounded-[3px] border-2 ${on ? "border-editor-accent" : "border-editor-text-faint"}`} aria-hidden="true" />
                   <span className="text-[13px] font-semibold text-editor-text">{a.label}</span>
-                  <span className="text-[11px] text-editor-text-faint">{a.hint}</span>
+                  <span className="text-[12px] text-editor-text-faint">{a.hint}</span>
                 </button>
               );
             })}
@@ -153,9 +153,9 @@ export default function EmptyProjectStart() {
               >
                 <span className="flex w-full items-center justify-between gap-2">
                   <span className="text-[13px] font-semibold text-editor-text">{t.label}</span>
-                  <span className="rounded border border-editor-border px-1 text-[10px] text-editor-text-faint">{t.aspect}</span>
+                  <span className="rounded border border-editor-border px-1 text-[11px] text-editor-text-faint">{t.aspect}</span>
                 </span>
-                <span className="text-[11px] leading-snug text-editor-text-faint">{t.description}</span>
+                <span className="text-[12px] leading-snug text-editor-text-faint">{t.description}</span>
               </button>
             ))}
           </div>
@@ -175,11 +175,11 @@ export default function EmptyProjectStart() {
                   className="group relative aspect-video overflow-hidden rounded-editor-md border border-editor-border bg-black disabled:opacity-50"
                 >
                   <video src={a.url} preload="metadata" muted className="h-full w-full object-cover" />
-                  <span className="absolute inset-x-0 bottom-0 truncate bg-black/60 px-1.5 py-0.5 text-left text-[11px] text-white">
+                  <span className="absolute inset-x-0 bottom-0 truncate bg-black/60 px-1.5 py-0.5 text-left text-[12px] text-white">
                     {a.name}
                   </span>
                   {a.duration != null && (
-                    <span className="absolute right-1 top-1 rounded bg-black/60 px-1 text-[10px] text-white">{fmtDuration(a.duration)}</span>
+                    <span className="absolute right-1 top-1 rounded bg-black/60 px-1 text-[11px] text-white">{fmtDuration(a.duration)}</span>
                   )}
                   {adding === a.id && (
                     <span className="absolute inset-0 flex items-center justify-center bg-black/50">

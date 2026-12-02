@@ -46,14 +46,14 @@ export default function TranscriptSection() {
             <button
               type="button"
               onClick={() => applyCaptionTextEdit(removeFillerWords)}
-              className="flex-1 rounded-editor-sm border border-editor-border-strong bg-editor-card px-2 py-1.5 text-[11.5px] font-semibold text-editor-text hover:bg-editor-elevated"
+              className="flex-1 rounded-editor-sm border border-editor-border-strong bg-editor-card px-2 py-1.5 text-[12px] font-semibold text-editor-text hover:bg-editor-elevated"
             >
               Remove from captions
             </button>
             <button
               type="button"
               onClick={() => rippleCutRanges(fillers.map((f) => ({ start: f.start, end: f.end })))}
-              className="flex flex-1 items-center justify-center gap-1 rounded-editor-sm bg-warning px-2 py-1.5 text-[11.5px] font-semibold text-editor-bg hover:opacity-90"
+              className="flex flex-1 items-center justify-center gap-1 rounded-editor-sm bg-warning px-2 py-1.5 text-[12px] font-semibold text-editor-bg hover:opacity-90"
             >
               <Scissors className="h-3 w-3" /> Cut from video too
             </button>
@@ -67,7 +67,7 @@ export default function TranscriptSection() {
           return (
             <div key={c.id} className={c.hidden ? "opacity-40" : ""}>
               <button type="button" onClick={() => { setCurrentTime(c.timelineStart); select({ track: "caption", clipId: c.id }); }}
-                      className="mb-0.5 font-mono text-[10.5px] text-editor-text-faint hover:text-editor-text">
+                      className="mb-0.5 font-mono text-[11px] text-editor-text-faint hover:text-editor-text">
                 {stamp(c.timelineStart)}
               </button>
               <p className={active ? "text-editor-text" : "text-editor-text-muted"}>
@@ -96,7 +96,7 @@ export default function TranscriptSection() {
           );
         })}
       </div>
-      <p className="px-0.5 text-[10.5px] leading-snug text-editor-text-faint">Click a word to jump there. To fix a word, select its caption and edit it on the right.</p>
+      <p className="px-0.5 text-[11px] leading-snug text-editor-text-faint">Click a word to jump there. To fix a word, select its caption and edit it on the right.</p>
     </div>
   );
 }

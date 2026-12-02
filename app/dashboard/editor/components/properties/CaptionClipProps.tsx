@@ -42,7 +42,7 @@ export default function CaptionClipProps({ clip, activeTab }: { clip: CaptionCli
 
   if (activeTab === "highlight") {
     return (
-      <div className="flex flex-col gap-3 p-3">
+      <div className="flex flex-col gap-1 px-3.5 pb-3">
         {/* Exported: caption-ass.ts karaokeBody turns the mode into \k/\kf tags. */}
         <PropertyCard title="Highlight mode" collapsible={false}>
           <PillGroup
@@ -79,7 +79,7 @@ export default function CaptionClipProps({ clip, activeTab }: { clip: CaptionCli
   if (activeTab === "transform") {
     const safeMargin = clip.safeMarginPct ?? SAFE_MARGIN_DEFAULT;
     return (
-      <div className="flex flex-col gap-3 p-3">
+      <div className="flex flex-col gap-1 px-3.5 pb-3">
         <PropertyCard title="Position" collapsible={false}>
           <PillGroup
             layoutId="caption-position-pills"
@@ -106,7 +106,7 @@ export default function CaptionClipProps({ clip, activeTab }: { clip: CaptionCli
             step={1}
             onChange={(v) => patch({ y: v / 100, positionPreset: "custom" })}
           />
-          <p className="text-[10px] leading-snug text-editor-text-faint">Tip: drag the caption directly on the preview.</p>
+          <p className="text-[11px] leading-snug text-editor-text-faint">Tip: drag the caption directly on the preview.</p>
         </PropertyCard>
         <PropertyCard title="Safe margin">
           <Slider
@@ -128,7 +128,7 @@ export default function CaptionClipProps({ clip, activeTab }: { clip: CaptionCli
 
   if (activeTab === "adjust") {
     return (
-      <div className="flex flex-col gap-3 p-3">
+      <div className="flex flex-col gap-1 px-3.5 pb-3">
         <PropertyCard title="Stroke" defaultOpen={false}>
           <FieldRow label="Enabled">
             <Switch
@@ -181,7 +181,7 @@ export default function CaptionClipProps({ clip, activeTab }: { clip: CaptionCli
                 step={1}
                 onChange={(v) => patch({ shadow: { ...clip.shadow!, blurPx: v } })}
               />
-              <p className="text-[10px] leading-snug text-editor-text-faint">Blur is preview-only — export uses a sharp offset shadow.</p>
+              <p className="text-[11px] leading-snug text-editor-text-faint">Blur is preview-only — export uses a sharp offset shadow.</p>
             </>
           )}
         </PropertyCard>
@@ -214,7 +214,7 @@ export default function CaptionClipProps({ clip, activeTab }: { clip: CaptionCli
 
   if (activeTab === "animation") {
     return (
-      <div className="flex flex-col gap-3 p-3">
+      <div className="flex flex-col gap-1 px-3.5 pb-3">
         <PropertyCard title="Entrance" trailing={<PreviewOnlyBadge />}>
           <PillGroup
             layoutId="caption-entrance-pills"
@@ -311,7 +311,7 @@ export default function CaptionClipProps({ clip, activeTab }: { clip: CaptionCli
   };
 
   return (
-    <div className="flex flex-col gap-3 p-3">
+    <div className="flex flex-col gap-1 px-3.5 pb-3">
       <PropertyCard title="Text" collapsible={false}>
         <textarea
           value={clip.text}
@@ -334,7 +334,7 @@ export default function CaptionClipProps({ clip, activeTab }: { clip: CaptionCli
         </FieldRow>
         <ColorField label="Color" value={clip.color} onChange={(v) => v && patch({ color: v })} />
         <ColorField label="Background" value={clip.bgColor} allowNone onChange={(v) => patch({ bgColor: v })} />
-        {clip.bgColor && <p className="text-[10px] leading-snug text-editor-text-faint">Background is preview-only — export has no per-line box behind captions.</p>}
+        {clip.bgColor && <p className="text-[11px] leading-snug text-editor-text-faint">Background is preview-only — export has no per-line box behind captions.</p>}
       </PropertyCard>
       <PropertyCard title="Timing">
         <NumberField label="Start (s)" value={clip.timelineStart} min={0} step={0.1} onChange={(v) => patch({ timelineStart: v })} />

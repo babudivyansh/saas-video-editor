@@ -102,7 +102,7 @@ export default function EmojiPanel() {
         ))}
       </div>
       {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
-      <p className="px-0.5 text-[10.5px] leading-snug text-editor-text-faint">Emoji go on the image track as stickers: move, resize, rotate and keyframe them like any image.</p>
+      <p className="px-0.5 text-[11px] leading-snug text-editor-text-faint">Emoji go on the image track as stickers: move, resize, rotate and keyframe them like any image.</p>
     </div>
   );
 }

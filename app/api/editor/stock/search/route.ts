@@ -9,6 +9,7 @@ import {
   searchStockStickers,
   searchStockGifs,
   StockNotConfiguredError,
+  listStockAudio,
 } from "@/lib/editor/stock-providers";
 import { logger } from "@/lib/logger";
 
@@ -41,6 +42,12 @@ async function handleGET(req: NextRequest) {
         break;
       case "audio":
         items = await searchStockAudio(q, page);
+        // Jamendo's search has been returning nothing for every query; fall
+        // back to its plain listing and tell the panel so it can say so.
+        if (items.length === 0 && page === 1) {
+          const listed = await listStockAudio(1);
+          if (listed.length > 0) return NextResponse.json({ items: listed, fallback: true });
+        }
         break;
       case "sticker":
         items = await searchStockStickers(q, page);

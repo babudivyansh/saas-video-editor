@@ -30,7 +30,7 @@ export default function Segmented<T extends string | number>({
       if (o && !o.disabled) return onChange(o.value);
     }
   };
-  const h = size === "xs" ? "h-6 text-[10.5px] px-2" : "h-7 text-[11px] px-2.5";
+  const h = size === "xs" ? "h-6 text-[11px] px-2" : "h-7 text-[12px] px-2.5";
   return (
     <div
       role="radiogroup"

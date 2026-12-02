@@ -36,7 +36,7 @@ export default function CaptionPanel({ tab }: { tab: "generate" | "edit" | "styl
     return (
       <div className="editor-stagger flex flex-col gap-3 p-3">
         <TemplatesGallery />
-        <p className="px-0.5 text-[11px] leading-snug text-editor-text-faint">
+        <p className="px-0.5 text-[12px] leading-snug text-editor-text-faint">
           {count > 0 ? "Applies to the selected cue, or to every cue when none is selected." : "Generate captions first — a style applies to the cues on the timeline."}
         </p>
       </div>
@@ -63,7 +63,7 @@ export default function CaptionPanel({ tab }: { tab: "generate" | "edit" | "styl
       <PanelSection title="Clean up">
         <AiToolsSection />
       </PanelSection>
-      <p className="px-0.5 text-[11px] leading-snug text-editor-text-faint">
+      <p className="px-0.5 text-[12px] leading-snug text-editor-text-faint">
         Select a cue to edit its styling, word highlighting and animation in the panel on the right.
       </p>
     </div>

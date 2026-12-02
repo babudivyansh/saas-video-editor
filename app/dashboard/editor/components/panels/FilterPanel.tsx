@@ -49,7 +49,7 @@ export default function FilterPanel() {
           </LookTile>
         ))}
       </div>
-      <p className="px-0.5 text-[10.5px] leading-snug text-editor-text-faint">Fine-tune brightness, contrast and saturation on the right.</p>
+      <p className="px-0.5 text-[11px] leading-snug text-editor-text-faint">Fine-tune brightness, contrast and saturation on the right.</p>
     </div>
   );
 }

@@ -63,7 +63,7 @@ function Wheel({ label, value, onChange }: { label: string; value: GradeWheel | 
           style={{ left: dotX, top: dotY }}
         />
       </div>
-      <span className="text-[10.5px] font-medium text-editor-text-muted">{label}</span>
+      <span className="text-[11px] font-medium text-editor-text-muted">{label}</span>
     </div>
   );
 }
@@ -85,7 +85,7 @@ export default function ColorWheels({ grade, onChange }: { grade: ColorGrade | u
         <Wheel label="Midtones" value={grade?.mids} onChange={(w) => set("mids", w)} />
         <Wheel label="Highlights" value={grade?.highlights} onChange={(w) => set("highlights", w)} />
       </div>
-      <p className="text-[10px] leading-snug text-editor-text-faint">
+      <p className="text-[11px] leading-snug text-editor-text-faint">
         Drag toward a colour to tint that range; further out is stronger. Double-click a wheel to reset it. Shows in the GPU preview and the export.
       </p>
     </PropertyCard>

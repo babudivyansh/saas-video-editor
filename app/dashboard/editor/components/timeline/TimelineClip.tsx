@@ -342,7 +342,7 @@ export default function TimelineClip({
       aria-selected={selected}
       data-clip-id={clip.id}
       data-track={track}
-      className={`group/clip absolute inset-y-[3px] flex touch-none items-center overflow-hidden rounded-[5px] border outline-none ${
+      className={`group/clip absolute inset-y-[3px] flex touch-none items-center overflow-hidden rounded-[6px] border shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)] outline-none ${
         blade ? "cursor-crosshair" : locked ? "cursor-default" : "cursor-grab active:cursor-grabbing"
       } ${dragging ? "z-20 shadow-editor-lg" : "editor-clip-anim"} ${colors.bg} ${colors.border} ${clip.hidden ? "opacity-40" : ""} ${
         selected ? "z-10 outline-2 outline-offset-0 outline-editor-accent shadow-editor-glow" : "focus-visible:outline-2 focus-visible:outline-editor-accent/70"
@@ -418,7 +418,7 @@ export default function TimelineClip({
       {badges.length > 0 && widthPx >= 48 && (
         <span className="pointer-events-none absolute right-1 bottom-1 z-10 flex items-center gap-0.5">
           {badges.map((b) => (
-            <span key={b.key} title={b.label} className="flex h-4 min-w-4 items-center justify-center rounded-[3px] bg-black/70 px-0.5 text-[9px] font-semibold text-white">
+            <span key={b.key} title={b.label} className="flex h-4 min-w-4 items-center justify-center rounded-[3px] bg-black/70 px-0.5 text-[10px] font-semibold text-white">
               {b.icon}
             </span>
           ))}
@@ -465,7 +465,7 @@ export default function TimelineClip({
           )}
         </div>
       )}
-      <ContextMenu open={menu.open} x={menu.x} y={menu.y} onClose={menu.close}>
+      <ContextMenu surface="editor" open={menu.open} x={menu.x} y={menu.y} onClose={menu.close}>
         {(track !== "caption") && playheadInside && !locked && (
           <ContextMenuItem icon={<Scissors className="h-4 w-4" />} onClick={() => { menu.close(); splitThis(); }}>
             Split at playhead
@@ -557,7 +557,7 @@ export default function TimelineClip({
         </span>
       )}
       {!renaming && (track === "video" || track === "overlay" || track === "audio") ? (
-        <span className="pointer-events-none absolute left-1.5 top-1 z-10 flex max-w-[calc(100%-12px)] items-center gap-1 truncate rounded-[3px] bg-black/75 px-1.5 py-px text-[9.5px] font-medium text-white">
+        <span className={`pointer-events-none absolute left-1.5 top-1 z-10 flex max-w-[calc(100%-12px)] items-center gap-1 truncate rounded-[3px] bg-black/75 px-1.5 py-px text-[11px] font-medium text-white transition-opacity ${selected || widthPx > 220 ? "opacity-100" : "opacity-0 group-hover/clip:opacity-100"}`}>
           <span className="truncate">{track === "audio" ? label : assetName ?? label}</span>
           <span className="hidden flex-shrink-0 font-mono text-white/60 group-hover/clip:inline">{clip.duration.toFixed(1)}s</span>
         </span>
@@ -572,10 +572,10 @@ export default function TimelineClip({
             if (e.key === "Enter") commitRename();
             else if (e.key === "Escape") setRenaming(false);
           }}
-          className="pointer-events-auto absolute left-1.5 z-10 w-[calc(100%-12px)] rounded-editor-sm border border-editor-accent bg-editor-elevated px-1 py-0.5 text-[10px] font-semibold text-editor-text outline-none"
+          className="pointer-events-auto absolute left-1.5 z-10 w-[calc(100%-12px)] rounded-editor-sm border border-editor-accent bg-editor-elevated px-1 py-0.5 text-[11px] font-semibold text-editor-text outline-none"
         />
       ) : (
-        <span className={`pointer-events-none flex min-w-0 items-center gap-1 truncate px-2.5 text-[10.5px] font-semibold ${colors.text}`}>
+        <span className={`pointer-events-none flex min-w-0 items-center gap-1 truncate px-2.5 text-[11px] font-semibold ${colors.text}`}>
           {clip.type === "text" ? <Type className="h-3 w-3 flex-shrink-0 opacity-70" /> : clip.type === "image" ? <ImageIcon className="h-3 w-3 flex-shrink-0 opacity-70" /> : null}
           <span className="truncate">{label}</span>
         </span>

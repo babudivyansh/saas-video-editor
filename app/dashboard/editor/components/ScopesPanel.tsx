@@ -87,17 +87,17 @@ export default function ScopesPanel({ source }: { source: () => HTMLCanvasElemen
     <div className="flex w-full flex-wrap items-end justify-center gap-3" aria-label="Colour scopes">
       <figure className="flex flex-col items-center gap-0.5">
         <canvas ref={histRef} width={W} height={H} className="rounded-[3px] bg-black/60" />
-        <figcaption className="text-[10px] text-editor-text-faint">Histogram</figcaption>
+        <figcaption className="text-[11px] text-editor-text-faint">Histogram</figcaption>
       </figure>
       <figure className="flex flex-col items-center gap-0.5">
         <canvas ref={waveRef} width={W} height={H} className="rounded-[3px] bg-black/60" />
-        <figcaption className="text-[10px] text-editor-text-faint">Waveform</figcaption>
+        <figcaption className="text-[11px] text-editor-text-faint">Waveform</figcaption>
       </figure>
       <figure className="flex flex-col items-center gap-0.5">
         <canvas ref={vecRef} width={H} height={H} className="rounded-full bg-black/60" />
-        <figcaption className="text-[10px] text-editor-text-faint">Vectorscope</figcaption>
+        <figcaption className="text-[11px] text-editor-text-faint">Vectorscope</figcaption>
       </figure>
-      <p ref={statusRef} className="w-full text-center text-[10.5px] text-editor-text-faint" />
+      <p ref={statusRef} className="w-full text-center text-[11px] text-editor-text-faint" />
     </div>
   );
 }

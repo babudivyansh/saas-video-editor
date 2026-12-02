@@ -15,7 +15,7 @@ export default function CategoryChips({ labels, value, onChange }: { labels: str
           role="tab"
           aria-selected={value === l}
           onClick={() => onChange(l)}
-          className={`flex-shrink-0 rounded-editor-full border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+          className={`flex-shrink-0 rounded-editor-full border px-2.5 py-1 text-[12px] font-semibold transition-colors cursor-pointer ${
             value === l ? "border-editor-accent bg-editor-accent/15 text-editor-accent" : "border-editor-border text-editor-text-muted hover:text-editor-text"
           }`}
         >

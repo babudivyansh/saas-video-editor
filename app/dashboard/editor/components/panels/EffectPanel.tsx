@@ -60,7 +60,7 @@ export default function EffectPanel() {
           onChange={(v) => updateClip("video", clip.id, { effectStrength: v >= 1 ? undefined : v })}
         />
       )}
-      <p className="px-0.5 text-[10.5px] leading-snug text-editor-text-faint">
+      <p className="px-0.5 text-[11px] leading-snug text-editor-text-faint">
         Hover a tile to preview it on this clip. Burned into the export; the canvas shows a close live preview. Timing lives on the right.
       </p>
     </div>

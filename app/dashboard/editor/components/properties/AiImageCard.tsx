@@ -39,7 +39,7 @@ export default function AiImageCard({ clip }: { clip: ImageClip }) {
       <Button variant="subtle" size="sm" onClick={removeBg} disabled={busy} className={busy ? "editor-thinking" : ""}>
         <Eraser className="h-3.5 w-3.5" /> {busy ? "Removing background…" : "Remove background"}
       </Button>
-      <p className="text-[10px] leading-snug text-editor-text-faint">Uses the Background Remover tool and its price. Undo with Ctrl+Z.</p>
+      <p className="text-[11px] leading-snug text-editor-text-faint">Uses the Background Remover tool and its price. Undo with Ctrl+Z.</p>
       {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
     </PropertyCard>
   );

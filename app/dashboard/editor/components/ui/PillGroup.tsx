@@ -26,7 +26,7 @@ export default function PillGroup<T extends string | number>({
           key={String(o.key)}
           type="button"
           onClick={() => onChange(o.key)}
-          className="relative rounded-editor-sm px-2.5 py-1 text-[11px] font-semibold text-editor-text-muted transition-colors cursor-pointer hover:text-editor-text"
+          className="relative rounded-editor-sm px-2.5 py-1 text-[12px] font-semibold text-editor-text-muted transition-colors cursor-pointer hover:text-editor-text"
         >
           {value === o.key && (
             <motion.span

@@ -1,13 +1,15 @@
 "use client";
 
-// Media library panel: every asset the user has uploaded (video/image/audio),
-// with an upload button, search, sort, and a kind filter. Clicking an item
+// Media library panel: every asset the user has uploaded (video/image/audio).
+// Content first (round 2, R2): one toolbar row — search, type, sort and a "+"
+// menu (upload, generate an image) — then the grid, so media shows on open.
+// Files can be dropped anywhere on the panel to upload. Clicking an item
 // adds it to the matching track (video → video track, image → image overlay
 // track, audio → audio track). Stock content lives in the separate Image/
 // Video/Audio tabs.
 
 import React, { useEffect, useRef, useState } from "react";
-import { Music2, PictureInPicture2, UploadCloud } from "lucide-react";
+import { ArrowDownUp, ImagePlus, Music2, PictureInPicture2, Plus, UploadCloud, X } from "lucide-react";
 import { useEditorStore } from "../../store/editorStore";
 import {
   type AssetRow,
@@ -18,7 +20,7 @@ import {
   useAssets,
   useUpload,
 } from "./shared/assetData";
-import { Button, PillGroup, SelectField, showPanelToast } from "../ui";
+import { Button, Dropdown, showPanelToast } from "../ui";
 import { recordSourceDuration } from "../../store/sourceDurations";
 import AssetCard from "./shared/AssetCard";
 import { ASSET_DRAG_MIME, addAssetToTimeline } from "./shared/addAssetToTimeline";
@@ -50,6 +52,9 @@ export default function MediaPanel({ kind }: { kind?: "audio" } = {}) {
   const { upload, uploading, error } = useUpload(refresh);
   const fileInput = useRef<HTMLInputElement>(null);
   const [adding, setAdding] = useState<string | null>(null);
+  const [plusOpen, setPlusOpen] = useState(false);
+  const [showGenerate, setShowGenerate] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
 
   // Live search — kept out of the shared asset cache (see assetData.ts) so a
   // search-in-progress here never overwrites what TimelineTrack/PreviewStage
@@ -110,7 +115,24 @@ export default function MediaPanel({ kind }: { kind?: "audio" } = {}) {
   };
 
   return (
-    <div className="editor-stagger flex flex-col gap-3 p-3">
+    <div
+      className={`editor-stagger relative flex min-h-full flex-col gap-3 p-3 ${dragOver ? "outline-2 -outline-offset-4 outline-dashed outline-editor-accent" : ""}`}
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes("Files")) return;
+        e.preventDefault();
+        setDragOver(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragOver(false);
+      }}
+      onDrop={(e) => {
+        setDragOver(false);
+        const f = e.dataTransfer.files?.[0];
+        if (!f) return;
+        e.preventDefault();
+        upload(f);
+      }}
+    >
       <input
         ref={fileInput}
         type="file"
@@ -122,41 +144,80 @@ export default function MediaPanel({ kind }: { kind?: "audio" } = {}) {
           e.target.value = "";
         }}
       />
-      <button
-        onClick={() => fileInput.current?.click()}
-        disabled={uploading}
-        className={`editor-press flex h-20 flex-col items-center justify-center gap-1 rounded-editor-lg border-2 border-dashed border-editor-border-strong text-sm font-semibold text-editor-text-muted transition-colors hover:border-editor-accent hover:bg-editor-accent/5 hover:text-editor-accent disabled:opacity-50 cursor-pointer ${uploading ? "editor-thinking" : ""}`}
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => {
-          e.preventDefault();
-          const f = e.dataTransfer.files?.[0];
-          if (f) upload(f);
-        }}
-      >
-        <UploadCloud className="h-5 w-5" />
-        {uploading ? "Uploading…" : kind ? "+ Upload audio" : "+ Upload media"}
-        <span className="text-[10px] font-normal">{kind ? "MP3, WAV or M4A — drop a file here" : "video, image, or audio — drop a file here"}</span>
-      </button>
+      {/* Toolbar: search, type, sort and the "+" menu (upload, generate). */}
+      <div className="flex items-center gap-1.5">
+        <div className="min-w-0 flex-1">
+          <SearchField value={query} onChange={setQuery} placeholder={kind ? "Search your audio…" : "Search media…"} />
+        </div>
+        {!kind && (
+          <Dropdown
+            size="sm"
+            ariaLabel="Media type"
+            value={filter}
+            onChange={(v) => setFilter(v as typeof pickedFilter)}
+            options={FILTERS.map((f) => ({ value: f.key, label: f.label }))}
+          />
+        )}
+        <Dropdown
+          size="sm"
+          ariaLabel="Sort"
+          title="Sort"
+          icon={<ArrowDownUp className="h-3.5 w-3.5" />}
+          value={sort}
+          onChange={setSort}
+          options={SORTS.map((o) => ({ value: o.key, label: o.label }))}
+          className="[&>span.truncate]:hidden"
+        />
+        <div className="relative">
+          <button
+            type="button"
+            aria-label="Add media"
+            aria-haspopup="menu"
+            aria-expanded={plusOpen}
+            title="Upload or generate"
+            onClick={() => setPlusOpen((o) => !o)}
+            onBlur={() => setTimeout(() => setPlusOpen(false), 150)}
+            className={`editor-focus flex h-8 w-8 items-center justify-center rounded-editor-sm bg-editor-accent text-editor-bg transition-colors hover:bg-editor-accent-hover cursor-pointer ${uploading ? "editor-thinking" : ""}`}
+          >
+            <Plus className="h-4 w-4" />
+          </button>
+          {plusOpen && (
+            <div role="menu" className="editor-menu absolute right-0 top-full z-30 mt-1 w-48">
+              <button type="button" role="menuitem" className="editor-menu-item" onMouseDown={(e) => e.preventDefault()} onClick={() => { setPlusOpen(false); fileInput.current?.click(); }}>
+                <UploadCloud className="h-4 w-4" /> {kind ? "Upload audio" : "Upload media"}
+              </button>
+              {!kind && (
+                <button type="button" role="menuitem" className="editor-menu-item" onMouseDown={(e) => e.preventDefault()} onClick={() => { setPlusOpen(false); setShowGenerate(true); }}>
+                  <ImagePlus className="h-4 w-4" /> Generate an image
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+      {uploading && <p className="text-[12px] text-editor-text-muted" role="status">Uploading…</p>}
       {error && <p className="text-xs text-red-400">{error}</p>}
-      {!kind && !replaceTarget && <GenerateImageCard />}
+      {!kind && !replaceTarget && showGenerate && (
+        <div className="relative">
+          <GenerateImageCard />
+          <button
+            type="button"
+            onClick={() => setShowGenerate(false)}
+            aria-label="Close image generator"
+            className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-editor-sm text-editor-text-muted hover:bg-white/5 hover:text-editor-text cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
       {replaceTarget && (
-        <div role="status" className="flex items-center justify-between gap-2 rounded-editor-md border border-editor-accent/40 bg-editor-accent/10 px-2.5 py-2 text-[11.5px] text-editor-text">
+        <div role="status" className="flex items-center justify-between gap-2 rounded-editor-md border border-editor-accent/40 bg-editor-accent/10 px-2.5 py-2 text-[12px] text-editor-text">
           <span>Pick {replaceKind === "audio" ? "an audio file" : replaceKind === "image" ? "an image" : "a video"} to replace the selected clip.</span>
           <button type="button" onClick={() => setReplaceTarget(null)} className="font-semibold text-editor-accent hover:underline cursor-pointer">
             Cancel
           </button>
         </div>
       )}
-
-      <SearchField value={query} onChange={setQuery} placeholder={kind ? "Search your audio…" : "Search your media…"} />
-
-      {!kind && <PillGroup options={FILTERS} value={filter} onChange={setFilter} layoutId="media-filter" />}
-      <SelectField
-        label="Sort"
-        value={SORTS.find((s) => s.key === sort)!.label}
-        options={SORTS.map((s) => s.label)}
-        onChange={(label) => setSort(SORTS.find((s) => s.label === label)!.key)}
-      />
 
       {isLoading ? (
         <div className="grid grid-cols-2 gap-2 @[380px]:grid-cols-3" role="status" aria-label="Loading library">
@@ -167,12 +228,19 @@ export default function MediaPanel({ kind }: { kind?: "audio" } = {}) {
             </span>
           ))}
         </div>
+      ) : shown.length === 0 && isSearching ? (
+        <PanelStatus state="empty" icon={<UploadCloud className="h-5 w-5" />} message="No matches. Try a different search." />
       ) : shown.length === 0 ? (
-        <PanelStatus
-          state="empty"
-          icon={<UploadCloud className="h-5 w-5" />}
-          message={isSearching ? "No matches. Try a different search." : kind ? "No audio yet. Upload a voiceover or song." : "Nothing here yet. Upload a file to get started."}
-        />
+        // Empty library: the big drop target is the content.
+        <button
+          type="button"
+          onClick={() => fileInput.current?.click()}
+          className="editor-press flex h-40 flex-col items-center justify-center gap-1.5 rounded-editor-lg border-2 border-dashed border-editor-border-strong text-[13px] font-semibold text-editor-text-muted transition-colors hover:border-editor-accent hover:text-editor-accent cursor-pointer"
+        >
+          <UploadCloud className="h-6 w-6" />
+          {kind ? "Upload your first audio" : "Upload your first video"}
+          <span className="text-[12px] font-normal">{kind ? "MP3, WAV or M4A — or drop a file here" : "Video, image or audio — or drop a file here"}</span>
+        </button>
       ) : (
         <div className="editor-stagger-grid grid grid-cols-2 gap-2 @[380px]:grid-cols-3">
           {shown.map((a) => (
@@ -192,7 +260,7 @@ export default function MediaPanel({ kind }: { kind?: "audio" } = {}) {
                 }}
                 title="Add as an overlay (picture-in-picture) at the playhead"
                 aria-label={`Add ${a.name} as an overlay`}
-                className="absolute right-1 top-1 z-10 flex items-center gap-1 rounded-editor-sm bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-white opacity-0 transition-opacity hover:bg-editor-accent hover:text-editor-bg focus-visible:opacity-100 group-hover/media:opacity-100 cursor-pointer"
+                className="absolute right-1 top-1 z-10 flex items-center gap-1 rounded-editor-sm bg-black/70 px-1.5 py-0.5 text-[11px] font-semibold text-white opacity-0 transition-opacity hover:bg-editor-accent hover:text-editor-bg focus-visible:opacity-100 group-hover/media:opacity-100 cursor-pointer"
               >
                 <PictureInPicture2 className="h-3 w-3" /> Overlay
               </button>

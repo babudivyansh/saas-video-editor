@@ -69,14 +69,14 @@ export default function BrollSection() {
     <div className={`flex flex-col gap-2 rounded-editor-md border border-editor-border bg-editor-card p-2.5 ${running ? "editor-thinking" : ""}`}>
       <span className="flex items-center gap-2 text-[12.5px] font-semibold text-editor-text">
         <Clapperboard className="h-4 w-4 text-editor-accent" /> Generate B-roll
-        <span className="ml-auto rounded bg-editor-elevated px-1.5 py-0.5 text-[10px] font-bold text-editor-text-muted">{BROLL_CREDITS} CREDIT</span>
+        <span className="ml-auto rounded bg-editor-elevated px-1.5 py-0.5 text-[11px] font-bold text-editor-text-muted">{BROLL_CREDITS} CREDIT</span>
       </span>
       {target.text ? (
-        <p className="text-[11px] leading-snug text-editor-text-muted">
+        <p className="text-[12px] leading-snug text-editor-text-muted">
           For {target.source}: <span className="text-editor-text">“{target.text.slice(0, 120)}{target.text.length > 120 ? "…" : ""}”</span>
         </p>
       ) : (
-        <p className="text-[11px] leading-snug text-editor-text-muted">No captions here — describe the shot, or mark a range with I and O over captioned speech.</p>
+        <p className="text-[12px] leading-snug text-editor-text-muted">No captions here — describe the shot, or mark a range with I and O over captioned speech.</p>
       )}
       <input
         value={prompt}
@@ -90,8 +90,8 @@ export default function BrollSection() {
         {running ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
         {running ? `Drawing the shot… ${running.progress > 0 ? `${running.progress}%` : ""}` : `Add ${length.toFixed(1)} s of B-roll`}
       </Button>
-      <p className="text-[10.5px] leading-snug text-editor-text-faint">A generated still with a slow camera move, laid over the speech on an overlay lane (up to {BROLL_MAX_SEC} s).</p>
-      {error && <p role="alert" className="text-[11.5px] text-error">{error}</p>}
+      <p className="text-[11px] leading-snug text-editor-text-faint">A generated still with a slow camera move, laid over the speech on an overlay lane (up to {BROLL_MAX_SEC} s).</p>
+      {error && <p role="alert" className="text-[12px] text-error">{error}</p>}
     </div>
   );
 }

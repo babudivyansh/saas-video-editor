@@ -113,7 +113,7 @@ export default function RecordPanel() {
       <FieldRow label="Play the video while recording">
         <Switch checked={playAlong} label="Play the video while recording" onChange={setPlayAlong} />
       </FieldRow>
-      <p className="text-[11px] text-editor-text-faint">The take starts at the playhead and is saved to your Assets.</p>
+      <p className="text-[12px] text-editor-text-faint">The take starts at the playhead and is saved to your Assets.</p>
       {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
     </div>
   );

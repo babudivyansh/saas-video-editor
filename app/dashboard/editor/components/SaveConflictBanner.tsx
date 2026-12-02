@@ -102,13 +102,13 @@ export default function SaveConflictBanner() {
         <AlertTriangle className="h-4 w-4 flex-shrink-0 text-warning" aria-hidden="true" />
         <div className="min-w-0">
           <p className="text-[13px] font-semibold text-editor-text">This project was saved somewhere else</p>
-          <p className="text-[11.5px] text-editor-text-muted">
+          <p className="text-[12px] text-editor-text-muted">
             Another tab or device saved it after this one. Pick the version to keep — the other goes to Version history.
           </p>
         </div>
       </div>
 
-      <div className="flex items-center gap-2 text-[11.5px]">
+      <div className="flex items-center gap-2 text-[12px]">
         <span className="rounded-editor-sm border border-editor-border bg-editor-card px-2 py-1 text-editor-text-muted">
           <b className="font-semibold text-editor-text">This tab</b> · {mine.clips} clips · {fmtLength(mine.length)} · not saved
         </span>
@@ -119,8 +119,8 @@ export default function SaveConflictBanner() {
       </div>
 
       <div className="ml-auto flex items-center gap-2">
-        {error && <span className="text-[11.5px] font-semibold text-error">{error}</span>}
-        <button type="button" onClick={() => setHistoryOpen(true)} className="text-[11.5px] text-editor-text-muted underline-offset-2 hover:text-editor-text hover:underline">
+        {error && <span className="text-[12px] font-semibold text-error">{error}</span>}
+        <button type="button" onClick={() => setHistoryOpen(true)} className="text-[12px] text-editor-text-muted underline-offset-2 hover:text-editor-text hover:underline">
           Version history
         </button>
         <Button variant="subtle" size="sm" disabled={busy !== null} onClick={load} className="gap-1.5">

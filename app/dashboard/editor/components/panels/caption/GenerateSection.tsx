@@ -89,9 +89,9 @@ export default function GenerateSection() {
       <div className="flex flex-col gap-1 rounded-editor-md border border-editor-border bg-editor-card p-3">
         <div className="flex items-center justify-between text-[12.5px] font-semibold text-editor-text">
           <span>{plan.length === 0 ? "No video on the timeline" : `${plan.length} video${plan.length === 1 ? "" : "s"} to transcribe`}</span>
-          {plan.length > 0 && <span className="font-mono text-[11px] text-editor-text-muted">~{videoMinutes} min</span>}
+          {plan.length > 0 && <span className="font-mono text-[12px] text-editor-text-muted">~{videoMinutes} min</span>}
         </div>
-        <p className="text-[11.5px] text-editor-text-muted">
+        <p className="text-[12px] text-editor-text-muted">
           1 Clip Minute per 2 minutes of video · you have {user?.minutes ?? 0} left
         </p>
       </div>
@@ -99,8 +99,8 @@ export default function GenerateSection() {
       <Button variant="primary" onClick={() => generate(hasCaptions)} disabled={working} className={working ? "editor-thinking" : "editor-press"}>
         {working ? progress || "Transcribing…" : hasCaptions ? "Regenerate captions" : "Generate captions"}
       </Button>
-      {hasCaptions && <p className="text-[11px] text-editor-text-muted">Regenerating replaces the captions you have now.</p>}
-      <p className="text-[11px] text-editor-text-faint">Takes about 20 seconds per minute of video. You&apos;ll land on Edit when it&apos;s done.</p>
+      {hasCaptions && <p className="text-[12px] text-editor-text-muted">Regenerating replaces the captions you have now.</p>}
+      <p className="text-[12px] text-editor-text-faint">Takes about 20 seconds per minute of video. You&apos;ll land on Edit when it&apos;s done.</p>
       {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
     </div>
   );
