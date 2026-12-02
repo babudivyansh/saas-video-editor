@@ -48,6 +48,13 @@ export default function EditToolbar({ onZoomToFit }: { onZoomToFit: () => void }
   const snapEnabled = useEditorStore((s) => s.snapEnabled);
   const toggleSnap = useEditorStore((s) => s.toggleSnap);
   const selection = useEditorStore((s) => s.selection);
+  // Locked clips (or clips on a locked track) can't be deleted.
+  const selectionLocked = useEditorStore((s) => {
+    const sel = s.selection;
+    if (!sel) return false;
+    const clip = (s.doc.tracks[sel.track] as { id: string; locked?: boolean }[]).find((c) => c.id === sel.clipId);
+    return !!clip?.locked || !!s.doc.trackState?.[sel.track]?.locked;
+  });
   const magnet = useEditorStore((s) => !!s.doc.magnet);
   const setMagnet = useEditorStore((s) => s.setMagnet);
   const toggleMarker = useEditorStore((s) => s.toggleMarker);
@@ -90,7 +97,7 @@ export default function EditToolbar({ onZoomToFit }: { onZoomToFit: () => void }
       </div>
       <Sep />
       <IconButton icon={<Scissors className="h-4 w-4" />} label="Split at playhead (S)" onClick={splitAtPlayhead} size="sm" tooltipSide="top" />
-      <IconButton icon={<Trash2 className="h-4 w-4" />} label="Delete (Del)" onClick={deleteSelected} disabled={!selection} size="sm" tooltipSide="top" />
+      <IconButton icon={<Trash2 className="h-4 w-4" />} label={selectionLocked ? "Locked clips can't be deleted" : "Delete (Del)"} onClick={deleteSelected} disabled={!selection || selectionLocked} size="sm" tooltipSide="top" />
       <IconButton icon={<CopyPlus className="h-4 w-4" />} label="Duplicate (Ctrl+D)" onClick={duplicateSelected} disabled={!selection} size="sm" tooltipSide="top" className="max-sm:hidden" />
       <IconButton icon={<Copy className="h-4 w-4" />} label="Copy (Ctrl+C)" onClick={copySelected} disabled={!selection} size="sm" tooltipSide="top" className="max-md:hidden" />
       <IconButton icon={<ClipboardPaste className="h-4 w-4" />} label="Paste (Ctrl+V)" onClick={pasteAtPlayhead} size="sm" tooltipSide="top" className="max-md:hidden" />

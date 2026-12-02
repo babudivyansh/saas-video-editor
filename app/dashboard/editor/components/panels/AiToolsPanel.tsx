@@ -51,6 +51,10 @@ function SelectionTab() {
     if (!free) playUiSound("think");
     const out = await run(op, target.text, op === "translate" ? lang : undefined);
     if (out == null) return;
+    if (out === target.text) {
+      showPanelToast(`${label}: nothing to change in this text`);
+      return;
+    }
     // Text clips: an AI edit replaces the wording, so the rich-text doc goes
     // with it (see TextClipProps.tsx for why).
     if (selection.track === "text") updateClip("text", selection.clipId, { text: out, richText: undefined });

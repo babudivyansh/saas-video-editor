@@ -6,6 +6,7 @@
 // ruler in view while the lanes scroll. Time↔pixel: geometry.ts (xOf/tOf),
 // with second 0 TIMELINE_ORIGIN_PX into the lanes.
 
+import { capturePointer } from "../../hooks/capturePointer";
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useEditorStore } from "../../store/editorStore";
 import { useLayoutPrefs, useTimelineUi } from "../../store/layoutPrefs";
@@ -104,7 +105,7 @@ export default function Timeline() {
     setCurrentTime(timeAtClientX(e.clientX, scroller, zoom));
     select(null);
     marqueeStart.current = { x: e.clientX, y: e.clientY };
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    capturePointer(e.currentTarget as HTMLElement, e.pointerId);
   };
 
   const onLanePointerMove = (e: React.PointerEvent) => {

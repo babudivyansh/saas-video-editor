@@ -75,6 +75,7 @@ export default function EditorShell() {
 
   useAutosave();
   useKeyboardShortcuts();
+  useBalanceRefresh();
 
   const save = SAVE_LABEL[saveState];
 
@@ -191,6 +192,48 @@ export default function EditorShell() {
       <VersionHistory />
     </div>
   );
+}
+
+/** Calls that can spend credits or Clip Minutes (job status polls are left out). */
+const PAID_CALL = /\/api\/editor\/(ai(?!\/jobs\/)[^?]*|ai-text|ai-ideas|render|stock\/import)(\?|$)/;
+
+/**
+ * Keeps the header's minutes and credits current. They were read once at
+ * load, so an AI action or an export left the old balance on screen. Watches
+ * finished requests to the paying endpoints and refetches the account,
+ * debounced, without touching every caller.
+ */
+function useBalanceRefresh() {
+  const { refreshUser } = useAuth();
+  const refresh = useRef(refreshUser);
+  useEffect(() => {
+    refresh.current = refreshUser;
+  }, [refreshUser]);
+  useEffect(() => {
+    if (typeof PerformanceObserver === "undefined") return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const obs = new PerformanceObserver((list) => {
+      const hit = list.getEntries().some((e) => {
+        try {
+          return PAID_CALL.test(new URL(e.name).pathname);
+        } catch {
+          return false;
+        }
+      });
+      if (!hit) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => void refresh.current(), 1500);
+    });
+    try {
+      obs.observe({ type: "resource", buffered: false });
+    } catch {
+      return;
+    }
+    return () => {
+      obs.disconnect();
+      if (timer) clearTimeout(timer);
+    };
+  }, []);
 }
 
 function ProjectTitle() {

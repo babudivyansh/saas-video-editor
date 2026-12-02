@@ -4,6 +4,7 @@
 // start gutter tinted, holding the lane's clips and, on the main video lane,
 // the transition chips at each cut.
 
+import { capturePointer } from "../../hooks/capturePointer";
 import React from "react";
 import { useEditorStore } from "../../store/editorStore";
 import { MAX_TRANSITION_SEC, MIN_TRANSITION_SEC, TRANSITION_PRESETS, transitionDuration, type TimelineDoc, type TrackKind } from "@/lib/editor/types";
@@ -86,7 +87,7 @@ export default function TimelineTrack({ kind, lane }: { kind: TrackKind; lane?: 
                 e.stopPropagation();
                 if (!t || e.button !== 0) return;
                 chipDrag.current = { clipId: clip.id, x: e.clientX, dur, moved: false, before: structuredClone(useEditorStore.getState().doc) };
-                e.currentTarget.setPointerCapture(e.pointerId);
+                capturePointer(e.currentTarget, e.pointerId);
               }}
               onPointerMove={(e) => {
                 const d = chipDrag.current;

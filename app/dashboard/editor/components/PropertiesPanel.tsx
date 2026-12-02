@@ -41,6 +41,7 @@ function ClipHeader({ clip, track }: { clip: AnyClip; track: TrackKind }) {
   const meta = KIND_META[track];
   const updateClip = useEditorStore((s) => s.updateClip);
   const hasAttrs = useEditorStore((s) => s.attributeClipboard?.track === track);
+  const locked = useEditorStore((s) => !!clip.locked || !!s.doc.trackState?.[track]?.locked);
   const { assets } = useAssets(track === "audio" ? "audio" : track === "image" ? "image" : "video");
   const asset = "assetId" in clip ? assets.find((a) => a.id === clip.assetId) : undefined;
   const frames = useVideoThumbnails(track === "video" || track === "overlay" ? asset?.url ?? null : null);
@@ -103,9 +104,11 @@ function ClipHeader({ clip, track }: { clip: AnyClip; track: TrackKind }) {
         <ContextMenuItem icon={<Copy className="h-4 w-4" />} onClick={() => { menu.close(); useEditorStore.getState().duplicateSelected(); }}>
           Duplicate
         </ContextMenuItem>
-        <ContextMenuItem danger icon={<Trash2 className="h-4 w-4" />} onClick={() => { menu.close(); useEditorStore.getState().deleteSelected(); }}>
-          Delete
-        </ContextMenuItem>
+        {!locked && (
+          <ContextMenuItem danger icon={<Trash2 className="h-4 w-4" />} onClick={() => { menu.close(); useEditorStore.getState().deleteSelected(); }}>
+            Delete
+          </ContextMenuItem>
+        )}
       </ContextMenu>
     </div>
   );

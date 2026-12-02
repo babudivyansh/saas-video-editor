@@ -5,6 +5,7 @@
 // about the centre; the knob above rotates (snapping to every 45° within 4°).
 // The whole gesture is one undo step (commitDrag).
 
+import { capturePointer } from "../hooks/capturePointer";
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { useEditorStore } from "../store/editorStore";
 import type { ImageClip, OverlayClip, VideoClip } from "@/lib/editor/types";
@@ -92,7 +93,7 @@ export default function SelectionHandles({ stageW, stageH }: { stageW: number; s
       startScale: current.track === "video" ? current.clip.scale ?? 1 : placeStateAt(current.clip, useEditorStore.getState().currentTime - current.clip.timelineStart).scale,
       before: structuredClone(useEditorStore.getState().doc),
     };
-    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    capturePointer(e.target as HTMLElement, e.pointerId);
   };
 
   const move = (e: React.PointerEvent) => {

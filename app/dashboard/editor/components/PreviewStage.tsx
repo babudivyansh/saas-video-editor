@@ -6,6 +6,7 @@
 // normalized x/y write straight back into the doc, keeping preview and export
 // placement identical.
 
+import { capturePointer } from "../hooks/capturePointer";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { useEditorStore } from "../store/editorStore";
@@ -110,7 +111,7 @@ export default function PreviewStage() {
     const clip = (st.doc.tracks[track] as { id: string; locked?: boolean }[]).find((c) => c.id === clipId);
     if (clip?.locked || st.doc.trackState?.[track]?.locked) return;
     dragState.current = { clipId, track, before: structuredClone(useEditorStore.getState().doc) };
-    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    capturePointer(e.target as HTMLElement, e.pointerId);
   };
 
   const onOverlayPointerMove = (e: React.PointerEvent) => {
