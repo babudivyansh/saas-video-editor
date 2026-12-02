@@ -141,6 +141,16 @@ export const TOOL_COSTS: Record<string, ToolCost> = {
   "editor-ai-text":     { creditCost: 0, costUsd: 0.0005, costBasis: "Google Gemini text — free under a daily fair-use cap", generationType: "utility" },
   "auto-clip-rerender": { creditCost: 1, costUsd: 0, costBasis: "FFmpeg re-render of one clip (local compute only)", generationType: "video" },
 
+  // Editor Phase 7 AI video tools (lib/editor/ai-video-pricing.ts has the
+  // formulas; creditCost is the "from" price). Upscale and background removal
+  // are priced off fal's published rates, not an invoice yet, so they stay
+  // pro+ like subtitle-remover. Subtitle removal, dubbing and Gemini images in
+  // the editor charge their own products' slugs and prices.
+  "video-upscale":      { creditCost: 2, costUsd: 0.062, costBasis: "fal-ai/seedvr/upscale/video $0.001 per output megapixel (1080p30 = $0.062/s); priced per clip at ~3x (lib/editor/ai-video-pricing.ts)", generationType: "video", requiredTier: "pro" },
+  "video-bg-remover":   { creditCost: 2, costUsd: 0.0225, costBasis: "veed/video-background-removal $0.0225 per 30 frames; priced per clip at ~3x (lib/editor/ai-video-pricing.ts)", generationType: "video", requiredTier: "pro" },
+  "editor-broll":       { creditCost: 1, costUsd: 0.004, costBasis: "One fal image (AutoClip B-roll model) + FFmpeg camera move", generationType: "video" },
+  "smart-reframe":      { creditCost: 1, costUsd: 0.01, costBasis: "Face detection on our CPU (YuNet), Gemini frames as fallback (~$0.01-0.03)", generationType: "utility" },
+
   // Script generation. Free until now, while brainstormer — the same class of
   // Gemini call — charged 1. Priced to match that precedent rather than to
   // recover cost: the real per-call spend is a fraction of a credit.

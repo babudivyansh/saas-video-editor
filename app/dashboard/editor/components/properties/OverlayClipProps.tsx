@@ -10,10 +10,19 @@ import type { OverlayClip } from "@/lib/editor/types";
 import { MAX_FADE_SEC, MAX_OVERLAY_LANES, SPEED_OPTIONS } from "@/lib/editor/types";
 import { NumberField, PillGroup, PropertyCard, Slider, Switch } from "../ui";
 import PlacementControls from "./PlacementControls";
+import AiVideoCard from "./AiVideoCard";
 
 export default function OverlayClipProps({ clip, activeTab }: { clip: OverlayClip; activeTab: string }) {
   const updateClip = useEditorStore((s) => s.updateClip);
   const patch = (p: Partial<OverlayClip>) => updateClip("overlay", clip.id, p);
+
+  if (activeTab === "ai") {
+    return (
+      <div className="p-3">
+        <AiVideoCard clip={clip} track="overlay" />
+      </div>
+    );
+  }
 
   if (activeTab === "transform") {
     return (

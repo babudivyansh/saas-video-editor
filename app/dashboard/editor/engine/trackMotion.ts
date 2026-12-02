@@ -6,7 +6,7 @@
 // opacity keep whatever they had at each moment).
 
 import type { ImageClip, OverlayClip, TimelineDoc, VideoClip } from "@/lib/editor/types";
-import { docDimensions, MAX_PLACE_KEYFRAMES } from "@/lib/editor/types";
+import { docDimensions, focusAt, MAX_PLACE_KEYFRAMES } from "@/lib/editor/types";
 import { placeStateAt, videoClipAt } from "@/lib/editor/doc-utils";
 import { keyframeIndexes, trackPoint, type GrayFrame } from "@/lib/editor/tracker";
 import type { PlaceKeyframe } from "@/lib/editor/types";
@@ -21,7 +21,7 @@ const WIDTH = 160;
  * clip's own position, scale, rotation and flips, over the canvas colour —
  * so tracked points line up with what the viewer sees.
  */
-function drawFramed(ctx: CanvasRenderingContext2D, v: HTMLVideoElement, c: VideoClip, cw: number, ch: number, background: string) {
+function drawFramed(ctx: CanvasRenderingContext2D, v: HTMLVideoElement, c: VideoClip, cw: number, ch: number, background: string, local = 0) {
   ctx.save();
   ctx.fillStyle = background;
   ctx.fillRect(0, 0, cw, ch);
@@ -37,8 +37,9 @@ function drawFramed(ctx: CanvasRenderingContext2D, v: HTMLVideoElement, c: Video
   const s = fit ? Math.min(cw / v.videoWidth, ch / v.videoHeight) : Math.max(cw / v.videoWidth, ch / v.videoHeight);
   const dw = v.videoWidth * s;
   const dh = v.videoHeight * s;
-  const fx = fit ? 0.5 : c.focusX ?? 0.5;
-  const fy = fit ? 0.5 : c.focusY ?? 0.5;
+  const focus = focusAt(c, local);
+  const fx = fit ? 0.5 : focus.x;
+  const fy = fit ? 0.5 : focus.y;
   ctx.drawImage(v, -cw / 2 + (cw - dw) * fx, -ch / 2 + (ch - dh) * fy, dw, dh);
   ctx.restore();
 }
@@ -100,7 +101,7 @@ export async function trackClipMotion(
     for (let i = 0; i < steps; i++) {
       const t = Math.min(end, clip.timelineStart + i / SAMPLE_FPS);
       await seek(v, main.srcIn + (t - main.timelineStart) * speed);
-      drawFramed(ctx, v, main, cw, ch, doc.background ?? "#000000");
+      drawFramed(ctx, v, main, cw, ch, doc.background ?? "#000000", t - main.timelineStart);
       let rgba: Uint8ClampedArray;
       try {
         rgba = ctx.getImageData(0, 0, cw, ch).data;

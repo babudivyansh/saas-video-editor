@@ -3,6 +3,8 @@
 // Controlled, icon-only tab strip with a sliding accent underline
 // (framer-motion layoutId shared-layout animation). Give each Tabs instance
 // a distinct layoutId so unrelated tab bars don't animate into each other.
+// Tabs share the strip's width, so a clip type with seven tabs (video, since
+// the Phase 7 AI tab) still fits the inspector.
 
 import React from "react";
 import { motion } from "framer-motion";
@@ -35,7 +37,7 @@ export default function Tabs({
               type="button"
               onClick={() => onChange(item.id)}
               aria-label={item.label}
-              className={`relative flex items-center justify-center px-3 py-2.5 transition-colors cursor-pointer ${
+              className={`relative flex min-w-0 flex-1 items-center justify-center px-1 py-2.5 transition-colors cursor-pointer ${
                 active ? "text-editor-accent" : "text-editor-text-muted hover:text-editor-text"
               }`}
             >

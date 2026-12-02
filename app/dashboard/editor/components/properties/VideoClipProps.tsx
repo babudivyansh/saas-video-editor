@@ -14,6 +14,7 @@ import { EFFECT_PRESETS, FILTER_PRESETS, MAX_FADE_SEC, NEUTRAL_ADJUST, SPEED_OPT
 import { Button, FieldRow, NumberField, PillGroup, PropertyCard, Slider, Switch } from "../ui";
 import { isNeutral, withAdjust } from "@/lib/editor/video-look";
 import MatchColoursCard from "./MatchColoursCard";
+import AiVideoCard from "./AiVideoCard";
 import ColorWheels from "./ColorWheels";
 import { OrientationCard, PlacementCard } from "./TransformControls";
 
@@ -47,6 +48,14 @@ export default function VideoClipProps({ clip, activeTab }: { clip: VideoClip; a
             </>
           )}
         </PropertyCard>
+      </div>
+    );
+  }
+
+  if (activeTab === "ai") {
+    return (
+      <div className="p-3">
+        <AiVideoCard clip={clip} track="video" />
       </div>
     );
   }

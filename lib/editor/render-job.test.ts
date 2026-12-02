@@ -56,6 +56,7 @@ vi.mock("./filtergraph", () => ({
   buildFilterGraph: vi.fn(() => ({ args: ["-y", "-i", "in.mp4", "out.mp4"] })),
   maybeUseFilterScript: vi.fn((result: { args: string[] }) => result.args),
   writeTextFiles: vi.fn(() => new Map()),
+  parseProbe: vi.fn(() => ({ hasAudio: false, vp9Alpha: false })),
 }));
 
 // hasAudioStream (internal to render-job.ts) spawns ffmpeg -i via child_process

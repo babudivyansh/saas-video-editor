@@ -8,7 +8,7 @@
 import { useEffect, useRef } from "react";
 import { useEditorStore } from "../store/editorStore";
 import { audioClipsAt, docDuration, fadeOpacityAt, overlayClipsAt, placeStateAt, trackHidden, trackMuted, videoClipAt } from "@/lib/editor/doc-utils";
-import type { VideoClip } from "@/lib/editor/types";
+import { focusAt, type VideoClip } from "@/lib/editor/types";
 import { canDrawWithGl, type GlCompositor } from "../engine/GlCompositor";
 import { clipDuckSegments, musicGainAt, speechRangesFromCaptions } from "@/lib/editor/music-envelope";
 import { adjustCss, effectActiveAt } from "@/lib/editor/video-look";
@@ -157,7 +157,10 @@ export function usePlayback(registry: React.RefObject<MediaRegistry>) {
           // The GPU path draws the frame; the element keeps playing (and
           // making sound) but is not shown. If the frame can't be drawn
           // (not decoded yet, or no CORS), the element shows as before.
-          const viaGl = !!reg.gl && canDrawWithGl(active) && reg.gl.draw(el, active, Math.max(0, Math.min(1, opacity)), s.doc.background);
+          // Smart reframe: the focus point at this moment (export: fillFilters).
+          const focus = focusAt(active, local);
+          const framed = active.focusKeyframes?.length ? { ...active, focusX: focus.x, focusY: focus.y } : active;
+          const viaGl = !!reg.gl && canDrawWithGl(active) && reg.gl.draw(el, framed, Math.max(0, Math.min(1, opacity)), s.doc.background);
           if (viaGl) {
             glDrew = true;
             el.style.opacity = "0";
@@ -171,7 +174,7 @@ export function usePlayback(registry: React.RefObject<MediaRegistry>) {
           // exactly like crop's x=(in_w-out_w)*focusX.
           const fit = active.fit === "fit" ? "contain" : "cover";
           if (el.style.objectFit !== fit) el.style.objectFit = fit;
-          const pos = fit === "cover" ? `${(active.focusX ?? 0.5) * 100}% ${(active.focusY ?? 0.5) * 100}%` : "50% 50%";
+          const pos = fit === "cover" ? `${focus.x * 100}% ${focus.y * 100}%` : "50% 50%";
           if (el.style.objectPosition !== pos) el.style.objectPosition = pos;
           // Color filter preview: same preset family the export burns in.
           // "none" clears the inline style entirely so a class-based effect
