@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import MotionPresetTiles from "./text/MotionPresetTiles";
 import { useEditorStore } from "../../store/editorStore";
 import type {
   CaptionClip,
@@ -216,13 +217,13 @@ export default function CaptionClipProps({ clip, activeTab }: { clip: CaptionCli
     return (
       <div className="flex flex-col gap-1 px-3.5 pb-3">
         <PropertyCard title="Entrance" trailing={<PreviewOnlyBadge />}>
-          <PillGroup
-            layoutId="caption-entrance-pills"
+          <MotionPresetTiles
+            kind="entrance"
+            presets={TEXT_ENTRANCE_PRESETS}
             value={clip.entrance?.type ?? "none"}
             onChange={(type: TextEntrancePreset) =>
               patch({ entrance: type === "none" ? null : { type, duration: clip.entrance?.duration ?? 0.5, delay: clip.entrance?.delay ?? 0 } })
             }
-            options={Object.entries(TEXT_ENTRANCE_PRESETS).map(([key, v]) => ({ key: key as TextEntrancePreset, label: v.label }))}
           />
           {clip.entrance && clip.entrance.type !== "none" && (
             <>
@@ -247,11 +248,11 @@ export default function CaptionClipProps({ clip, activeTab }: { clip: CaptionCli
         </PropertyCard>
 
         <PropertyCard title="Loop" trailing={<PreviewOnlyBadge />}>
-          <PillGroup
-            layoutId="caption-loop-pills"
+          <MotionPresetTiles
+            kind="loop"
+            presets={TEXT_LOOP_PRESETS}
             value={clip.loop?.type ?? "none"}
             onChange={(type: TextLoopPreset) => patch({ loop: type === "none" ? null : { type, speed: clip.loop?.speed ?? 1 } })}
-            options={Object.entries(TEXT_LOOP_PRESETS).map(([key, v]) => ({ key: key as TextLoopPreset, label: v.label }))}
           />
           {clip.loop && clip.loop.type !== "none" && (
             <NumberField label="Speed" value={clip.loop.speed} min={0.1} max={5} step={0.1} onChange={(v) => patch({ loop: { ...clip.loop!, speed: v } })} />
@@ -259,13 +260,13 @@ export default function CaptionClipProps({ clip, activeTab }: { clip: CaptionCli
         </PropertyCard>
 
         <PropertyCard title="Exit" trailing={<PreviewOnlyBadge />}>
-          <PillGroup
-            layoutId="caption-exit-pills"
+          <MotionPresetTiles
+            kind="exit"
+            presets={TEXT_EXIT_PRESETS}
             value={clip.exit?.type ?? "none"}
             onChange={(type: TextExitPreset) =>
               patch({ exit: type === "none" ? null : { type, duration: clip.exit?.duration ?? 0.5, delay: clip.exit?.delay ?? 0 } })
             }
-            options={Object.entries(TEXT_EXIT_PRESETS).map(([key, v]) => ({ key: key as TextExitPreset, label: v.label }))}
           />
           {clip.exit && clip.exit.type !== "none" && (
             <>

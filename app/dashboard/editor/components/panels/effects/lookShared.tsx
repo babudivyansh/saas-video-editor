@@ -16,24 +16,87 @@ import type { VideoClip } from "@/lib/editor/types";
 export function useLookTarget() {
   const selection = useEditorStore((s) => s.selection);
   const clips = useEditorStore((s) => s.doc.tracks.video);
-  const { assets } = useAssets("video");
   const index = selection?.track === "video" ? clips.findIndex((c) => c.id === selection.clipId) : -1;
   const clip: VideoClip | null = index >= 0 ? clips[index] : null;
+  const frame = useClipLookFrame(clip);
+  return { clip, index, clipCount: clips.length, frame, firstClip: clips[0] ?? null };
+}
+
+/** A still from the clip for preset tiles to preview on. */
+export function useClipLookFrame(clip: VideoClip | null): LookSource | null {
+  const { assets } = useAssets("video");
   const url = clip ? assets.find((a) => a.id === clip.assetId)?.url ?? null : null;
   const frames = useVideoThumbnails(url, 3);
   // A captured still when the filmstrip hook managed one; otherwise the clip
-  // itself as a paused <video> (no canvas capture needed, so no CORS taint).
+  // itself, loaded once and drawn into each tile (see VideoStill).
   const still = frames[1] ?? frames[0] ?? null;
-  const frame: LookSource | null = still ? { kind: "image", src: still } : url ? { kind: "video", src: `${url}#t=${(clip?.srcIn ?? 0) + 0.5}` } : null;
-  return { clip, index, clipCount: clips.length, frame, firstClip: clips[0] ?? null };
+  return still ? { kind: "image", src: still } : url ? { kind: "video", src: `${url}#t=${(clip?.srcIn ?? 0) + 0.5}` } : null;
 }
 
 export type LookSource = { kind: "image" | "video"; src: string };
 
+// One hidden <video> per source, shared by every tile showing it. Each tile
+// used to be its own <video preload="metadata">, which never paints a frame,
+// so 30 tiles sat blank. Now the clip loads once and each tile copies the
+// frame onto its own canvas. drawImage from a cross-origin video onto a
+// visible canvas is allowed; only reading the pixels back would be blocked.
+type SharedFrame = { video: HTMLVideoElement; ready: boolean; subs: Set<(v: HTMLVideoElement) => void> };
+const sharedFrames = new Map<string, SharedFrame>();
+
+function subscribeFrame(src: string, cb: (v: HTMLVideoElement) => void): () => void {
+  let entry = sharedFrames.get(src);
+  if (!entry) {
+    const video = document.createElement("video");
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = "auto";
+    const e: SharedFrame = { video, ready: false, subs: new Set() };
+    const done = () => {
+      if (video.readyState < 2) return;
+      e.ready = true;
+      e.subs.forEach((fn) => fn(video));
+    };
+    video.addEventListener("loadeddata", done);
+    video.addEventListener("seeked", done);
+    video.src = src;
+    sharedFrames.set(src, e);
+    entry = e;
+  }
+  entry.subs.add(cb);
+  if (entry.ready) cb(entry.video);
+  const e = entry;
+  return () => {
+    e.subs.delete(cb);
+    if (e.subs.size === 0) {
+      e.video.removeAttribute("src");
+      e.video.load();
+      sharedFrames.delete(src);
+    }
+  };
+}
+
+function VideoStill({ src, className, style }: { src: string; className: string; style?: React.CSSProperties }) {
+  const ref = React.useRef<HTMLCanvasElement>(null);
+  React.useEffect(
+    () =>
+      subscribeFrame(src, (v) => {
+        const c = ref.current;
+        if (!c || !v.videoWidth) return;
+        // A small copy is plenty for a ~90px tile.
+        const scale = Math.min(1, 240 / Math.max(v.videoWidth, v.videoHeight));
+        c.width = Math.round(v.videoWidth * scale);
+        c.height = Math.round(v.videoHeight * scale);
+        c.getContext("2d")?.drawImage(v, 0, 0, c.width, c.height);
+      }),
+    [src],
+  );
+  return <canvas ref={ref} aria-hidden="true" className={`absolute inset-0 h-full w-full bg-[#5c4a33] object-cover ${className}`} style={style} />;
+}
+
 /** The still a tile animates — the clip's own frame, or a neutral block while it loads. */
 export function LookFrame({ src, className = "", style }: { src: LookSource | null; className?: string; style?: React.CSSProperties }) {
   if (src?.kind === "video") {
-    return <video src={src.src} muted playsInline preload="metadata" aria-hidden="true" className={`absolute inset-0 h-full w-full object-cover ${className}`} style={style} />;
+    return <VideoStill src={src.src} className={className} style={style} />;
   }
   return src ? (
     // eslint-disable-next-line @next/next/no-img-element

@@ -2,10 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { getAuthUser, getUserTier } from "@/lib/auth";
 import { takeFairUse } from "@/lib/fair-use";
-import { withRetry } from "@/lib/with-retry";
 import { withRateLimit } from "@/lib/with-rate-limit";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
+import { withRetiredModelFallback } from "@/lib/gemini-overload";
 import { geminiText, GeminiBlockedError, GEMINI_BLOCKED_MESSAGE } from "@/lib/gemini-text";
 import { buildCopilotPrompt, parseCopilotPlan } from "@/lib/editor/copilot";
 
@@ -30,8 +30,13 @@ async function handlePOST(req: NextRequest) {
   if (!use.allowed) return NextResponse.json({ error: use.message }, { status: 429 });
 
   try {
-    const model = new GoogleGenerativeAI(env.GEMINI_API_KEY).getGenerativeModel({ model: "gemini-2.5-flash" });
-    const result = await withRetry((signal) => model.generateContent(buildCopilotPrompt(request, summary), { signal }), { timeoutMs: 30_000 });
+    const genAI = new GoogleGenerativeAI(env.GEMINI_API_KEY);
+    const prompt = buildCopilotPrompt(request, summary);
+    const result = await withRetiredModelFallback({
+      call: (name, signal) => genAI.getGenerativeModel({ model: name }).generateContent(prompt, { signal }),
+      retry: { timeoutMs: 30_000 },
+      onFallback: (err) => logger.warn("editor-copilot", "primary Gemini model retired, using fallback", { reason: String(err).slice(0, 200) }),
+    });
     return NextResponse.json({ plan: parseCopilotPlan(geminiText(result)) });
   } catch (err) {
     if (err instanceof GeminiBlockedError) return NextResponse.json({ error: GEMINI_BLOCKED_MESSAGE }, { status: 422 });

@@ -8,16 +8,32 @@
 // TextClips. Removed here rather than left as a second, now-redundant entry point.
 
 import { Crop, Shrink } from "lucide-react";
-import React from "react";
+import React, { useState } from "react";
 import { useEditorStore } from "../../store/editorStore";
 import type { EffectPreset, FilterPreset, TransitionPreset, VideoAdjust, VideoClip } from "@/lib/editor/types";
-import { EFFECT_PRESETS, FILTER_PRESETS, MAX_FADE_SEC, NEUTRAL_ADJUST, SPEED_OPTIONS, TRANSITION_PRESETS } from "@/lib/editor/types";
+import {
+  EFFECT_CATEGORIES,
+  EFFECT_PRESETS,
+  FILTER_CATEGORIES,
+  FILTER_PRESETS,
+  MAX_FADE_SEC,
+  MAX_TRANSITION_SEC,
+  MIN_TRANSITION_SEC,
+  NEUTRAL_ADJUST,
+  SPEED_OPTIONS,
+  TRANSITION_DURATION_SEC,
+  TRANSITION_PRESETS,
+  transitionDuration,
+} from "@/lib/editor/types";
 import { Button, FieldRow, NumberField, PillGroup, PropertyCard, Segmented, Slider, Switch } from "../ui";
 import { isNeutral, withAdjust } from "@/lib/editor/video-look";
 import MatchColoursCard from "./MatchColoursCard";
 import AiVideoCard from "./AiVideoCard";
 import ColorWheels from "./ColorWheels";
 import { OrientationCard, PlacementCard } from "./TransformControls";
+import CategoryChips from "../panels/effects/CategoryChips";
+import { LookFrame, LookTile, useClipLookFrame } from "../panels/effects/lookShared";
+import { playPresetSound } from "../../hooks/useUiSound";
 
 export default function VideoClipProps({ clip, activeTab }: { clip: VideoClip; activeTab: string }) {
   const updateClip = useEditorStore((s) => s.updateClip);
@@ -126,12 +142,7 @@ export default function VideoClipProps({ clip, activeTab }: { clip: VideoClip; a
     return (
       <div className="flex flex-col gap-1 px-3.5 pb-3">
         <PropertyCard title="Filter" collapsible={false}>
-          <PillGroup
-            layoutId="video-filter"
-            value={clip.filter ?? "none"}
-            onChange={(key) => patch({ filter: key === "none" ? undefined : (key as FilterPreset) })}
-            options={(Object.keys(FILTER_PRESETS) as FilterPreset[]).map((key) => ({ key, label: FILTER_PRESETS[key].label }))}
-          />
+          <FilterTiles clip={clip} onPick={(key) => patch({ filter: key === "none" ? undefined : key })} />
         </PropertyCard>
         <PropertyCard title="Fine-tune" collapsible={false}>
           <Slider label="Brightness" value={adj.brightness} min={-0.3} max={0.3} step={0.01} onChange={(v) => setAdj({ brightness: v })} />
@@ -170,12 +181,7 @@ export default function VideoClipProps({ clip, activeTab }: { clip: VideoClip; a
     return (
       <div className="flex flex-col gap-1 px-3.5 pb-3">
         <PropertyCard title="Effect">
-          <PillGroup
-            layoutId="video-effect"
-            value={clip.effect ?? "none"}
-            onChange={(key) => patch({ effect: key === "none" ? undefined : (key as EffectPreset) })}
-            options={(Object.keys(EFFECT_PRESETS) as EffectPreset[]).map((key) => ({ key, label: EFFECT_PRESETS[key].label }))}
-          />
+          <EffectTiles clip={clip} onPick={(key) => patch({ effect: key === "none" ? undefined : key })} />
           {clip.effect && clip.effect !== "none" && (
             <>
               <Slider label="Strength" value={clip.effectStrength ?? 1} min={0.1} max={1} step={0.05} onChange={(v) => patch({ effectStrength: v >= 1 ? undefined : v })} />
@@ -195,20 +201,123 @@ export default function VideoClipProps({ clip, activeTab }: { clip: VideoClip; a
               )}
             </>
           )}
-          <p className="text-[11px] leading-snug text-editor-text-faint">Applied in the export. The preview shows an approximation; strength shows only in the export.</p>
+          <p className="text-[11px] leading-snug text-editor-text-faint">Hover a tile to see it move. Burned into the export; the canvas shows a close preview.</p>
         </PropertyCard>
         <PropertyCard title="Transition (out)">
-          <PillGroup
-            layoutId="video-transition"
-            value={clip.transitionOut ?? "none"}
-            onChange={(key) => patch({ transitionOut: key === "none" ? undefined : (key as TransitionPreset) })}
-            options={(Object.keys(TRANSITION_PRESETS) as TransitionPreset[]).map((key) => ({ key, label: TRANSITION_PRESETS[key].label }))}
-          />
-          <p className="text-[11px] leading-snug text-editor-text-faint">Applied in the export. The preview shows every transition as a fade.</p>
+          <TransitionTiles clip={clip} onPick={(key) => patch({ transitionOut: key === "none" ? undefined : key })} />
+          {clip.transitionOut && clip.transitionOut !== "none" && (
+            <Slider
+              label="Length (s)"
+              value={transitionDuration(clip)}
+              min={MIN_TRANSITION_SEC}
+              max={MAX_TRANSITION_SEC}
+              step={0.1}
+              onChange={(v) => patch({ transitionDurationSec: Math.abs(v - TRANSITION_DURATION_SEC) < 0.01 ? undefined : Math.round(v * 10) / 10 })}
+            />
+          )}
+          <p className="text-[11px] leading-snug text-editor-text-faint">Hover a tile to see the move into the next clip. Exported as shown; the canvas plays it as a fade.</p>
         </PropertyCard>
       </div>
     );
   }
 
   return null;
+}
+
+// ── Picture pickers ──
+// The same tiles as the left Filters / Effects / Transitions panels, drawn on
+// a frame of THIS clip, so the inspector shows what each preset looks like
+// instead of a list of names.
+
+function TileGrid({ children }: { children: React.ReactNode }) {
+  return <div className="grid grid-cols-3 gap-2">{children}</div>;
+}
+
+function FilterTiles({ clip, onPick }: { clip: VideoClip; onPick: (key: FilterPreset) => void }) {
+  const frame = useClipLookFrame(clip);
+  const [cat, setCat] = useState("All");
+  const current = clip.filter ?? "none";
+  const keys = cat === "All" ? (Object.keys(FILTER_PRESETS) as FilterPreset[]) : FILTER_CATEGORIES.find((c) => c.label === cat)?.keys ?? [];
+  return (
+    <>
+      <CategoryChips labels={FILTER_CATEGORIES.map((c) => c.label)} value={cat} onChange={setCat} />
+      <TileGrid>
+        {keys.map((key) => (
+          <LookTile
+            key={key}
+            label={FILTER_PRESETS[key].label}
+            active={current === key}
+            className=""
+            onClick={() => {
+              playPresetSound("filter", key);
+              onPick(key);
+            }}
+          >
+            <LookFrame src={frame} className="transition-transform duration-300 group-hover:scale-110" style={{ filter: FILTER_PRESETS[key].css }} />
+          </LookTile>
+        ))}
+      </TileGrid>
+    </>
+  );
+}
+
+function EffectTiles({ clip, onPick }: { clip: VideoClip; onPick: (key: EffectPreset) => void }) {
+  const frame = useClipLookFrame(clip);
+  const [cat, setCat] = useState("All");
+  const current = clip.effect ?? "none";
+  const keys =
+    cat === "All"
+      ? (Object.keys(EFFECT_PRESETS) as EffectPreset[])
+      : ["none" as EffectPreset, ...(EFFECT_CATEGORIES.find((c) => c.label === cat)?.keys ?? [])];
+  return (
+    <>
+      <CategoryChips labels={EFFECT_CATEGORIES.map((c) => c.label)} value={cat} onChange={setCat} />
+      <TileGrid>
+        {keys.map((key) => (
+          <LookTile
+            key={key}
+            label={EFFECT_PRESETS[key].label}
+            active={current === key}
+            className="editor-fx-tile"
+            onClick={() => {
+              playPresetSound("effect", key);
+              onPick(key);
+            }}
+          >
+            <LookFrame src={frame} className={`editor-fx-frame ${EFFECT_PRESETS[key].previewClass ?? ""}`} />
+          </LookTile>
+        ))}
+      </TileGrid>
+    </>
+  );
+}
+
+function TransitionTiles({ clip, onPick }: { clip: VideoClip; onPick: (key: TransitionPreset) => void }) {
+  const frame = useClipLookFrame(clip);
+  const current = clip.transitionOut ?? "none";
+  return (
+    <TileGrid>
+      {(Object.keys(TRANSITION_PRESETS) as TransitionPreset[])
+        .filter((key) => key === "none" || TRANSITION_PRESETS[key].xfade !== null)
+        .map((key) => (
+          <LookTile
+            key={key}
+            label={key === "none" ? "Cut" : TRANSITION_PRESETS[key].label}
+            active={current === key}
+            className="editor-tx-tile"
+            onClick={() => {
+              playPresetSound("transition", key);
+              onPick(key);
+            }}
+          >
+            <LookFrame src={frame} />
+            {key !== "none" && (
+              <span className={`editor-tx-incoming tx-${key} absolute inset-0 flex items-center justify-center bg-[#2e3b3a] text-[12px] font-bold text-editor-text`}>
+                {key === "dipToBlack" ? "" : "NEXT"}
+              </span>
+            )}
+          </LookTile>
+        ))}
+    </TileGrid>
+  );
 }

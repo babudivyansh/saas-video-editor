@@ -2,6 +2,7 @@ import { GoogleGenerativeAI, type Content, type FunctionCall, type Part } from "
 import type { AssistantCard, AssistantStreamEvent } from "@clipiro/shared";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
+import { GEMINI_TEXT_FALLBACK_MODEL, isGeminiModelRetired } from "@/lib/gemini-overload";
 import { AI_MODEL } from "@/lib/social/ai/client";
 import { TOOL_DECLARATIONS, TOOLS, type ToolContext } from "./tools";
 
@@ -37,17 +38,45 @@ export const setAssistantChat = (fn: StartChat | undefined) => {
 export const chatOverride = () => override;
 
 export function geminiChat(history: Content[]): ChatLike {
-  const model = new GoogleGenerativeAI(env.GEMINI_API_KEY!).getGenerativeModel(
+  const genAI = new GoogleGenerativeAI(env.GEMINI_API_KEY!);
+  const start = (model: string, from: Content[]) => genAI.getGenerativeModel(
     {
-      model: AI_MODEL,
+      model,
       systemInstruction: SYSTEM_INSTRUCTION,
       tools: [{ functionDeclarations: TOOL_DECLARATIONS }],
     },
     // Per model round, stream included (the SDK never clears this timer), so a
     // stalled Gemini call ends the reply with an error instead of hanging it.
     { timeout: 60_000 },
-  );
-  return model.startChat({ history });
+  ).startChat({ history: from });
+  return withRetiredChatFallback(start, history);
+}
+
+/**
+ * A chat on AI_MODEL that moves to the fallback model, history and all, the
+ * first time Google answers that AI_MODEL is retired for this key (404 "no
+ * longer available to new users"). The SDK only records a turn in history
+ * once it succeeds, so the failed message is simply sent again.
+ */
+export function withRetiredChatFallback<C extends ChatLike & { getHistory(): Promise<Content[]> }>(
+  start: (model: string, history: Content[]) => C,
+  history: Content[],
+): ChatLike {
+  let chat = start(AI_MODEL, history);
+  let fellBack = false;
+  return {
+    async sendMessageStream(request) {
+      try {
+        return await chat.sendMessageStream(request);
+      } catch (err) {
+        if (fellBack || !isGeminiModelRetired(err)) throw err;
+        fellBack = true;
+        logger.warn("assistant", `${AI_MODEL} retired for this key, using ${GEMINI_TEXT_FALLBACK_MODEL}`, { reason: String(err).slice(0, 200) });
+        chat = start(GEMINI_TEXT_FALLBACK_MODEL, await chat.getHistory());
+        return chat.sendMessageStream(request);
+      }
+    },
+  };
 }
 
 /** Earlier turns as Gemini history (text only; cards were shown, not said). */
