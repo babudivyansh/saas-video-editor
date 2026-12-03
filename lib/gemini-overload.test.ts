@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { generateWithOverloadFallback, isGeminiOverloaded } from "./gemini-overload";
+import { generateWithOverloadFallback, isGeminiModelRetired, isGeminiOverloaded, withRetiredModelFallback } from "./gemini-overload";
 
 // The exact shape production threw (Sentry CLIPIRO-WEB-E).
 const overloaded = () =>
@@ -8,6 +8,15 @@ const overloaded = () =>
       "[GoogleGenerativeAI Error]: Error fetching from https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent: [503 Service Unavailable] This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
     ),
     { status: 503 },
+  );
+
+// What a key created after the retirement gets back (2026-12-03, local key).
+const retired = () =>
+  Object.assign(
+    new Error(
+      "[GoogleGenerativeAI Error]: Error fetching from https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent: [404 Not Found] This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite.",
+    ),
+    { status: 404 },
   );
 
 const base = { primary: "flash", fallback: "lite", timeoutMs: 1_000, primaryBackoffMs: [0, 0, 0], fallbackBackoffMs: [0, 0] };
@@ -75,5 +84,68 @@ describe("generateWithOverloadFallback", () => {
       new Promise<string>((_, reject) => signal.addEventListener("abort", () => reject(new Error("This operation was aborted")))));
     await expect(generateWithOverloadFallback({ ...base, timeoutMs: 20, call })).rejects.toThrow(/Timed out after 20ms/);
     expect(call).toHaveBeenCalledTimes(2); // one on each model
+  });
+});
+
+describe("isGeminiModelRetired", () => {
+  it("recognises the retirement 404 and the not-found wording, not other errors", () => {
+    expect(isGeminiModelRetired(retired())).toBe(true);
+    expect(isGeminiModelRetired(new Error("[404 Not Found] models/gemini-9-flash is not found for API version v1beta, or is not supported for generateContent."))).toBe(true);
+    expect(isGeminiModelRetired(Object.assign(new Error("Error fetching from …/models/x:generateContent: [404 Not Found]"), { status: 404 }))).toBe(true);
+    expect(isGeminiModelRetired(overloaded())).toBe(false);
+    expect(isGeminiModelRetired(new Error("[400 Bad Request] API key not valid"))).toBe(false);
+    expect(isGeminiModelRetired(new Error("[404 Not Found] file not found"))).toBe(false);
+  });
+});
+
+describe("generateWithOverloadFallback with a retired primary", () => {
+  it("moves to the fallback at once, without retrying the primary", async () => {
+    const onFallback = vi.fn();
+    const call = vi.fn(async (model: string) => {
+      if (model === "flash") throw retired();
+      return `ok:${model}`;
+    });
+    await expect(generateWithOverloadFallback({ ...base, call, onFallback })).resolves.toBe("ok:lite");
+    expect(call.mock.calls.filter(([m]) => m === "flash")).toHaveLength(1);
+    expect(String(onFallback.mock.calls[0][0])).toMatch(/no longer available/);
+  });
+
+  it("does not retry a retired fallback either", async () => {
+    const call = vi.fn(async () => { throw retired(); });
+    await expect(generateWithOverloadFallback({ ...base, call })).rejects.toThrow(/no longer available/);
+    expect(call).toHaveBeenCalledTimes(2); // one on each model
+  });
+});
+
+describe("withRetiredModelFallback", () => {
+  const retry = { timeoutMs: 1_000, baseDelayMs: 0 };
+
+  it("defaults to the shared text models", async () => {
+    const call = vi.fn(async (model: string) => `ok:${model}`);
+    await expect(withRetiredModelFallback({ call, retry })).resolves.toBe("ok:gemini-2.5-flash");
+  });
+
+  it("re-runs a retired primary once on the fallback model", async () => {
+    const onFallback = vi.fn();
+    const call = vi.fn(async (model: string) => {
+      if (model === "gemini-2.5-flash") throw retired();
+      return `ok:${model}`;
+    });
+    await expect(withRetiredModelFallback({ call, retry, onFallback })).resolves.toBe("ok:gemini-3.5-flash-lite");
+    expect(call).toHaveBeenCalledTimes(2);
+    expect(onFallback).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the plain retry behaviour for other errors and never falls back on them", async () => {
+    const call = vi.fn(async () => { throw overloaded(); });
+    await expect(withRetiredModelFallback({ call, retry: { ...retry, maxAttempts: 3 } })).rejects.toThrow(/high demand/);
+    expect(call).toHaveBeenCalledTimes(3);
+    expect(call.mock.calls.every(([m]) => m === "gemini-2.5-flash")).toBe(true);
+  });
+
+  it("honours the caller's own isRetryable", async () => {
+    const call = vi.fn(async () => { throw new Error("nope"); });
+    await expect(withRetiredModelFallback({ call, retry: { ...retry, isRetryable: () => false } })).rejects.toThrow("nope");
+    expect(call).toHaveBeenCalledTimes(1);
   });
 });

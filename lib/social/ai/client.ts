@@ -16,10 +16,10 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import type { z } from "zod";
 import { env } from "@/lib/env";
-import { withRetry } from "@/lib/with-retry";
+import { GEMINI_TEXT_MODEL, withRetiredModelFallback } from "@/lib/gemini-overload";
 import { renderFactsheet, type Factsheet } from "./factsheets";
 
-export const AI_MODEL = "gemini-2.5-flash";
+export const AI_MODEL = GEMINI_TEXT_MODEL;
 const DEFAULT_TIMEOUT_MS = 25_000;
 
 export class AiValidationError extends Error {
@@ -119,19 +119,22 @@ export async function generateStructured<T>(opts: GenerateOptions<T>): Promise<T
   const apiKey = env.GEMINI_API_KEY;
   if (!apiKey) throw new Error("GEMINI_API_KEY is not configured");
 
-  const model = new GoogleGenerativeAI(apiKey).getGenerativeModel({
-    model: AI_MODEL,
-    generationConfig: {
-      responseMimeType: "application/json",
-      // Cast: the SDK's ResponseSchema type is narrower than the JSON Schema
-      // subset it actually accepts at runtime.
-      responseSchema: toGeminiSchema(opts.responseSchema) as never,
-    },
-  });
+  const genAI = new GoogleGenerativeAI(apiKey);
+  const generationConfig = {
+    responseMimeType: "application/json",
+    // Cast: the SDK's ResponseSchema type is narrower than the JSON Schema
+    // subset it actually accepts at runtime.
+    responseSchema: toGeminiSchema(opts.responseSchema) as never,
+  };
 
-  const result = await withRetry((signal) => model.generateContent(opts.prompt, { signal }), {
-    timeoutMs: opts.timeoutMs ?? DEFAULT_TIMEOUT_MS,
-    ...(opts.maxAttempts ? { maxAttempts: opts.maxAttempts } : {}),
+  // A retired AI_MODEL (404 "no longer available") moves to the fallback model.
+  const result = await withRetiredModelFallback({
+    call: (name, signal) => genAI.getGenerativeModel({ model: name, generationConfig }).generateContent(opts.prompt, { signal }),
+    primary: AI_MODEL,
+    retry: {
+      timeoutMs: opts.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+      ...(opts.maxAttempts ? { maxAttempts: opts.maxAttempts } : {}),
+    },
   });
 
   let parsed: unknown;

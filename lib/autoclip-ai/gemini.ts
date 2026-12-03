@@ -7,11 +7,11 @@
 import { GoogleGenerativeAI, type Part } from "@google/generative-ai";
 import type { z } from "zod";
 import { env } from "@/lib/env";
-import { generateWithOverloadFallback } from "@/lib/gemini-overload";
+import { GEMINI_TEXT_FALLBACK_MODEL, GEMINI_TEXT_MODEL, generateWithOverloadFallback } from "@/lib/gemini-overload";
 import { logger } from "@/lib/logger";
 
-export const AI_PRIMARY_MODEL = "gemini-2.5-flash";
-export const AI_FALLBACK_MODEL = "gemini-3.5-flash-lite";
+export const AI_PRIMARY_MODEL = GEMINI_TEXT_MODEL;
+export const AI_FALLBACK_MODEL = GEMINI_TEXT_FALLBACK_MODEL;
 
 export function geminiConfigured(): boolean {
   return Boolean(env.GEMINI_API_KEY);
@@ -65,7 +65,7 @@ export async function geminiJson<S extends z.ZodTypeAny>(args: {
       // These steps are optional: one short retry, not the pick's 46s ladder.
       primaryBackoffMs: args.primaryBackoffMs ?? [3_000],
       fallbackBackoffMs: args.fallbackBackoffMs ?? [3_000],
-      onFallback: () => logger.warn("autoclip-ai", `${args.label}: ${AI_PRIMARY_MODEL} busy, using ${AI_FALLBACK_MODEL}`),
+      onFallback: () => logger.warn("autoclip-ai", `${args.label}: ${AI_PRIMARY_MODEL} busy, slow or retired, using ${AI_FALLBACK_MODEL}`),
     });
     const raw = extractJson(result.response.text());
     if (raw == null && args.emptyAnswer !== undefined) return args.emptyAnswer;

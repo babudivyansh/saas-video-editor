@@ -30,7 +30,7 @@ vi.mock("@/lib/redis", () => ({
   },
 }));
 
-const { runAssistant, toHistory } = await import("./run");
+const { runAssistant, toHistory, withRetiredChatFallback } = await import("./run");
 const { TOOLS, nextAt, queryWords } = await import("./tools");
 const store = await import("./store");
 
@@ -174,5 +174,40 @@ describe("allowance", () => {
     h.tier.mockResolvedValueOnce("free");
     expect(await store.dailyLimit("u1")).toBe(20);
     expect(await store.dailyLimit("u1")).toBe(200);
+  });
+});
+
+describe("withRetiredChatFallback", () => {
+  const retired = () => Object.assign(
+    new Error("[GoogleGenerativeAI Error]: Error fetching from https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:streamGenerateContent: [404 Not Found] This model models/gemini-2.5-flash is no longer available to new users."),
+    { status: 404 },
+  );
+  const reply = { stream: (async function* () {})(), response: Promise.resolve({ functionCalls: () => undefined }) };
+
+  it("restarts on the fallback model with the same history and resends the message", async () => {
+    const history = [{ role: "user", parts: [{ text: "earlier" }] }];
+    const starts: { model: string; history: unknown }[] = [];
+    const sent: unknown[] = [];
+    const start = (model: string, from: typeof history) => {
+      starts.push({ model, history: from });
+      return {
+        getHistory: async () => from,
+        sendMessageStream: vi.fn(async (req: unknown) => {
+          sent.push([model, req]);
+          if (model === "gemini-2.5-flash") throw retired();
+          return reply;
+        }),
+      };
+    };
+    const chat = withRetiredChatFallback(start, history);
+    await expect(chat.sendMessageStream("hi")).resolves.toBe(reply);
+    expect(starts.map((s) => s.model)).toEqual(["gemini-2.5-flash", "gemini-3.5-flash-lite"]);
+    expect(starts[1].history).toEqual(history);
+    expect(sent).toEqual([["gemini-2.5-flash", "hi"], ["gemini-3.5-flash-lite", "hi"]]);
+  });
+
+  it("passes other errors straight through", async () => {
+    const start = () => ({ getHistory: async () => [], sendMessageStream: vi.fn(async () => { throw new Error("[500] boom"); }) });
+    await expect(withRetiredChatFallback(start, []).sendMessageStream("hi")).rejects.toThrow("boom");
   });
 });
