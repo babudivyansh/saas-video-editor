@@ -55,6 +55,7 @@ const SOURCE_LABELS: Record<string, string> = {
   "video-bg-remover": "Editor · Remove background",
   "editor-broll": "Editor · AI B-roll",
   "editor-dub": "Editor · Dub",
+  "auto-edit": "Auto Edit",
 };
 
 function AssetPlayer({ asset }: { asset: Asset }) {

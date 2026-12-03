@@ -79,6 +79,7 @@ export const KNOWN_RENDER_QUEUE_NAMES = [
   "account-export",
   "review-attachment-moderation",
   "social-publish",
+  "auto-edit",
 ] as const;
 export type RenderQueueName = typeof KNOWN_RENDER_QUEUE_NAMES[number];
 

@@ -1,0 +1,311 @@
+// Auto Edit — the AI edit plan (PRD stage 2, "Plan").
+//
+// Two halves, both resolving to SOURCE seconds on the one uploaded take:
+//   * deterministic cuts that need no model: long pauses (from the gaps
+//     between transcript words) and non-word fillers ("um", "uh");
+//   * Gemini's editorial plan: retakes to cut, the hook line, punch-ins and
+//     B-roll moments, anchored to WORD INDEXES (a model is good at "the word
+//     'million'", bad at "14.37s" — same rule as lib/autoclip-ai/edit-plan.ts).
+//
+// The template sets every limit, so a model that over-edits is clamped here,
+// and a model that fails returns null: the run still ships the deterministic
+// cuts + captions + music (never a failed edit for a planning error).
+
+import { z } from "zod";
+import type { WordTiming } from "@/utils/elevenlabs";
+import { geminiJson } from "@/lib/autoclip-ai/gemini";
+import { formatIndexedTranscript } from "@/lib/autoclip-ai/edit-plan";
+import { normalizeRanges, type TimeRange } from "@/lib/editor/ripple-cut";
+import type { AutoEditTemplate } from "./templates";
+
+// ── What the model returns ──────────────────────────────────────────────────
+
+const wordIdx = z.number().int().min(0);
+const actionSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("cut"),
+    fromWord: wordIdx,
+    toWord: wordIdx,
+    reason: z.enum(["retake", "false_start", "tangent"]).catch("retake"),
+  }),
+  z.object({
+    type: z.literal("hook"),
+    title: z.string().min(2).max(60),
+    fromWord: wordIdx.optional(),
+    toWord: wordIdx.optional(),
+  }),
+  z.object({ type: z.literal("punch_in"), fromWord: wordIdx, toWord: wordIdx }),
+  z.object({
+    type: z.literal("broll"),
+    fromWord: wordIdx,
+    toWord: wordIdx,
+    prompt: z.string().min(4).max(200),
+  }),
+]);
+
+// Models sometimes answer with the bare array instead of {"actions": [...]}
+// (seen from gemini-3.5-flash-lite, 2026-12-03); both shapes are accepted.
+export const autoEditPlanResponseSchema = z.preprocess(
+  (v) => (Array.isArray(v) ? { actions: v } : v),
+  z.object({
+    actions: z.array(z.unknown()).max(60).transform((xs) =>
+      xs.flatMap((x) => {
+        const r = actionSchema.safeParse(x);
+        return r.success ? [r.data] : [];
+      }),
+    ),
+  }),
+);
+export type AutoEditAction = z.infer<typeof actionSchema>;
+
+// ── What the assembler consumes ─────────────────────────────────────────────
+
+/** All times are seconds on the uploaded source. */
+export interface AutoEditPlan {
+  v: 1;
+  /** Ranges to remove (pauses, fillers, retakes), sorted and merged. */
+  cuts: TimeRange[];
+  /** On-screen hook title, and the line to move to the front (null = keep order). */
+  hook: { title: string | null; range: TimeRange | null; text: string | null };
+  zooms: TimeRange[];
+  broll: { startSec: number; endSec: number; prompt: string; sentence: string }[];
+  /** What the cuts were, for the live feed ("14 pauses, 3 um/uh, 1 retake"). */
+  stats: { pauses: number; fillers: number; retakes: number };
+}
+
+export const PLAN_LIMITS = {
+  /** Silence kept at the very start/end of the take (seconds). */
+  edgeKeepSec: 0.1,
+  zoomMinSec: 1,
+  zoomMaxSec: 5,
+  brollMinSec: 1.5,
+  brollMaxSec: 4,
+  /** No B-roll over the first seconds of the output (the hook). */
+  brollNotBeforeSec: 2.5,
+  /** A moved hook is one line, not a section. */
+  hookMinSec: 1.5,
+  hookMaxSec: 8,
+  /** A model "retake" cut longer than this is a guess too risky to apply. */
+  retakeMaxSec: 20,
+} as const;
+
+/** Non-words always safe to cut. "like", "actually" are real words too often. */
+export const NON_WORD_FILLERS = new Set(["um", "umm", "uh", "uhh", "uhm", "erm", "er", "hmm", "mm", "ah"]);
+
+const clean = (w: string) => w.toLowerCase().replace(/[^a-z']/g, "");
+
+/** Long pauses between words (and dead air before the first / after the last). */
+export function pauseCuts(words: WordTiming[], durationSec: number, maxPauseSec: number, padSec: number): TimeRange[] {
+  const out: TimeRange[] = [];
+  if (words.length === 0) return out;
+  const first = words[0]!.start / 1000;
+  if (first > PLAN_LIMITS.edgeKeepSec + 0.05) out.push({ start: 0, end: first - PLAN_LIMITS.edgeKeepSec });
+  for (let i = 1; i < words.length; i++) {
+    const gapStart = words[i - 1]!.end / 1000;
+    const gapEnd = words[i]!.start / 1000;
+    if (gapEnd - gapStart > maxPauseSec) out.push({ start: gapStart + padSec, end: gapEnd - padSec });
+  }
+  const last = words[words.length - 1]!.end / 1000;
+  if (durationSec - last > PLAN_LIMITS.edgeKeepSec + 0.05) out.push({ start: last + PLAN_LIMITS.edgeKeepSec, end: durationSec });
+  return out.filter((r) => r.end - r.start > 0.05);
+}
+
+/** Every "um"/"uh" word, cut whole. */
+export function fillerCuts(words: WordTiming[]): TimeRange[] {
+  return words.filter((w) => NON_WORD_FILLERS.has(clean(w.word))).map((w) => ({ start: w.start / 1000, end: w.end / 1000 }));
+}
+
+const inside = (t: number, ranges: TimeRange[]) => ranges.some((r) => t >= r.start && t < r.end);
+
+/**
+ * Deterministic cuts + the model's actions → the plan, with the template's
+ * limits enforced. Pure, so every rule is unit-tested.
+ */
+export function resolveAutoEditPlan(
+  actions: AutoEditAction[],
+  words: WordTiming[],
+  durationSec: number,
+  template: AutoEditTemplate,
+): AutoEditPlan {
+  const n = words.length;
+  const L = PLAN_LIMITS;
+  const wStart = (i: number) => words[Math.min(n - 1, i)]!.start / 1000;
+  const wEnd = (i: number) => words[Math.min(n - 1, i)]!.end / 1000;
+  const span = (a: number, b: number) => ({ from: Math.min(a, b), to: Math.min(n - 1, Math.max(a, b)) });
+
+  const pauses = pauseCuts(words, durationSec, template.cut.maxPauseSec, template.cut.padSec);
+  const fillers = template.cut.removeFillers ? fillerCuts(words) : [];
+  let retakes = 0;
+  const cutsRaw: TimeRange[] = [...pauses, ...fillers];
+  if (template.cut.removeRetakes && n > 0) {
+    for (const a of actions) {
+      if (a.type !== "cut" || a.fromWord >= n) continue;
+      const { from, to } = span(a.fromWord, a.toWord);
+      // Never let the model cut most of the take.
+      if (to - from + 1 > n * 0.4) continue;
+      const r = { start: wStart(from), end: wEnd(to) };
+      if (r.end - r.start > L.retakeMaxSec) continue;
+      cutsRaw.push(r);
+      retakes++;
+    }
+  }
+  const cuts = normalizeRanges(cutsRaw.map((r) => ({ start: Math.max(0, r.start), end: Math.min(durationSec, r.end) })));
+
+  // Hook: the first valid hook action wins.
+  let hookTitle: string | null = null;
+  let hookRange: TimeRange | null = null;
+  let hookText: string | null = null;
+  const hook = actions.find((a): a is Extract<AutoEditAction, { type: "hook" }> => a.type === "hook");
+  if (hook) {
+    hookTitle = hook.title.trim().replace(/\s+/g, " ").slice(0, 60) || null;
+    if (n > 0 && hook.fromWord !== undefined && hook.toWord !== undefined && hook.fromWord < n) {
+      const { from, to } = span(hook.fromWord, hook.toWord);
+      // Quoted as it will be heard: without the "um"s the edit cuts.
+      hookText = words.slice(from, Math.min(to + 1, from + 40))
+        .filter((w) => !(template.cut.removeFillers && NON_WORD_FILLERS.has(clean(w.word))))
+        .map((w) => w.word).join(" ").slice(0, 300) || null;
+    }
+    if (template.cut.moveHook && n > 0 && hook.fromWord !== undefined && hook.toWord !== undefined && hook.fromWord < n) {
+      const { from, to } = span(hook.fromWord, hook.toWord);
+      const r = { start: Math.max(0, wStart(from) - 0.05), end: Math.min(durationSec, wEnd(to) + 0.1) };
+      // Only move a line that isn't already the opening, and is one line long.
+      const len = r.end - r.start;
+      if (from > 0 && len >= L.hookMinSec && len <= L.hookMaxSec) hookRange = r;
+    }
+  }
+  if (!template.hookTitle.enabled) hookTitle = null;
+
+  // Punch-ins, spaced and capped per minute of the take.
+  const maxZooms = template.zoom.perMinute <= 0 ? 0 : Math.max(1, Math.round((template.zoom.perMinute * durationSec) / 60));
+  const zooms: TimeRange[] = [];
+  const zoomCandidates = actions
+    .filter((a): a is Extract<AutoEditAction, { type: "punch_in" }> => a.type === "punch_in" && a.fromWord < n)
+    .map((a) => {
+      const { from, to } = span(a.fromWord, a.toWord);
+      const start = Math.max(0, wStart(from) - 0.1);
+      const end = Math.min(durationSec, Math.max(start + L.zoomMinSec, Math.min(start + L.zoomMaxSec, wEnd(to) + 0.2)));
+      return { start, end };
+    })
+    .sort((a, b) => a.start - b.start);
+  for (const z of zoomCandidates) {
+    if (zooms.length >= maxZooms) break;
+    if (inside(z.start, cuts)) continue;
+    const prev = zooms[zooms.length - 1];
+    if (prev && z.start - prev.start < template.zoom.minSpacingSec) continue;
+    if (prev && z.start < prev.end) continue;
+    zooms.push(z);
+  }
+
+  // B-roll windows, kept clear of the hook line and of each other.
+  const broll: AutoEditPlan["broll"] = [];
+  const brollCandidates = actions
+    .filter((a): a is Extract<AutoEditAction, { type: "broll" }> => a.type === "broll" && a.fromWord < n)
+    .map((a) => {
+      const { from, to } = span(a.fromWord, a.toWord);
+      // Cut away just after the trigger word (same rule as AutoClip).
+      const start = wEnd(from) + 0.15;
+      const end = Math.min(start + L.brollMaxSec, Math.max(start + L.brollMinSec, wEnd(to)));
+      const sentence = words.slice(Math.max(0, from - 6), Math.min(n, to + 7)).map((w) => w.word).join(" ");
+      return { startSec: start, endSec: Math.min(end, durationSec), prompt: a.prompt.trim().slice(0, 200), sentence };
+    })
+    .sort((a, b) => a.startSec - b.startSec);
+  const firstSpoken = n > 0 ? wStart(0) : 0;
+  for (const b of brollCandidates) {
+    if (broll.length >= template.broll.max) break;
+    if (b.endSec - b.startSec < L.brollMinSec * 0.75) continue;
+    if (b.startSec - firstSpoken < L.brollNotBeforeSec) continue;
+    if (inside(b.startSec, cuts)) continue;
+    if (hookRange && b.startSec < hookRange.end && b.endSec > hookRange.start) continue;
+    const prev = broll[broll.length - 1];
+    if (prev && b.startSec - prev.startSec < template.broll.minSpacingSec) continue;
+    broll.push(b);
+  }
+
+  const r3 = (x: number) => Math.round(x * 1000) / 1000;
+  const rr = (r: TimeRange) => ({ start: r3(r.start), end: r3(r.end) });
+  return {
+    v: 1,
+    cuts: cuts.map(rr),
+    hook: { title: hookTitle, range: hookRange ? rr(hookRange) : null, text: hookText },
+    zooms: zooms.map(rr),
+    broll: broll.map((b) => ({ ...b, startSec: r3(b.startSec), endSec: r3(b.endSec) })),
+    stats: { pauses: pauses.length, fillers: fillers.length, retakes },
+  };
+}
+
+/** The plan with no model input: pauses + fillers only. */
+export function fallbackAutoEditPlan(words: WordTiming[], durationSec: number, template: AutoEditTemplate): AutoEditPlan {
+  return resolveAutoEditPlan([], words, durationSec, template);
+}
+
+// ── Prompt ──────────────────────────────────────────────────────────────────
+
+export function buildAutoEditPrompt(args: {
+  words: WordTiming[];
+  durationSec: number;
+  template: AutoEditTemplate;
+  instructions?: string;
+}): string {
+  const t = args.template;
+  const zoomCount = t.zoom.perMinute <= 0 ? 0 : Math.max(1, Math.round((t.zoom.perMinute * args.durationSec) / 60));
+  return `You are a professional short-form video editor cutting a creator's raw vertical take (${args.durationSec.toFixed(1)}s) into a finished Reel/Short.
+Edit style: "${t.label}". ${t.plannerStyle}
+Below is the transcript. Each word has its index in parentheses.
+
+Return JSON: {"actions":[...]} using ONLY these action types:
+- {"type":"cut","fromWord":<i>,"toWord":<i>,"reason":"retake"|"false_start"|"tangent"} — remove a flubbed line the speaker then says again (cut the FIRST attempt), a false start, or an off-topic tangent. Do not cut pauses or "um"/"uh" — those are handled already.${t.cut.removeRetakes ? "" : " (This style keeps the take as spoken: return no cut actions.)"}
+- {"type":"hook","title":"<on-screen hook, max 8 words>","fromWord":<i>,"toWord":<i>} — exactly one. The title is a punchy on-screen headline for the first seconds. fromWord/toWord mark the single strongest line (1.5-8 seconds) to open the video with${t.cut.moveHook ? "" : " (this style keeps the original order; the line range is optional)"}.
+- {"type":"punch_in","fromWord":<i>,"toWord":<i>} — a jump-cut zoom on a key claim, number, punchline or emotional peak. ${zoomCount > 0 ? `At most ${zoomCount}, spaced out.` : "This edit has zooms switched off: return none."}
+- {"type":"broll","fromWord":<i>,"toWord":<i>,"prompt":"<image prompt>"} — cut away to a generated vertical image illustrating that phrase. The prompt describes ONE concrete photographic shot ("close-up of a hand dropping coins into a glass jar, warm light"), never text, logos or real people. ${t.broll.max > 0 ? `At most ${t.broll.max}; never in the first few seconds.` : "This edit has B-roll switched off: return none."}
+
+Fewer, better edits beat many.
+${args.instructions?.trim() ? `\nThe creator asked: ${args.instructions.trim().slice(0, 500)}\n` : ""}
+Transcript:
+${formatIndexedTranscript(args.words)}`;
+}
+
+/** Ask Gemini, resolve, and fall back to pauses + fillers on any failure. */
+export async function generateAutoEditPlan(args: {
+  words: WordTiming[];
+  durationSec: number;
+  template: AutoEditTemplate;
+  instructions?: string;
+}): Promise<{ plan: AutoEditPlan; usedModel: boolean }> {
+  if (args.words.length < 4) return { plan: fallbackAutoEditPlan(args.words, args.durationSec, args.template), usedModel: false };
+  const answer = await geminiJson({
+    label: "auto-edit-plan",
+    parts: [buildAutoEditPrompt(args)],
+    schema: autoEditPlanResponseSchema,
+    timeoutMs: 30_000,
+  });
+  if (!answer) return { plan: fallbackAutoEditPlan(args.words, args.durationSec, args.template), usedModel: false };
+  return { plan: resolveAutoEditPlan(answer.actions, args.words, args.durationSec, args.template), usedModel: true };
+}
+
+// ── "Let AI choose" ─────────────────────────────────────────────────────────
+
+const chooseSchema = z.object({ templateId: z.string() });
+
+/**
+ * Pick one of the five templates from the transcript (the run has already
+ * paid for it, so this is one cheap text call). Falls back to the default.
+ */
+export async function chooseAutoEditTemplateId(words: WordTiming[], ids: readonly string[], fallback: string): Promise<string> {
+  if (words.length < 4) return fallback;
+  const text = words.slice(0, 400).map((w) => w.word).join(" ");
+  const answer = await geminiJson({
+    label: "auto-edit-choose",
+    parts: [`Pick the editing style that fits this short vertical video best. Reply JSON {"templateId": one of ${JSON.stringify(ids)}}.
+- bold-talker: tips, opinions, hot takes, fast energetic talking.
+- clean-minimal: calm explainer, founder or coach speaking thoughtfully.
+- story-time: a personal story with a turn or reveal.
+- listicle: a numbered list ("3 things", "first… second…").
+- product-showcase: selling or reviewing a product or service.
+
+Transcript:
+${text}`],
+    schema: chooseSchema,
+    timeoutMs: 15_000,
+  });
+  return answer && ids.includes(answer.templateId) ? answer.templateId : fallback;
+}

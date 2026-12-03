@@ -368,6 +368,19 @@ export function AutoClipLaunchBox() {
         </div>
       </form>
 
+      {/* Auto Edit's door (English only for now, like the use-case hints):
+          the same chosen video carries over, so a short raw take is one
+          click from a finished edit instead of a set of clips. */}
+      <p className="home-rise mt-4 text-center text-sm text-fg-muted" style={{ "--d": "0.3s" } as React.CSSProperties}>
+        Got a short raw take (up to 3 min)?{" "}
+        <Link
+          href={`/dashboard/auto-edit${launch.assetId ? `?asset=${encodeURIComponent(launch.assetId)}` : ""}`}
+          className="font-semibold text-emerald-bright underline-offset-2 hover:underline"
+        >
+          Auto Edit it into a finished Reel →
+        </Link>
+      </p>
+
       <AssetPicker
         open={pickerOpen}
         onClose={() => setPickerOpen(false)}

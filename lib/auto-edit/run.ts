@@ -1,0 +1,311 @@
+// Auto Edit job (PRD stages 1-5): one uploaded take → transcript → AI plan →
+// generated B-roll → editor TimelineDoc → rendered MP4. Queued by
+// app/api/auto-edit/route.ts (a new edit) and app/api/auto-edit/tweak/route.ts
+// (a quick tweak of a finished one) on the "auto-edit" render queue.
+//
+// The render reuses the editor's own renderTimeline() — Auto Edit has no
+// renderer of its own. As each stage decides something, it is written to the
+// project's meta (meta.ts `live`) so the progress screen can show it.
+//
+// A new edit saves its doc BEFORE rendering, so "Open in editor" works even
+// when the render fails. A tweak saves its doc and video together only once
+// the render succeeds, so a failed tweak leaves the previous edit untouched.
+//
+// Money: the route charged under payload.refId. A failure refunds it, but only
+// on the run's LAST attempt (or a failure a retry can't fix), so a transient
+// error retried by BullMQ isn't refunded and then served for free.
+
+import fs from "fs";
+import os from "os";
+import path from "path";
+import { prisma } from "@/lib/prisma";
+import { logger } from "@/lib/logger";
+import { NonRetryableError, setRenderProgress, type JobContext } from "@/lib/render-queue";
+import { downloadFile } from "@/utils/download";
+import { extractAudio, probeMediaDuration } from "@/utils/ffmpeg-render";
+import { getAssetReadUrl, uploadFileToS3 } from "@/utils/s3-upload";
+import { transcribe } from "@/lib/transcription";
+import { saveToolResult } from "@/lib/tool-results";
+import { notify } from "@/lib/notify";
+import { getAutoClipAiConfig } from "@/lib/autoclip-ai/config";
+import { AiBudget } from "@/lib/autoclip-ai/budget";
+import { falConfigured, generateImageBroll } from "@/lib/autoclip-ai/broll-generate";
+import { renderTimeline } from "@/lib/editor/render-job";
+import { classifyRenderFailure } from "@/lib/editor/render-failure";
+import { validateDoc, type TimelineDoc } from "@/lib/editor/types";
+import { newClipId } from "@/lib/editor/caption-generation";
+import type { WordTiming } from "@/utils/elevenlabs";
+import {
+  AUTO_EDIT_TEMPLATES,
+  DEFAULT_AUTO_EDIT_TEMPLATE_ID,
+  applyAutoEditOptions,
+  parseAutoEditOptions,
+  resolveAutoEditTemplate,
+  type AutoEditOptions,
+  type AutoEditTemplate,
+} from "./templates";
+import { chooseAutoEditTemplateId, generateAutoEditPlan, type AutoEditPlan } from "./plan";
+import { assembleAutoEditDoc } from "./assemble";
+import { pickMusicTrack } from "./music";
+import { autoEditRefId, refundAutoEdit } from "./billing";
+import { patchAutoEditMeta, readAutoEditMeta, type AutoEditLive, type AutoEditRunCache } from "./meta";
+
+export interface AutoEditPayload {
+  projectId: string;
+  userId: string;
+  assetId: string;
+  /** One of the 5 template ids, or "auto" (Let AI choose). */
+  templateId: string;
+  instructions?: string;
+  options?: AutoEditOptions;
+  /** Everything this run charged sits under this refId (default: the project's). */
+  refId?: string;
+  /** Set for a quick tweak of a finished edit. */
+  tweak?: { n: number; newBroll: boolean };
+}
+
+/** Progress bands the UI turns into stage names (progressStage below). */
+export const AUTO_EDIT_PROGRESS = {
+  transcribing: 5,
+  planning: 20,
+  broll: 30,
+  assembling: 55,
+  rendering: 60,
+  uploading: 95,
+} as const;
+export type AutoEditStage = keyof typeof AUTO_EDIT_PROGRESS | "done";
+
+export function progressStage(progress: number): AutoEditStage {
+  if (progress >= 100) return "done";
+  const order = Object.entries(AUTO_EDIT_PROGRESS).sort((a, b) => b[1] - a[1]);
+  for (const [stage, from] of order) if (progress >= from) return stage as AutoEditStage;
+  return "transcribing";
+}
+
+/** The user-facing message for a failure we raise ourselves. */
+class AutoEditFailure extends NonRetryableError {}
+
+async function setProgress(projectId: string, progress: number) {
+  await prisma.project.update({ where: { id: projectId }, data: { progress } }).catch(() => {});
+}
+
+/** One B-roll per planned window; a failed or over-budget one is just left out. */
+async function generateBroll(args: {
+  plan: AutoEditPlan;
+  template: AutoEditTemplate;
+  userId: string;
+  projectId: string;
+  onProgress: (done: boolean[]) => Promise<void>;
+}): Promise<AutoEditRunCache["broll"]> {
+  if (args.plan.broll.length === 0 || !falConfigured()) return [];
+  const cfg = await getAutoClipAiConfig();
+  const budget = new AiBudget(cfg.unitCostUsd.falImage * Math.max(1, args.template.broll.max) + 1e-6);
+  const out: AutoEditRunCache["broll"] = [];
+  const done = args.plan.broll.map(() => false);
+  for (let i = 0; i < args.plan.broll.length; i++) {
+    const b = args.plan.broll[i]!;
+    const durationSec = b.endSec - b.startSec;
+    const s3Url = await generateImageBroll({
+      queries: [b.prompt], sentence: b.sentence, aspect: "9:16", durationSec,
+      userId: args.userId, projectId: args.projectId, clip: i, cfg, budget,
+    });
+    if (s3Url) {
+      const saved = await saveToolResult({
+        userId: args.userId,
+        toolSlug: "auto-edit",
+        source: { s3Url },
+        mimeType: "video/mp4",
+        name: `Auto Edit B-roll · ${b.prompt.slice(0, 40).replace(/[^\w\s-]/g, "").trim() || "cutaway"}.mp4`,
+        durationMs: Math.round((durationSec + 0.3) * 1000),
+        meta: { from: "auto-edit", projectId: args.projectId },
+      });
+      if (saved.assetId) out.push({ startSec: b.startSec, endSec: b.endSec, assetId: saved.assetId, prompt: b.prompt });
+    }
+    done[i] = true;
+    await args.onProgress([...done]);
+  }
+  return out;
+}
+
+/** Copy the template's licensed music bed into the user's library. */
+async function addMusic(template: AutoEditTemplate, userId: string, seed: string, tmp: string) {
+  const track = pickMusicTrack(template.music.mood, seed);
+  if (!track) return null;
+  try {
+    const local = path.join(tmp, `${track.id}.mp3`);
+    await downloadFile(await getAssetReadUrl(track.s3Key, 600), local);
+    const saved = await saveToolResult({
+      userId,
+      toolSlug: "auto-edit",
+      source: { filePath: local },
+      mimeType: "audio/mpeg",
+      name: `${track.title}.mp3`,
+      durationMs: Math.round(track.durationSec * 1000),
+      meta: { from: "auto-edit", trackId: track.id, licence: track.licence },
+    });
+    return saved.assetId ? { assetId: saved.assetId, durationSec: track.durationSec } : null;
+  } catch (e) {
+    logger.warn("auto-edit", `music bed skipped (${seed})`, e);
+    return null;
+  }
+}
+
+/** Every asset the doc points at, presigned for the render. */
+async function docAssetUrls(doc: TimelineDoc, userId: string): Promise<Record<string, string>> {
+  const ids = [...new Set([...doc.tracks.video, ...doc.tracks.overlay, ...doc.tracks.audio, ...doc.tracks.image].map((c) => c.assetId))];
+  const assets = await prisma.asset.findMany({ where: { id: { in: ids }, userId }, select: { id: true, s3Key: true } });
+  if (assets.length !== ids.length) throw new AutoEditFailure("Some of this edit's media is missing from your library.");
+  const urls: Record<string, string> = {};
+  await Promise.all(assets.map(async (a) => { urls[a.id] = await getAssetReadUrl(a.s3Key); }));
+  return urls;
+}
+
+/** Download + transcribe the take (skipped by a tweak, which has it cached). */
+async function understand(assetId: string, userId: string, tmp: string): Promise<{ words: WordTiming[]; durationSec: number }> {
+  const asset = await prisma.asset.findFirst({ where: { id: assetId, userId }, select: { s3Key: true, url: true, duration: true } });
+  if (!asset) throw new AutoEditFailure("The uploaded video is no longer in your library.");
+  const ext = path.extname(new URL(asset.url).pathname) || ".mp4";
+  const src = path.join(tmp, `src${ext}`);
+  await downloadFile(await getAssetReadUrl(asset.s3Key, 3600), src);
+  const durationSec = (await probeMediaDuration(src)).durationSec ?? asset.duration ?? 0;
+  if (!(durationSec > 0)) throw new AutoEditFailure("We couldn't read this video. Try re-uploading it.");
+  const audio = path.join(tmp, "audio.mp3");
+  await extractAudio(src, audio);
+  const words: WordTiming[] = await transcribe(fs.readFileSync(audio), "audio/mpeg");
+  if (words.length === 0) throw new AutoEditFailure("We couldn't hear any speech in this video. Auto Edit needs someone talking.");
+  return { words, durationSec };
+}
+
+export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): Promise<void> {
+  const { projectId, userId, assetId } = payload;
+  const tweak = payload.tweak ?? null;
+  const refId = payload.refId ?? autoEditRefId(projectId);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), `auto-edit-${projectId}-`));
+  const live: AutoEditLive = {};
+  const pushLive = async (patch: Partial<AutoEditLive>) => {
+    Object.assign(live, patch);
+    await patchAutoEditMeta(projectId, { live: { ...live } }).catch(() => {});
+  };
+
+  try {
+    const project = await prisma.project.findUnique({ where: { id: projectId }, select: { subtitlesStyle: true } });
+    const meta = readAutoEditMeta(project?.subtitlesStyle);
+    const options = parseAutoEditOptions(payload.options ?? meta?.options);
+    await pushLive({});
+
+    // ── 1. Understand ──
+    await setProgress(projectId, AUTO_EDIT_PROGRESS.transcribing);
+    await setRenderProgress(projectId, "downloading", AUTO_EDIT_PROGRESS.transcribing);
+    const cached = tweak && meta?.run?.words?.length ? meta.run : null;
+    const { words, durationSec } = cached ?? (await understand(assetId, userId, tmp));
+
+    // ── 2. Plan ──
+    await setProgress(projectId, AUTO_EDIT_PROGRESS.planning);
+    const templateId = payload.templateId === "auto"
+      ? await chooseAutoEditTemplateId(words, AUTO_EDIT_TEMPLATES.map((t) => t.id), DEFAULT_AUTO_EDIT_TEMPLATE_ID)
+      : resolveAutoEditTemplate(payload.templateId).id;
+    const template = applyAutoEditOptions(resolveAutoEditTemplate(templateId), options);
+    const { plan, usedModel } = await generateAutoEditPlan({ words, durationSec, template, instructions: payload.instructions });
+    if (!usedModel) logger.warn("auto-edit", `planner unavailable for ${projectId}; pauses + fillers only`);
+    await pushLive({
+      templateId,
+      hook: options.layers.hook ? { title: plan.hook.title, text: plan.hook.text, moved: Boolean(plan.hook.range) } : undefined,
+      cuts: plan.stats,
+      broll: plan.broll.map((b) => ({ prompt: b.prompt, ready: false })),
+    });
+
+    // ── 3. Generate ──
+    await setProgress(projectId, AUTO_EDIT_PROGRESS.broll);
+    let broll: AutoEditRunCache["broll"];
+    if (tweak && !tweak.newBroll && cached && template.broll.max > 0) {
+      // A tweak keeps the cutaways already made (they're in the library).
+      broll = cached.broll.slice(0, template.broll.max);
+      await pushLive({ broll: broll.map((b) => ({ prompt: b.prompt, ready: true })) });
+    } else {
+      broll = await generateBroll({
+        plan, template, userId, projectId,
+        onProgress: (done) => pushLive({ broll: plan.broll.map((b, i) => ({ prompt: b.prompt, ready: done[i] ?? false })) }),
+      });
+    }
+    const music = await addMusic(template, userId, `${projectId}:${options.musicSeed}`, tmp);
+    await pushLive({ finishing: { music: Boolean(music), grade: options.layers.colour } });
+
+    // ── 4. Assemble ──
+    await setProgress(projectId, AUTO_EDIT_PROGRESS.assembling);
+    const { doc, durationSec: outSec, hookSec } = assembleAutoEditDoc({
+      assetId, sourceDurationSec: durationSec, words, plan, template, broll, music,
+      captionScale: options.captionScale, newId: newClipId,
+    });
+    const docError = validateDoc(doc);
+    if (docError) throw new Error(`Auto Edit doc failed validation: ${docError}`);
+    if (doc.tracks.video.length === 0) throw new AutoEditFailure("There was nothing left to keep after removing the silences.");
+    const run: AutoEditRunCache = { words, durationSec, broll };
+    const resultMeta = { options, hookSec, inSec: Math.round(durationSec * 10) / 10, outSec, run, tweakError: null };
+    if (!tweak) {
+      await prisma.project.update({
+        where: { id: projectId },
+        data: {
+          editorDoc: doc as unknown as object,
+          ...(plan.hook.title ? { title: plan.hook.title } : {}),
+          warnings: usedModel ? undefined : ["auto_edit_planner_unavailable"],
+        },
+      });
+      await patchAutoEditMeta(projectId, resultMeta);
+    }
+
+    // ── 5. Render ──
+    await setProgress(projectId, AUTO_EDIT_PROGRESS.rendering);
+    const outPath = path.join(tmp, "out.mp4");
+    const tempFiles: string[] = [];
+    try {
+      await renderTimeline({
+        doc, userId, assetUrls: await docAssetUrls(doc, userId), tag: `auto-edit-${projectId}`, outPath, tempFiles, quality: "1080p",
+        onProgress: async (stage, pct) => {
+          // renderTimeline reports 5-85; Auto Edit's render band is 60-95.
+          const p = AUTO_EDIT_PROGRESS.rendering + Math.round((pct / 85) * (AUTO_EDIT_PROGRESS.uploading - AUTO_EDIT_PROGRESS.rendering));
+          await setRenderProgress(projectId, stage, p);
+          void setProgress(projectId, p);
+        },
+      });
+    } finally {
+      for (const f of tempFiles) fs.rmSync(f, { force: true });
+    }
+
+    await setProgress(projectId, AUTO_EDIT_PROGRESS.uploading);
+    // A tweak gets its own key, so a browser never plays a cached older cut.
+    const key = tweak ? `renders/${projectId}-t${tweak.n}.mp4` : `renders/${projectId}.mp4`;
+    const videoUrl = await uploadFileToS3(outPath, key, "video/mp4");
+    await prisma.project.update({
+      where: { id: projectId },
+      data: { status: "completed", progress: 100, videoUrl, failureReason: null, ...(tweak ? { editorDoc: doc as unknown as object } : {}) },
+    });
+    if (tweak) await patchAutoEditMeta(projectId, resultMeta);
+    logger.info("auto-edit", `done ${projectId}${tweak ? ` (tweak ${tweak.n})` : ""}`, { template: templateId, inSec: durationSec, outSec, broll: broll.length, music: Boolean(music) });
+    if (!tweak) {
+      await notify({
+        userId, type: "editor_export_complete", title: "Your edit is ready 🎬",
+        body: "Auto Edit finished your video.", href: `/dashboard/auto-edit?project=${projectId}`,
+      }).catch(() => {});
+    }
+  } catch (err) {
+    const final = err instanceof NonRetryableError || !ctx || ctx.isFinal;
+    const userMessage = err instanceof AutoEditFailure ? err.message : classifyRenderFailure(err).userMessage;
+    logger.error("auto-edit", `failed for ${projectId}${tweak ? ` (tweak ${tweak.n})` : ""}${final ? "" : " (will retry)"}`, err);
+    if (!final) throw err;
+    if (tweak) {
+      // The previous edit is still there and still good.
+      await prisma.project.update({ where: { id: projectId }, data: { status: "completed", progress: 100 } }).catch(() => {});
+      await patchAutoEditMeta(projectId, { tweakError: `${userMessage} You weren't charged for this tweak.` }).catch(() => {});
+    } else {
+      await prisma.project.update({ where: { id: projectId }, data: { status: "failed", failureReason: userMessage } }).catch(() => {});
+      await notify({
+        userId, type: "editor_export_failed", title: "Your edit didn't finish",
+        body: `${userMessage} You weren't charged.`, href: `/dashboard/auto-edit?project=${projectId}`,
+      }).catch(() => {});
+    }
+    await refundAutoEdit(userId, refId, tweak ? "tweak-failed" : "failed");
+    throw err;
+  } finally {
+    fs.rmSync(/*turbopackIgnore: true*/ tmp, { recursive: true, force: true });
+  }
+}
