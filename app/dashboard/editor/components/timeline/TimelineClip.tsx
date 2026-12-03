@@ -278,6 +278,9 @@ export default function TimelineClip({
 
   // Keyboard: arrows nudge by a frame (Shift: a second); Enter selects.
   const onKeyDown = (e: React.KeyboardEvent) => {
+    // Keys from the portaled right-click menu still bubble here through the
+    // React tree; Enter on a menu row must activate the row, not this clip.
+    if (!e.currentTarget.contains(e.target as Node)) return;
     if (e.key === "Enter") {
       e.preventDefault();
       select({ clipId: clip.id, track });
