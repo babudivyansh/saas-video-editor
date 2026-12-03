@@ -265,7 +265,11 @@ export default function PropertiesPanel() {
       <aside
         aria-label="Inspector"
         style={docked ? { width } : undefined}
-        className={`editor-scroll flex-shrink-0 overflow-y-auto overflow-x-hidden ${
+        // The aside only frames; the inner div scrolls. `.editor-region` is
+        // plain (unlayered) CSS with overflow:hidden, which beats Tailwind's
+        // layered overflow-y-auto, so a scrolling aside never scrolled when
+        // docked and every long tab (Adjust, Effects, AI) was cut off.
+        className={`flex flex-shrink-0 flex-col overflow-hidden ${
           docked
             ? "editor-region relative"
             : `fixed z-40 bg-editor-panel shadow-2xl transition-transform duration-200 max-md:inset-0 max-md:w-full max-md:pt-12 md:inset-y-1 md:right-1 md:w-80 md:rounded-[8px] md:border md:border-white/5 ${open ? "translate-x-0" : "translate-x-[110%]"}`
@@ -281,14 +285,16 @@ export default function PropertiesPanel() {
             <X className="h-4 w-4" />
           </button>
         )}
-        {clip && selection ? (
-          <>
-            <ClipHeader clip={clip} track={selection.track} />
-            {content}
-          </>
-        ) : (
-          <ProjectSettings />
-        )}
+        <div data-testid="inspector-scroll" className="editor-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
+          {clip && selection ? (
+            <>
+              <ClipHeader clip={clip} track={selection.track} />
+              {content}
+            </>
+          ) : (
+            <ProjectSettings />
+          )}
+        </div>
       </aside>
     </>
   );

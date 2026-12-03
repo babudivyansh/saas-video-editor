@@ -39,7 +39,7 @@ export default function Tabs({
       role="tablist"
       aria-label="Clip properties"
       onKeyDown={onKeyDown}
-      className="sticky top-12 z-10 grid gap-1 border-b border-editor-border bg-editor-panel/95 p-2 backdrop-blur"
+      className="sticky top-12 z-10 grid gap-0.5 border-b border-editor-border bg-editor-panel/95 p-2 backdrop-blur"
       style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
     >
       {items.map((item) => {
@@ -53,7 +53,7 @@ export default function Tabs({
             title={item.label}
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(item.id)}
-            className={`editor-focus relative flex h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-[6px] text-[11.5px] font-semibold transition-colors cursor-pointer [&_svg]:h-4 [&_svg]:w-4 ${
+            className={`editor-focus relative flex h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-[6px] ${cols >= 5 ? "text-[10.5px]" : "text-[11.5px]"} font-semibold tracking-[-0.01em] transition-colors cursor-pointer [&_svg]:h-4 [&_svg]:w-4 ${
               active ? "text-editor-text [&_svg]:text-editor-accent" : "text-editor-text-muted hover:bg-white/[0.04] hover:text-editor-text"
             }`}
           >
@@ -65,7 +65,7 @@ export default function Tabs({
               />
             )}
             <span className="relative">{item.icon}</span>
-            <span className="relative w-full truncate px-1 text-center">{item.label}</span>
+            <span className="relative w-full truncate px-0.5 text-center">{item.label}</span>
           </button>
         );
       })}
