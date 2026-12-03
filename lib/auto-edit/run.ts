@@ -85,6 +85,17 @@ export function progressStage(progress: number): AutoEditStage {
 /** The user-facing message for a failure we raise ourselves. */
 class AutoEditFailure extends NonRetryableError {}
 
+/**
+ * Speech-to-text itself failed (every provider). Retryable — a provider out of
+ * quota or briefly down may be back on the next attempt — but its message is
+ * about transcription, not the generic "error while rendering".
+ */
+class TranscribeError extends Error {
+  constructor(readonly userMessage: string, cause: unknown) {
+    super(cause instanceof Error ? cause.message : String(cause));
+  }
+}
+
 async function setProgress(projectId: string, progress: number) {
   await prisma.project.update({ where: { id: projectId }, data: { progress } }).catch(() => {});
 }
@@ -171,7 +182,18 @@ async function understand(assetId: string, userId: string, tmp: string): Promise
   if (!(durationSec > 0)) throw new AutoEditFailure("We couldn't read this video. Try re-uploading it.");
   const audio = path.join(tmp, "audio.mp3");
   await extractAudio(src, audio);
-  const words: WordTiming[] = await transcribe(fs.readFileSync(audio), "audio/mpeg");
+  let words: WordTiming[];
+  try {
+    words = await transcribe(fs.readFileSync(audio), "audio/mpeg");
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    throw new TranscribeError(
+      /429|quota|insufficient|credit|401|403|api.?key|unavailable|ENOTFOUND|ECONN|timeout/i.test(msg)
+        ? "Speech-to-text is temporarily unavailable, so we couldn't listen to your video. Please try again shortly."
+        : "We couldn't transcribe this video. Make sure someone is speaking clearly, then try again.",
+      e,
+    );
+  }
   if (words.length === 0) throw new AutoEditFailure("We couldn't hear any speech in this video. Auto Edit needs someone talking.");
   return { words, durationSec };
 }
@@ -289,7 +311,7 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
     }
   } catch (err) {
     const final = err instanceof NonRetryableError || !ctx || ctx.isFinal;
-    const userMessage = err instanceof AutoEditFailure ? err.message : classifyRenderFailure(err).userMessage;
+    const userMessage = err instanceof AutoEditFailure ? err.message : err instanceof TranscribeError ? err.userMessage : classifyRenderFailure(err).userMessage;
     logger.error("auto-edit", `failed for ${projectId}${tweak ? ` (tweak ${tweak.n})` : ""}${final ? "" : " (will retry)"}`, err);
     if (!final) throw err;
     if (tweak) {

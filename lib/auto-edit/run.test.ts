@@ -9,6 +9,7 @@ const s = vi.hoisted(() => ({
   renderFails: false,
   updates: [] as Record<string, unknown>[],
   style: {} as Record<string, unknown>,
+  sttError: null as string | null,
 }));
 const transcribeCalls = vi.fn();
 const refundAutoEdit = vi.fn(async (..._a: unknown[]) => {});
@@ -40,7 +41,13 @@ vi.mock("@/lib/render-queue", () => {
 vi.mock("@/utils/download", () => ({ downloadFile: vi.fn(async () => {}) }));
 vi.mock("@/utils/ffmpeg-render", () => ({ extractAudio: vi.fn(async () => {}), probeMediaDuration: vi.fn(async () => ({ durationSec: 12, reason: "" })) }));
 vi.mock("@/utils/s3-upload", () => ({ getAssetReadUrl: vi.fn(async (k: string) => `https://signed/${k}`), uploadFileToS3 }));
-vi.mock("@/lib/transcription", () => ({ transcribe: vi.fn(async () => { transcribeCalls(); return s.words; }) }));
+vi.mock("@/lib/transcription", () => ({
+  transcribe: vi.fn(async () => {
+    transcribeCalls();
+    if (s.sttError) throw new Error(s.sttError);
+    return s.words;
+  }),
+}));
 vi.mock("@/lib/tool-results", () => ({ saveToolResult: vi.fn(async () => ({ url: null, assetId: null })) }));
 vi.mock("@/lib/notify", () => ({ notify: (i: { type: string }) => notify(i) }));
 vi.mock("@/lib/autoclip-ai/config", () => ({ getAutoClipAiConfig: vi.fn() }));
@@ -67,6 +74,7 @@ const speech = (n: number) => Array.from({ length: n }, (_, i) => ({ word: `w${i
 beforeEach(() => {
   s.words = speech(20);
   s.renderFails = false;
+  s.sttError = null;
   s.updates = [];
   s.style = { autoEdit: { templateId: "bold-talker", options: {} } };
   refundAutoEdit.mockClear();
@@ -140,6 +148,17 @@ describe("autoEditJob — live feed and quick tweaks", () => {
     await autoEditJob({ ...payload, refId: "r", tweak: { n: 2, newBroll: false } }, { attempt: 1, isFinal: true });
     expect((uploadFileToS3.mock.calls.at(-1) as unknown[])[1]).toBe("renders/p1-t2.mp4");
     expect(s.updates.filter((u) => "status" in u).at(-1)).toMatchObject({ status: "completed", editorDoc: expect.anything() });
+  });
+});
+
+describe("autoEditJob — transcription failures", () => {
+  it("a speech-to-text outage says so (not 'error while rendering'), retries, then refunds", async () => {
+    s.sttError = "Whisper STT error 429: insufficient_quota";
+    await expect(autoEditJob(payload, { attempt: 1, isFinal: false })).rejects.toThrow();
+    expect(refundAutoEdit).not.toHaveBeenCalled();
+    await expect(autoEditJob(payload, { attempt: 3, isFinal: true })).rejects.toThrow();
+    expect(String(s.updates.filter((u) => "failureReason" in u).at(-1)!.failureReason)).toMatch(/Speech-to-text is temporarily unavailable/);
+    expect(refundAutoEdit).toHaveBeenCalledTimes(1);
   });
 });
 

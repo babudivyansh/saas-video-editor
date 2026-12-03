@@ -75,6 +75,8 @@ const TWEAKS: { id: string; label: string }[] = [
   { id: "different_music", label: "Different music" }, { id: "new_broll", label: "New B-roll" }, { id: "keep_order", label: "Keep original order" },
 ];
 const CREDITS = 5;
+const MAX_SEC = 180;
+const FREE_MAX_SEC = 60;
 const TWEAK_CREDITS = 2;
 
 function fmt(sec: number | null | undefined): string {
@@ -171,7 +173,7 @@ function LivePreview({ styleId, options, previewUrl, title }: { styleId: string;
 export function AutoEditFlow() {
   const router = useRouter();
   const search = useSearchParams();
-  const { token, openAuthModal } = useAuth();
+  const { token, openAuthModal, user } = useAuth();
   const openPlans = useOpenPlans("other");
   const queue = useUploadQueue();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -261,6 +263,9 @@ export function AutoEditFlow() {
   const toggleLayer = (l: AutoEditLayer) => setOptions((o) => ({ ...o, layers: { ...o.layers, [l]: !o.layers[l] } }));
   const layersOn = AUTO_EDIT_LAYERS.filter((l) => options.layers[l]).length;
   const minutes = minutesFor(source?.durationSec ?? null);
+  // The plan's length limit, checked before the paid click (the API enforces it too).
+  const maxSec = user?.tier === "free" ? FREE_MAX_SEC : MAX_SEC;
+  const tooLong = !!source?.durationSec && source.durationSec > maxSec + 1;
 
   async function start() {
     if (!token) { openAuthModal("login", "Auto Edit"); return; }
@@ -442,13 +447,21 @@ export function AutoEditFlow() {
               <div className="flex justify-between"><dt className="text-fg-muted">Cost</dt><dd className="text-fg">{minutes ? `${minutes} Clip Minute${minutes > 1 ? "s" : ""} + ${CREDITS} credits` : `${CREDITS} credits + Clip Minutes`}</dd></div>
               <div className="flex justify-between"><dt className="text-fg-muted">Ready in</dt><dd className="text-fg">about 2–3 min</dd></div>
             </dl>
+            {tooLong && (
+              <p role="alert" className="text-sm text-warning">
+                {maxSec === FREE_MAX_SEC
+                  ? "On the Free plan Auto Edit takes videos up to 1 minute. Upgrade for up to 3 minutes, or pick a shorter video."
+                  : "Auto Edit takes videos up to 3 minutes. For longer videos, use AutoClip."}{" "}
+                {maxSec === FREE_MAX_SEC && <button type="button" onClick={openPlans} className="font-semibold text-emerald-bright underline-offset-2 hover:underline">See plans</button>}
+              </p>
+            )}
             {startError && (
               <p role="alert" className="text-sm text-error">
                 {startError.message}{" "}
                 {startError.upgrade && <button type="button" onClick={openPlans} className="font-semibold text-emerald-bright underline-offset-2 hover:underline">See plans</button>}
               </p>
             )}
-            <Button type="button" size="lg" onClick={start} loading={starting} disabled={!source?.assetId || source.state !== "ready"} className="w-full">
+            <Button type="button" size="lg" onClick={start} loading={starting} disabled={!source?.assetId || source.state !== "ready" || tooLong} className="w-full">
               Edit my video
             </Button>
             {!source && <p className="text-center text-xs text-fg-subtle">Upload a video up to 3 minutes to start.</p>}
@@ -505,7 +518,7 @@ export function AutoEditFlow() {
                 onBlur={() => { if (title.trim() && title.trim() !== status.title) void patch({ title }); }}
                 className="mt-1.5 w-full border-0 border-b border-dashed border-line-strong bg-transparent py-1.5 text-2xl font-bold text-fg outline-none focus-visible:border-emerald-bright"
               />
-              <p className="mt-1.5 text-sm text-fg-muted">{fmt(status.meta.inSec)} of footage → {fmt(status.meta.outSec)} finished · 9:16 · 1080p</p>
+              <p className="mt-1.5 text-sm text-fg-muted">{fmt(status.meta.inSec)} of footage → {fmt(status.meta.outSec)} finished · 9:16 · {user?.tier === "free" ? "720p (Free plan)" : "1080p"}</p>
             </div>
 
             {status.editMap && <EditMapBar map={status.editMap} />}
