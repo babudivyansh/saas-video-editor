@@ -214,7 +214,13 @@ export function resolveAutoEditPlan(
     if (broll.length >= template.broll.max) break;
     if (b.endSec - b.startSec < L.brollMinSec * 0.75) continue;
     if (b.startSec - firstSpoken < L.brollNotBeforeSec) continue;
-    if (inside(b.startSec, cuts)) continue;
+    // Starting inside a cut pause: slide to where the speech picks up again
+    // (fast styles cut the pause right after almost every trigger word).
+    const gap = cuts.find((c) => b.startSec >= c.start && b.startSec < c.end);
+    if (gap) {
+      if (b.endSec - gap.end < L.brollMinSec * 0.75) continue;
+      b.startSec = gap.end;
+    }
     if (hookRange && b.startSec < hookRange.end && b.endSec > hookRange.start) continue;
     const prev = broll[broll.length - 1];
     if (prev && b.startSec - prev.startSec < template.broll.minSpacingSec) continue;

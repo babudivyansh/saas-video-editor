@@ -93,6 +93,27 @@ export function sourceToTimeline(segs: Segment[], t: number): { tl: number; seg:
   return null;
 }
 
+/**
+ * Where a source range [start, end) plays on the timeline, as ONE contiguous
+ * span: the kept pieces it overlaps, from the first one on, for as long as
+ * they follow each other on the timeline (a moved hook breaks that run).
+ * Null when none of it was kept.
+ */
+export function sourceRangeToTimeline(segs: Segment[], start: number, end: number): { tlStart: number; tlEnd: number } | null {
+  const pieces = segs
+    .map((g) => ({ g, from: Math.max(start, g.srcStart), to: Math.min(end, g.srcEnd) }))
+    .filter((p) => p.to - p.from > 0.001)
+    .map((p) => ({ tlStart: p.g.tlStart + (p.from - p.g.srcStart), tlEnd: p.g.tlStart + (p.to - p.g.srcStart) }))
+    .sort((a, b) => a.tlStart - b.tlStart);
+  if (pieces.length === 0) return null;
+  let tlEnd = pieces[0]!.tlEnd;
+  for (const p of pieces.slice(1)) {
+    if (p.tlStart > tlEnd + 0.01) break;
+    tlEnd = Math.max(tlEnd, p.tlEnd);
+  }
+  return { tlStart: pieces[0]!.tlStart, tlEnd };
+}
+
 export interface AssembleInput {
   assetId: string;
   sourceDurationSec: number;
@@ -198,12 +219,18 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
     doc.captionStyle = { size: Math.round(Math.min(2, Math.max(0.5, input.captionScale)) * 100) / 100 };
   }
 
-  // B-roll: full-frame, muted overlays at the moment their phrase now plays.
+  // B-roll: full-frame, muted overlays while their phrase now plays. The
+  // phrase's source range is mapped through the cuts as a whole — in a fast
+  // style it spans several short kept pieces, and stopping at the end of the
+  // first one dropped almost every cutaway (found in the first live run).
+  const MIN_BROLL_SEC = 1;
   for (const b of input.broll ?? []) {
-    const at = sourceToTimeline(segs, b.startSec);
-    if (!at) continue;
-    const dur = Math.min(b.endSec - b.startSec, at.seg.srcEnd - b.startSec, total - at.tl);
-    if (dur < 1) continue;
+    const span = sourceRangeToTimeline(segs, b.startSec, b.endSec + 1.5);
+    if (!span) continue;
+    const want = Math.max(MIN_BROLL_SEC, Math.min(4, b.endSec - b.startSec));
+    const dur = Math.min(want, span.tlEnd - span.tlStart, total - span.tlStart);
+    if (dur < MIN_BROLL_SEC) continue;
+    const at = { tl: span.tlStart };
     const overlay: OverlayClip = {
       type: "overlay",
       id: input.newId(),

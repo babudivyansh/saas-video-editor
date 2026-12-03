@@ -15,7 +15,7 @@ import {
   resolveAutoEditPlan,
   type AutoEditAction,
 } from "./plan";
-import { assembleAutoEditDoc, buildSegments, keepRanges, sourceToTimeline } from "./assemble";
+import { assembleAutoEditDoc, buildSegments, keepRanges, sourceRangeToTimeline, sourceToTimeline } from "./assemble";
 
 /** Words of `dur` seconds each, `gap` seconds apart, starting at `t0`. */
 function speech(text: string, t0 = 0.5, dur = 0.3, gap = 0.1): WordTiming[] {
@@ -351,5 +351,36 @@ describe("A+ options, tweaks and the edit map", async () => {
     expect(map.cuts.length).toBeGreaterThanOrEqual(1);
     const zoomEdges = map.zooms.flatMap((z) => [z.start, z.end]);
     expect(map.cuts.some((c) => zoomEdges.includes(c) && !map.hook)).toBe(false);
+  });
+});
+
+describe("B-roll across cuts (first live run regression)", () => {
+  it("maps a phrase through several short kept pieces as one span", () => {
+    // Kept: 0-1, 1.3-2.0, 2.4-3.2 (two pauses cut).
+    const segs = buildSegments({ cuts: [{ start: 1, end: 1.3 }, { start: 2, end: 2.4 }], hook: { title: null, range: null, text: null } }, 3.2);
+    const span = sourceRangeToTimeline(segs, 0.8, 3.0)!;
+    expect(span.tlStart).toBeCloseTo(0.8, 5);
+    expect(span.tlEnd).toBeCloseTo(2.3, 5); // 0.2 + 0.7 + 0.6 s of kept speech
+    expect(sourceRangeToTimeline(segs, 1.05, 1.25)).toBeNull(); // all of it was cut
+  });
+
+  it("a fast style with a pause right after the trigger word still gets its cutaway", () => {
+    // Words with long pauses between them: every piece is short.
+    let t = 0.3;
+    const words = "first this second that third thing and here is the reason it all works so well".split(" ").map((w) => {
+      const x = { word: w, start: Math.round(t * 1000), end: Math.round((t + 0.3) * 1000) };
+      t += 0.3 + 0.6; // 0.6 s pause after every word
+      return x;
+    });
+    const dur = t + 0.5;
+    const plan = resolveAutoEditPlan([{ type: "broll", fromWord: 4, toWord: 7, prompt: "a notebook on a desk" }], words, dur, bold);
+    expect(plan.broll).toHaveLength(1);
+    const { doc } = assembleAutoEditDoc({
+      assetId: "a", sourceDurationSec: dur, words, plan, template: bold, newId,
+      broll: plan.broll.map((b) => ({ startSec: b.startSec, endSec: b.endSec, assetId: "broll" })),
+    });
+    expect(doc.tracks.overlay).toHaveLength(1);
+    expect(doc.tracks.overlay[0]!.duration).toBeGreaterThanOrEqual(1);
+    expect(validateDoc(doc)).toBeNull();
   });
 });
