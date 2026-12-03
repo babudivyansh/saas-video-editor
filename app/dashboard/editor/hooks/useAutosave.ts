@@ -18,6 +18,9 @@ import type { TimelineDoc } from "@/lib/editor/types";
 import { clientAuthToken } from "@/lib/client-session";
 
 const DEBOUNCE_MS = 1500;
+/** A save that hangs longer than this is treated as failed (and retried). */
+const SAVE_TIMEOUT_MS = 30_000;
+const RETRY_MS = 10_000;
 
 export function useAutosave() {
   const doc = useEditorStore((s) => s.doc);
@@ -55,6 +58,7 @@ export function useAutosave() {
               method: "POST",
               headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
               body: JSON.stringify({ title: "Untitled project", productType: "editor" }),
+              signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
             });
             if (!createRes.ok) throw new Error("create failed");
             const { project } = await createRes.json();
@@ -77,6 +81,9 @@ export function useAutosave() {
           method: "PATCH",
           headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
           body: JSON.stringify({ editorDoc: useEditorStore.getState().doc, expectedVersion }),
+          // Without a timeout a hung server left "Saving…" up forever with no
+          // error and no retry.
+          signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
         });
 
         if (res.status === 409) {
@@ -93,6 +100,10 @@ export function useAutosave() {
         markSaved(useEditorStore.getState().doc === doc ? "saved" : "dirty");
       } catch {
         markSaved("error");
+        // Try again on its own; a later edit also retries sooner.
+        setTimeout(() => {
+          if (useEditorStore.getState().saveState === "error") markSaved("dirty");
+        }, RETRY_MS);
       }
     }, DEBOUNCE_MS);
 

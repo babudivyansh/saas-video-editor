@@ -252,6 +252,9 @@ function ProjectTitle() {
   const projectId = useEditorStore((s) => s.projectId);
   const [title, setTitle] = React.useState("Untitled project");
   const [loaded, setLoaded] = React.useState(false);
+  // The last title the server has; Escape goes back to it and an unchanged
+  // blur sends nothing.
+  const saved = React.useRef("Untitled project");
 
   React.useEffect(() => {
     if (!projectId || loaded) return;
@@ -259,7 +262,10 @@ function ProjectTitle() {
     fetch(`/api/projects/${projectId}`, { headers: { Authorization: `Bearer ${token}` } })
       .then((r) => r.json())
       .then((d) => {
-        if (d.project?.title) setTitle(d.project.title);
+        if (d.project?.title) {
+          setTitle(d.project.title);
+          saved.current = d.project.title;
+        }
         setLoaded(true);
       })
       .catch(() => setLoaded(true));
@@ -267,11 +273,15 @@ function ProjectTitle() {
 
   const commit = () => {
     if (!projectId) return;
+    const next = title.trim() || "Untitled project";
+    if (next !== title) setTitle(next);
+    if (next === saved.current) return;
+    saved.current = next;
     const token = clientAuthToken();
     fetch(`/api/projects/${projectId}`, {
       method: "PATCH",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ title: title.trim() || "Untitled project" }),
+      body: JSON.stringify({ title: next }),
     }).catch(() => {});
   };
 
@@ -282,7 +292,17 @@ function ProjectTitle() {
       value={title}
       onChange={(e) => setTitle(e.target.value)}
       onBlur={commit}
-      onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+        else if (e.key === "Escape") {
+          // Cancel: restore the saved title before the blur commits.
+          e.preventDefault();
+          const el = e.target as HTMLInputElement;
+          el.value = saved.current;
+          setTitle(saved.current);
+          el.blur();
+        }
+      }}
       className="w-32 truncate rounded-editor-sm border border-transparent bg-transparent px-2 py-1 text-center text-[13.5px] font-semibold tracking-tight text-editor-text outline-none transition-colors hover:border-editor-border focus:border-editor-accent md:w-56"
       aria-label="Project title"
     />
@@ -304,8 +324,19 @@ function ProfileChip() {
     function onDown(e: MouseEvent) {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     }
-    if (open) document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      ref.current?.querySelector<HTMLButtonElement>("button")?.focus();
+    }
+    if (open) {
+      document.addEventListener("mousedown", onDown);
+      document.addEventListener("keydown", onKey);
+    }
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
   }, [open]);
 
   if (!user) return null;
@@ -314,8 +345,12 @@ function ProfileChip() {
   return (
     <div ref={ref} className="relative max-md:hidden">
       <button
+        type="button"
         onClick={() => setOpen((p) => !p)}
         title="Account"
+        aria-label="Account menu"
+        aria-haspopup="menu"
+        aria-expanded={open}
         className="relative flex h-8 w-8 flex-shrink-0 items-center justify-center overflow-hidden rounded-full text-xs font-bold text-white select-none transition-opacity hover:opacity-90 cursor-pointer"
         style={{ backgroundImage: "linear-gradient(135deg, var(--editor-accent), var(--editor-accent-hover))" }}
       >

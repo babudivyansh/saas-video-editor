@@ -101,16 +101,20 @@ export default function PreviewStage() {
     "";
 
   // Text/image/caption drag-positioning (shared — all three are normalized x/y overlays)
-  const dragState = useRef<{ clipId: string; track: "text" | "image" | "caption" | "overlay"; before: ReturnType<typeof structuredClone<typeof doc>> } | null>(null);
+  const dragState = useRef<{ clipId: string; track: "text" | "image" | "caption" | "overlay"; before: ReturnType<typeof structuredClone<typeof doc>>; startDoc: typeof doc } | null>(null);
+  // The click that follows a press on an overlay bubbles to the stage, whose
+  // onClick clears the selection; this swallows that one click.
+  const overlayPressed = useRef(false);
 
   const onOverlayPointerDown = (e: React.PointerEvent, clipId: string, track: "text" | "image" | "caption" | "overlay") => {
     e.stopPropagation();
+    overlayPressed.current = true;
     select({ clipId, track });
     // A locked clip, or any clip on a locked track, can be selected but not moved.
     const st = useEditorStore.getState();
     const clip = (st.doc.tracks[track] as { id: string; locked?: boolean }[]).find((c) => c.id === clipId);
     if (clip?.locked || st.doc.trackState?.[track]?.locked) return;
-    dragState.current = { clipId, track, before: structuredClone(useEditorStore.getState().doc) };
+    dragState.current = { clipId, track, before: structuredClone(st.doc), startDoc: st.doc };
     capturePointer(e.target as HTMLElement, e.pointerId);
   };
 
@@ -151,7 +155,8 @@ export default function PreviewStage() {
   const onOverlayPointerUp = () => {
     setGuides({ v: false, h: false });
     if (dragState.current) {
-      commitDrag(dragState.current.before);
+      // A press without a move changed nothing: no undo step, no save.
+      if (useEditorStore.getState().doc !== dragState.current.startDoc) commitDrag(dragState.current.before);
       dragState.current = null;
     }
   };
@@ -192,19 +197,33 @@ export default function PreviewStage() {
     <div className="flex h-full min-h-0 w-full flex-col">
       <PlayerTitleBar />
       {/* The stage: the darkest surface, the canvas centred on it. */}
-      <div className={`editor-scroll flex min-h-0 w-full flex-1 bg-editor-stage p-3 md:p-4 ${previewZoom === "fit" ? "items-center justify-center" : "overflow-auto"}`}>
+      {/* A size container, so the fitted canvas can be sized with cq units:
+          contain-fit by width AND height. The old height:100% + max-width
+          kept the full height when width was the limit, which squashed a
+          16:9 canvas (and put the selection handles off the element). */}
+      <div
+        className={`editor-scroll flex min-h-0 w-full flex-1 bg-editor-stage p-3 md:p-4 ${previewZoom === "fit" ? "items-center justify-center" : "overflow-auto"}`}
+        style={{ containerType: "size" }}
+      >
         <div
           ref={stageRef}
           data-testid="preview-stage"
-          className={`relative flex-shrink-0 overflow-hidden rounded-[4px] shadow-[0_0_0_1px_rgba(255,255,255,0.08),0_12px_40px_rgba(0,0,0,0.6)] ${previewZoom === "fit" ? "max-h-full" : "m-auto"}`}
+          className={`relative flex-shrink-0 overflow-hidden rounded-[4px] shadow-[0_0_0_1px_rgba(255,255,255,0.08),0_12px_40px_rgba(0,0,0,0.6)] ${previewZoom === "fit" ? "" : "m-auto"}`}
           style={{
             aspectRatio: `${aspectRatio}`,
-            height: previewZoom === "fit" ? "100%" : `${previewZoom * 100}%`,
-            maxWidth: previewZoom === "fit" ? "100%" : undefined,
+            ...(previewZoom === "fit"
+              ? { width: `min(100cqw, calc(100cqh * ${aspectRatio}))` }
+              : { height: `${previewZoom * 100}%` }),
             // The canvas colour; exported behind gaps and shrunk clips too.
             background: doc.background ?? "#000000",
           }}
-          onClick={() => select(null)}
+          onClick={() => {
+            if (overlayPressed.current) {
+              overlayPressed.current = false;
+              return;
+            }
+            select(null);
+          }}
         >
           {/* Video layers — skip mounting until the asset library cache has
               resolved a URL for it (e.g. right after MediaPanel.tsx's

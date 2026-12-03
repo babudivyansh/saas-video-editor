@@ -64,7 +64,11 @@ export function useKeyboardShortcuts() {
         e.preventDefault();
         if (e.shiftKey) s.ungroupSelected();
         else s.groupSelected();
-      } else if (e.key === "s" || e.key === "S") {
+      } else if ((e.ctrlKey || e.metaKey) && (e.key === "s" || e.key === "S")) {
+        // Ctrl+S used to fall through to Split. The project autosaves; just
+        // keep the browser's "Save page" dialog from opening.
+        e.preventDefault();
+      } else if (!e.altKey && (e.key === "s" || e.key === "S")) {
         e.preventDefault();
         s.splitAtPlayhead();
       } else if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "q" || e.key === "Q")) {

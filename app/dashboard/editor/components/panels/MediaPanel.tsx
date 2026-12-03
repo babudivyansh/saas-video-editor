@@ -249,6 +249,9 @@ export default function MediaPanel({ kind }: { kind?: "audio" } = {}) {
         </div>
       ) : shown.length === 0 && isSearching ? (
         <PanelStatus state="empty" icon={<UploadCloud className="h-5 w-5" />} message="No matches. Try a different search." />
+      ) : shown.length === 0 && !kind && pickedFilter !== "all" && pool.length > 0 ? (
+        // The library isn't empty, only this type is: don't offer "your first video".
+        <PanelStatus state="empty" icon={<UploadCloud className="h-5 w-5" />} message={`No ${pickedFilter} in your library yet. Use + to upload one.`} />
       ) : shown.length === 0 ? (
         // Empty library: the big drop target is the content.
         <button

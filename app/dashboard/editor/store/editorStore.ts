@@ -1099,7 +1099,14 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       if (!clip || trackFull(s.doc, track)) return s;
       const copy = { ...structuredClone(clip), id: crypto.randomUUID(), timelineStart: clip.timelineStart + clip.duration };
       if (track === "video") {
-        const video = placeVideoClip(s.doc.tracks.video, copy as VideoClip);
+        // Insert right after the original and push the later clips along
+        // (CapCut-style). placeVideoClip alone skipped past every neighbour
+        // and dropped the copy at the very end of the track.
+        const end = clip.timelineStart + clip.duration;
+        const video = [
+          ...s.doc.tracks.video.map((c) => (c.timelineStart >= end - 1e-6 ? { ...c, timelineStart: c.timelineStart + copy.duration } : c)),
+          copy as VideoClip,
+        ].sort((a, b) => a.timelineStart - b.timelineStart);
         return {
           history: pushHistory(s.history, s.doc),
           doc: { ...s.doc, tracks: { ...s.doc.tracks, video } },
@@ -1154,6 +1161,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         };
       }
       const list = s.doc.tracks[track] as AnyClip[];
+      // Free tracks allow overlap, so pasting where an identical clip already
+      // sits (playhead unmoved since Copy) stacked an invisible, unpickable
+      // copy exactly on top. Step past each exact twin instead.
+      const twin = (t: number) => list.some((c) => Math.abs(c.timelineStart - t) < 1e-3 && Math.abs(c.duration - copy.duration) < 1e-3);
+      while (twin(copy.timelineStart)) copy.timelineStart += copy.duration;
       return {
         history: pushHistory(s.history, s.doc),
         doc: { ...s.doc, tracks: { ...s.doc.tracks, [track]: [...list, copy] } },

@@ -153,7 +153,8 @@ export default function TimelineClip({
   };
 
   const commitRename = () => {
-    updateClip(track, clip.id, { name: renameValue }, true);
+    // Unchanged name: no undo step, no save.
+    if (renameValue !== (clip.name ?? label)) updateClip(track, clip.id, { name: renameValue }, true);
     setRenaming(false);
   };
 
@@ -164,8 +165,12 @@ export default function TimelineClip({
     select({ clipId: clip.id, track });
     duplicateSelected();
   };
+  // Right-clicking a clip that is part of a multi-selection deletes the whole
+  // selection, like the Delete key; otherwise just this clip.
   const deleteThis = () => {
-    select({ clipId: clip.id, track });
+    const st = useEditorStore.getState();
+    const inSel = st.selection?.clipId === clip.id || st.extraSelection.some((x) => x.clipId === clip.id);
+    if (!inSel) select({ clipId: clip.id, track });
     deleteSelected();
   };
 

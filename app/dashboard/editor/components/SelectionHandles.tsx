@@ -33,6 +33,7 @@ export default function SelectionHandles({ stageW, stageH }: { stageW: number; s
     startDist: number;
     startScale: number;
     before: ReturnType<typeof structuredClone<typeof doc>>;
+    startDoc: typeof doc;
   } | null>(null);
   const frameRef = useRef<HTMLDivElement>(null);
 
@@ -92,6 +93,7 @@ export default function SelectionHandles({ stageW, stageH }: { stageW: number; s
       startDist: Math.max(4, Math.hypot(e.clientX - pcx, e.clientY - pcy)),
       startScale: current.track === "video" ? current.clip.scale ?? 1 : placeStateAt(current.clip, useEditorStore.getState().currentTime - current.clip.timelineStart).scale,
       before: structuredClone(useEditorStore.getState().doc),
+      startDoc: useEditorStore.getState().doc,
     };
     capturePointer(e.target as HTMLElement, e.pointerId);
   };
@@ -137,7 +139,8 @@ export default function SelectionHandles({ stageW, stageH }: { stageW: number; s
   };
 
   const end = () => {
-    if (drag.current) commitDrag(drag.current.before);
+    // Only a gesture that changed something is an undo step.
+    if (drag.current && useEditorStore.getState().doc !== drag.current.startDoc) commitDrag(drag.current.before);
     drag.current = null;
   };
 
@@ -155,6 +158,8 @@ export default function SelectionHandles({ stageW, stageH }: { stageW: number; s
       ref={frameRef}
       aria-hidden="true"
       className="pointer-events-none absolute z-40"
+      // The click after a handle drag would bubble to the stage and deselect.
+      onClick={(e) => e.stopPropagation()}
       style={{ left: cx - w / 2, top: cy - h / 2, width: w, height: h, transform: `rotate(${rot}deg)` }}
     >
       <div className="absolute inset-0 rounded-[2px] border border-editor-accent/90" />

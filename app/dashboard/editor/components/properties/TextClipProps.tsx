@@ -20,6 +20,7 @@ import {
   SelectField,
   Slider,
   Switch,
+  showPanelToast,
 } from "../ui";
 import { clientAuthToken } from "@/lib/client-session";
 // Pulls in the full Lexical library, which loaded into the editor's initial
@@ -91,7 +92,8 @@ export default function TextClipProps({ clip, activeTab }: { clip: TextClip; act
     }
     // Say so instead of silently doing nothing (e.g. no word here has an emoji).
     if (result === clip.text) {
-      setAiError(`${label}: nothing to change in this text.`);
+      // A note, not an error: shown as a toast rather than in red.
+      showPanelToast(`${label}: nothing to change in this text.`);
       return;
     }
     patch({ text: result, richText: undefined });

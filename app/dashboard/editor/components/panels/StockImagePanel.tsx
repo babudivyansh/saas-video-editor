@@ -57,6 +57,7 @@ export default function StockImagePanel() {
             <AssetCard
               key={item.id}
               onClick={() => add(item)}
+              title={item.name}
               adding={adding === item.id}
               attribution={item.attribution}
               thumb={
