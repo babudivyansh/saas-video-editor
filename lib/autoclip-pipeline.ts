@@ -30,7 +30,7 @@ import { uploadFileToS3 } from "@/utils/s3-upload";
 import { type WordTiming } from "@/utils/elevenlabs";
 import { transcribe } from "@/lib/transcription";
 import { GoogleGenerativeAI } from "@google/generative-ai";
-import { generateWithOverloadFallback } from "@/lib/gemini-overload";
+import { GEMINI_TEXT_FALLBACK_MODEL, GEMINI_TEXT_MODEL, generateWithOverloadFallback } from "@/lib/gemini-overload";
 import { NonRetryableError, type JobContext } from "@/lib/render-queue";
 import { logger } from "@/lib/logger";
 import { notify } from "@/lib/notify";
@@ -556,12 +556,12 @@ export function splitIntoWindows(
 
 // Clip picking. The fallback only runs while the primary is overloaded; it is
 // the same family on separate capacity, and cheaper, so an outage costs less.
-const GEMINI_PICK_MODEL = "gemini-2.5-flash";
+const GEMINI_PICK_MODEL = GEMINI_TEXT_MODEL;
 // Was gemini-2.5-flash-lite, which 404s for this account ("no longer available
 // to new users"): every time 2.5 Flash was overloaded the fallback failed too
 // and the run died (Sentry CLIPIRO-WEB-P -> -C). 3.5 Flash-Lite answered a
 // test call on the production key, 2026-11-17.
-const GEMINI_PICK_FALLBACK_MODEL = "gemini-3.5-flash-lite";
+const GEMINI_PICK_FALLBACK_MODEL = GEMINI_TEXT_FALLBACK_MODEL;
 
 async function getClipsFromGemini(
   transcriptText: string,
@@ -639,7 +639,7 @@ ${sharedRules}`;
     primary: GEMINI_PICK_MODEL,
     fallback: GEMINI_PICK_FALLBACK_MODEL,
     timeoutMs: 120_000,
-    onFallback: (err) => logger.warn("auto-clip", `${GEMINI_PICK_MODEL} overloaded or timed out, using ${GEMINI_PICK_FALLBACK_MODEL}`, {
+    onFallback: (err) => logger.warn("auto-clip", `${GEMINI_PICK_MODEL} overloaded, timed out or retired, using ${GEMINI_PICK_FALLBACK_MODEL}`, {
       reason: err instanceof Error ? err.message.slice(0, 200) : String(err),
     }),
   });

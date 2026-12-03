@@ -3,7 +3,7 @@ import { GoogleGenerativeAI } from "@google/generative-ai";
 import { getAuthUser } from "@/lib/auth";
 import { getUserTier } from "@/lib/auth";
 import { takeFairUse } from "@/lib/fair-use";
-import { withRetry } from "@/lib/with-retry";
+import { withRetiredModelFallback } from "@/lib/gemini-overload";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { AI_TEXT_LLM_OPERATIONS, buildAiTextPrompt, type AiTextLlmOperation } from "@/lib/editor/ai-text";
@@ -43,9 +43,12 @@ export async function POST(req: NextRequest) {
 
   try {
     const genAI = new GoogleGenerativeAI(env.GEMINI_API_KEY);
-    const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
     const prompt = buildAiTextPrompt(operation as AiTextLlmOperation, text, targetLang);
-    const result = await withRetry((signal) => model.generateContent(prompt, { signal }), { timeoutMs: 30_000 });
+    const result = await withRetiredModelFallback({
+      call: (name, signal) => genAI.getGenerativeModel({ model: name }).generateContent(prompt, { signal }),
+      retry: { timeoutMs: 30_000 },
+      onFallback: (err) => logger.warn("editor-ai-text", "primary Gemini model retired, using fallback", { reason: String(err).slice(0, 200) }),
+    });
     const out = geminiText(result).trim();
     if (!out) throw new Error("empty response");
     return NextResponse.json({ result: out });

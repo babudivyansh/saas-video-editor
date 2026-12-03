@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { getAuthUser } from "@/lib/auth";
 import { withRateLimit } from "@/lib/with-rate-limit";
-import { withRetry } from "@/lib/with-retry";
+import { withRetiredModelFallback } from "@/lib/gemini-overload";
 import { chargeCredits, refundCredits, markGenerationStatus } from "@/lib/credits";
 import { getUserTier } from "@/lib/auth";
 import { takeFairUse, releaseFairUse } from "@/lib/fair-use";
@@ -74,7 +74,7 @@ async function handlePOST(req: NextRequest) {
   try {
     const genAI = new GoogleGenerativeAI(env.GEMINI_API_KEY);
     // JSON mode: the model returns the array itself, no markdown fences.
-    const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash", generationConfig: { responseMimeType: "application/json" } });
+
 
     const prompt = `You are a viral content strategist for short-form video creators. Generate exactly 5 creative and highly engaging content ideas.
 
@@ -89,10 +89,13 @@ Rules:
 - Ideas must be viral-worthy and specifically tailored to the topic and audience
 - Return ONLY the JSON array — no markdown code blocks, no extra text, no explanation`;
 
-    const result = await withRetry(
-      (signal) => model.generateContent(prompt, { signal }),
-      { timeoutMs: 20_000, maxAttempts: 2 },
-    );
+    const result = await withRetiredModelFallback({
+      call: (name, signal) => genAI
+        .getGenerativeModel({ model: name, generationConfig: { responseMimeType: "application/json" } })
+        .generateContent(prompt, { signal }),
+      retry: { timeoutMs: 20_000, maxAttempts: 2 },
+      onFallback: (err) => logger.warn("brainstormer", "primary Gemini model retired, using fallback", { reason: String(err).slice(0, 200) }),
+    });
     const raw = geminiText(result).trim();
 
     let ideas: { title: string; description: string }[];
