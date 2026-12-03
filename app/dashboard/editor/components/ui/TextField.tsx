@@ -17,6 +17,7 @@ export default function TextField({
     <FieldRow label={label}>
       <input
         type="text"
+        aria-label={label}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onBlur={onCommit}

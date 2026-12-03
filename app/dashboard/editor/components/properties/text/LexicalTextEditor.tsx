@@ -39,7 +39,9 @@ function InitialStatePlugin({ clip }: { clip: TextClip }) {
     if (clip.richText) {
       try {
         const state = editor.parseEditorState(JSON.stringify(clip.richText));
-        editor.setEditorState(state);
+        // "history-merge": loading the clip is not an edit (OnChangePlugin
+        // skips it, so it never writes to the doc or makes an undo step).
+        editor.setEditorState(state, { tag: "history-merge" });
         return;
       } catch {
         // malformed/legacy richText — fall through to plain-text hydration
@@ -51,7 +53,7 @@ function InitialStatePlugin({ clip }: { clip: TextClip }) {
       const p = $createParagraphNode();
       p.append($createTextNode(clip.text));
       root.append(p);
-    });
+    }, { tag: "history-merge" });
     // Only clip.id should re-trigger hydration; richText/text changes from
     // this editor's own typing must not re-hydrate mid-edit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -87,7 +89,8 @@ function SyncPlugin({ clipId }: { clipId: string }) {
     }, 150);
   };
 
-  return <OnChangePlugin onChange={handleChange} />;
+  // Selection-only changes (focusing, moving the caret) are not edits.
+  return <OnChangePlugin onChange={handleChange} ignoreSelectionChange />;
 }
 
 const theme = {
@@ -96,11 +99,10 @@ const theme = {
 };
 
 export default function LexicalTextEditor({ clip }: { clip: TextClip }) {
-  const updateClip = useEditorStore((s) => s.updateClip);
-  // Commits one doc-level undo step for the whole editing session on blur —
-  // same pattern the old plain textarea used (patch({}, false) while typing,
-  // patch({}, true) on blur).
-  const commit = () => updateClip("text", clip.id, {}, true);
+  // One doc-level undo step for the whole editing session: snapshot on
+  // focus, commit on blur (only if the text actually changed).
+  const beginEdit = useEditorStore((s) => s.beginEdit);
+  const commitEdit = useEditorStore((s) => s.commitEdit);
 
   return (
     <LexicalComposer
@@ -114,7 +116,8 @@ export default function LexicalTextEditor({ clip }: { clip: TextClip }) {
       <div className="flex flex-col gap-1.5">
         <TextToolbar />
         <div
-          onBlur={commit}
+          onFocus={beginEdit}
+          onBlur={commitEdit}
           className="relative rounded-editor-sm border border-editor-border bg-editor-elevated outline-none transition-colors focus-within:border-editor-accent"
         >
           <RichTextPlugin

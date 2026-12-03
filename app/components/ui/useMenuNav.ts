@@ -37,7 +37,11 @@ export function useMenuNav(ref: React.RefObject<HTMLElement | null>, open: boole
     return () => {
       cancelAnimationFrame(t);
       document.removeEventListener("keydown", onKeyDown);
-      lastFocused?.focus();
+      // Give focus back only if nothing else took it: an item may have opened
+      // something that focused itself (the clip's Rename input), and pulling
+      // focus away blurred it, which committed and closed it at once.
+      const now = document.activeElement;
+      if (!now || now === document.body || ref.current?.contains(now)) lastFocused?.focus();
     };
   }, [ref, open]);
 }

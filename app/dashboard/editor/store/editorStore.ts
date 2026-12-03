@@ -105,6 +105,13 @@ const isFreeTrack = (t: TrackKind): t is FreeTrack => (FREE_TRACKS as readonly s
 
 /** Every clip the selection covers: the primary pick, Shift/Ctrl picks, and
  *  the rest of any group one of them belongs to. */
+/** The parts of a selection whose clips still exist in `doc`. */
+function keepSelection(doc: TimelineDoc, selection: Selection | null, extra: Selection[]): { selection: Selection | null; extraSelection: Selection[] } {
+  const exists = (sel: Selection) => (doc.tracks[sel.track] as { id: string }[] | undefined)?.some((c) => c.id === sel.clipId) ?? false;
+  const kept = [selection, ...extra].filter((x): x is Selection => !!x && exists(x));
+  return { selection: kept[0] ?? null, extraSelection: kept.slice(1) };
+}
+
 export function selectedClips(doc: TimelineDoc, primary: Selection | null, extra: Selection[]): Selection[] {
   const picks = [...(primary ? [primary] : []), ...extra];
   const groupIds = new Set<string>();
@@ -238,6 +245,12 @@ interface EditorState {
   applyTransitionToAllCuts: (t: VideoClip["transitionOut"]) => void;
   updateClip: (track: TrackKind, clipId: string, patch: Record<string, unknown>, undoable?: boolean) => void;
   commitDrag: (before: TimelineDoc) => void;
+  /** Text-field edit sessions: the doc when the field took focus. */
+  editBefore: TimelineDoc | null;
+  /** Call on focus of a field that writes live (undoable=false) while typing. */
+  beginEdit: () => void;
+  /** Call on blur: one undo step for the whole session, only if anything changed. */
+  commitEdit: () => void;
   moveVideoClipTransient: (clipId: string, newStart: number) => void;
   moveOverlayClipTransient: (track: "text" | "audio" | "image" | "overlay", clipId: string, newStart: number) => void;
   /** `origin` = the clip as it was at pointer-down (see trimPatch). */
@@ -627,6 +640,18 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   // so the whole gesture is a single undo step.
   commitDrag: (before) =>
     set((s) => ({ history: pushHistory(s.history, before), saveState: "dirty" })),
+
+  // Fields that write on every keystroke used to "commit" on blur with
+  // updateClip(…, {}, true), which pushed the already-edited doc: the undo step
+  // restored nothing and typing was never undoable. Snapshot on focus instead.
+  editBefore: null,
+  beginEdit: () => set((s) => ({ editBefore: s.doc })),
+  commitEdit: () =>
+    set((s) => {
+      if (!s.editBefore) return s;
+      if (s.editBefore === s.doc) return { editBefore: null };
+      return { history: pushHistory(s.history, s.editBefore), editBefore: null, saveState: "dirty" };
+    }),
 
   moveVideoClipTransient: (clipId, newStart) =>
     set((s) => {
@@ -1099,7 +1124,14 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       if (!clip || trackFull(s.doc, track)) return s;
       const copy = { ...structuredClone(clip), id: crypto.randomUUID(), timelineStart: clip.timelineStart + clip.duration };
       if (track === "video") {
-        const video = placeVideoClip(s.doc.tracks.video, copy as VideoClip);
+        // Insert right after the original and push the later clips along
+        // (CapCut-style). placeVideoClip alone skipped past every neighbour
+        // and dropped the copy at the very end of the track.
+        const end = clip.timelineStart + clip.duration;
+        const video = [
+          ...s.doc.tracks.video.map((c) => (c.timelineStart >= end - 1e-6 ? { ...c, timelineStart: c.timelineStart + copy.duration } : c)),
+          copy as VideoClip,
+        ].sort((a, b) => a.timelineStart - b.timelineStart);
         return {
           history: pushHistory(s.history, s.doc),
           doc: { ...s.doc, tracks: { ...s.doc.tracks, video } },
@@ -1154,6 +1186,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         };
       }
       const list = s.doc.tracks[track] as AnyClip[];
+      // Free tracks allow overlap, so pasting where an identical clip already
+      // sits (playhead unmoved since Copy) stacked an invisible, unpickable
+      // copy exactly on top. Step past each exact twin instead.
+      const twin = (t: number) => list.some((c) => Math.abs(c.timelineStart - t) < 1e-3 && Math.abs(c.duration - copy.duration) < 1e-3);
+      while (twin(copy.timelineStart)) copy.timelineStart += copy.duration;
       return {
         history: pushHistory(s.history, s.doc),
         doc: { ...s.doc, tracks: { ...s.doc.tracks, [track]: [...list, copy] } },
@@ -1162,15 +1199,18 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       };
     }),
 
+  // Undo/redo keep whatever is still selectable in the restored doc, so you
+  // can keep adjusting a clip after undoing a change to it (it used to clear
+  // the selection every time).
   undoAction: () => {
     const s = get();
     const result = undo(s.history, s.doc);
-    if (result) set({ history: result.history, doc: result.doc, selection: null, extraSelection: [], saveState: "dirty" });
+    if (result) set({ history: result.history, doc: result.doc, ...keepSelection(result.doc, s.selection, s.extraSelection), editBefore: null, saveState: "dirty" });
   },
 
   redoAction: () => {
     const s = get();
     const result = redo(s.history, s.doc);
-    if (result) set({ history: result.history, doc: result.doc, selection: null, extraSelection: [], saveState: "dirty" });
+    if (result) set({ history: result.history, doc: result.doc, ...keepSelection(result.doc, s.selection, s.extraSelection), editBefore: null, saveState: "dirty" });
   },
 }));

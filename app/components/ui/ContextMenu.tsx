@@ -109,7 +109,19 @@ export function ContextMenu({ open, x, y, onClose, children, surface = "app" }: 
               ? "clipiro-editor editor-menu editor-ctx fixed z-[150] max-h-[calc(100dvh-16px)] min-w-[12rem] overflow-y-auto"
               : "fixed z-[150] max-h-[calc(100dvh-16px)] overflow-y-auto min-w-[11rem] rounded-2xl border border-card-border bg-panel shadow-xl py-1"
           }
+          // The menu is portaled to <body>, but React still bubbles its events
+          // up the component tree to whatever rendered it. On the timeline
+          // that's a clip whose onPointerDown starts a drag and captures the
+          // pointer, so the click landed on the clip and no row ever fired.
+          // Keydown is left alone: useMenuNav listens for it on document.
           onMouseDown={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+          onDoubleClick={(e) => e.stopPropagation()}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+          }}
         >
           {children}
         </motion.div>

@@ -61,6 +61,9 @@ export function buildTextCss(clip: TypographyLike, stageH: number, stageW: numbe
   if (clip.strokeColor) {
     const strokeW = (clip.strokeWidthPct ?? 0.01) * stageH;
     style.WebkitTextStroke = `${strokeW}px ${clip.strokeColor}`;
+    // Draw the stroke under the fill (an outline), not over it: on top, the
+    // default width swallowed thin fonts almost entirely.
+    style.paintOrder = "stroke fill";
   }
 
   // Preview gets real blur (drawtext's shadowx/shadowy/shadowcolor has none).

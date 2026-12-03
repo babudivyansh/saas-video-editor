@@ -29,6 +29,8 @@ export default function ColorField({
         )}
         <input
           type="color"
+          // The label also wraps the "None" button, which would otherwise take the name.
+          aria-label={label}
           value={value ?? "#000000"}
           onChange={(e) => onChange(e.target.value)}
           className="h-6 w-8 cursor-pointer rounded-editor-sm border border-editor-border bg-editor-card p-0"
