@@ -1,8 +1,10 @@
 "use client";
 
-// Inspector tabs (round 2, R3): icon over label in a grid of up to four per
-// row, so every tab is always visible — the scrolling strip hid Audio,
-// Effects and AI past the panel's edge. Sticks under the clip header.
+// Inspector tabs (round 2, R3): icon over label in a grid, so every tab is
+// always visible — the scrolling strip hid Audio, Effects and AI past the
+// panel's edge. Sticks under the clip header. Up to five fit one row (text
+// has five, and a cap of four left "AI" alone on a second row); six or more
+// split into two balanced rows rather than leaving one orphan.
 
 import React from "react";
 import { motion } from "framer-motion";
@@ -24,7 +26,7 @@ export default function Tabs({
   onChange: (id: string) => void;
   layoutId: string;
 }) {
-  const cols = Math.min(4, items.length);
+  const cols = items.length <= 5 ? items.length : Math.ceil(items.length / 2);
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
     e.preventDefault();
@@ -48,6 +50,7 @@ export default function Tabs({
             type="button"
             role="tab"
             aria-selected={active}
+            title={item.label}
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(item.id)}
             className={`editor-focus relative flex h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-[6px] text-[11.5px] font-semibold transition-colors cursor-pointer [&_svg]:h-4 [&_svg]:w-4 ${

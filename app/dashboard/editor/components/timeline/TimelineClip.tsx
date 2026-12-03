@@ -576,6 +576,7 @@ export default function TimelineClip({
       ) : renaming ? (
         <input
           autoFocus
+          aria-label="Clip name"
           value={renameValue}
           onChange={(e) => setRenameValue(e.target.value)}
           onPointerDown={(e) => e.stopPropagation()}

@@ -23,6 +23,7 @@ import {
   showPanelToast,
 } from "../ui";
 import { clientAuthToken } from "@/lib/client-session";
+import { FAIR_USE_PER_DAY } from "@/lib/fair-use-limits";
 // Pulls in the full Lexical library, which loaded into the editor's initial
 // bundle for every selection — text clip or not — since this was a static
 // import. Only actually renders when a text clip's properties are shown.
@@ -308,6 +309,11 @@ export default function TextClipProps({ clip, activeTab }: { clip: TextClip; act
     return (
       <div className="flex flex-col gap-1 px-3.5 pb-3">
         <PropertyCard title="AI Tools" collapsible={false}>
+          {/* Say what these cost up front: nothing, within a daily allowance
+              (FAIR_USE_PER_DAY in lib/fair-use.ts; the route enforces it). */}
+          <p className="mb-2 text-[12px] leading-snug text-editor-text-faint">
+            All free, no credits used. AI rewrites and translations are capped at {FAIR_USE_PER_DAY.free} a day on the Free plan and {FAIR_USE_PER_DAY.paid} on paid plans.
+          </p>
           <div className="flex flex-col gap-1.5">
             {AI_LLM_TOOLS.map(({ label, operation }) => (
               <Button

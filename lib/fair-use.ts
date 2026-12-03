@@ -7,12 +7,13 @@
 
 import { rateLimit, releaseRateLimit } from "@/lib/rate-limit";
 import type { TierId } from "@/lib/plans/tiers";
+import { FAIR_USE_PER_DAY } from "./fair-use-limits";
 
 export const FREE_TEXT_TOOLS = ["brainstormer", "editor-ai-text", "social-caption", "social-post-narration"] as const;
 export type FreeTextTool = (typeof FREE_TEXT_TOOLS)[number];
 
 /** Uses per rolling day. Free accounts get a taste; paid plans get headroom. */
-export const FAIR_USE_PER_DAY: Record<"free" | "paid", number> = { free: 5, paid: 50 };
+export { FAIR_USE_PER_DAY };
 
 export function isFreeTextTool(slug: string): slug is FreeTextTool {
   return (FREE_TEXT_TOOLS as readonly string[]).includes(slug);

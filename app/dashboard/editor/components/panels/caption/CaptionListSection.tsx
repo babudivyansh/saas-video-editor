@@ -132,9 +132,11 @@ function CueTextInput({ clip }: { clip: CaptionClip }) {
 
   return (
     <input
+      aria-label="Caption text"
       value={clip.text}
       onChange={(e) => handleChange(e.target.value)}
-      onBlur={() => updateClip("caption", clip.id, {}, true)}
+      onFocus={() => useEditorStore.getState().beginEdit()}
+      onBlur={() => useEditorStore.getState().commitEdit()}
       onClick={(e) => e.stopPropagation()}
       className="w-full truncate bg-transparent text-xs text-editor-text outline-none"
     />

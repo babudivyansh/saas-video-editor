@@ -316,7 +316,8 @@ export default function CaptionClipProps({ clip, activeTab }: { clip: CaptionCli
         <textarea
           value={clip.text}
           onChange={(e) => handleTextChange(e.target.value)}
-          onBlur={() => patch({}, true)}
+          onFocus={() => useEditorStore.getState().beginEdit()}
+          onBlur={() => useEditorStore.getState().commitEdit()}
           rows={3}
           className="w-full resize-none rounded-editor-sm border border-editor-border bg-editor-elevated px-2 py-1.5 text-xs text-editor-text outline-none transition-colors focus:border-editor-accent"
         />

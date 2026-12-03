@@ -21,6 +21,7 @@ export default function NumberField({
     <FieldRow label={label}>
       <input
         type="number"
+        aria-label={label}
         value={Number(value.toFixed(2))}
         min={min}
         max={max}
