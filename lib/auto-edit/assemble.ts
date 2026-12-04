@@ -30,7 +30,8 @@ import { normalizeRanges, type TimeRange } from "@/lib/editor/ripple-cut";
 import { wordsToCaptionCues } from "@/lib/editor/caption-generation";
 import { NON_WORD_FILLERS, type AutoEditPlan } from "./plan";
 import { SFX_LIMITS, type SfxKind } from "./sfx";
-import type { AutoEditTemplate } from "./templates";
+import { logoPlacement } from "./brand";
+import type { AutoEditFormat, AutoEditTemplate } from "./templates";
 
 /** A kept piece of the source and where it lands on the timeline. */
 export interface Segment {
@@ -119,21 +120,22 @@ export function sourceRangeToTimeline(segs: Segment[], start: number, end: numbe
 
 /** Rough average glyph width per font, as a fraction of the font size. */
 const GLYPH_WIDTH: Record<string, number> = { Anton: 0.42, "Bebas Neue": 0.4, Oswald: 0.46, "Playfair Display": 0.52, Montserrat: 0.62, Poppins: 0.6 };
-/** The title may use this much of the frame's width (9:16 is 1080 × 1920). */
+/** The title may use this much of the frame's width. */
 const TITLE_WIDTH_FRAC = 0.86;
-const FRAME_ASPECT = 1080 / 1920;
+/** Frame width ÷ height: 9:16 Shorts, 16:9 long-form. */
+export const FRAME_ASPECT: Record<AutoEditFormat, number> = { short: 1080 / 1920, long: 1920 / 1080 };
 
 /**
  * Greedy word wrap of a hook title so every line fits the 9:16 width at its
  * font size; at most 3 lines, shrinking the size (down to 75%) when needed.
  * Pure, so it's unit-tested.
  */
-export function fitTitle(title: string, font: string, fontSizePct: number): { lines: string[]; fontSizePct: number } {
+export function fitTitle(title: string, font: string, fontSizePct: number, frameAspect = FRAME_ASPECT.short): { lines: string[]; fontSizePct: number } {
   const words = title.trim().split(/\s+/).filter(Boolean);
   const glyph = GLYPH_WIDTH[font] ?? 0.58;
   for (let size = fontSizePct; ; size *= 0.9) {
     // width of one character as a fraction of the frame width
-    const charW = (size * glyph) / FRAME_ASPECT;
+    const charW = (size * glyph) / frameAspect;
     const maxChars = Math.max(6, Math.floor(TITLE_WIDTH_FRAC / charW));
     const lines: string[] = [];
     for (const w of words) {
@@ -160,6 +162,12 @@ export interface AssembleInput {
   music?: { assetId: string; durationSec: number } | null;
   /** Horizontal focus for a landscape take filled into 9:16 (0..1, default centre). */
   focusX?: number;
+  /** Short (9:16, default) or long-form (16:9). */
+  format?: AutoEditFormat;
+  /** The take is taller than wide: in a 16:9 edit it is fitted (pillarboxed), never cropped to a strip. */
+  sourcePortrait?: boolean;
+  /** The brand kit's logo (one of the user's image assets), shown small top right. */
+  logoAssetId?: string | null;
   /** Caption size over the caption template's own (1 = unchanged). */
   captionScale?: number;
   /** The progress bar image (2:1 frame width, accent left half), when the template uses one. */
@@ -217,7 +225,15 @@ export function fadeKeyframes(x: number, y: number, dur: number, delay = 0): Tex
 /** Where on screen each graphic lives (y centres, 0..1), clear of the captions. */
 // Point cards start after the hook title has gone, so they take its slot: lower, a
 // two-line label ran into the captions (Listicle test, 2026-12-04).
-export const GRAPHIC_Y = { bar: 0.004, topic: 0.09, keyword: 0.33, point: 0.19, cta: 0.42 } as const;
+export const GRAPHIC_Y = { bar: 0.004, topic: 0.09, keyword: 0.33, point: 0.19, cta: 0.42, chapter: 0.1 } as const;
+export const GRAPHIC_X = { chapter: 0.05 } as const;
+
+/**
+ * Text sizes are a share of the frame's HEIGHT, which is 56% as tall in 16:9:
+ * long-form scales titles and graphics up so they read like they do in a Short
+ * (the first long-form render's hook title was tiny).
+ */
+export const LONG_FORM_TEXT_SCALE = 1.45;
 
 const overlaps = (a: TimeRange, b: TimeRange) => a.start < b.end && b.start < a.end;
 
@@ -228,7 +244,9 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
   const segs = buildSegments(plan, input.sourceDurationSec);
   const total = r3(segmentsDuration(segs));
   const doc: TimelineDoc = structuredClone(DEFAULT_DOC);
-  doc.aspect = "9:16";
+  const format: AutoEditFormat = input.format ?? "short";
+  const frame = FRAME_ASPECT[format];
+  doc.aspect = format === "long" ? "16:9" : "9:16";
   doc.fps = 30;
   doc.magnet = true;
   doc.normalizeAudio = true;
@@ -237,7 +255,7 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
     ...(t.look.filter !== "none" ? { filter: t.look.filter } : {}),
     ...(t.look.effect ? { effect: t.look.effect, ...(t.look.effectStrength !== undefined ? { effectStrength: t.look.effectStrength } : {}) } : {}),
     adjust: structuredClone(t.look.adjust),
-    fit: "fill" as const,
+    fit: format === "long" && input.sourcePortrait ? ("fit" as const) : ("fill" as const),
     ...(input.focusX !== undefined ? { focusX: Math.min(1, Math.max(0, input.focusX)) } : {}),
   };
 
@@ -349,7 +367,7 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
   // A one-line title ran off both edges in the first Hinglish test.
   if (plan.hook.title && t.hookTitle.enabled && total > 1) {
     const h = t.hookTitle;
-    const { lines, fontSizePct } = fitTitle(plan.hook.title, h.fontFamily, h.fontSizePct);
+    const { lines, fontSizePct } = fitTitle(plan.hook.title, h.fontFamily, h.fontSizePct * (format === "long" ? LONG_FORM_TEXT_SCALE : 1), frame);
     const groupId = lines.length > 1 ? input.newId() : undefined;
     const gap = fontSizePct * 1.18;
     lines.forEach((line, i) => {
@@ -376,6 +394,13 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
   }
 
   addGraphics(doc, input, segs, total);
+  if (input.logoAssetId && total > 1) {
+    const at = logoPlacement(format);
+    doc.tracks.image.push({
+      type: "image", id: input.newId(), name: "Brand logo", assetId: input.logoAssetId,
+      timelineStart: 0, duration: total, x: at.x, y: at.y, scalePct: at.scalePct, opacity: 0.9,
+    } satisfies ImageClip);
+  }
   addSoundEffects(doc, input, total);
 
   // Music bed, ducked under speech, looped back to back when the edit runs
@@ -475,6 +500,8 @@ function addGraphics(doc: TimelineDoc, input: AssembleInput, segs: Segment[], to
   const { template: t } = input;
   const g = t.graphics;
   const plan = input.plan.graphics ?? EMPTY_GRAPHICS;
+  const frame = FRAME_ASPECT[input.format ?? "short"];
+  const k = input.format === "long" ? LONG_FORM_TEXT_SCALE : 1;
   const hookEnd = doc.tracks.text.reduce((m, c) => Math.max(m, c.timelineStart + c.duration), 0);
   const upper: TimeRange[] = hookEnd > 0 ? [{ start: 0, end: hookEnd }] : [];
   const stroke = { strokeColor: "#000000", strokeWidthPct: 0.004 };
@@ -497,7 +524,7 @@ function addGraphics(doc: TimelineDoc, input: AssembleInput, segs: Segment[], to
   if (plan.cta && g.cta && total >= 6) {
     const dur = Math.min(2.5, total * 0.25);
     ctaStart = total - dur;
-    const { lines, fontSizePct } = fitTitle(plan.cta, g.fontFamily, 0.05);
+    const { lines, fontSizePct } = fitTitle(plan.cta, g.fontFamily, 0.05 * k, frame);
     const groupId = lines.length > 1 ? input.newId() : undefined;
     lines.forEach((line, i) => {
       const y = r3(GRAPHIC_Y.cta + (i - (lines.length - 1) / 2) * fontSizePct * 1.5);
@@ -518,7 +545,7 @@ function addGraphics(doc: TimelineDoc, input: AssembleInput, segs: Segment[], to
     if (dur >= 1.5) {
       doc.tracks.text.push(text({
         name: "Topic",
-        text: plan.topic, timelineStart: start, duration: dur, fontSizePct: 0.032, y: GRAPHIC_Y.topic,
+        text: plan.topic, timelineStart: start, duration: dur, fontSizePct: 0.032 * k, y: GRAPHIC_Y.topic,
         color: g.onAccent, bgColor: g.accent, bold: false,
         keyframes: slideKeyframes(0.5, GRAPHIC_Y.topic, r3(dur)),
       }));
@@ -538,15 +565,15 @@ function addGraphics(doc: TimelineDoc, input: AssembleInput, segs: Segment[], to
     const numY = GRAPHIC_Y.point;
     doc.tracks.text.push(text({
       groupId, name: `Point ${p.number}`,
-      text: String(p.number), timelineStart: p.at, duration: dur, fontSizePct: 0.075, y: numY,
+      text: String(p.number), timelineStart: p.at, duration: dur, fontSizePct: 0.075 * k, y: numY,
       color: g.onAccent, bgColor: g.accent,
       keyframes: popKeyframes(0.5, numY, r3(dur)),
     }));
     // The label sits on a dark pill: readable over any B-roll, and (unlike an
     // outline) it keeps the export's faux-bold.
-    const { lines, fontSizePct } = fitTitle(p.label, g.fontFamily, 0.045);
+    const { lines, fontSizePct } = fitTitle(p.label, g.fontFamily, 0.045 * k, frame);
     lines.forEach((line, j) => {
-      const y = r3(numY + 0.08 + j * fontSizePct * 1.5);
+      const y = r3(numY + 0.08 * k + j * fontSizePct * 1.5);
       doc.tracks.text.push(text({
         groupId, name: `Point ${p.number}`,
         text: line, timelineStart: p.at, duration: dur, fontSizePct, y, bgColor: "#000000",
@@ -557,15 +584,15 @@ function addGraphics(doc: TimelineDoc, input: AssembleInput, segs: Segment[], to
   });
 
   // Keyword pops, wherever the upper zone is free.
-  for (const k of plan.keywords) {
-    const at = sourceToTimeline(segs, k.sec)?.tl;
+  for (const kw of plan.keywords) {
+    const at = sourceToTimeline(segs, kw.sec)?.tl;
     if (at === undefined) continue;
     const dur = Math.min(1.2, ctaStart - at);
     if (dur < 0.7) continue;
     const win = { start: at, end: at + dur };
     if (upper.some((u) => overlaps(u, win))) continue;
     upper.push(win);
-    const { lines, fontSizePct } = fitTitle(k.text.toUpperCase(), g.fontFamily, 0.07);
+    const { lines, fontSizePct } = fitTitle(kw.text.toUpperCase(), g.fontFamily, 0.07 * k, frame);
     const groupId = lines.length > 1 ? input.newId() : undefined;
     lines.forEach((line, i) => {
       const y = r3(GRAPHIC_Y.keyword + (i - (lines.length - 1) / 2) * fontSizePct * 1.15);
@@ -580,6 +607,20 @@ function addGraphics(doc: TimelineDoc, input: AssembleInput, segs: Segment[], to
   }
   doc.tracks.text.sort((a, b) => a.timelineStart - b.timelineStart);
 
+  // Long-form chapter cards: top left, YouTube-style, 3 s each.
+  for (const c of g.chapters ? plan.chapters ?? [] : []) {
+    const at = sourceToTimeline(segs, c.sec)?.tl;
+    if (at === undefined || at < hookEnd) continue;
+    const dur = Math.min(3, ctaStart - at);
+    if (dur < 1.5) continue;
+    doc.tracks.text.push(text({
+      name: "Chapter",
+      text: c.title, timelineStart: at, duration: dur, fontSizePct: 0.04 * k, x: GRAPHIC_X.chapter, y: GRAPHIC_Y.chapter, align: "left",
+      color: "#ffffff", bgColor: "#000000",
+      keyframes: slideKeyframes(GRAPHIC_X.chapter, GRAPHIC_Y.chapter, r3(dur)),
+    }));
+  }
+
   // Before / After: a BEFORE tag up to the reveal, AFTER from it.
   const reveal = plan.reveal !== null && plan.reveal !== undefined ? sourceToTimeline(segs, plan.reveal)?.tl ?? null : null;
   if (g.beforeAfter && reveal !== null) {
@@ -588,7 +629,7 @@ function addGraphics(doc: TimelineDoc, input: AssembleInput, segs: Segment[], to
       if (dur < 1) return;
       doc.tracks.text.push(text({
         name: label === "BEFORE" ? "Before tag" : "After tag",
-        text: label, timelineStart: start, duration: dur, fontSizePct: 0.04, y: GRAPHIC_Y.topic,
+        text: label, timelineStart: start, duration: dur, fontSizePct: 0.04 * k, y: GRAPHIC_Y.topic,
         color: ink, bgColor: fill,
         keyframes: popKeyframes(0.5, GRAPHIC_Y.topic, r3(dur)),
       }));

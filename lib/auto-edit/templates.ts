@@ -94,6 +94,8 @@ export interface AutoEditTemplate {
     progressBar: boolean;
     /** BEFORE / AFTER tags around the reveal the planner marks. */
     beforeAfter: boolean;
+    /** Chapter title cards (long-form only; set by applyAutoEditOptions). */
+    chapters?: boolean;
     fontFamily: FontFamily;
     /** Keyword pops, the bar and card fills. */
     accent: string;
@@ -433,13 +435,25 @@ export interface AutoEditOptions {
   captionScale: number;
   /** Changes which licensed track a mood picks (quick tweak "Different music"). */
   musicSeed: number;
+  /** Phase 3: a vertical Short (9:16) or a horizontal long-form video (16:9). */
+  format: AutoEditFormat;
+  /** Phase 3: generated AI video shots asked for (0..MAX_VIDEO_SHOTS); the rest of the B-roll stays images. */
+  videoShots: number;
+  /** Phase 3: apply the user's brand kit (caption style, accent colour, logo) when they have one. */
+  brandKit: boolean;
 }
+
+export type AutoEditFormat = "short" | "long";
+export const MAX_VIDEO_SHOTS = 4;
 
 export const DEFAULT_AUTO_EDIT_OPTIONS: AutoEditOptions = {
   pace: "balanced",
   layers: { cuts: true, hook: true, captions: true, zooms: true, broll: true, graphics: true, sfx: true, music: true, colour: true },
   captionScale: 1,
   musicSeed: 0,
+  format: "short",
+  videoShots: 0,
+  brandKit: true,
 };
 
 /** Untrusted JSON (the API body, a stored run) → valid options. Unknown keys are dropped. */
@@ -451,11 +465,15 @@ export function parseAutoEditOptions(raw: unknown): AutoEditOptions {
   for (const k of AUTO_EDIT_LAYERS) if (typeof rawLayers[k] === "boolean") layers[k] = rawLayers[k] as boolean;
   const scale = Number(o.captionScale);
   const seed = Number(o.musicSeed);
+  const shots = Number(o.videoShots);
   return {
     pace,
     layers,
     captionScale: Number.isFinite(scale) ? Math.min(1.6, Math.max(0.6, scale)) : 1,
     musicSeed: Number.isInteger(seed) && seed >= 0 ? Math.min(seed, 1000) : 0,
+    format: o.format === "long" ? "long" : "short",
+    videoShots: Number.isInteger(shots) && shots > 0 ? Math.min(shots, MAX_VIDEO_SHOTS) : 0,
+    brandKit: o.brandKit !== false,
   };
 }
 
@@ -467,6 +485,24 @@ const PACE = {
   balanced: { pause: 1, pad: 1, zoom: 1, spacing: 1, broll: 0 },
   fast: { pause: 0.7, pad: 0.75, zoom: 1.5, spacing: 0.75, broll: 0 },
 } as const;
+
+/**
+ * Long-form 16:9 (PRD "Long-form differences"): fewer zooms, chapter cards
+ * instead of a topic tag, a YouTube-style end card, music sitting lower, and
+ * no progress bar (it reads as a Shorts device). Captions stay (the layer
+ * switch turns them off) but a touch smaller.
+ */
+function applyLongForm(t: AutoEditTemplate): void {
+  t.zoom.perMinute = t.zoom.perMinute * 0.4;
+  t.zoom.minSpacingSec = Math.max(t.zoom.minSpacingSec, 8);
+  t.zoom.scale = Math.min(t.zoom.scale, 1.15);
+  t.graphics.topic = false;
+  t.graphics.progressBar = false;
+  t.graphics.chapters = true;
+  // The outro: an end card whether or not the short-form style has one.
+  if (t.graphics.keywordsPerMinute > 0 || t.graphics.cta || t.hookTitle.enabled) t.graphics.cta = true;
+  t.music.volume = Math.round(t.music.volume * 0.75 * 100) / 100;
+}
 
 /** The template as this run uses it: pace scaled, switched-off layers removed. */
 export function applyAutoEditOptions(t: AutoEditTemplate, opts: AutoEditOptions): AutoEditTemplate {
@@ -497,5 +533,10 @@ export function applyAutoEditOptions(t: AutoEditTemplate, opts: AutoEditOptions)
   if (!L.music) out.music = { ...t.music, mood: "none" };
   if (!L.colour) out.look = { filter: "none", adjust: { brightness: 0, contrast: 1, saturation: 1, warmth: 0 } };
   if (!L.zooms) delete out.zoom.effect;
+  if (opts.format === "long") {
+    applyLongForm(out);
+    // The graphics switch also takes the long-form chapter cards and end card.
+    if (!L.graphics) out.graphics = { ...out.graphics, chapters: false, cta: false };
+  }
   return out;
 }
