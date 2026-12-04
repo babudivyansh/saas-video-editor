@@ -8,6 +8,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/app/components/ui/Button";
+import { useOpenPlans } from "@/app/components/billing/BillingOverlayContext";
 
 interface Account {
   id: string;
@@ -37,10 +38,16 @@ export function PostPanel({ projectId, token, title, postCopy, onBlocked }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  // Social Tracker is a paid feature: Free accounts get 402 from it.
+  const [needsPlan, setNeedsPlan] = useState(false);
+  const openPlans = useOpenPlans();
 
   useEffect(() => {
     void fetch("/api/social/accounts", { headers: { Authorization: `Bearer ${token}` } })
-      .then((r) => (r.ok ? r.json() : null))
+      .then((r) => {
+        if (r.status === 402) setNeedsPlan(true);
+        return r.ok ? r.json() : null;
+      })
       .then((b: { data?: { accounts?: Account[] } } | null) => {
         const list = (b?.data?.accounts ?? []).filter((a) => POSTABLE.has(a.provider));
         setAccounts(list);
@@ -80,7 +87,12 @@ export function PostPanel({ projectId, token, title, postCopy, onBlocked }: {
   return (
     <div className="flex flex-col gap-2.5 rounded-[18px] border border-line bg-panel p-4">
       <p className="text-sm font-semibold text-fg">Post it</p>
-      {accounts.length === 0 ? (
+      {needsPlan ? (
+        <p className="text-sm text-fg-muted">
+          Posting and scheduling from Clipiro come with Social Tracker on paid plans.{" "}
+          <button type="button" onClick={() => openPlans()} className="font-semibold text-emerald-bright underline-offset-2 hover:underline">See plans</button>
+        </p>
+      ) : accounts.length === 0 ? (
         <p className="text-sm text-fg-muted">
           Connect YouTube, Instagram or Facebook to post from here.{" "}
           <Link href="/dashboard/social" className="font-semibold text-emerald-bright underline-offset-2 hover:underline">Connect an account</Link>
