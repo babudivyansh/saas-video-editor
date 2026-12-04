@@ -114,6 +114,38 @@ export function sourceRangeToTimeline(segs: Segment[], start: number, end: numbe
   return { tlStart: pieces[0]!.tlStart, tlEnd };
 }
 
+/** Rough average glyph width per font, as a fraction of the font size. */
+const GLYPH_WIDTH: Record<string, number> = { Anton: 0.42, "Bebas Neue": 0.4, Oswald: 0.46, "Playfair Display": 0.52, Montserrat: 0.62, Poppins: 0.6 };
+/** The title may use this much of the frame's width (9:16 is 1080 × 1920). */
+const TITLE_WIDTH_FRAC = 0.86;
+const FRAME_ASPECT = 1080 / 1920;
+
+/**
+ * Greedy word wrap of a hook title so every line fits the 9:16 width at its
+ * font size; at most 3 lines, shrinking the size (down to 75%) when needed.
+ * Pure, so it's unit-tested.
+ */
+export function fitTitle(title: string, font: string, fontSizePct: number): { lines: string[]; fontSizePct: number } {
+  const words = title.trim().split(/\s+/).filter(Boolean);
+  const glyph = GLYPH_WIDTH[font] ?? 0.58;
+  for (let size = fontSizePct; ; size *= 0.9) {
+    // width of one character as a fraction of the frame width
+    const charW = (size * glyph) / FRAME_ASPECT;
+    const maxChars = Math.max(6, Math.floor(TITLE_WIDTH_FRAC / charW));
+    const lines: string[] = [];
+    for (const w of words) {
+      const last = lines[lines.length - 1];
+      if (last !== undefined && (last + " " + w).length <= maxChars) lines[lines.length - 1] = last + " " + w;
+      else lines.push(w);
+    }
+    if (lines.length <= 3 || size <= fontSizePct * 0.75) {
+      // Never drop words: anything past 3 lines joins the last one.
+      const kept = lines.length > 3 ? [...lines.slice(0, 2), lines.slice(2).join(" ")] : lines;
+      return { lines: kept, fontSizePct: Math.round(size * 10000) / 10000 };
+    }
+  }
+}
+
 export interface AssembleInput {
   assetId: string;
   sourceDurationSec: number;
@@ -251,45 +283,59 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
   }
   doc.tracks.overlay.sort((a, b) => a.timelineStart - b.timelineStart);
 
-  // Hook title over the opening seconds.
+  // Hook title over the opening seconds, wrapped to fit the 9:16 width. drawtext
+  // neither wraps nor centres lines inside a block, so each line is its own
+  // centred text clip, stacked and grouped (they move together in the editor).
+  // A one-line title ran off both edges in the first Hinglish test.
   if (plan.hook.title && t.hookTitle.enabled && total > 1) {
     const h = t.hookTitle;
-    const title: TextClip = {
-      type: "text",
-      id: input.newId(),
-      timelineStart: 0,
-      duration: r3(Math.min(h.maxSec, total)),
-      text: plan.hook.title,
-      fontFamily: h.fontFamily,
-      fontSizePct: h.fontSizePct,
-      color: h.color,
-      bold: true,
-      align: "center",
-      x: 0.5,
-      y: h.y,
-      bgColor: h.bgColor,
-      ...(h.bgColor ? {} : { strokeColor: "#000000", strokeWidthPct: 0.004 }),
-      entrance: { type: h.entrance, duration: 0.35, delay: 0 },
-    };
-    doc.tracks.text.push(title);
+    const { lines, fontSizePct } = fitTitle(plan.hook.title, h.fontFamily, h.fontSizePct);
+    const groupId = lines.length > 1 ? input.newId() : undefined;
+    const gap = fontSizePct * 1.18;
+    lines.forEach((line, i) => {
+      const title: TextClip = {
+        type: "text",
+        id: input.newId(),
+        ...(groupId ? { groupId } : {}),
+        timelineStart: 0,
+        duration: r3(Math.min(h.maxSec, total)),
+        text: line,
+        fontFamily: h.fontFamily,
+        fontSizePct,
+        color: h.color,
+        bold: true,
+        align: "center",
+        x: 0.5,
+        y: r3(h.y + (i - (lines.length - 1) / 2) * gap),
+        bgColor: h.bgColor,
+        ...(h.bgColor ? {} : { strokeColor: "#000000", strokeWidthPct: 0.004 }),
+        entrance: { type: h.entrance, duration: 0.35, delay: 0.06 * i },
+      };
+      doc.tracks.text.push(title);
+    });
   }
 
-  // Music bed, ducked under speech.
+  // Music bed, ducked under speech, looped back to back when the edit runs
+  // longer than the track (the generated beds are about a minute long).
   if (input.music && t.music.mood !== "none" && input.music.durationSec > 1) {
-    const dur = r3(Math.min(total, input.music.durationSec));
-    const bed: AudioClip = {
-      type: "audio",
-      id: input.newId(),
-      assetId: input.music.assetId,
-      srcIn: 0,
-      timelineStart: 0,
-      duration: dur,
-      volume: t.music.volume,
-      duck: true,
-      fadeIn: Math.min(0.5, dur / 4),
-      fadeOut: Math.min(1.5, dur / 4),
-    };
-    doc.tracks.audio.push(bed);
+    const len = input.music.durationSec;
+    const pieces: { at: number; dur: number }[] = [];
+    for (let at = 0; at < total - 0.5; at += len) pieces.push({ at, dur: Math.min(len, total - at) });
+    pieces.forEach((p, i) => {
+      const bed: AudioClip = {
+        type: "audio",
+        id: input.newId(),
+        assetId: input.music!.assetId,
+        srcIn: 0,
+        timelineStart: r3(p.at),
+        duration: r3(p.dur),
+        volume: t.music.volume,
+        duck: true,
+        ...(i === 0 ? { fadeIn: Math.min(0.5, p.dur / 4) } : {}),
+        ...(i === pieces.length - 1 ? { fadeOut: Math.min(1.5, p.dur / 4) } : {}),
+      };
+      doc.tracks.audio.push(bed);
+    });
   }
 
   // The moved hook plays first: its pieces are the segments inside its range.

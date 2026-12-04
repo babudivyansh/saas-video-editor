@@ -49,6 +49,7 @@ import { assembleAutoEditDoc } from "./assemble";
 import { pickMusicTrack } from "./music";
 import { autoEditRefId, refundAutoEdit } from "./billing";
 import { patchAutoEditMeta, readAutoEditMeta, type AutoEditLive, type AutoEditRunCache } from "./meta";
+import { getCachedTake, setCachedTake } from "./suggest";
 
 export interface AutoEditPayload {
   projectId: string;
@@ -80,6 +81,22 @@ export function progressStage(progress: number): AutoEditStage {
   const order = Object.entries(AUTO_EDIT_PROGRESS).sort((a, b) => b[1] - a[1]);
   for (const [stage, from] of order) if (progress >= from) return stage as AutoEditStage;
   return "transcribing";
+}
+
+/** Transcription has 60 s timeouts per provider but its last fallback (fal) has none. */
+export const TRANSCRIBE_DEADLINE_MS = 4 * 60 * 1000;
+/** No edit of a ≤3 min take should take this long; past it, fail and refund rather than hang. */
+export const JOB_DEADLINE_MS = 25 * 60 * 1000;
+
+class DeadlineError extends Error {}
+
+/** Rejects with DeadlineError after `ms` (the work itself is not cancelled). */
+function withDeadline<T>(work: Promise<T>, ms: number, what: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new DeadlineError(`${what} took longer than ${Math.round(ms / 1000)}s`)), ms);
+  });
+  return Promise.race([work, deadline]).finally(() => clearTimeout(timer));
 }
 
 /** The user-facing message for a failure we raise ourselves. */
@@ -171,20 +188,37 @@ async function docAssetUrls(doc: TimelineDoc, userId: string): Promise<Record<st
   return urls;
 }
 
-/** Download + transcribe the take (skipped by a tweak, which has it cached). */
+/**
+ * The take's transcript: from the cache the pick screen's suggestion filled
+ * (suggest.ts) when there is one, else download + transcribe (and fill it).
+ * Skipped entirely by a tweak, which keeps its own copy in the project meta.
+ */
+export async function transcribeTake(assetId: string, userId: string, tmp: string): Promise<{ words: WordTiming[]; durationSec: number }> {
+  const cached = await getCachedTake(assetId);
+  if (cached && cached.words.length > 0) return cached;
+  const take = await understand(assetId, userId, tmp);
+  await setCachedTake(assetId, take);
+  return take;
+}
+
+/** Download + transcribe the take. */
 async function understand(assetId: string, userId: string, tmp: string): Promise<{ words: WordTiming[]; durationSec: number }> {
+  const t0 = Date.now();
+  const mark = (what: string) => logger.info("auto-edit", `understand ${assetId}: ${what} (+${Date.now() - t0}ms)`);
   const asset = await prisma.asset.findFirst({ where: { id: assetId, userId }, select: { s3Key: true, url: true, duration: true } });
   if (!asset) throw new AutoEditFailure("The uploaded video is no longer in your library.");
   const ext = path.extname(new URL(asset.url).pathname) || ".mp4";
   const src = path.join(tmp, `src${ext}`);
   await downloadFile(await getAssetReadUrl(asset.s3Key, 3600), src);
+  mark("downloaded");
   const durationSec = (await probeMediaDuration(src)).durationSec ?? asset.duration ?? 0;
   if (!(durationSec > 0)) throw new AutoEditFailure("We couldn't read this video. Try re-uploading it.");
   const audio = path.join(tmp, "audio.mp3");
   await extractAudio(src, audio);
+  mark("audio extracted");
   let words: WordTiming[];
   try {
-    words = await transcribe(fs.readFileSync(audio), "audio/mpeg");
+    words = await withDeadline(transcribe(fs.readFileSync(audio), "audio/mpeg"), TRANSCRIBE_DEADLINE_MS, "Transcription");
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     throw new TranscribeError(
@@ -194,6 +228,7 @@ async function understand(assetId: string, userId: string, tmp: string): Promise
       e,
     );
   }
+  mark(`transcribed, ${words.length} words`);
   if (words.length === 0) throw new AutoEditFailure("We couldn't hear any speech in this video. Auto Edit needs someone talking.");
   return { words, durationSec };
 }
@@ -210,6 +245,34 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
   };
 
   try {
+    await withDeadline(runEdit(), JOB_DEADLINE_MS, "This edit");
+  } catch (err) {
+    const timedOut = err instanceof DeadlineError;
+    const final = err instanceof NonRetryableError || timedOut || !ctx || ctx.isFinal;
+    const userMessage = err instanceof AutoEditFailure ? err.message
+      : err instanceof TranscribeError ? err.userMessage
+      : timedOut ? "This edit took far longer than it should, so we stopped it."
+      : classifyRenderFailure(err).userMessage;
+    logger.error("auto-edit", `failed for ${projectId}${tweak ? ` (tweak ${tweak.n})` : ""}${final ? "" : " (will retry)"}`, err);
+    if (!final) throw err;
+    if (tweak) {
+      // The previous edit is still there and still good.
+      await prisma.project.update({ where: { id: projectId }, data: { status: "completed", progress: 100 } }).catch(() => {});
+      await patchAutoEditMeta(projectId, { tweakError: `${userMessage} You weren't charged for this tweak.` }).catch(() => {});
+    } else {
+      await prisma.project.update({ where: { id: projectId }, data: { status: "failed", failureReason: userMessage } }).catch(() => {});
+      await notify({
+        userId, type: "editor_export_failed", title: "Your edit didn't finish",
+        body: `${userMessage} You weren't charged.`, href: `/dashboard/auto-edit?project=${projectId}`,
+      }).catch(() => {});
+    }
+    await refundAutoEdit(userId, refId, tweak ? "tweak-failed" : "failed");
+    throw timedOut ? new NonRetryableError(err.message) : err;
+  } finally {
+    fs.rmSync(/*turbopackIgnore: true*/ tmp, { recursive: true, force: true });
+  }
+
+  async function runEdit(): Promise<void> {
     const project = await prisma.project.findUnique({ where: { id: projectId }, select: { subtitlesStyle: true } });
     const meta = readAutoEditMeta(project?.subtitlesStyle);
     const options = parseAutoEditOptions(payload.options ?? meta?.options);
@@ -217,9 +280,9 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
 
     // ── 1. Understand ──
     await setProgress(projectId, AUTO_EDIT_PROGRESS.transcribing);
-    await setRenderProgress(projectId, "downloading", AUTO_EDIT_PROGRESS.transcribing);
+    void setRenderProgress(projectId, "downloading", AUTO_EDIT_PROGRESS.transcribing).catch(() => {});
     const cached = tweak && meta?.run?.words?.length ? meta.run : null;
-    const { words, durationSec } = cached ?? (await understand(assetId, userId, tmp));
+    const { words, durationSec } = cached ?? (await transcribeTake(assetId, userId, tmp));
 
     // ── 2. Plan ──
     await setProgress(projectId, AUTO_EDIT_PROGRESS.planning);
@@ -285,7 +348,9 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
         onProgress: async (stage, pct) => {
           // renderTimeline reports 5-85; Auto Edit's render band is 60-95.
           const p = AUTO_EDIT_PROGRESS.rendering + Math.round((pct / 85) * (AUTO_EDIT_PROGRESS.uploading - AUTO_EDIT_PROGRESS.rendering));
-          await setRenderProgress(projectId, stage, p);
+          // Best effort: ffmpeg reports many times a second, and waiting on a
+          // slow progress store (Redis) must never hold the render up.
+          void setRenderProgress(projectId, stage, p).catch(() => {});
           void setProgress(projectId, p);
         },
       });
@@ -309,25 +374,5 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
         body: "Auto Edit finished your video.", href: `/dashboard/auto-edit?project=${projectId}`,
       }).catch(() => {});
     }
-  } catch (err) {
-    const final = err instanceof NonRetryableError || !ctx || ctx.isFinal;
-    const userMessage = err instanceof AutoEditFailure ? err.message : err instanceof TranscribeError ? err.userMessage : classifyRenderFailure(err).userMessage;
-    logger.error("auto-edit", `failed for ${projectId}${tweak ? ` (tweak ${tweak.n})` : ""}${final ? "" : " (will retry)"}`, err);
-    if (!final) throw err;
-    if (tweak) {
-      // The previous edit is still there and still good.
-      await prisma.project.update({ where: { id: projectId }, data: { status: "completed", progress: 100 } }).catch(() => {});
-      await patchAutoEditMeta(projectId, { tweakError: `${userMessage} You weren't charged for this tweak.` }).catch(() => {});
-    } else {
-      await prisma.project.update({ where: { id: projectId }, data: { status: "failed", failureReason: userMessage } }).catch(() => {});
-      await notify({
-        userId, type: "editor_export_failed", title: "Your edit didn't finish",
-        body: `${userMessage} You weren't charged.`, href: `/dashboard/auto-edit?project=${projectId}`,
-      }).catch(() => {});
-    }
-    await refundAutoEdit(userId, refId, tweak ? "tweak-failed" : "failed");
-    throw err;
-  } finally {
-    fs.rmSync(/*turbopackIgnore: true*/ tmp, { recursive: true, force: true });
   }
 }

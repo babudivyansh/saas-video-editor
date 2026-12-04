@@ -20,6 +20,7 @@ import { DEFAULT_TEMPLATE_ID, indexForTemplateId } from "@/lib/captions/legacySt
 import { ACCEPTED_VIDEO_TYPES } from "@/lib/autoclip-source";
 import { useLaunchSource, type LaunchSourceView } from "./useLaunchSource";
 import { AUTO_EDIT_POLISH, PolishIcon, WandIcon } from "./autoEditPolish";
+import { AUTO_EDIT_LIVE } from "@/lib/auto-edit/launch";
 
 type Length = "short" | "standard" | "long";
 type Ratio = "9:16" | "1:1" | "16:9";
@@ -166,7 +167,7 @@ function LaunchTabs({ tab, onTab, uid }: { tab: LaunchTab; onTab: (t: LaunchTab)
           "auto-edit",
           <span className="text-emerald-bright"><WandIcon /></span>,
           t("tabAutoEdit"),
-          <span className="rounded-full border border-emerald-bright/40 bg-tint-emerald px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-bright">{t("autoEdit.soon")}</span>,
+          AUTO_EDIT_LIVE ? null : <span className="rounded-full border border-emerald-bright/40 bg-tint-emerald px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-bright">{t("autoEdit.soon")}</span>,
         )}
       </div>
       <Link

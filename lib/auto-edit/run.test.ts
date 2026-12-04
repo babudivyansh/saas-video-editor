@@ -56,6 +56,11 @@ vi.mock("@/lib/autoclip-ai/gemini", () => ({ geminiJson: vi.fn(async () => null)
 vi.mock("@/lib/editor/render-job", () => ({
   renderTimeline: vi.fn(async () => { if (s.renderFails) throw new Error("ffmpeg exited 1"); }),
 }));
+const takeCache = vi.hoisted(() => ({ value: null as null | { words: unknown[]; durationSec: number }, writes: 0 }));
+vi.mock("./suggest", () => ({
+  getCachedTake: vi.fn(async () => takeCache.value),
+  setCachedTake: vi.fn(async () => { takeCache.writes++; }),
+}));
 vi.mock("./billing", () => ({
   refundAutoEdit: (...a: unknown[]) => refundAutoEdit(...a),
   autoEditRefId: (id: string) => `auto-edit:${id}`,
@@ -79,6 +84,8 @@ beforeEach(() => {
   s.style = { autoEdit: { templateId: "bold-talker", options: {} } };
   refundAutoEdit.mockClear();
   transcribeCalls.mockClear();
+  takeCache.value = null;
+  takeCache.writes = 0;
   notify.mockClear();
 });
 
@@ -159,6 +166,21 @@ describe("autoEditJob — transcription failures", () => {
     await expect(autoEditJob(payload, { attempt: 3, isFinal: true })).rejects.toThrow();
     expect(String(s.updates.filter((u) => "failureReason" in u).at(-1)!.failureReason)).toMatch(/Speech-to-text is temporarily unavailable/);
     expect(refundAutoEdit).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("autoEditJob — transcript cache from the pick screen's suggestion", () => {
+  it("uses the cached take instead of transcribing again", async () => {
+    takeCache.value = { words: speech(20), durationSec: 12 };
+    await autoEditJob(payload, { attempt: 1, isFinal: true });
+    expect(transcribeCalls).not.toHaveBeenCalled();
+    expect(s.updates.filter((u) => "status" in u).at(-1)).toMatchObject({ status: "completed" });
+  });
+
+  it("fills the cache when it transcribes", async () => {
+    await autoEditJob(payload, { attempt: 1, isFinal: true });
+    expect(transcribeCalls).toHaveBeenCalledTimes(1);
+    expect(takeCache.writes).toBe(1);
   });
 });
 

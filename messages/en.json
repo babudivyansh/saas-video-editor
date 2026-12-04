@@ -218,7 +218,9 @@
         "badge": "Coming soon",
         "title": "Auto Edit",
         "desc": "Raw footage in, finished Reel out: AI cuts pauses and retakes, then adds captions, B-roll, zooms and a headline.",
-        "cta": "See what's coming"
+        "cta": "See what's coming",
+        "newBadge": "New",
+        "tryCta": "Try Auto Edit"
       },
       "title": "AI Tools",
       "subtitle": "Voice, image and video tools for everything around your clips.",
