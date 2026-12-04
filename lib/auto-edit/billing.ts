@@ -86,3 +86,13 @@ export function autoEditPaidShots(tier: TierId, asked: number): number {
 export function autoEditShotRefId(projectId: string, i: number): string {
   return `auto-edit:${projectId}:shot-${i}`;
 }
+
+// ── Bulk queue (Phase 4) ────────────────────────────────────────────────────
+// The PRD's Agency feature: Studio ("Agency") only. Each edit in a batch is
+// priced and refunded exactly like a single one.
+
+export const BULK_MAX_VIDEOS = 10;
+
+export function bulkAllowed(tier: TierId): boolean {
+  return tier === "studio";
+}

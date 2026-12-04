@@ -48,6 +48,13 @@ export interface AutoEditMeta {
   revisions?: { message: string; summary: string; at: string }[];
   /** Phase 3: the brand kit applied to this edit, by name (null = none). */
   brandKit?: string | null;
+  /** Phase 4: the planner's ready-to-post caption and hashtags. */
+  postCopy?: { caption: string; hashtags: string[] } | null;
+  /** Phase 4: the library asset of the posted video, and which render it is (a tweak makes a new one). */
+  postAssetId?: string | null;
+  postAssetUrl?: string | null;
+  /** Phase 4: set for each edit of a bulk batch. */
+  batchId?: string;
 }
 
 export function readAutoEditMeta(subtitlesStyle: unknown): AutoEditMeta | null {
