@@ -1,6 +1,11 @@
-// How each Auto Edit style LOOKS in the picker's live preview. The recipes
-// themselves (cut pace, caption template, music, colour) live server-side in
-// lib/auto-edit/templates.ts; this is only the preview's sketch of them.
+// How each Auto Edit style LOOKS in the picker's live preview. Nothing here
+// is hand-picked: the caption font, case and colours come from the very
+// caption template the export burns in (packages/shared captions), and the
+// hook title, zoom and look from the Auto Edit recipe (lib/auto-edit/templates)
+// — so the preview can't drift from the rendered video.
+
+import { AUTO_EDIT_TEMPLATES, type AutoEditTemplate } from "@/lib/auto-edit/templates";
+import { resolveCaptionTemplate } from "@clipiro/shared/caption-templates";
 
 export interface StyleLook {
   id: string;
@@ -15,26 +20,62 @@ export interface StyleLook {
   grade: string;
 }
 
-export const STYLE_LOOKS: StyleLook[] = [
-  { id: "bold-talker", label: "Bold Talker", best: "Tips and opinions", swatch: "#facc15",
-    caption: { text: "This changed it", font: "Anton, Impact, sans-serif", size: 26, color: "#facc15", bg: "transparent", upper: true },
-    title: { font: "Anton, Impact, sans-serif", color: "#ffffff" }, zoom: 1.22, grade: "contrast(1.12) saturate(1.15)" },
-  { id: "clean-minimal", label: "Clean Minimal", best: "Founders and coaches", swatch: "#f5f7f4",
-    caption: { text: "here is the idea", font: "Geist, system-ui, sans-serif", size: 16, color: "#ffffff", bg: "transparent", upper: false },
-    title: { font: "Geist, system-ui, sans-serif", color: "#ffffff" }, zoom: 1.1, grade: "contrast(1.04)" },
-  { id: "story-time", label: "Story Time", best: "Personal stories", swatch: "#f5b544",
-    caption: { text: "and then it happened", font: "'Playfair Display', serif", size: 19, color: "#fff7e6", bg: "transparent", upper: false },
-    title: { font: "'Playfair Display', serif", color: "#fff7e6" }, zoom: 1.15, grade: "sepia(0.25) saturate(0.95) contrast(1.06)" },
-  { id: "listicle", label: "Listicle", best: "“5 things you need…”", swatch: "#4ea8ff",
-    caption: { text: "#3 Sleep early", font: "Montserrat, sans-serif", size: 21, color: "#ffffff", bg: "transparent", upper: true },
-    title: { font: "Montserrat, sans-serif", color: "#facc15" }, zoom: 1.18, grade: "contrast(1.08) saturate(1.1)" },
-  { id: "product-showcase", label: "Product Showcase", best: "Brands and UGC ads", swatch: "#20d68a",
-    caption: { text: "try it today", font: "Montserrat, sans-serif", size: 17, color: "#071006", bg: "#20d68a", upper: false },
-    title: { font: "Montserrat, sans-serif", color: "#ffffff" }, zoom: 1.2, grade: "brightness(1.04) contrast(1.1) saturate(1.12)" },
-  { id: "auto", label: "Let AI choose", best: "Picks after it listens", swatch: "#9aa49f",
-    caption: { text: "AI picks your style", font: "Geist, system-ui, sans-serif", size: 16, color: "#20d68a", bg: "transparent", upper: false },
-    title: { font: "Geist, system-ui, sans-serif", color: "#ffffff" }, zoom: 1.15, grade: "none" },
-];
+const BEST: Record<string, string> = {
+  "bold-talker": "Tips and opinions",
+  "clean-minimal": "Founders and coaches",
+  "story-time": "Personal stories",
+  listicle: "“5 things you need…”",
+  "product-showcase": "Brands and UGC ads",
+};
+const SAMPLE: Record<string, string> = {
+  "bold-talker": "This changed it",
+  "clean-minimal": "here is the idea",
+  "story-time": "and then it happened",
+  listicle: "#3 Sleep early",
+  "product-showcase": "try it today",
+};
+
+/** The recipe's adjust + filter as a rough CSS filter for the preview. */
+function gradeCss(t: AutoEditTemplate): string {
+  const a = t.look.adjust;
+  const parts = [`brightness(${1 + a.brightness})`, `contrast(${a.contrast})`, `saturate(${a.saturation})`];
+  if (a.warmth > 0.1) parts.push(`sepia(${Math.min(0.4, a.warmth)})`);
+  return parts.join(" ");
+}
+
+function lookFor(t: AutoEditTemplate): StyleLook {
+  const cap = resolveCaptionTemplate(t.captionTemplateId);
+  return {
+    id: t.id,
+    label: t.label,
+    best: BEST[t.id] ?? t.description,
+    swatch: cap.colors.accent,
+    caption: {
+      text: SAMPLE[t.id] ?? "your words here",
+      font: `'${cap.type.font}', sans-serif`,
+      size: Math.round(18 * cap.type.size),
+      color: cap.colors.accent,
+      bg: cap.colors.box ?? "transparent",
+      upper: cap.type.case === "upper",
+    },
+    title: { font: `'${t.hookTitle.fontFamily}', sans-serif`, color: t.hookTitle.color },
+    zoom: t.zoom.scale,
+    grade: gradeCss(t),
+  };
+}
+
+const AUTO: StyleLook = {
+  id: "auto",
+  label: "Let AI choose",
+  best: "Picks after it listens",
+  swatch: "var(--fg-muted)",
+  caption: { text: "AI picks your style", font: "Geist, system-ui, sans-serif", size: 16, color: "var(--emerald-bright)", bg: "transparent", upper: false },
+  title: { font: "Geist, system-ui, sans-serif", color: "var(--fg)" },
+  zoom: 1.15,
+  grade: "none",
+};
+
+export const STYLE_LOOKS: StyleLook[] = [...AUTO_EDIT_TEMPLATES.map(lookFor), AUTO];
 
 export function styleLook(id: string | null | undefined): StyleLook {
   return STYLE_LOOKS.find((s) => s.id === id) ?? STYLE_LOOKS[0]!;
