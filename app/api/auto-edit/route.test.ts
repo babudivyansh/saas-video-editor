@@ -31,6 +31,10 @@ const projectDelete = vi.fn(async (_a: unknown) => ({}));
 
 vi.mock("@/lib/auth", () => ({ getAuthUser: vi.fn(async () => state.auth), getUserTier: vi.fn(async () => state.tier), requireAdmin: vi.fn(async () => (launch.admin ? state.auth : null)) }));
 const launch = vi.hoisted(() => ({ live: true, admin: false }));
+vi.mock("@/lib/auto-edit/ranking", () => ({
+  getTemplateReach: vi.fn(async () => [{ templateId: "listicle", posts: 6, medianViews: 900 }]),
+  topTemplates: vi.fn(() => ["listicle"]),
+}));
 vi.mock("@/lib/auto-edit/launch", () => ({
   get AUTO_EDIT_LIVE() { return launch.live; },
   AUTO_EDIT_COMING_SOON_MESSAGE: "Auto Edit is coming soon.",

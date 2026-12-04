@@ -49,6 +49,8 @@ const actionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("reveal"), word: wordIdx }),
   // Long-form (Phase 3).
   z.object({ type: z.literal("chapter"), word: wordIdx, title: z.string().min(2).max(40) }),
+  // Post copy (Phase 4): what the result screen pre-fills when posting.
+  z.object({ type: z.literal("post"), caption: z.string().min(2).max(400), hashtags: z.array(z.string().max(40)).max(12).optional() }),
 ]);
 
 // Models sometimes answer with the bare array instead of {"actions": [...]}
@@ -90,6 +92,8 @@ export interface AutoEditPlan {
   };
   /** What the cuts were, for the live feed ("14 pauses, 3 um/uh, 1 retake"). */
   stats: { pauses: number; fillers: number; retakes: number };
+  /** Phase 4: a ready-to-post caption and hashtags, when the model wrote them. */
+  post?: { caption: string; hashtags: string[] } | null;
 }
 
 export const PLAN_LIMITS = {
@@ -264,7 +268,26 @@ export function resolveAutoEditPlan(
     broll: broll.map((b) => ({ ...b, startSec: r3(b.startSec), endSec: r3(b.endSec) })),
     graphics,
     stats: { pauses: pauses.length, fillers: fillers.length, retakes },
+    post: resolvePostCopy(actions),
   };
+}
+
+/** The model's post copy, cleaned: one caption, up to 8 plain #hashtags. */
+export function resolvePostCopy(actions: AutoEditAction[]): AutoEditPlan["post"] {
+  const a = actions.find((x): x is Extract<AutoEditAction, { type: "post" }> => x.type === "post");
+  if (!a) return null;
+  const caption = a.caption.replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, " ").replace(/[ \t]+/g, " ").trim().slice(0, 300);
+  const seen = new Set<string>();
+  const hashtags: string[] = [];
+  for (const raw of a.hashtags ?? []) {
+    // \p{M} keeps Devanagari vowel signs (#सुबह, not #सबह).
+    const tag = raw.replace(/^#+/, "").replace(/[^\p{L}\p{M}\p{N}_]/gu, "").slice(0, 30);
+    if (!tag || seen.has(tag.toLowerCase())) continue;
+    seen.add(tag.toLowerCase());
+    hashtags.push(`#${tag}`);
+    if (hashtags.length >= 8) break;
+  }
+  return caption ? { caption, hashtags } : null;
 }
 
 /** The long-form end card when the planner didn't write one. */
@@ -390,7 +413,9 @@ Return JSON: {"actions":[...]} using ONLY these action types:
 - {"type":"punch_in","fromWord":<i>,"toWord":<i>} — a jump-cut zoom on a key claim, number, punchline or emotional peak. ${zoomCount > 0 ? `At most ${zoomCount}, spaced out.` : "This edit has zooms switched off: return none."}
 - {"type":"broll","fromWord":<i>,"toWord":<i>,"prompt":"<image prompt>"} — cut away to a generated vertical image illustrating that phrase. The prompt describes ONE concrete photographic shot ("close-up of a hand dropping coins into a glass jar, warm light"), never text, logos or real people. ${t.broll.max > 0 ? `At most ${t.broll.max}; never in the first few seconds.` : "This edit has B-roll switched off: return none."}
 
-${graphicsPrompt(t, args.durationSec)}Fewer, better edits beat many.
+${graphicsPrompt(t, args.durationSec)}- {"type":"post","caption":"<1-2 sentence caption for posting this video, in the speaker's language and voice, no hashtags inside>","hashtags":["<3-6 relevant hashtags>"]} — exactly one.
+
+Fewer, better edits beat many.
 ${args.instructions?.trim() ? `\nThe creator asked: ${args.instructions.trim().slice(0, 500)}\n` : ""}
 Transcript:
 ${formatIndexedTranscript(args.words)}`;

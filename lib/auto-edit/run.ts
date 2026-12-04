@@ -497,7 +497,7 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
     if (docError) throw new Error(`Auto Edit doc failed validation: ${docError}`);
     if (doc.tracks.video.length === 0) throw new AutoEditFailure("There was nothing left to keep after removing the silences.");
     const run: AutoEditRunCache = { words, durationSec, broll };
-    const resultMeta = { options, hookSec, inSec: Math.round(durationSec * 10) / 10, outSec, run, tweakError: null, brandKit: brand?.name ?? null };
+    const resultMeta = { options, hookSec, inSec: Math.round(durationSec * 10) / 10, outSec, run, tweakError: null, brandKit: brand?.name ?? null, postCopy: plan.post ?? null };
     if (!tweak) {
       await prisma.project.update({
         where: { id: projectId },

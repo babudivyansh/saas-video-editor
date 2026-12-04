@@ -30,6 +30,8 @@ import {
 import { STYLE_LOOKS, styleLook } from "./styleLooks";
 import { autoEditOpenTo } from "@/lib/auto-edit/launch";
 import { AutoEditComingSoon } from "./AutoEditComingSoon";
+import { PostPanel } from "./PostPanel";
+import { BatchView } from "./BatchView";
 
 // ── Shapes from GET /api/auto-edit?projectId= ───────────────────────────────
 
@@ -57,7 +59,7 @@ interface Status {
   videoUrl: string | null;
   sourceVideoUrl: string | null;
   source: { assetId: string; name: string; durationSec: number | null } | null;
-  meta: { templateId: string; options: AutoEditOptions; live?: Live; inSec?: number; outSec?: number; tweaks?: number; tweakError?: string | null; rating?: "up" | "down" | null };
+  meta: { templateId: string; options: AutoEditOptions; live?: Live; inSec?: number; outSec?: number; tweaks?: number; tweakError?: string | null; rating?: "up" | "down" | null; postCopy?: { caption: string; hashtags: string[] } | null };
   editMap: EditMap | null;
   editorHref: string;
 }
@@ -83,6 +85,8 @@ const MAX_SEC = 180;
 const FREE_MAX_SEC = 60;
 const TWEAK_CREDITS = 2;
 const VIDEO_SHOT_CREDITS = 4;
+/** The Agency bulk queue's limit (lib/auto-edit/billing.ts BULK_MAX_VIDEOS). */
+const BULK_MAX = 10;
 const FORMATS: { id: AutoEditFormat; label: string }[] = [{ id: "short", label: "Short 9:16" }, { id: "long", label: "Long 16:9" }];
 
 function fmt(sec: number | null | undefined): string {
@@ -215,6 +219,12 @@ export function AutoEditFlow() {
   const [revising, setRevising] = useState(false);
   const [revisionNote, setRevisionNote] = useState<string | null>(null);
 
+  // Phase 4: templates proven on real posts, and the Agency bulk list.
+  const [topReach, setTopReach] = useState<string[]>([]);
+  const [bulk, setBulk] = useState<PickerAsset[]>([]);
+  const [pickerFor, setPickerFor] = useState<"source" | "bulk">("source");
+  const batchId = search.get("batch");
+
   const auth = useMemo(() => (token ? { Authorization: `Bearer ${token}` } : undefined), [token]);
 
   // Coming soon (lib/auto-edit/launch.ts): everyone can look around, but only
@@ -228,8 +238,23 @@ export function AutoEditFlow() {
   }
   function openLibrary() {
     if (!canUse) { setSoonOpen(true); return; }
+    setPickerFor("source");
     setPickerOpen(true);
   }
+  function openBulkPicker() {
+    if (!canUse) { setSoonOpen(true); return; }
+    setPickerFor("bulk");
+    setPickerOpen(true);
+  }
+
+  // How each template's posts actually did (Phase 4): the proven ones get a badge.
+  useEffect(() => {
+    if (!auth) return;
+    void fetch("/api/auto-edit", { headers: auth })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((b: { reach?: { top?: string[] } } | null) => setTopReach(b?.reach?.top ?? []))
+      .catch(() => {});
+  }, [auth]);
 
   // The user's brand kit, applied automatically (Fine-tune can switch it off).
   useEffect(() => {
@@ -323,6 +348,8 @@ export function AutoEditFlow() {
   const format: AutoEditFormat = formatChoice ?? (sourceLandscape ? "long" : "short");
   const runOptions: AutoEditOptions = { ...options, format, brandKit: options.brandKit && !!brandKitName };
   const tier = user?.tier ?? "free";
+  // Bulk edit is the Agency (Studio) plan's; admins can try it before launch.
+  const canBulk = canUse && (tier === "studio" || user?.role === "ADMIN");
   const includedShots = tier === "studio" ? 4 : tier === "pro" ? 2 : 0;
   const paidShots = tier === "free" ? 0 : Math.max(0, options.videoShots - includedShots);
   const credits = CREDITS + paidShots * VIDEO_SHOT_CREDITS;
@@ -336,6 +363,17 @@ export function AutoEditFlow() {
     if (!source?.assetId || source.state !== "ready") return;
     setStarting(true); setStartError(null);
     try {
+      if (bulk.length > 0) {
+        const r = await fetch("/api/auto-edit/bulk", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ assetIds: [source.assetId, ...bulk.map((b) => b.id)], templateId: styleId, options: runOptions, instructions: notes.trim() || undefined }),
+        });
+        const b = await r.json().catch(() => ({}));
+        if (!r.ok) { setStartError({ message: typeof b.error === "string" ? b.error : "Couldn't start the bulk edit.", upgrade: r.status === 402 || b.code === "plan" }); return; }
+        router.replace(`/dashboard/auto-edit?batch=${encodeURIComponent(b.batchId)}`);
+        return;
+      }
       const r = await fetch("/api/auto-edit", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -414,7 +452,7 @@ export function AutoEditFlow() {
   const screen: "pick" | "progress" | "result" | "failed" =
     !projectId ? "pick" : !status ? "progress" : status.status === "completed" ? "result" : status.status === "failed" ? "failed" : "progress";
   const stepIndex = screen === "pick" ? 0 : screen === "result" ? 2 : 1;
-  const heading = screen === "pick" ? "Turn your raw take into a finished Reel" : screen === "result" ? "Your video is ready" : screen === "failed" ? "This edit didn't finish" : tweaking || (status?.meta.tweaks && processing) ? "Re-editing your video…" : "Editing your video…";
+  const heading = batchId ? "Your bulk edit" : screen === "pick" ? "Turn your raw take into a finished Reel" : screen === "result" ? "Your video is ready" : screen === "failed" ? "This edit didn't finish" : tweaking || (status?.meta.tweaks && processing) ? "Re-editing your video…" : "Editing your video…";
 
   return (
     <main className="mx-auto w-full max-w-[1180px] px-4 py-7 sm:px-6">
@@ -423,12 +461,14 @@ export function AutoEditFlow() {
           <p className="text-xs font-semibold uppercase tracking-wider text-emerald-bright">Auto Edit</p>
           <h1 className="mt-1.5 text-2xl font-bold text-fg sm:text-[28px]">{heading}</h1>
         </div>
-        <Steps index={stepIndex} />
+        {!batchId && <Steps index={stepIndex} />}
       </header>
 
       {loadError && <p role="alert" className="mt-4 text-sm text-warning">{loadError}</p>}
 
-      {screen === "pick" && (
+      {batchId && token && <BatchView batchId={batchId} token={token} />}
+
+      {!batchId && screen === "pick" && (
         <section className="mt-6 flex flex-wrap items-start gap-6">
           <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-5">
             <SourceRow
@@ -438,6 +478,26 @@ export function AutoEditFlow() {
               onRemove={clearSource}
               onRetry={() => upload && queue.retry(upload.id)}
             />
+            {canBulk && source?.assetId && (
+              <div className="flex flex-col gap-2 rounded-2xl border border-line bg-panel px-4 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm text-fg-muted">
+                    <span className="font-semibold text-fg">Bulk edit</span> · same style and settings for up to {BULK_MAX} videos, each billed like a single edit
+                  </p>
+                  <Button type="button" size="sm" variant="secondary" disabled={bulk.length + 1 >= BULK_MAX} onClick={openBulkPicker}>Add another video</Button>
+                </div>
+                {bulk.length > 0 && (
+                  <ul className="flex flex-wrap gap-2">
+                    {bulk.map((b) => (
+                      <li key={b.id} className="inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-surface-3 py-1 pl-3 pr-1 text-sm text-fg">
+                        <span className="max-w-[180px] truncate">{b.name}</span>
+                        <button type="button" aria-label={`Remove ${b.name}`} onClick={() => setBulk((x) => x.filter((y) => y.id !== b.id))} className="h-6 w-6 rounded-full text-fg-muted hover:text-fg outline-none focus-visible:ring-2 focus-visible:ring-emerald-bright">×</button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
             <input
               ref={fileRef}
               type="file"
@@ -491,9 +551,11 @@ export function AutoEditFlow() {
                         <span className="text-sm font-semibold text-fg">{s.label}</span>
                       </span>
                       <span className="text-xs leading-snug text-fg-muted">{s.best}</span>
-                      {s.id === suggestedId && (
+                      {s.id === suggestedId ? (
                         <span className="absolute -top-2.5 right-2.5 rounded-full bg-emerald-bright px-2 py-0.5 text-[10px] font-bold tracking-wide text-canvas">AI PICK</span>
-                      )}
+                      ) : topReach.includes(s.id) ? (
+                        <span title="Among the styles whose posts reach the most people" className="absolute -top-2.5 right-2.5 rounded-full border border-emerald-bright/50 bg-surface-2 px-2 py-0.5 text-[10px] font-bold tracking-wide text-emerald-bright">TOP REACH</span>
+                      ) : null}
                     </button>
                   );
                 })}
@@ -593,16 +655,16 @@ export function AutoEditFlow() {
               </p>
             )}
             <Button type="button" size="lg" onClick={start} loading={starting} disabled={!source?.assetId || source.state !== "ready" || tooLong} className="w-full">
-              Edit my video
+              {bulk.length > 0 ? `Edit ${bulk.length + 1} videos` : "Edit my video"}
             </Button>
             {!source && <p className="text-center text-xs text-fg-subtle">Upload a video up to 3 minutes to start.</p>}
           </aside>
         </section>
       )}
 
-      {screen === "progress" && <ProgressView status={status} />}
+      {!batchId && screen === "progress" && <ProgressView status={status} />}
 
-      {screen === "failed" && status && (
+      {!batchId && screen === "failed" && status && (
         <section className="mt-8 max-w-xl rounded-3xl border border-line bg-panel p-6">
           <p className="text-base text-fg">{status.failureReason ?? "Something went wrong while editing."}</p>
           <p className="mt-2 text-sm text-fg-muted">You weren&rsquo;t charged for it.</p>
@@ -613,7 +675,7 @@ export function AutoEditFlow() {
         </section>
       )}
 
-      {screen === "result" && status && (
+      {!batchId && screen === "result" && status && (
         <section className="mt-6 flex flex-wrap items-start gap-7">
           <div className="flex min-w-[280px] flex-[0_1_360px] flex-col gap-3">
             <div className="self-center">
@@ -728,6 +790,17 @@ export function AutoEditFlow() {
                 }}
               />
             </div>
+
+            {token && projectId && (
+              <PostPanel
+                key={status.videoUrl ?? "none"}
+                projectId={projectId}
+                token={token}
+                title={title}
+                postCopy={status.meta.postCopy}
+                onBlocked={() => { if (canUse) return false; setSoonOpen(true); return true; }}
+              />
+            )}
           </div>
         </section>
       )}
@@ -739,7 +812,15 @@ export function AutoEditFlow() {
         onClose={() => setPickerOpen(false)}
         accept={["video"]}
         title="Pick a video to edit"
-        onSelect={(asset) => { setPickerOpen(false); clearSource(); setPicked(asset); }}
+        onSelect={(asset) => {
+          setPickerOpen(false);
+          if (pickerFor === "bulk") {
+            if (asset.id !== source?.assetId) setBulk((x) => (x.some((y) => y.id === asset.id) ? x : [...x, asset].slice(0, BULK_MAX - 1)));
+            return;
+          }
+          clearSource();
+          setPicked(asset);
+        }}
       />
     </main>
   );
