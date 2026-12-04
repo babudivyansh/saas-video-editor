@@ -61,3 +61,28 @@ export async function refundAutoEdit(userId: string, refId: string, why: string)
     logger.error("auto-edit", `credit refund failed for ${refId}`, e),
   );
 }
+
+// ── AI video shots (Phase 3) ────────────────────────────────────────────────
+// PRD pricing: off on Free; Creator pays per shot; Pro has 2 included per
+// video, Studio (Agency) 4. A generated 5 s shot costs us ~$0.25, so a paid
+// shot is 4 credits (~$0.31 at the $0.0784/credit floor). Each paid shot is
+// charged under its own refId, so a shot that isn't made refunds just itself.
+
+export const AUTO_EDIT_VIDEO_SHOT_CREDITS = 4;
+
+export function autoEditIncludedShots(tier: TierId): number {
+  return tier === "studio" ? 4 : tier === "pro" ? 2 : 0;
+}
+
+/** How many shots this tier may ask for at all (Free: none). */
+export function autoEditShotsAllowed(tier: TierId, asked: number): number {
+  return tier === "free" ? 0 : Math.max(0, asked);
+}
+
+export function autoEditPaidShots(tier: TierId, asked: number): number {
+  return Math.max(0, autoEditShotsAllowed(tier, asked) - autoEditIncludedShots(tier));
+}
+
+export function autoEditShotRefId(projectId: string, i: number): string {
+  return `auto-edit:${projectId}:shot-${i}`;
+}

@@ -23,7 +23,9 @@ vi.mock("@/lib/prisma", () => ({
     asset: {
       findFirst: vi.fn(async () => ({ s3Key: "uploads/u1/t.mp4", url: "https://b/uploads/u1/t.mp4", duration: 12 })),
       findMany: vi.fn(async (a: { where: { id: { in: string[] } } }) => a.where.id.in.map((id) => ({ id, s3Key: `k/${id}` }))),
+      findUnique: vi.fn(async () => ({ width: 1080, height: 1920 })),
     },
+    brandKit: { findFirst: vi.fn(async () => null) },
     project: {
       update: vi.fn(async (a: { data: Record<string, unknown> }) => {
         s.updates.push(a.data);

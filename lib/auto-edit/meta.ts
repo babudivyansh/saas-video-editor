@@ -44,6 +44,10 @@ export interface AutoEditMeta {
   /** Why the last quick tweak failed (the previous video is kept). */
   tweakError?: string | null;
   rating?: "up" | "down" | null;
+  /** Phase 3 chat revisions, newest last: what the user asked and what the AI made of it. */
+  revisions?: { message: string; summary: string; at: string }[];
+  /** Phase 3: the brand kit applied to this edit, by name (null = none). */
+  brandKit?: string | null;
 }
 
 export function readAutoEditMeta(subtitlesStyle: unknown): AutoEditMeta | null {

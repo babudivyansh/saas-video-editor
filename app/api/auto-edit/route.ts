@@ -23,6 +23,11 @@ import {
   autoEditRefId,
   isAutoEditProject,
   refundAutoEdit,
+  AUTO_EDIT_VIDEO_SHOT_CREDITS,
+  autoEditIncludedShots,
+  autoEditPaidShots,
+  autoEditShotRefId,
+  autoEditShotsAllowed,
 } from "@/lib/auto-edit/billing";
 import { progressStage } from "@/lib/auto-edit/run";
 import { getAutoEditQueue } from "@/lib/auto-edit/queue";
@@ -93,6 +98,10 @@ async function handlePOST(req: NextRequest) {
   const lengthRefusal = autoEditLengthRefusal(durationSec, tier);
   if (lengthRefusal) return NextResponse.json({ error: lengthRefusal, code: "length" }, { status: 400 });
 
+  // AI video shots: what this plan allows, and how many of them are paid.
+  options.videoShots = autoEditShotsAllowed(tier, options.videoShots);
+  const paidShots = autoEditPaidShots(tier, options.videoShots);
+
   if (tier === "free") {
     const recent = await prisma.project.findMany({
       where: { userId: auth.userId, productType: "editor", status: { not: "failed" }, createdAt: { gte: startOfMonthUtc() } },
@@ -146,21 +155,41 @@ async function handlePOST(req: NextRequest) {
     );
   }
 
+  // Each paid AI video shot is its own spend, so one that isn't made refunds alone.
+  const videoShotRefIds: string[] = [];
+  const refundShots = () => Promise.all(videoShotRefIds.map((r) => refundAutoEdit(auth.userId, r, "video-shot")));
+  for (let i = 0; i < paidShots; i++) {
+    const shotRef = autoEditShotRefId(projectId, i);
+    const s = await spendCredits({ userId: auth.userId, amount: AUTO_EDIT_VIDEO_SHOT_CREDITS, reason: "spend:auto-edit-video-shot", refId: shotRef });
+    if (!s.ok) {
+      await refundShots();
+      await refundAutoEdit(auth.userId, refId, "no-credits");
+      await discard();
+      const required = AUTO_EDIT_CREDITS + paidShots * AUTO_EDIT_VIDEO_SHOT_CREDITS;
+      return NextResponse.json(
+        { error: `Not enough AI credits for ${paidShots} AI video shot${paidShots === 1 ? "" : "s"} — this edit needs ${required}. Ask for fewer shots or add credits.`, code: "insufficient_credits", required, balance: s.balances.total },
+        { status: 402 },
+      );
+    }
+    videoShotRefIds.push(shotRef);
+  }
+
   try {
     await getAutoEditQueue().enqueue(
       `auto-edit-${projectId}`,
-      { projectId, userId: auth.userId, assetId: asset.id, templateId, options, ...(instructions ? { instructions } : {}) },
+      { projectId, userId: auth.userId, assetId: asset.id, templateId, options, ...(instructions ? { instructions } : {}), ...(videoShotRefIds.length ? { videoShotRefIds } : {}) },
       { priority: tierPriority(tier), rejectOnFailure: true },
     );
   } catch (e) {
     logger.error("auto-edit", `could not queue ${projectId}`, e);
+    await refundShots();
     await refundAutoEdit(auth.userId, refId, "enqueue-failed");
     await discard();
     return NextResponse.json({ error: "Couldn't start Auto Edit right now. You weren't charged — please try again." }, { status: 503 });
   }
 
   return NextResponse.json(
-    { projectId, status: "processing", minutesCharged: minutes, creditsCharged: AUTO_EDIT_CREDITS },
+    { projectId, status: "processing", minutesCharged: minutes, creditsCharged: AUTO_EDIT_CREDITS + paidShots * AUTO_EDIT_VIDEO_SHOT_CREDITS, videoShots: options.videoShots },
     { status: 202 },
   );
 }
@@ -176,6 +205,8 @@ async function handleGET(req: NextRequest) {
       defaultTemplateId: DEFAULT_AUTO_EDIT_TEMPLATE_ID,
       credits: AUTO_EDIT_CREDITS,
       tweakCredits: AUTO_EDIT_TWEAK_CREDITS,
+      videoShotCredits: AUTO_EDIT_VIDEO_SHOT_CREDITS,
+      includedVideoShots: autoEditIncludedShots(await getUserTier(auth.userId)),
       maxSec: AUTO_EDIT_MAX_SEC,
       freeMaxSec: AUTO_EDIT_FREE_MAX_SEC,
     });

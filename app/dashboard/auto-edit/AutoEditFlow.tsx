@@ -21,6 +21,8 @@ import { ACCEPTED_VIDEO_TYPES } from "@/lib/autoclip-source";
 import {
   AUTO_EDIT_LAYERS,
   DEFAULT_AUTO_EDIT_OPTIONS,
+  MAX_VIDEO_SHOTS,
+  type AutoEditFormat,
   type AutoEditLayer,
   type AutoEditOptions,
   type AutoEditPace,
@@ -80,6 +82,8 @@ const CREDITS = 5;
 const MAX_SEC = 180;
 const FREE_MAX_SEC = 60;
 const TWEAK_CREDITS = 2;
+const VIDEO_SHOT_CREDITS = 4;
+const FORMATS: { id: AutoEditFormat; label: string }[] = [{ id: "short", label: "Short 9:16" }, { id: "long", label: "Long 16:9" }];
 
 function fmt(sec: number | null | undefined): string {
   if (sec == null || !Number.isFinite(sec)) return "–";
@@ -129,14 +133,16 @@ function SparkIcon({ className = "h-5 w-5" }: { className?: string }) {
 }
 
 /** The picker's phone-frame preview of the chosen style over the real video. */
-function LivePreview({ styleId, options, previewUrl, title }: { styleId: string; options: AutoEditOptions; previewUrl: string | null; title: string }) {
+function LivePreview({ styleId, options, previewUrl, title, onShape }: { styleId: string; options: AutoEditOptions; previewUrl: string | null; title: string; onShape?: (landscape: boolean) => void }) {
   const look = styleLook(styleId);
   const L = options.layers;
   const badges = [L.zooms && "Zooms", L.broll && "B-roll", L.music && "Music", L.colour && "Grade"].filter(Boolean) as string[];
+  const long = options.format === "long";
   return (
-    <div className="relative mx-auto aspect-[9/16] w-full max-w-[260px] overflow-hidden rounded-[26px] border border-line-strong bg-surface-3">
+    <div className={`relative mx-auto w-full overflow-hidden border border-line-strong bg-surface-3 ${long ? "aspect-video max-w-[420px] rounded-2xl" : "aspect-[9/16] max-w-[260px] rounded-[26px]"}`}>
       {previewUrl ? (
         <video
+          onLoadedMetadata={(e) => onShape?.(e.currentTarget.videoWidth > e.currentTarget.videoHeight)}
           src={previewUrl}
           muted
           playsInline
@@ -192,6 +198,10 @@ export function AutoEditFlow() {
   const [styleId, setStyleId] = useState("bold-talker");
   const [options, setOptions] = useState<AutoEditOptions>(DEFAULT_AUTO_EDIT_OPTIONS);
   const [notes, setNotes] = useState("");
+  // Short / Long: the user's choice, else the take's own shape (landscape → long).
+  const [formatChoice, setFormatChoice] = useState<AutoEditFormat | null>(null);
+  const [sourceLandscape, setSourceLandscape] = useState(false);
+  const [brandKitName, setBrandKitName] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<{ message: string; upgrade?: boolean } | null>(null);
 
@@ -201,6 +211,9 @@ export function AutoEditFlow() {
   const [tweaking, setTweaking] = useState<string | null>(null);
   const [tweakError, setTweakError] = useState<string | null>(null);
   const [nextStyle, setNextStyle] = useState("");
+  const [revision, setRevision] = useState("");
+  const [revising, setRevising] = useState(false);
+  const [revisionNote, setRevisionNote] = useState<string | null>(null);
 
   const auth = useMemo(() => (token ? { Authorization: `Bearer ${token}` } : undefined), [token]);
 
@@ -217,6 +230,15 @@ export function AutoEditFlow() {
     if (!canUse) { setSoonOpen(true); return; }
     setPickerOpen(true);
   }
+
+  // The user's brand kit, applied automatically (Fine-tune can switch it off).
+  useEffect(() => {
+    if (!auth || !canUse) return;
+    void fetch("/api/brand-kits", { headers: auth })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((b: { kits?: { name: string }[] } | null) => setBrandKitName(b?.kits?.[0]?.name ?? null))
+      .catch(() => {});
+  }, [auth, canUse]);
 
   // ?asset=<id>: preselect a library video (Home's launch box).
   const assetParam = search.get("asset");
@@ -298,6 +320,12 @@ export function AutoEditFlow() {
   const toggleLayer = (l: AutoEditLayer) => setOptions((o) => ({ ...o, layers: { ...o.layers, [l]: !o.layers[l] } }));
   const layersOn = AUTO_EDIT_LAYERS.filter((l) => options.layers[l]).length;
   const minutes = minutesFor(source?.durationSec ?? null);
+  const format: AutoEditFormat = formatChoice ?? (sourceLandscape ? "long" : "short");
+  const runOptions: AutoEditOptions = { ...options, format, brandKit: options.brandKit && !!brandKitName };
+  const tier = user?.tier ?? "free";
+  const includedShots = tier === "studio" ? 4 : tier === "pro" ? 2 : 0;
+  const paidShots = tier === "free" ? 0 : Math.max(0, options.videoShots - includedShots);
+  const credits = CREDITS + paidShots * VIDEO_SHOT_CREDITS;
   // The plan's length limit, checked before the paid click (the API enforces it too).
   const maxSec = user?.tier === "free" ? FREE_MAX_SEC : MAX_SEC;
   const tooLong = !!source?.durationSec && source.durationSec > maxSec + 1;
@@ -311,7 +339,7 @@ export function AutoEditFlow() {
       const r = await fetch("/api/auto-edit", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ assetId: source.assetId, templateId: styleId, options, instructions: notes.trim() || undefined }),
+        body: JSON.stringify({ assetId: source.assetId, templateId: styleId, options: runOptions, instructions: notes.trim() || undefined }),
       });
       const b = await r.json().catch(() => ({}));
       if (!r.ok) {
@@ -339,6 +367,29 @@ export function AutoEditFlow() {
     if (!r.ok) { setTweaking(null); setTweakError(typeof b.error === "string" ? b.error : "Couldn't start the tweak."); return; }
     setView("after");
     await load();
+  }
+
+  async function revise() {
+    const message = revision.trim();
+    if (!projectId || !token || !message) return;
+    if (!canUse) { setSoonOpen(true); return; }
+    setRevising(true); setTweakError(null); setRevisionNote(null);
+    try {
+      const r = await fetch("/api/auto-edit/revise", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ projectId, message }),
+      });
+      const b = await r.json().catch(() => ({}));
+      if (!r.ok) { setTweakError(typeof b.error === "string" ? b.error : "Couldn't start that change."); return; }
+      setRevision("");
+      setRevisionNote(typeof b.summary === "string" ? b.summary : null);
+      setTweaking("revise");
+      setView("after");
+      await load();
+    } finally {
+      setRevising(false);
+    }
   }
 
   async function patch(body: Record<string, unknown>) {
@@ -458,6 +509,30 @@ export function AutoEditFlow() {
                 <span className="min-w-16 text-sm font-semibold text-fg-muted">Pace</span>
                 <Segmented label="Pace" value={options.pace} options={PACES} onChange={(pace) => setOptions((o) => ({ ...o, pace }))} />
               </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="min-w-16 text-sm font-semibold text-fg-muted">Format</span>
+                <Segmented label="Format" value={format} options={FORMATS} onChange={(f) => setFormatChoice(f)} />
+                <span className="text-xs text-fg-subtle">{format === "long" ? "YouTube: chapters, end card, fewer zooms" : "Reels, Shorts and TikTok"}</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="min-w-16 text-sm font-semibold text-fg-muted">AI video</span>
+                <div className="inline-flex items-center rounded-full border border-line-strong">
+                  <button type="button" aria-label="Fewer AI video shots" disabled={tier === "free" || options.videoShots === 0} onClick={() => setOptions((o) => ({ ...o, videoShots: o.videoShots - 1 }))} className="h-9 w-9 rounded-l-full text-fg-muted hover:text-fg disabled:opacity-40 outline-none focus-visible:ring-2 focus-visible:ring-emerald-bright">−</button>
+                  <span className="min-w-8 text-center text-sm font-semibold text-fg" aria-live="polite">{tier === "free" ? 0 : options.videoShots}</span>
+                  <button type="button" aria-label="More AI video shots" disabled={tier === "free" || options.videoShots >= MAX_VIDEO_SHOTS} onClick={() => setOptions((o) => ({ ...o, videoShots: o.videoShots + 1 }))} className="h-9 w-9 rounded-r-full text-fg-muted hover:text-fg disabled:opacity-40 outline-none focus-visible:ring-2 focus-visible:ring-emerald-bright">+</button>
+                </div>
+                <span className="text-xs text-fg-subtle">
+                  {tier === "free"
+                    ? "Generated video shots are on paid plans"
+                    : `Generated video in place of B-roll images · ${includedShots ? `${includedShots} included, then ` : ""}${VIDEO_SHOT_CREDITS} credits each`}
+                </span>
+              </div>
+              {brandKitName && (
+                <label className="flex items-center gap-2.5 text-sm text-fg">
+                  <input type="checkbox" checked={options.brandKit} onChange={(e) => setOptions((o) => ({ ...o, brandKit: e.target.checked }))} className="h-4 w-4 accent-emerald-bright" />
+                  Use my brand kit <span className="text-fg-subtle">({brandKitName}: caption style, colour and logo)</span>
+                </label>
+              )}
               <div>
                 <p className="text-sm font-semibold text-fg-muted">What the AI adds</p>
                 <div className="mt-2 flex flex-wrap gap-2">
@@ -495,12 +570,12 @@ export function AutoEditFlow() {
 
           <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-3.5 rounded-3xl border border-line-strong bg-panel-raised p-4 lg:sticky lg:top-4">
             <p className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">Live style preview</p>
-            <LivePreview styleId={styleId} options={options} previewUrl={source?.previewUrl ?? null} title="Your hook here" />
+            <LivePreview styleId={styleId} options={runOptions} previewUrl={source?.previewUrl ?? null} title="Your hook here" onShape={setSourceLandscape} />
             <p className="text-center text-sm text-fg-muted">
               {styleLook(styleId).label} · {PACES.find((p) => p.id === options.pace)!.label} pace · {layersOn} of {AUTO_EDIT_LAYERS.length} AI layers on
             </p>
             <dl className="space-y-1 border-t border-line pt-3 text-sm">
-              <div className="flex justify-between"><dt className="text-fg-muted">Cost</dt><dd className="text-fg">{minutes ? `${minutes} Clip Minute${minutes > 1 ? "s" : ""} + ${CREDITS} credits` : `${CREDITS} credits + Clip Minutes`}</dd></div>
+              <div className="flex justify-between"><dt className="text-fg-muted">Cost</dt><dd className="text-fg">{minutes ? `${minutes} Clip Minute${minutes > 1 ? "s" : ""} + ${credits} credits` : `${credits} credits + Clip Minutes`}</dd></div>
               <div className="flex justify-between"><dt className="text-fg-muted">Ready in</dt><dd className="text-fg">about 2–3 min</dd></div>
             </dl>
             {tooLong && (
@@ -544,7 +619,7 @@ export function AutoEditFlow() {
             <div className="self-center">
               <Segmented label="Compare" value={view} options={[{ id: "before", label: "Before" }, { id: "after", label: "After" }]} onChange={setView} />
             </div>
-            <div className="relative aspect-[9/16] overflow-hidden rounded-[28px] border border-line-strong bg-surface-3">
+            <div className={`relative overflow-hidden border border-line-strong bg-surface-3 ${status.meta.options.format === "long" ? "aspect-video rounded-2xl" : "aspect-[9/16] rounded-[28px]"}`}>
               <video
                 key={view}
                 src={(view === "after" ? status.videoUrl : status.sourceVideoUrl) ?? undefined}
@@ -611,6 +686,27 @@ export function AutoEditFlow() {
                   Re-edit · {TWEAK_CREDITS} credits
                 </Button>
               </div>
+              <form
+                className="mt-3"
+                onSubmit={(e) => { e.preventDefault(); void revise(); }}
+              >
+                <label htmlFor="ae-revise" className="text-sm font-semibold text-fg-muted">
+                  Tell the AI what to change <span className="font-normal text-fg-subtle">· {TWEAK_CREDITS} credits</span>
+                </label>
+                <div className="mt-1.5 flex gap-2">
+                  <input
+                    id="ae-revise"
+                    type="text"
+                    value={revision}
+                    maxLength={300}
+                    onChange={(e) => setRevision(e.target.value)}
+                    placeholder="e.g. cut the part about pricing, calmer music, bigger captions"
+                    className="h-10 min-w-0 flex-1 rounded-xl border border-line-strong bg-surface-2 px-3.5 text-sm text-fg placeholder:text-fg-subtle outline-none focus-visible:border-emerald-bright"
+                  />
+                  <Button type="submit" size="sm" disabled={!revision.trim() || revising || !!tweaking}>{revising ? "Reading…" : "Re-edit"}</Button>
+                </div>
+                {revisionNote && <p className="mt-1.5 text-sm text-emerald-bright">AI: {revisionNote}</p>}
+              </form>
               {(tweakError || status.meta.tweakError) && <p role="alert" className="mt-2 text-sm text-error">{tweakError ?? status.meta.tweakError}</p>}
             </div>
 

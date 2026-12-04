@@ -29,7 +29,8 @@ import { saveToolResult } from "@/lib/tool-results";
 import { notify } from "@/lib/notify";
 import { getAutoClipAiConfig } from "@/lib/autoclip-ai/config";
 import { AiBudget } from "@/lib/autoclip-ai/budget";
-import { falConfigured, generateImageBroll } from "@/lib/autoclip-ai/broll-generate";
+import { collectVideoBroll, falConfigured, generateImageBroll, submitVideoBroll } from "@/lib/autoclip-ai/broll-generate";
+import { restoreSpend } from "@/lib/credits";
 import { renderTimeline } from "@/lib/editor/render-job";
 import { classifyRenderFailure } from "@/lib/editor/render-failure";
 import { validateDoc, type TimelineDoc } from "@/lib/editor/types";
@@ -41,6 +42,7 @@ import {
   applyAutoEditOptions,
   parseAutoEditOptions,
   resolveAutoEditTemplate,
+  type AutoEditFormat,
   type AutoEditOptions,
   type AutoEditTemplate,
 } from "./templates";
@@ -51,6 +53,7 @@ import { findSfx, type SfxKind } from "./sfx";
 import { autoEditRefId, refundAutoEdit } from "./billing";
 import { patchAutoEditMeta, readAutoEditMeta, type AutoEditLive, type AutoEditRunCache } from "./meta";
 import { getCachedTake, setCachedTake } from "./suggest";
+import { applyBrandKit, loadBrandKit } from "./brand";
 
 export interface AutoEditPayload {
   projectId: string;
@@ -64,6 +67,11 @@ export interface AutoEditPayload {
   refId?: string;
   /** Set for a quick tweak of a finished edit. */
   tweak?: { n: number; newBroll: boolean };
+  /**
+   * Phase 3: one refId per PAID AI video shot (shots past the plan's
+   * included ones). A shot that isn't made refunds one of these.
+   */
+  videoShotRefIds?: string[];
 }
 
 /** Progress bands the UI turns into stage names (progressStage below). */
@@ -118,24 +126,37 @@ async function setProgress(projectId: string, progress: number) {
   await prisma.project.update({ where: { id: projectId }, data: { progress } }).catch(() => {});
 }
 
-/** One B-roll per planned window; a failed or over-budget one is just left out. */
+/**
+ * One B-roll per planned window; a failed or over-budget one is just left out.
+ * The first `videoShots` windows also get a generated AI video (Phase 3),
+ * submitted up front and collected after the images: a shot that isn't ready
+ * in time keeps its image. Returns how many video shots were actually made.
+ */
 async function generateBroll(args: {
   plan: AutoEditPlan;
   template: AutoEditTemplate;
+  format: AutoEditFormat;
+  videoShots: number;
   userId: string;
   projectId: string;
+  tmp: string;
   onProgress: (done: boolean[]) => Promise<void>;
-}): Promise<AutoEditRunCache["broll"]> {
-  if (args.plan.broll.length === 0 || !falConfigured()) return [];
+}): Promise<{ broll: AutoEditRunCache["broll"]; videoShotsMade: number }> {
+  if (args.plan.broll.length === 0 || !falConfigured()) return { broll: [], videoShotsMade: 0 };
   const cfg = await getAutoClipAiConfig();
-  const budget = new AiBudget(cfg.unitCostUsd.falImage * Math.max(1, args.template.broll.max) + 1e-6);
+  const shots = Math.min(args.videoShots, args.plan.broll.length);
+  const budget = new AiBudget(cfg.unitCostUsd.falImage * Math.max(1, args.template.broll.max) + cfg.unitCostUsd.falVideo * shots + 1e-6);
+  const aspect = args.format === "long" ? "16:9" : "9:16";
+  // Videos take minutes: ask for them before drawing any image.
+  const pending = await Promise.all(args.plan.broll.slice(0, shots).map((b, i) =>
+    submitVideoBroll({ queries: [b.prompt], sentence: b.sentence, clip: 100 + i, cfg, budget })));
   const out: AutoEditRunCache["broll"] = [];
   const done = args.plan.broll.map(() => false);
   for (let i = 0; i < args.plan.broll.length; i++) {
     const b = args.plan.broll[i]!;
     const durationSec = b.endSec - b.startSec;
     const s3Url = await generateImageBroll({
-      queries: [b.prompt], sentence: b.sentence, aspect: "9:16", durationSec,
+      queries: [b.prompt], sentence: b.sentence, aspect, durationSec,
       userId: args.userId, projectId: args.projectId, clip: i, cfg, budget,
     });
     if (s3Url) {
@@ -153,7 +174,56 @@ async function generateBroll(args: {
     done[i] = true;
     await args.onProgress([...done]);
   }
-  return out;
+
+  // Swap in each AI video shot that finished.
+  let videoShotsMade = 0;
+  for (let i = 0; i < pending.length; i++) {
+    const req = pending[i];
+    const b = args.plan.broll[i]!;
+    if (!req) continue;
+    const raw = path.join(args.tmp, `shot-${i}.raw.mp4`);
+    if (!(await collectVideoBroll(req, raw))) continue;
+    try {
+      const fitted = path.join(args.tmp, `shot-${i}.mp4`);
+      const [w, h] = args.format === "long" ? [1920, 1080] : [1080, 1920];
+      // Fill the frame (models answer in their own aspect) and keep it a touch longer than the window.
+      await runFFmpegArgs([
+        "-y", "-i", raw, "-t", Math.max(1.5, b.endSec - b.startSec + 0.3).toFixed(2),
+        "-vf", `scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},setsar=1`,
+        "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-movflags", "+faststart", fitted,
+      ], 120_000);
+      const s3Url = await uploadFileToS3(fitted, `auto-edit-broll/${args.userId}/${args.projectId}-shot-${i}-${Date.now()}.mp4`, "video/mp4");
+      const saved = await saveToolResult({
+        userId: args.userId,
+        toolSlug: "auto-edit",
+        source: { s3Url },
+        mimeType: "video/mp4",
+        name: `Auto Edit AI shot · ${b.prompt.slice(0, 40).replace(/[^\w\s-]/g, "").trim() || "shot"}.mp4`,
+        durationMs: Math.round((b.endSec - b.startSec + 0.3) * 1000),
+        meta: { from: "auto-edit", projectId: args.projectId, aiVideo: true },
+      });
+      if (!saved.assetId) continue;
+      const at = out.findIndex((x) => x.startSec === b.startSec);
+      const shot = { startSec: b.startSec, endSec: b.endSec, assetId: saved.assetId, prompt: b.prompt };
+      if (at >= 0) out[at] = shot;
+      else out.push(shot);
+      videoShotsMade++;
+    } catch (e) {
+      logger.warn("auto-edit", `AI video shot ${i} skipped for ${args.projectId}`, e);
+    }
+  }
+  out.sort((x, y) => x.startSec - y.startSec);
+  return { broll: out, videoShotsMade };
+}
+
+/** Paid AI video shots that weren't made are refunded, one refId each. */
+async function refundUnmadeShots(userId: string, refIds: string[] | undefined, made: number, included: number) {
+  const paidMade = Math.max(0, made - included);
+  for (const refId of (refIds ?? []).slice(paidMade)) {
+    await restoreSpend({ userId, refId, reason: "refund:auto-edit-video-shot" }).catch((e) =>
+      logger.error("auto-edit", `video shot refund failed for ${refId}`, e),
+    );
+  }
 }
 
 /** Copy the template's licensed music bed into the user's library. */
@@ -213,11 +283,12 @@ function addProgressBar(template: AutoEditTemplate, userId: string, tmp: string)
   ], userId, tmp);
 }
 
-/** 1080×1920, transparent with 2.39:1-style black bars top and bottom (220 px each). */
-function addLetterbox(template: AutoEditTemplate, userId: string, tmp: string): Promise<string | null> {
+/** The frame, transparent, with black cinema bars top and bottom (9:16: 220 px each; 16:9: 132 px, a 2.39:1 picture). */
+function addLetterbox(template: AutoEditTemplate, format: AutoEditFormat, userId: string, tmp: string): Promise<string | null> {
   if (!template.look.letterbox) return Promise.resolve(null);
+  const [w, h, bar] = format === "long" ? [1920, 1080, 132] : [1080, 1920, 220];
   return addDrawnGraphic("Letterbox", [
-    "-f", "lavfi", "-i", "color=c=black@0.0:s=1080x1920,format=rgba,drawbox=x=0:y=0:w=1080:h=220:color=black@1:t=fill,drawbox=x=0:y=1700:w=1080:h=220:color=black@1:t=fill",
+    "-f", "lavfi", "-i", `color=c=black@0.0:s=${w}x${h},format=rgba,drawbox=x=0:y=0:w=${w}:h=${bar}:color=black@1:t=fill,drawbox=x=0:y=${h - bar}:w=${w}:h=${bar}:color=black@1:t=fill`,
   ], userId, tmp);
 }
 
@@ -258,6 +329,12 @@ async function addSoundEffects(template: AutoEditTemplate, userId: string, tmp: 
     }
   }
   return out;
+}
+
+/** The source is taller than wide (unknown = not portrait). */
+async function isPortrait(assetId: string): Promise<boolean> {
+  const a = await prisma.asset.findUnique({ where: { id: assetId }, select: { width: true, height: true } }).catch(() => null);
+  return Boolean(a?.width && a?.height && a.height > a.width);
 }
 
 /** Every asset the doc points at, presigned for the render. */
@@ -349,6 +426,8 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
       }).catch(() => {});
     }
     await refundAutoEdit(userId, refId, tweak ? "tweak-failed" : "failed");
+    // Paid AI video shots of a failed edit go back too.
+    for (const shotRef of tweak ? [] : payload.videoShotRefIds ?? []) await refundAutoEdit(userId, shotRef, "video-shot");
     throw timedOut ? new NonRetryableError(err.message) : err;
   } finally {
     fs.rmSync(/*turbopackIgnore: true*/ tmp, { recursive: true, force: true });
@@ -371,7 +450,9 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
     const templateId = payload.templateId === "auto"
       ? await chooseAutoEditTemplateId(words, AUTO_EDIT_TEMPLATES.map((t) => t.id), DEFAULT_AUTO_EDIT_TEMPLATE_ID)
       : resolveAutoEditTemplate(payload.templateId).id;
-    const template = applyAutoEditOptions(resolveAutoEditTemplate(templateId), options);
+    // The user's brand kit, unless this run switched it off. A lookup failure just leaves it out.
+    const brand = options.brandKit ? await loadBrandKit(userId).catch(() => null) : null;
+    const template = applyBrandKit(applyAutoEditOptions(resolveAutoEditTemplate(templateId), options), brand);
     const { plan, usedModel } = await generateAutoEditPlan({ words, durationSec, template, instructions: payload.instructions });
     if (!usedModel) logger.warn("auto-edit", `planner unavailable for ${projectId}; pauses + fillers only`);
     await pushLive({
@@ -389,14 +470,18 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
       broll = cached.broll.slice(0, template.broll.max);
       await pushLive({ broll: broll.map((b) => ({ prompt: b.prompt, ready: true })) });
     } else {
-      broll = await generateBroll({
-        plan, template, userId, projectId,
+      // Tweaks never make new AI video shots: they were paid for once.
+      const wantShots = tweak ? 0 : options.videoShots;
+      const made = await generateBroll({
+        plan, template, format: options.format, videoShots: wantShots, userId, projectId, tmp,
         onProgress: (done) => pushLive({ broll: plan.broll.map((b, i) => ({ prompt: b.prompt, ready: done[i] ?? false })) }),
       });
+      broll = made.broll;
+      if (!tweak) await refundUnmadeShots(userId, payload.videoShotRefIds, made.videoShotsMade, wantShots - (payload.videoShotRefIds?.length ?? 0));
     }
     const music = await addMusic(template, userId, `${projectId}:${options.musicSeed}`, tmp);
     const progressBarAssetId = await addProgressBar(template, userId, tmp);
-    const letterboxAssetId = await addLetterbox(template, userId, tmp);
+    const letterboxAssetId = await addLetterbox(template, options.format, userId, tmp);
     const sfx = await addSoundEffects(template, userId, tmp);
     await pushLive({ finishing: { music: Boolean(music), grade: options.layers.colour } });
 
@@ -404,13 +489,15 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
     await setProgress(projectId, AUTO_EDIT_PROGRESS.assembling);
     const { doc, durationSec: outSec, hookSec } = assembleAutoEditDoc({
       assetId, sourceDurationSec: durationSec, words, plan, template, broll, music,
+      format: options.format, sourcePortrait: await isPortrait(assetId),
+      logoAssetId: brand?.logoAssetId ?? null,
       captionScale: options.captionScale, progressBarAssetId, letterboxAssetId, sfx, newId: newClipId,
     });
     const docError = validateDoc(doc);
     if (docError) throw new Error(`Auto Edit doc failed validation: ${docError}`);
     if (doc.tracks.video.length === 0) throw new AutoEditFailure("There was nothing left to keep after removing the silences.");
     const run: AutoEditRunCache = { words, durationSec, broll };
-    const resultMeta = { options, hookSec, inSec: Math.round(durationSec * 10) / 10, outSec, run, tweakError: null };
+    const resultMeta = { options, hookSec, inSec: Math.round(durationSec * 10) / 10, outSec, run, tweakError: null, brandKit: brand?.name ?? null };
     if (!tweak) {
       await prisma.project.update({
         where: { id: projectId },
