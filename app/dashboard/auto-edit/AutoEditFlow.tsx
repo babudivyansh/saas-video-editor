@@ -62,7 +62,7 @@ interface Status {
 interface Source { assetId: string | null; name: string; durationSec: number | null; previewUrl: string | null; state: "uploading" | "processing" | "ready" | "error"; progress: number; error?: string }
 
 const LAYER_LABEL: Record<AutoEditLayer, string> = {
-  cuts: "Remove pauses", hook: "Hook first", captions: "Captions", zooms: "Zooms", broll: "AI B-roll", music: "Music", colour: "Colour grade",
+  cuts: "Remove pauses", hook: "Hook first", captions: "Captions", zooms: "Zooms", broll: "AI B-roll", graphics: "Motion graphics", sfx: "Sound effects", music: "Music", colour: "Colour grade",
 };
 const PACES: { id: AutoEditPace; label: string }[] = [{ id: "calm", label: "Calm" }, { id: "balanced", label: "Balanced" }, { id: "fast", label: "Fast" }];
 const STAGES = [

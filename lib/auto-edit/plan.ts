@@ -16,7 +16,7 @@ import type { WordTiming } from "@/utils/elevenlabs";
 import { geminiJson } from "@/lib/autoclip-ai/gemini";
 import { formatIndexedTranscript } from "@/lib/autoclip-ai/edit-plan";
 import { normalizeRanges, type TimeRange } from "@/lib/editor/ripple-cut";
-import type { AutoEditTemplate } from "./templates";
+import { AUTO_EDIT_TEMPLATES, type AutoEditTemplate } from "./templates";
 
 // ── What the model returns ──────────────────────────────────────────────────
 
@@ -41,6 +41,12 @@ const actionSchema = z.discriminatedUnion("type", [
     toWord: wordIdx,
     prompt: z.string().min(4).max(200),
   }),
+  // Motion graphics (Phase 2).
+  z.object({ type: z.literal("keyword"), word: wordIdx, text: z.string().min(1).max(24) }),
+  z.object({ type: z.literal("point"), fromWord: wordIdx, number: z.number().int().min(1).max(20), label: z.string().min(1).max(40) }),
+  z.object({ type: z.literal("topic"), text: z.string().min(2).max(32) }),
+  z.object({ type: z.literal("cta"), text: z.string().min(2).max(40) }),
+  z.object({ type: z.literal("reveal"), word: wordIdx }),
 ]);
 
 // Models sometimes answer with the bare array instead of {"actions": [...]}
@@ -69,6 +75,15 @@ export interface AutoEditPlan {
   hook: { title: string | null; range: TimeRange | null; text: string | null };
   zooms: TimeRange[];
   broll: { startSec: number; endSec: number; prompt: string; sentence: string }[];
+  /** Motion graphics: keywords and points at source seconds; the topic tag and CTA are placed by the assembler. */
+  graphics: {
+    keywords: { sec: number; text: string }[];
+    points: { sec: number; number: number; label: string }[];
+    topic: string | null;
+    cta: string | null;
+    /** Before / After: where the result is revealed (source seconds). */
+    reveal: number | null;
+  };
   /** What the cuts were, for the live feed ("14 pauses, 3 um/uh, 1 retake"). */
   stats: { pauses: number; fillers: number; retakes: number };
 }
@@ -87,6 +102,9 @@ export const PLAN_LIMITS = {
   hookMaxSec: 8,
   /** A model "retake" cut longer than this is a guess too risky to apply. */
   retakeMaxSec: 20,
+  /** Keyword pops closer together than this read as clutter. */
+  keywordMinSpacingSec: 4,
+  maxPoints: 10,
 } as const;
 
 /** Non-words always safe to cut. "like", "actually" are real words too often. */
@@ -227,6 +245,8 @@ export function resolveAutoEditPlan(
     broll.push(b);
   }
 
+  const graphics = resolveGraphics(actions, words, durationSec, cuts, template);
+
   const r3 = (x: number) => Math.round(x * 1000) / 1000;
   const rr = (r: TimeRange) => ({ start: r3(r.start), end: r3(r.end) });
   return {
@@ -235,7 +255,82 @@ export function resolveAutoEditPlan(
     hook: { title: hookTitle, range: hookRange ? rr(hookRange) : null, text: hookText },
     zooms: zooms.map(rr),
     broll: broll.map((b) => ({ ...b, startSec: r3(b.startSec), endSec: r3(b.endSec) })),
+    graphics,
     stats: { pauses: pauses.length, fillers: fillers.length, retakes },
+  };
+}
+
+/** On-screen words: one line, no control characters, trimmed to fit a card. */
+export function cleanGraphicText(s: string, max: number): string {
+  return s.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max).trim();
+}
+
+/** A source time that was cut plays nowhere: move it to where speech picks up again. */
+function uncut(t: number, cuts: TimeRange[]): number {
+  const gap = cuts.find((c) => t >= c.start && t < c.end);
+  return gap ? gap.end : t;
+}
+
+function resolveGraphics(
+  actions: AutoEditAction[],
+  words: WordTiming[],
+  durationSec: number,
+  cuts: TimeRange[],
+  template: AutoEditTemplate,
+): AutoEditPlan["graphics"] {
+  const g = template.graphics;
+  const n = words.length;
+  const r3 = (x: number) => Math.round(x * 1000) / 1000;
+  const firstSpoken = n > 0 ? words[0]!.start / 1000 : 0;
+
+  const maxKeywords = g.keywordsPerMinute <= 0 ? 0 : Math.max(1, Math.round((g.keywordsPerMinute * durationSec) / 60));
+  const keywords: AutoEditPlan["graphics"]["keywords"] = [];
+  const kwCandidates = actions
+    .filter((a): a is Extract<AutoEditAction, { type: "keyword" }> => a.type === "keyword" && a.word < n)
+    .map((a) => ({ sec: uncut(words[a.word]!.start / 1000, cuts), text: cleanGraphicText(a.text, 24) }))
+    .filter((k) => k.text.length > 0 && k.sec < durationSec - 0.5)
+    .sort((a, b) => a.sec - b.sec);
+  for (const k of kwCandidates) {
+    if (keywords.length >= maxKeywords) break;
+    // The hook title owns the opening seconds.
+    if (k.sec - firstSpoken < PLAN_LIMITS.brollNotBeforeSec) continue;
+    const prev = keywords[keywords.length - 1];
+    if (prev && k.sec - prev.sec < PLAN_LIMITS.keywordMinSpacingSec) continue;
+    keywords.push({ sec: r3(k.sec), text: k.text });
+  }
+
+  const points: AutoEditPlan["graphics"]["points"] = [];
+  if (g.points) {
+    const cands = actions
+      .filter((a): a is Extract<AutoEditAction, { type: "point" }> => a.type === "point" && a.fromWord < n)
+      .map((a) => ({ sec: uncut(words[a.fromWord]!.start / 1000, cuts), number: a.number, label: cleanGraphicText(a.label, 40) }))
+      .filter((p) => p.label.length > 0)
+      .sort((a, b) => a.sec - b.sec);
+    for (const p of cands) {
+      if (points.length >= PLAN_LIMITS.maxPoints) break;
+      // Points count up through the take; one out of order is a model slip.
+      const prev = points[points.length - 1];
+      if (prev && (p.number <= prev.number || p.sec - prev.sec < 1.5)) continue;
+      points.push({ sec: r3(p.sec), number: p.number, label: p.label });
+    }
+  }
+
+  // The reveal: somewhere past the opening and before the end, else none.
+  let reveal: number | null = null;
+  const revealA = g.beforeAfter ? actions.find((a): a is Extract<AutoEditAction, { type: "reveal" }> => a.type === "reveal" && a.word < n) : undefined;
+  if (revealA) {
+    const sec = uncut(words[revealA.word]!.start / 1000, cuts);
+    if (sec - firstSpoken >= PLAN_LIMITS.brollNotBeforeSec && sec < durationSec - 2) reveal = r3(sec);
+  }
+
+  const topicA = g.topic ? actions.find((a): a is Extract<AutoEditAction, { type: "topic" }> => a.type === "topic") : undefined;
+  const ctaA = g.cta ? actions.find((a): a is Extract<AutoEditAction, { type: "cta" }> => a.type === "cta") : undefined;
+  return {
+    keywords,
+    points,
+    topic: topicA ? cleanGraphicText(topicA.text, 32) || null : null,
+    cta: ctaA ? cleanGraphicText(ctaA.text, 40) || null : null,
+    reveal,
   };
 }
 
@@ -264,10 +359,23 @@ Return JSON: {"actions":[...]} using ONLY these action types:
 - {"type":"punch_in","fromWord":<i>,"toWord":<i>} — a jump-cut zoom on a key claim, number, punchline or emotional peak. ${zoomCount > 0 ? `At most ${zoomCount}, spaced out.` : "This edit has zooms switched off: return none."}
 - {"type":"broll","fromWord":<i>,"toWord":<i>,"prompt":"<image prompt>"} — cut away to a generated vertical image illustrating that phrase. The prompt describes ONE concrete photographic shot ("close-up of a hand dropping coins into a glass jar, warm light"), never text, logos or real people. ${t.broll.max > 0 ? `At most ${t.broll.max}; never in the first few seconds.` : "This edit has B-roll switched off: return none."}
 
-Fewer, better edits beat many.
+${graphicsPrompt(t, args.durationSec)}Fewer, better edits beat many.
 ${args.instructions?.trim() ? `\nThe creator asked: ${args.instructions.trim().slice(0, 500)}\n` : ""}
 Transcript:
 ${formatIndexedTranscript(args.words)}`;
+}
+
+/** The motion-graphics actions this style allows, as prompt lines (empty when it uses none). */
+function graphicsPrompt(t: AutoEditTemplate, durationSec: number): string {
+  const g = t.graphics;
+  const kw = g.keywordsPerMinute <= 0 ? 0 : Math.max(1, Math.round((g.keywordsPerMinute * durationSec) / 60));
+  const lines: string[] = [];
+  if (kw > 0) lines.push(`- {"type":"keyword","word":<i>,"text":"<1-3 words>"} — a big on-screen pop for a number, result or punchline as it is said ("$10K", "3X FASTER", "NEVER"). At most ${kw}, spaced out, never in the first few seconds.`);
+  if (g.points) lines.push(`- {"type":"point","fromWord":<i>,"number":<n>,"label":"<2-5 words>"} — when the speaker starts list item n, a numbered card naming it. Only for a real list, numbered in order.`);
+  if (g.topic) lines.push(`- {"type":"topic","text":"<2-4 words>"} — at most one: a short tag naming what the video is about ("Pricing lessons").`);
+  if (g.beforeAfter) lines.push(`- {"type":"reveal","word":<i>} — exactly one: the word where the result or "after" is first shown or stated.`);
+  if (g.cta) lines.push(`- {"type":"cta","text":"<2-6 words>"} — at most one: the closing call to action, from what the speaker asks for, else a natural one ("Follow for part 2", "Save this for later").`);
+  return lines.length ? lines.join("\n") + "\n\n" : "";
 }
 
 /** Ask Gemini, resolve, and fall back to pauses + fillers on any failure. */
@@ -293,7 +401,7 @@ export async function generateAutoEditPlan(args: {
 const chooseSchema = z.object({ templateId: z.string(), reason: z.string().max(200).optional() });
 
 /**
- * Pick one of the five templates from the transcript, with a one-line reason
+ * Pick one of the templates from the transcript, with a one-line reason
  * the picker can show ("It sounds like a fast tips video…"). One cheap text
  * call. Falls back to the default (reason null) on any failure.
  */
@@ -307,11 +415,7 @@ export async function chooseAutoEditTemplate(
   const answer = await geminiJson({
     label: "auto-edit-choose",
     parts: [`Pick the editing style that fits this short vertical video best. Reply JSON {"templateId": one of ${JSON.stringify(ids)}, "reason": "<one short sentence, max 14 words, addressed to the creator, saying what the video sounds like>"}.
-- bold-talker: tips, opinions, hot takes, fast energetic talking.
-- clean-minimal: calm explainer, founder or coach speaking thoughtfully.
-- story-time: a personal story with a turn or reveal.
-- listicle: a numbered list ("3 things", "first… second…").
-- product-showcase: selling or reviewing a product or service.
+${AUTO_EDIT_TEMPLATES.filter((t) => ids.includes(t.id)).map((t) => `- ${t.id}: ${t.chooseHint}.`).join("\n")}
 
 Transcript:
 ${text}`],

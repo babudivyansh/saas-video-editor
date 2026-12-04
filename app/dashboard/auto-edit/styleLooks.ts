@@ -20,21 +20,6 @@ export interface StyleLook {
   grade: string;
 }
 
-const BEST: Record<string, string> = {
-  "bold-talker": "Tips and opinions",
-  "clean-minimal": "Founders and coaches",
-  "story-time": "Personal stories",
-  listicle: "“5 things you need…”",
-  "product-showcase": "Brands and UGC ads",
-};
-const SAMPLE: Record<string, string> = {
-  "bold-talker": "This changed it",
-  "clean-minimal": "here is the idea",
-  "story-time": "and then it happened",
-  listicle: "#3 Sleep early",
-  "product-showcase": "try it today",
-};
-
 /** The recipe's adjust + filter as a rough CSS filter for the preview. */
 function gradeCss(t: AutoEditTemplate): string {
   const a = t.look.adjust;
@@ -48,10 +33,10 @@ function lookFor(t: AutoEditTemplate): StyleLook {
   return {
     id: t.id,
     label: t.label,
-    best: BEST[t.id] ?? t.description,
+    best: t.best,
     swatch: cap.colors.accent,
     caption: {
-      text: SAMPLE[t.id] ?? "your words here",
+      text: t.sample,
       font: `'${cap.type.font}', sans-serif`,
       size: Math.round(18 * cap.type.size),
       color: cap.colors.accent,

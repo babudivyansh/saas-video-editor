@@ -19,14 +19,17 @@ import {
   MIN_CLIP_DURATION,
   type AudioClip,
   type CaptionClip,
+  type ImageClip,
   type OverlayClip,
   type TextClip,
+  type TextKeyframe,
   type TimelineDoc,
   type VideoClip,
 } from "@/lib/editor/types";
 import { normalizeRanges, type TimeRange } from "@/lib/editor/ripple-cut";
 import { wordsToCaptionCues } from "@/lib/editor/caption-generation";
 import { NON_WORD_FILLERS, type AutoEditPlan } from "./plan";
+import { SFX_LIMITS, type SfxKind } from "./sfx";
 import type { AutoEditTemplate } from "./templates";
 
 /** A kept piece of the source and where it lands on the timeline. */
@@ -159,8 +162,64 @@ export interface AssembleInput {
   focusX?: number;
   /** Caption size over the caption template's own (1 = unchanged). */
   captionScale?: number;
+  /** The progress bar image (2:1 frame width, accent left half), when the template uses one. */
+  progressBarAssetId?: string | null;
+  /** A full-frame 9:16 image with black cinema bars top and bottom, when the template uses one. */
+  letterboxAssetId?: string | null;
+  /** The template's sound effects, copied into the user's library, by the moment they play on. */
+  sfx?: Partial<Record<SfxKind, { assetId: string; durationSec: number }>>;
   newId: () => string;
 }
+
+// ── Motion graphics (Phase 2) ───────────────────────────────────────────────
+// Animated with keyframes because the export renders those; the editor's text
+// entrance presets only play in the preview.
+
+const EMPTY_GRAPHICS: AutoEditPlan["graphics"] = { keywords: [], points: [], topic: null, cta: null, reveal: null };
+
+/** In at `delay` with a small overshoot, held, faded out over the last 0.2 s. */
+export function popKeyframes(x: number, y: number, dur: number, delay = 0): TextKeyframe[] {
+  const d = Math.min(delay, Math.max(0, dur - 0.6));
+  const out = Math.max(d + 0.3, dur - 0.2);
+  return [
+    { t: r3(d), x, y, scale: 0.6, opacity: 0 },
+    { t: r3(d + 0.12), x, y, scale: 1.08, opacity: 1 },
+    { t: r3(d + 0.22), x, y, scale: 1, opacity: 1 },
+    { t: r3(out), x, y, scale: 1, opacity: 1 },
+    { t: r3(Math.max(out + 0.01, dur)), x, y, scale: 1, opacity: 0 },
+  ];
+}
+
+/** Slides in from the left while fading up; fades out at the end. */
+export function slideKeyframes(x: number, y: number, dur: number, delay = 0): TextKeyframe[] {
+  const d = Math.min(delay, Math.max(0, dur - 0.6));
+  const out = Math.max(d + 0.3, dur - 0.2);
+  return [
+    { t: r3(d), x: r3(Math.max(0, x - 0.08)), y, scale: 1, opacity: 0 },
+    { t: r3(d + 0.25), x, y, scale: 1, opacity: 1 },
+    { t: r3(out), x, y, scale: 1, opacity: 1 },
+    { t: r3(Math.max(out + 0.01, dur)), x, y, scale: 1, opacity: 0 },
+  ];
+}
+
+/** Fades up, holds, fades out. */
+export function fadeKeyframes(x: number, y: number, dur: number, delay = 0): TextKeyframe[] {
+  const d = Math.min(delay, Math.max(0, dur - 0.6));
+  const out = Math.max(d + 0.3, dur - 0.25);
+  return [
+    { t: r3(d), x, y, scale: 1, opacity: 0 },
+    { t: r3(d + 0.3), x, y, scale: 1, opacity: 1 },
+    { t: r3(out), x, y, scale: 1, opacity: 1 },
+    { t: r3(Math.max(out + 0.01, dur)), x, y, scale: 1, opacity: 0 },
+  ];
+}
+
+/** Where on screen each graphic lives (y centres, 0..1), clear of the captions. */
+// Point cards start after the hook title has gone, so they take its slot: lower, a
+// two-line label ran into the captions (Listicle test, 2026-12-04).
+export const GRAPHIC_Y = { bar: 0.004, topic: 0.09, keyword: 0.33, point: 0.19, cta: 0.42 } as const;
+
+const overlaps = (a: TimeRange, b: TimeRange) => a.start < b.end && b.start < a.end;
 
 const r3 = (x: number) => Math.round(x * 1000) / 1000;
 
@@ -176,6 +235,7 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
 
   const look = {
     ...(t.look.filter !== "none" ? { filter: t.look.filter } : {}),
+    ...(t.look.effect ? { effect: t.look.effect, ...(t.look.effectStrength !== undefined ? { effectStrength: t.look.effectStrength } : {}) } : {}),
     adjust: structuredClone(t.look.adjust),
     fit: "fill" as const,
     ...(input.focusX !== undefined ? { focusX: Math.min(1, Math.max(0, input.focusX)) } : {}),
@@ -217,7 +277,7 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
         volume: 1,
         muted: false,
         ...structuredClone(look),
-        ...(zoomed ? { scale: t.zoom.scale } : {}),
+        ...(zoomed ? { scale: t.zoom.scale, ...(t.zoom.effect ? { effect: t.zoom.effect, effectStrength: 1 } : {}) } : {}),
       };
       doc.tracks.video.push(clip);
       a = b;
@@ -309,11 +369,14 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
         y: r3(h.y + (i - (lines.length - 1) / 2) * gap),
         bgColor: h.bgColor,
         ...(h.bgColor ? {} : { strokeColor: "#000000", strokeWidthPct: 0.004 }),
-        entrance: { type: h.entrance, duration: 0.35, delay: 0.06 * i },
+        keyframes: (h.entrance === "pop" ? popKeyframes : fadeKeyframes)(0.5, r3(h.y + (i - (lines.length - 1) / 2) * gap), r3(Math.min(h.maxSec, total)), 0.06 * i),
       };
       doc.tracks.text.push(title);
     });
   }
+
+  addGraphics(doc, input, segs, total);
+  addSoundEffects(doc, input, total);
 
   // Music bed, ducked under speech, looped back to back when the edit runs
   // longer than the track (the generated beds are about a minute long).
@@ -344,4 +407,231 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
     ? r3(segs.filter((g) => g.srcStart >= hook.start - 0.001 && g.srcEnd <= hook.end + 0.001 && g.tlStart < 10).reduce((n, g) => n + (g.srcEnd - g.srcStart), 0))
     : 0;
   return { doc, durationSec: total, hookSec };
+}
+
+/**
+ * Sound effects on the edit's own moments: a whoosh as each B-roll cutaway
+ * comes in, a pop as each motion graphic appears, a hit on each punch-in, and
+ * a riser that lands on the last big punch-in (the reveal). Placed by
+ * priority — riser, pops, whooshes, hits — and capped at SFX_LIMITS.per10Sec
+ * in any 10 s, so a busy edit doesn't turn into a sound board.
+ */
+export function addSoundEffects(doc: TimelineDoc, input: AssembleInput, total: number) {
+  const fx = input.sfx ?? {};
+  const want: { kind: SfxKind; at: number }[] = [];
+
+  // Punch-ins start where a scaled clip follows an unscaled one.
+  const zoomStarts = doc.tracks.video
+    .filter((c, i, all) => (c.scale ?? 1) > 1 && (all[i - 1]?.scale ?? 1) <= 1)
+    .map((c) => c.timelineStart);
+  if (fx.riser) {
+    const reveal = [...zoomStarts].reverse().find((t) => t >= total * 0.4 && t >= fx.riser!.durationSec);
+    if (reveal !== undefined) want.push({ kind: "riser", at: reveal - fx.riser.durationSec });
+  }
+  if (fx.pop) {
+    // One pop per graphic: grouped lines appear together.
+    const seen = new Set<string>();
+    for (const t of doc.tracks.text) {
+      if (!t.name) continue; // the hook title opens on the first frame — no pop over the first word
+      const key = t.groupId ?? t.id;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      want.push({ kind: "pop", at: t.timelineStart });
+    }
+  }
+  if (fx.whoosh) for (const o of doc.tracks.overlay) want.push({ kind: "whoosh", at: o.timelineStart - 0.15 });
+  if (fx.hit) for (const z of zoomStarts) want.push({ kind: "hit", at: z });
+
+  const placed: { kind: SfxKind; at: number; dur: number }[] = [];
+  for (const w of want) {
+    const track = fx[w.kind]!;
+    const at = Math.max(0, w.at);
+    if (at > total - 0.3) continue;
+    if (placed.some((p) => Math.abs(p.at - at) < SFX_LIMITS.minGapSec)) continue;
+    if (placed.filter((p) => Math.abs(p.at - at) < 10).length >= SFX_LIMITS.per10Sec) continue;
+    placed.push({ kind: w.kind, at, dur: Math.min(track.durationSec, total - at) });
+  }
+  for (const p of placed.sort((a, b) => a.at - b.at)) {
+    if (p.dur < MIN_CLIP_DURATION) continue;
+    doc.tracks.audio.push({
+      type: "audio",
+      id: input.newId(),
+      name: `SFX · ${p.kind}`,
+      assetId: fx[p.kind]!.assetId,
+      srcIn: 0,
+      timelineStart: r3(p.at),
+      duration: r3(p.dur),
+      volume: input.template.sfx.volume,
+    } satisfies AudioClip);
+  }
+}
+
+/**
+ * Keyword pops, numbered point cards, the topic tag, the CTA end card and the
+ * progress bar. Each kind has its own screen zone; a graphic that would land
+ * on another in the same zone (or on the hook title) is dropped, not stacked.
+ */
+function addGraphics(doc: TimelineDoc, input: AssembleInput, segs: Segment[], total: number) {
+  const { template: t } = input;
+  const g = t.graphics;
+  const plan = input.plan.graphics ?? EMPTY_GRAPHICS;
+  const hookEnd = doc.tracks.text.reduce((m, c) => Math.max(m, c.timelineStart + c.duration), 0);
+  const upper: TimeRange[] = hookEnd > 0 ? [{ start: 0, end: hookEnd }] : [];
+  const stroke = { strokeColor: "#000000", strokeWidthPct: 0.004 };
+  const text = (over: Partial<TextClip> & Pick<TextClip, "text" | "timelineStart" | "duration" | "fontSizePct" | "y">): TextClip => ({
+    type: "text",
+    id: input.newId(),
+    fontFamily: g.fontFamily,
+    color: "#ffffff",
+    bold: true,
+    align: "center",
+    x: 0.5,
+    bgColor: null,
+    ...over,
+    timelineStart: r3(over.timelineStart),
+    duration: r3(over.duration),
+  });
+
+  // CTA end card: claimed first, so nothing else lands on the closing seconds.
+  let ctaStart = total;
+  if (plan.cta && g.cta && total >= 6) {
+    const dur = Math.min(2.5, total * 0.25);
+    ctaStart = total - dur;
+    const { lines, fontSizePct } = fitTitle(plan.cta, g.fontFamily, 0.05);
+    const groupId = lines.length > 1 ? input.newId() : undefined;
+    lines.forEach((line, i) => {
+      const y = r3(GRAPHIC_Y.cta + (i - (lines.length - 1) / 2) * fontSizePct * 1.5);
+      doc.tracks.text.push(text({
+        ...(groupId ? { groupId } : {}),
+        name: "Call to action",
+        text: line, timelineStart: ctaStart, duration: dur, fontSizePct, y,
+        color: g.onAccent, bgColor: g.accent,
+        keyframes: popKeyframes(0.5, y, r3(dur), 0.05 * i),
+      }));
+    });
+  }
+
+  // Topic tag, just after the hook title.
+  if (plan.topic && g.topic) {
+    const start = hookEnd > 0 ? hookEnd + 0.3 : 0.5;
+    const dur = Math.min(3, ctaStart - start);
+    if (dur >= 1.5) {
+      doc.tracks.text.push(text({
+        name: "Topic",
+        text: plan.topic, timelineStart: start, duration: dur, fontSizePct: 0.032, y: GRAPHIC_Y.topic,
+        color: g.onAccent, bgColor: g.accent, bold: false,
+        keyframes: slideKeyframes(0.5, GRAPHIC_Y.topic, r3(dur)),
+      }));
+    }
+  }
+
+  // Numbered point cards: from where the point starts until the next one.
+  const pts = plan.points
+    .map((p) => ({ ...p, at: sourceToTimeline(segs, p.sec)?.tl ?? null }))
+    .filter((p): p is typeof p & { at: number } => p.at !== null && p.at >= hookEnd && p.at < ctaStart - 1)
+    .sort((a, b) => a.at - b.at);
+  pts.forEach((p, i) => {
+    const next = pts[i + 1]?.at ?? ctaStart;
+    const dur = Math.min(3.5, next - p.at - 0.15, ctaStart - p.at);
+    if (dur < 1.2) return;
+    const groupId = input.newId();
+    const numY = GRAPHIC_Y.point;
+    doc.tracks.text.push(text({
+      groupId, name: `Point ${p.number}`,
+      text: String(p.number), timelineStart: p.at, duration: dur, fontSizePct: 0.075, y: numY,
+      color: g.onAccent, bgColor: g.accent,
+      keyframes: popKeyframes(0.5, numY, r3(dur)),
+    }));
+    // The label sits on a dark pill: readable over any B-roll, and (unlike an
+    // outline) it keeps the export's faux-bold.
+    const { lines, fontSizePct } = fitTitle(p.label, g.fontFamily, 0.045);
+    lines.forEach((line, j) => {
+      const y = r3(numY + 0.08 + j * fontSizePct * 1.5);
+      doc.tracks.text.push(text({
+        groupId, name: `Point ${p.number}`,
+        text: line, timelineStart: p.at, duration: dur, fontSizePct, y, bgColor: "#000000",
+        keyframes: slideKeyframes(0.5, y, r3(dur), 0.08 + 0.04 * j),
+      }));
+    });
+    upper.push({ start: p.at, end: p.at + dur });
+  });
+
+  // Keyword pops, wherever the upper zone is free.
+  for (const k of plan.keywords) {
+    const at = sourceToTimeline(segs, k.sec)?.tl;
+    if (at === undefined) continue;
+    const dur = Math.min(1.2, ctaStart - at);
+    if (dur < 0.7) continue;
+    const win = { start: at, end: at + dur };
+    if (upper.some((u) => overlaps(u, win))) continue;
+    upper.push(win);
+    const { lines, fontSizePct } = fitTitle(k.text.toUpperCase(), g.fontFamily, 0.07);
+    const groupId = lines.length > 1 ? input.newId() : undefined;
+    lines.forEach((line, i) => {
+      const y = r3(GRAPHIC_Y.keyword + (i - (lines.length - 1) / 2) * fontSizePct * 1.15);
+      doc.tracks.text.push(text({
+        ...(groupId ? { groupId } : {}),
+        name: "Keyword",
+        text: line, timelineStart: at, duration: dur, fontSizePct, y,
+        color: g.accent, ...stroke,
+        keyframes: popKeyframes(0.5, y, r3(dur)),
+      }));
+    });
+  }
+  doc.tracks.text.sort((a, b) => a.timelineStart - b.timelineStart);
+
+  // Before / After: a BEFORE tag up to the reveal, AFTER from it.
+  const reveal = plan.reveal !== null && plan.reveal !== undefined ? sourceToTimeline(segs, plan.reveal)?.tl ?? null : null;
+  if (g.beforeAfter && reveal !== null) {
+    const beforeStart = Math.max(hookEnd, 0.3);
+    const tag = (label: string, start: number, dur: number, fill: string, ink: string) => {
+      if (dur < 1) return;
+      doc.tracks.text.push(text({
+        name: label === "BEFORE" ? "Before tag" : "After tag",
+        text: label, timelineStart: start, duration: dur, fontSizePct: 0.04, y: GRAPHIC_Y.topic,
+        color: ink, bgColor: fill,
+        keyframes: popKeyframes(0.5, GRAPHIC_Y.topic, r3(dur)),
+      }));
+    };
+    tag("BEFORE", beforeStart, Math.min(reveal, ctaStart) - beforeStart - 0.05, "#111111", "#ffffff");
+    tag("AFTER", reveal, Math.min(4, ctaStart - reveal), g.accent, g.onAccent);
+  }
+
+  // Progress bar: an image twice the frame width whose left half is the bar;
+  // sliding its centre from 0 to 1 moves the bar's edge across the frame.
+  if (g.progressBar && input.progressBarAssetId && total > 2) {
+    const bar: ImageClip = {
+      type: "image",
+      id: input.newId(),
+      name: "Progress bar",
+      assetId: input.progressBarAssetId,
+      timelineStart: 0,
+      duration: total,
+      x: 0,
+      y: GRAPHIC_Y.bar,
+      scalePct: 2,
+      opacity: 0.95,
+      keyframes: [
+        { t: 0, x: 0, y: GRAPHIC_Y.bar, scale: 1, opacity: 0.95, rotation: 0 },
+        { t: total, x: 1, y: GRAPHIC_Y.bar, scale: 1, opacity: 0.95, rotation: 0 },
+      ],
+    };
+    doc.tracks.image.push(bar);
+  }
+
+  // Letterbox: black bars over the whole edit (Cinematic Vlog), under the text.
+  if (t.look.letterbox && input.letterboxAssetId && total > 1) {
+    doc.tracks.image.unshift({
+      type: "image",
+      id: input.newId(),
+      name: "Letterbox",
+      assetId: input.letterboxAssetId,
+      timelineStart: 0,
+      duration: total,
+      x: 0.5,
+      y: 0.5,
+      scalePct: 1,
+      opacity: 1,
+    } satisfies ImageClip);
+  }
 }
