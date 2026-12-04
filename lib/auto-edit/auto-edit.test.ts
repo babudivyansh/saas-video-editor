@@ -450,3 +450,188 @@ describe("hook title fits the frame (first Hinglish test regression)", () => {
     expect(validateDoc(doc)).toBeNull();
   });
 });
+
+describe("motion graphics (Phase 2)", async () => {
+  const { applyAutoEditOptions, DEFAULT_AUTO_EDIT_OPTIONS } = await import("./templates");
+  const { GRAPHIC_Y, popKeyframes } = await import("./assemble");
+  const { cleanGraphicText } = await import("./plan");
+  const listicle = resolveAutoEditTemplate("listicle");
+  const clean = resolveAutoEditTemplate("clean-minimal");
+  // 60 words, 0.4 s apart: word i starts at 0.5 + 0.4 i.
+  const words = speech(Array.from({ length: 60 }, (_, i) => `w${i}`).join(" "));
+  const dur = words[words.length - 1]!.end / 1000 + 0.5;
+  const at = (i: number) => words[i]!.start / 1000;
+
+  it("every recipe's graphics use a whitelisted font and valid colours", () => {
+    for (const t of AUTO_EDIT_TEMPLATES) {
+      expect(FONT_WHITELIST, t.id).toContain(t.graphics.fontFamily);
+      expect(t.graphics.accent, t.id).toMatch(/^#[0-9a-f]{6}$/i);
+      expect(t.graphics.onAccent, t.id).toMatch(/^#[0-9a-f]{6}$/i);
+    }
+  });
+
+  it("keywords: capped per minute, spaced, kept out of the hook's opening, moved off cut pauses", () => {
+    const actions: AutoEditAction[] = [
+      { type: "keyword", word: 2, text: "TOO EARLY" },
+      { type: "keyword", word: 10, text: "$10K" },
+      { type: "keyword", word: 12, text: "TOO CLOSE" },
+      { type: "keyword", word: 30, text: "3X" },
+      { type: "keyword", word: 45, text: "NEVER" },
+      { type: "keyword", word: 999, text: "OUT OF RANGE" },
+    ];
+    const plan = resolveAutoEditPlan(actions, words, dur, bold);
+    // bold = 4/min over ~24.4 s → 2.
+    expect(plan.graphics.keywords.map((k) => k.text)).toEqual(["$10K", "3X"]);
+    expect(plan.graphics.keywords[0]!.sec).toBeCloseTo(at(10), 3);
+  });
+
+  it("points count up in order; topic and CTA only when the style uses them", () => {
+    const actions: AutoEditAction[] = [
+      { type: "point", fromWord: 10, number: 1, label: "Wake up early" },
+      { type: "point", fromWord: 20, number: 3, label: "Skip a number is fine" },
+      { type: "point", fromWord: 25, number: 2, label: "Out of order" },
+      { type: "point", fromWord: 40, number: 4, label: "Drink water" },
+      { type: "topic", text: "Morning routine" },
+      { type: "cta", text: "Follow for part 2" },
+    ];
+    const l = resolveAutoEditPlan(actions, words, dur, listicle).graphics;
+    expect(l.points.map((p) => p.number)).toEqual([1, 3, 4]);
+    expect(l.topic).toBeNull(); // listicle has no topic tag
+    expect(l.cta).toBe("Follow for part 2");
+    const c = resolveAutoEditPlan(actions, words, dur, clean).graphics;
+    expect(c.points).toEqual([]);
+    expect(c.topic).toBe("Morning routine");
+    expect(c.cta).toBeNull();
+  });
+
+  it("the Motion graphics switch turns all of it off", () => {
+    const off = applyAutoEditOptions(listicle, { ...DEFAULT_AUTO_EDIT_OPTIONS, layers: { ...DEFAULT_AUTO_EDIT_OPTIONS.layers, graphics: false } });
+    const g = resolveAutoEditPlan([{ type: "keyword", word: 10, text: "X" }, { type: "cta", text: "Follow" }, { type: "point", fromWord: 10, number: 1, label: "a" }], words, dur, off).graphics;
+    expect(g).toEqual({ keywords: [], points: [], topic: null, cta: null });
+    expect(buildAutoEditPrompt({ words, durationSec: dur, template: off })).not.toContain('"type":"keyword"');
+    expect(buildAutoEditPrompt({ words, durationSec: dur, template: listicle })).toContain('"type":"point"');
+  });
+
+  it("strips control characters and newlines from on-screen text", () => {
+    expect(cleanGraphicText("  Big\nwin\u0007 ", 24)).toBe("Big win");
+  });
+
+  it("assembles animated, grouped graphics that validate and never share a zone", () => {
+    const plan = resolveAutoEditPlan([
+      { type: "hook", title: "Five habits that changed my life" },
+      { type: "point", fromWord: 12, number: 1, label: "Wake up early" },
+      { type: "keyword", word: 14, text: "lands on point 1" },
+      { type: "point", fromWord: 30, number: 2, label: "Walk every day" },
+      { type: "keyword", word: 42, text: "10K steps" },
+      { type: "cta", text: "Save this for later" },
+    ], words, dur, listicle);
+    const { doc, durationSec } = assembleAutoEditDoc({ assetId: "a", sourceDurationSec: dur, words, plan, template: listicle, progressBarAssetId: "bar", newId });
+    expect(validateDoc(doc)).toBeNull();
+    const texts = doc.tracks.text;
+    // Every graphic animates with exported keyframes, none with a preview-only entrance.
+    expect(texts.every((t) => (t.keyframes?.length ?? 0) >= 4 && !t.entrance)).toBe(true);
+    // Point cards: number + label in one group.
+    const p1 = texts.filter((t) => t.name === "Point 1");
+    expect(p1.map((t) => t.text)).toEqual(["1", "Wake up early"]);
+    expect(new Set(p1.map((t) => t.groupId)).size).toBe(1);
+    // Listicle allows 1 keyword in 24 s; it would land on point 1's card, so it is dropped.
+    expect(plan.graphics.keywords).toHaveLength(1);
+    expect(texts.filter((t) => t.name === "Keyword")).toHaveLength(0);
+    // CTA over the closing seconds, on the accent fill.
+    const cta = texts.find((t) => t.name === "Call to action")!;
+    expect(cta.timelineStart + cta.duration).toBeCloseTo(durationSec, 2);
+    expect(cta.bgColor).toBe(listicle.graphics.accent);
+    // Progress bar: full length, its edge sliding from 0 to 1.
+    const bar = doc.tracks.image[0]!;
+    expect(bar.duration).toBeCloseTo(durationSec, 3);
+    expect(bar.keyframes!.map((k) => k.x)).toEqual([0, 1]);
+    expect(bar.y).toBe(GRAPHIC_Y.bar);
+  });
+
+  it("a keyword in a free stretch pops, upper-cased, in the accent colour", () => {
+    const plan = resolveAutoEditPlan([{ type: "keyword", word: 20, text: "10k steps" }], words, dur, bold);
+    const { doc } = assembleAutoEditDoc({ assetId: "a", sourceDurationSec: dur, words, plan, template: bold, newId });
+    const kw = doc.tracks.text.find((t) => t.name === "Keyword")!;
+    expect(kw.text).toBe("10K STEPS");
+    expect(kw.color).toBe(bold.graphics.accent);
+    expect(kw.timelineStart).toBeGreaterThan(0);
+    expect(validateDoc(doc)).toBeNull();
+  });
+
+  it("no progress bar without its image, and plans from before Phase 2 still assemble", () => {
+    const plan = resolveAutoEditPlan([], words, dur, listicle);
+    const legacy = { ...plan, graphics: undefined } as unknown as typeof plan;
+    const { doc } = assembleAutoEditDoc({ assetId: "a", sourceDurationSec: dur, words, plan: legacy, template: listicle, newId });
+    expect(doc.tracks.image).toHaveLength(0);
+    expect(validateDoc(doc)).toBeNull();
+  });
+
+  it("pop keyframes: in from 60% and transparent, overshoot, settle, fade out by the end", () => {
+    const k = popKeyframes(0.5, 0.3, 1.2);
+    expect(k[0]).toMatchObject({ t: 0, scale: 0.6, opacity: 0 });
+    expect(Math.max(...k.map((x) => x.scale))).toBeGreaterThan(1);
+    expect(k[k.length - 1]).toMatchObject({ t: 1.2, opacity: 0 });
+    for (let i = 1; i < k.length; i++) expect(k[i]!.t).toBeGreaterThan(k[i - 1]!.t);
+  });
+});
+
+describe("sound effects (Phase 2)", async () => {
+  const { AUTO_EDIT_SFX, SFX_LIMITS } = await import("./sfx");
+  const { applyAutoEditOptions, DEFAULT_AUTO_EDIT_OPTIONS } = await import("./templates");
+  const words = speech(Array.from({ length: 80 }, (_, i) => `w${i}`).join(" "));
+  const dur = words[words.length - 1]!.end / 1000 + 0.5;
+  const fx = { whoosh: { assetId: "fx-w", durationSec: 0.8 }, pop: { assetId: "fx-p", durationSec: 0.5 }, hit: { assetId: "fx-h", durationSec: 0.8 }, riser: { assetId: "fx-r", durationSec: 2.5 } };
+  const sfxOf = (doc: { tracks: { audio: { name?: string; timelineStart: number; assetId: string }[] } }) => doc.tracks.audio.filter((a) => a.name?.startsWith("SFX"));
+
+  it("every recipe names effects that exist in the pack", () => {
+    const ids = new Set<string>(AUTO_EDIT_SFX.map((s) => s.id));
+    for (const t of AUTO_EDIT_TEMPLATES) for (const k of ["whoosh", "pop", "hit", "riser"] as const) {
+      const id = t.sfx[k];
+      if (id) expect(ids.has(id), `${t.id}.${k}`).toBe(true);
+      if (id) expect(AUTO_EDIT_SFX.find((s) => s.id === id)!.kind, `${t.id}.${k}`).toBe(k);
+    }
+  });
+
+  it("whoosh as B-roll comes in, pop on graphics (not the hook), hit on punch-ins — capped per 10 s", () => {
+    const showcase = resolveAutoEditTemplate("product-showcase");
+    const plan = resolveAutoEditPlan([
+      { type: "hook", title: "This serum changed my skin" },
+      { type: "punch_in", fromWord: 10, toWord: 12 },
+      { type: "punch_in", fromWord: 22, toWord: 24 },
+      { type: "punch_in", fromWord: 40, toWord: 42 },
+      { type: "broll", fromWord: 15, toWord: 19, prompt: "close-up of a serum bottle on marble" },
+      { type: "keyword", word: 30, text: "48 HOURS" },
+      { type: "cta", text: "Link in bio" },
+    ], words, dur, showcase);
+    const broll = plan.broll.map((b) => ({ startSec: b.startSec, endSec: b.endSec, assetId: "b1" }));
+    const { doc } = assembleAutoEditDoc({ assetId: "a", sourceDurationSec: dur, words, plan, template: showcase, broll, sfx: fx, newId });
+    expect(validateDoc(doc)).toBeNull();
+    const placed = sfxOf(doc);
+    expect(placed.length).toBeGreaterThan(0);
+    // The whoosh leads its cutaway by a beat.
+    const o = doc.tracks.overlay[0]!;
+    expect(placed.some((p) => p.assetId === "fx-w" && Math.abs(p.timelineStart - (o.timelineStart - 0.15)) < 0.01)).toBe(true);
+    // No pop over the opening hook title.
+    expect(placed.some((p) => p.assetId === "fx-p" && p.timelineStart < 0.5)).toBe(false);
+    // Caps.
+    const ts = placed.map((p) => p.timelineStart).sort((a, b) => a - b);
+    for (let i = 1; i < ts.length; i++) expect(ts[i]! - ts[i - 1]!).toBeGreaterThanOrEqual(SFX_LIMITS.minGapSec - 1e-6);
+    for (const t of ts) expect(ts.filter((u) => Math.abs(u - t) < 10).length).toBeLessThanOrEqual(SFX_LIMITS.per10Sec);
+    // Effects aren't ducked under speech (they'd vanish) — only the music is.
+    expect(doc.tracks.audio.filter((a) => a.name?.startsWith("SFX")).every((a) => !(a as { duck?: boolean }).duck)).toBe(true);
+  });
+
+  it("the riser ends exactly on the last big punch-in", () => {
+    const story = resolveAutoEditTemplate("story-time");
+    const plan = resolveAutoEditPlan([{ type: "punch_in", fromWord: 60, toWord: 62 }], words, dur, story);
+    const { doc } = assembleAutoEditDoc({ assetId: "a", sourceDurationSec: dur, words, plan, template: story, sfx: fx, newId });
+    const zoomAt = doc.tracks.video.find((c) => (c.scale ?? 1) > 1)!.timelineStart;
+    const riser = sfxOf(doc).find((p) => p.assetId === "fx-r")!;
+    expect(riser.timelineStart + 2.5).toBeCloseTo(zoomAt, 2);
+  });
+
+  it("the Sound effects switch leaves them all out", () => {
+    const off = applyAutoEditOptions(resolveAutoEditTemplate("bold-talker"), { ...DEFAULT_AUTO_EDIT_OPTIONS, layers: { ...DEFAULT_AUTO_EDIT_OPTIONS.layers, sfx: false } });
+    expect(off.sfx).toMatchObject({ whoosh: null, pop: null, hit: null, riser: null });
+  });
+});

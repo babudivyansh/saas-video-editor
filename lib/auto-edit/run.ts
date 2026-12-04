@@ -22,7 +22,7 @@ import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { NonRetryableError, setRenderProgress, type JobContext } from "@/lib/render-queue";
 import { downloadFile } from "@/utils/download";
-import { extractAudio, probeMediaDuration } from "@/utils/ffmpeg-render";
+import { extractAudio, probeMediaDuration, runFFmpegArgs } from "@/utils/ffmpeg-render";
 import { getAssetReadUrl, uploadFileToS3 } from "@/utils/s3-upload";
 import { transcribe } from "@/lib/transcription";
 import { saveToolResult } from "@/lib/tool-results";
@@ -47,6 +47,7 @@ import {
 import { chooseAutoEditTemplateId, generateAutoEditPlan, type AutoEditPlan } from "./plan";
 import { assembleAutoEditDoc } from "./assemble";
 import { pickMusicTrack } from "./music";
+import { findSfx, type SfxKind } from "./sfx";
 import { autoEditRefId, refundAutoEdit } from "./billing";
 import { patchAutoEditMeta, readAutoEditMeta, type AutoEditLive, type AutoEditRunCache } from "./meta";
 import { getCachedTake, setCachedTake } from "./suggest";
@@ -176,6 +177,78 @@ async function addMusic(template: AutoEditTemplate, userId: string, seed: string
     logger.warn("auto-edit", `music bed skipped (${seed})`, e);
     return null;
   }
+}
+
+/**
+ * The progress bar image, drawn here rather than stored: 2160×12 with the
+ * template's accent on the left half and the right half transparent (the
+ * assembler slides it across the frame). A failure just leaves it out.
+ */
+async function addProgressBar(template: AutoEditTemplate, userId: string, tmp: string): Promise<string | null> {
+  if (!template.graphics.progressBar) return null;
+  try {
+    const hex = template.graphics.accent.replace("#", "");
+    if (!/^[0-9a-fA-F]{6}$/.test(hex)) return null;
+    const out = path.join(tmp, "progress-bar.png");
+    await runFFmpegArgs([
+      "-y",
+      "-f", "lavfi", "-i", `color=c=0x${hex}:s=1080x12,format=rgba`,
+      "-f", "lavfi", "-i", "color=c=black@0.0:s=1080x12,format=rgba",
+      "-filter_complex", "[0:v][1:v]hstack=inputs=2,format=rgba",
+      "-frames:v", "1", out,
+    ], 30_000);
+    const saved = await saveToolResult({
+      userId,
+      toolSlug: "auto-edit",
+      source: { filePath: out },
+      mimeType: "image/png",
+      name: "Progress bar.png",
+      meta: { from: "auto-edit", graphic: "progress-bar" },
+    });
+    return saved.assetId ?? null;
+  } catch (e) {
+    logger.warn("auto-edit", "progress bar skipped", e);
+    return null;
+  }
+}
+
+/**
+ * Copy the template's sound effects into the user's library. A user who
+ * already has one from an earlier edit (same Auto Edit file name) reuses it,
+ * so the library doesn't fill up with copies of the same whoosh. A failure
+ * just leaves that effect out.
+ */
+async function addSoundEffects(template: AutoEditTemplate, userId: string, tmp: string) {
+  const out: Partial<Record<SfxKind, { assetId: string; durationSec: number }>> = {};
+  for (const kind of ["whoosh", "pop", "hit", "riser"] as const) {
+    const track = findSfx(template.sfx[kind]);
+    if (!track) continue;
+    try {
+      const existing = await prisma.asset.findFirst({
+        where: { userId, archivedAt: null, sourceFeature: "auto-edit", kind: "audio", name: `${track.title}.mp3` },
+        select: { id: true },
+      });
+      if (existing?.id) {
+        out[kind] = { assetId: existing.id, durationSec: track.durationSec };
+        continue;
+      }
+      const local = path.join(tmp, `${track.id}.mp3`);
+      await downloadFile(await getAssetReadUrl(track.s3Key, 600), local);
+      const saved = await saveToolResult({
+        userId,
+        toolSlug: "auto-edit",
+        source: { filePath: local },
+        mimeType: "audio/mpeg",
+        name: `${track.title}.mp3`,
+        durationMs: Math.round(track.durationSec * 1000),
+        meta: { from: "auto-edit", sfxId: track.id, licence: track.licence },
+      });
+      if (saved.assetId) out[kind] = { assetId: saved.assetId, durationSec: track.durationSec };
+    } catch (e) {
+      logger.warn("auto-edit", `sound effect ${track.id} skipped`, e);
+    }
+  }
+  return out;
 }
 
 /** Every asset the doc points at, presigned for the render. */
@@ -313,13 +386,15 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
       });
     }
     const music = await addMusic(template, userId, `${projectId}:${options.musicSeed}`, tmp);
+    const progressBarAssetId = await addProgressBar(template, userId, tmp);
+    const sfx = await addSoundEffects(template, userId, tmp);
     await pushLive({ finishing: { music: Boolean(music), grade: options.layers.colour } });
 
     // ── 4. Assemble ──
     await setProgress(projectId, AUTO_EDIT_PROGRESS.assembling);
     const { doc, durationSec: outSec, hookSec } = assembleAutoEditDoc({
       assetId, sourceDurationSec: durationSec, words, plan, template, broll, music,
-      captionScale: options.captionScale, newId: newClipId,
+      captionScale: options.captionScale, progressBarAssetId, sfx, newId: newClipId,
     });
     const docError = validateDoc(doc);
     if (docError) throw new Error(`Auto Edit doc failed validation: ${docError}`);
