@@ -194,7 +194,7 @@ function Hero({ toolCount }: { toolCount: number }) {
 /**
  * Auto Edit isn't a single-purpose tool (it lives on Home's launch box), but
  * the hub is where people look for what Clipiro can do, so it is announced
- * here until it launches.
+ * here: "Coming soon" until it launches, then "New".
  */
 function AutoEditSoonCard() {
   const t = useTranslations("Tools.hub.comingSoon");
@@ -211,7 +211,7 @@ function AutoEditSoonCard() {
         <span className="flex min-w-0 flex-1 flex-col gap-1.5">
           <span className="flex flex-wrap items-center gap-2">
             <span id="hub-auto-edit" className="text-lg font-semibold">{t("title")}</span>
-            <span className="rounded-full border border-emerald-bright/40 bg-surface-2 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-emerald-bright">{t("badge")}</span>
+            <span className="rounded-full border border-emerald-bright/40 bg-surface-2 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-emerald-bright">{AUTO_EDIT_LIVE ? t("newBadge") : t("badge")}</span>
           </span>
           <span className="text-sm leading-snug text-fg-muted">{t("desc")}</span>
           <span className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-fg-muted">
@@ -220,7 +220,7 @@ function AutoEditSoonCard() {
             ))}
           </span>
         </span>
-        <span className="flex-none text-sm font-semibold text-emerald-bright">{t("cta")} →</span>
+        <span className="flex-none text-sm font-semibold text-emerald-bright">{AUTO_EDIT_LIVE ? t("tryCta") : t("cta")} →</span>
       </Link>
     </section>
   );
@@ -299,8 +299,8 @@ export default function ToolsPage() {
         </label>
       </div>
 
-      {/* ── Coming soon: Auto Edit (lib/auto-edit/launch.ts) ── */}
-      {!AUTO_EDIT_LIVE && filter === "all" && !q && <AutoEditSoonCard />}
+      {/* ── Auto Edit: "Coming soon" until lib/auto-edit/launch.ts flips, then "New" ── */}
+      {filter === "all" && !q && <AutoEditSoonCard />}
 
       {/* ── Recently used ── */}
       {recent.length > 0 && filter === "all" && !q && (

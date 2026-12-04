@@ -150,11 +150,10 @@
           "speech": "Speech cleanup",
           "headline": "Headline"
         },
-        "comingSoonNote": "Auto Edit is coming soon — drop in a raw take (up to 3 minutes) and get a finished, captioned Reel back in one click.",
-        "pageTitle": "Turn your raw take into a finished Reel",
-        "pageBody": "Upload up to 3 minutes of footage and pick a style. The AI cuts the pauses, “um”s and retakes, adds a headline, captions, zooms, B-roll and a colour look — ready to post or fine-tune in the editor.",
         "clipInstead": "Clip a long video meanwhile",
-        "openEditor": "Open the editor"
+        "soonTitle": "Auto Edit is coming soon",
+        "soonBody": "You’re early! Auto Edit will turn a raw take (up to 3 minutes) into a finished, captioned Reel in one click. We’ll let you know the moment it’s ready.",
+        "gotIt": "Got it"
       },
       "urlLabel": "Video link",
       "urlPlaceholder": "Drop a YouTube, Vimeo, Loom or Drive link",
@@ -219,7 +218,9 @@
         "badge": "Coming soon",
         "title": "Auto Edit",
         "desc": "Raw footage in, finished Reel out: AI cuts pauses and retakes, then adds captions, B-roll, zooms and a headline.",
-        "cta": "See what's coming"
+        "cta": "See what's coming",
+        "newBadge": "New",
+        "tryCta": "Try Auto Edit"
       },
       "title": "AI Tools",
       "subtitle": "Voice, image and video tools for everything around your clips.",

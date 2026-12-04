@@ -15,7 +15,7 @@ import {
   resolveAutoEditPlan,
   type AutoEditAction,
 } from "./plan";
-import { assembleAutoEditDoc, buildSegments, keepRanges, sourceRangeToTimeline, sourceToTimeline } from "./assemble";
+import { assembleAutoEditDoc, buildSegments, fitTitle, keepRanges, sourceRangeToTimeline, sourceToTimeline } from "./assemble";
 
 /** Words of `dur` seconds each, `gap` seconds apart, starting at `t0`. */
 function speech(text: string, t0 = 0.5, dur = 0.3, gap = 0.1): WordTiming[] {
@@ -192,7 +192,7 @@ describe("assembleAutoEditDoc", () => {
     expect(v[0]!.srcIn).toBeGreaterThan(1);
     expect(v.some((c) => c.scale === bold.zoom.scale)).toBe(true);
     expect(doc.tracks.overlay).toHaveLength(1);
-    expect(doc.tracks.text[0]!.text).toBe("One trick saved me $10k");
+    expect(doc.tracks.text.map((x) => x.text).join(" ")).toBe("One trick saved me $10k");
     expect(doc.tracks.audio[0]!.duck).toBe(true);
     expect(doc.tracks.audio[0]!.duration).toBeCloseTo(durationSec, 2);
     // Captions: template look, no "um", cover the speech.
@@ -239,7 +239,10 @@ describe("music + billing", async () => {
     expect(pickMusicTrack("calm", "project-1", lib)).toBe(t);
     expect(pickMusicTrack("warm", "project-1", lib)).toBeNull();
     expect(pickMusicTrack("none", "project-1", lib)).toBeNull();
-    expect(pickMusicTrack("calm", "project-1")).toBeNull(); // the shipped library is empty until licensed
+    // The shipped (generated) library has two beds for every mood a recipe uses.
+    for (const t of AUTO_EDIT_TEMPLATES) {
+      if (t.music.mood !== "none") expect(pickMusicTrack(t.music.mood, "project-1")?.mood).toBe(t.music.mood);
+    }
   });
 
   it("limits length by plan and bills whole minutes", () => {
@@ -381,6 +384,69 @@ describe("B-roll across cuts (first live run regression)", () => {
     });
     expect(doc.tracks.overlay).toHaveLength(1);
     expect(doc.tracks.overlay[0]!.duration).toBeGreaterThanOrEqual(1);
+    expect(validateDoc(doc)).toBeNull();
+  });
+});
+
+describe("music bed", () => {
+  it("loops a short bed back to back across a longer edit, fading only the ends", () => {
+    let t = 0.3;
+    const words = Array.from({ length: 120 }, (_, i) => {
+      const w = { word: `w${i}`, start: Math.round(t * 1000), end: Math.round((t + 0.4) * 1000) };
+      t += 0.5;
+      return w;
+    });
+    const dur = t + 0.3;
+    const plan = fallbackAutoEditPlan(words, dur, bold);
+    const { doc, durationSec } = assembleAutoEditDoc({ assetId: "a", sourceDurationSec: dur, words, plan, template: bold, music: { assetId: "m", durationSec: 25 }, newId });
+    const beds = doc.tracks.audio;
+    expect(beds.length).toBe(Math.ceil(durationSec / 25));
+    expect(beds[1]!.timelineStart).toBeCloseTo(25, 2);
+    expect(beds.at(-1)!.timelineStart + beds.at(-1)!.duration).toBeCloseTo(durationSec, 2);
+    expect(beds[0]!.fadeIn).toBeGreaterThan(0);
+    expect(beds[0]!.fadeOut).toBeUndefined();
+    expect(beds.at(-1)!.fadeOut).toBeGreaterThan(0);
+    expect(validateDoc(doc)).toBeNull();
+  });
+});
+
+describe("hook title fits the frame (first Hinglish test regression)", () => {
+  const widthFrac = (line: string, font: string, size: number) => {
+    const glyph: Record<string, number> = { Anton: 0.42, Montserrat: 0.62, "Playfair Display": 0.52 };
+    return (line.length * size * (glyph[font] ?? 0.58)) / (1080 / 1920);
+  };
+
+  it("keeps a short title on one line at full size", () => {
+    expect(fitTitle("Stop posting daily", "Anton", 0.055)).toEqual({ lines: ["Stop posting daily"], fontSizePct: 0.055 });
+  });
+
+  it("wraps a long title so every line fits, without losing words", () => {
+    for (const [title, font, size] of [
+      ["Stop checking your phone in the morning!", "Anton", 0.055],
+      ["I almost quit my job on a Tuesday", "Playfair Display", 0.045],
+      ["3 apps that save 2 hours daily", "Montserrat", 0.05],
+      ["Supercalifragilistic expialidocious words keep going and going forever more", "Montserrat", 0.05],
+    ] as const) {
+      const { lines, fontSizePct } = fitTitle(title, font, size);
+      expect(lines.join(" "), title).toBe(title);
+      expect(lines.length).toBeLessThanOrEqual(3);
+      for (const l of lines.slice(0, 2)) expect(widthFrac(l, font, fontSizePct), l).toBeLessThanOrEqual(0.86 + 1e-9);
+    }
+  });
+
+  it("stacks wrapped lines as centred, grouped clips around the recipe's y", () => {
+    const words = speech("stop checking your phone in the morning it ruins your focus for the whole day so do this instead");
+    const dur = words[words.length - 1]!.end / 1000 + 1;
+    const plan = resolveAutoEditPlan([{ type: "hook", title: "Stop checking your phone in the morning!", fromWord: 0, toWord: 6 }], words, dur, bold);
+    const { doc } = assembleAutoEditDoc({ assetId: "a", sourceDurationSec: dur, words, plan, template: bold, newId });
+    const t = doc.tracks.text;
+    expect(t.length).toBeGreaterThan(1);
+    expect(t.map((x) => x.text).join(" ")).toBe("Stop checking your phone in the morning!");
+    expect(new Set(t.map((x) => x.groupId)).size).toBe(1);
+    expect(t[0]!.groupId).toBeTruthy();
+    for (let i = 1; i < t.length; i++) expect(t[i - 1]!.y).toBeLessThan(t[i]!.y);
+    expect((t[0]!.y + t[t.length - 1]!.y) / 2).toBeCloseTo(bold.hookTitle.y, 3);
+    expect(t.every((x) => x.align === "center" && x.x === 0.5)).toBe(true);
     expect(validateDoc(doc)).toBeNull();
   });
 });

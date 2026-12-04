@@ -20,7 +20,7 @@ import { DEFAULT_TEMPLATE_ID, indexForTemplateId } from "@/lib/captions/legacySt
 import { ACCEPTED_VIDEO_TYPES } from "@/lib/autoclip-source";
 import { useLaunchSource, type LaunchSourceView } from "./useLaunchSource";
 import { AUTO_EDIT_POLISH, PolishIcon, WandIcon } from "./autoEditPolish";
-import { autoEditOpenTo } from "@/lib/auto-edit/launch";
+import { AUTO_EDIT_LIVE } from "@/lib/auto-edit/launch";
 
 type Length = "short" | "standard" | "long";
 type Ratio = "9:16" | "1:1" | "16:9";
@@ -167,7 +167,7 @@ function LaunchTabs({ tab, onTab, uid }: { tab: LaunchTab; onTab: (t: LaunchTab)
           "auto-edit",
           <span className="text-emerald-bright"><WandIcon /></span>,
           t("tabAutoEdit"),
-          <span className="rounded-full border border-emerald-bright/40 bg-tint-emerald px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-bright">{t("autoEdit.soon")}</span>,
+          AUTO_EDIT_LIVE ? null : <span className="rounded-full border border-emerald-bright/40 bg-tint-emerald px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-bright">{t("autoEdit.soon")}</span>,
         )}
       </div>
       <Link
@@ -183,26 +183,21 @@ function LaunchTabs({ tab, onTab, uid }: { tab: LaunchTab; onTab: (t: LaunchTab)
 }
 
 /**
- * "Auto-edit footage": a raw take in, a finished Reel out. Coming soon for
- * everyone but admins; once open, "Choose video" goes to the Auto Edit page
- * (with the video already picked in this box, if any).
+ * "Auto-edit footage": a raw take in, a finished Reel out. "Choose video"
+ * opens the Auto Edit page for everyone (with the video already picked in
+ * this box, if any) — while it is Coming soon, the page lets people look
+ * around and shows the Coming-soon popup when they try to edit.
  */
-function AutoEditTab({ open, assetId, uid }: { open: boolean; assetId: string | null; uid: string }) {
+function AutoEditTab({ assetId, uid }: { assetId: string | null; uid: string }) {
   const t = useTranslations("Dashboard.home.autoEdit");
   const href = `/dashboard/auto-edit${assetId ? `?asset=${encodeURIComponent(assetId)}` : ""}`;
   return (
     <div id={`${uid}-panel-auto-edit`} role="tabpanel" aria-labelledby={`${uid}-tab-auto-edit`} className="flex min-h-[148px] flex-col items-center justify-center gap-5 rounded-[20px] border border-dashed border-line-strong px-4 py-8 text-center">
       <div className="flex flex-wrap items-center justify-center gap-3">
         <span className="text-[15px] font-semibold text-fg">{t("dropText")}</span>
-        {open ? (
-          <Link href={href} className="inline-flex h-11 items-center gap-2 rounded-xl bg-fg px-4 text-sm font-semibold text-bg outline-none transition-colors hover:bg-fg/90 focus-visible:ring-2 focus-visible:ring-primary/70">
-            {t("chooseVideo")} <IcChevron />
-          </Link>
-        ) : (
-          <button type="button" disabled aria-describedby={`${uid}-soon-note`} className="inline-flex h-11 cursor-not-allowed items-center gap-2 rounded-xl bg-fg/30 px-4 text-sm font-semibold text-bg/80">
-            {t("soon")}
-          </button>
-        )}
+        <Link href={href} className="inline-flex h-11 items-center gap-2 rounded-xl bg-fg px-4 text-sm font-semibold text-bg outline-none transition-colors hover:bg-fg/90 focus-visible:ring-2 focus-visible:ring-primary/70">
+          {t("chooseVideo")} <IcChevron />
+        </Link>
       </div>
       <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm text-fg-subtle">
         <span>{t("polishWith")}</span>
@@ -210,7 +205,6 @@ function AutoEditTab({ open, assetId, uid }: { open: boolean; assetId: string | 
           <span key={p} className="inline-flex items-center gap-1.5 text-fg-muted"><PolishIcon name={p} />{t(`polish.${p}`)}</span>
         ))}
       </div>
-      {!open && <p id={`${uid}-soon-note`} className="max-w-[520px] text-xs leading-relaxed text-fg-subtle">{t("comingSoonNote")}</p>}
     </div>
   );
 }
@@ -322,7 +316,7 @@ export function AutoClipLaunchBox() {
       <LaunchTabs tab={tab} onTab={setTab} uid={uid} />
       <div className="relative rounded-[26px] rounded-tl-none border border-line bg-surface-2 p-2 sm:p-3">
       {tab === "auto-edit" ? (
-        <AutoEditTab open={autoEditOpenTo(user?.role)} assetId={launch.assetId} uid={uid} />
+        <AutoEditTab assetId={launch.assetId} uid={uid} />
       ) : (
       <form id={`${uid}-panel-clip`} role="tabpanel" aria-labelledby={`${uid}-tab-clip`} onSubmit={submit} noValidate>
         {/* A light circles the box (home-ring-spin); the 1.5px padding is the

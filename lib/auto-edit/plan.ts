@@ -290,18 +290,23 @@ export async function generateAutoEditPlan(args: {
 
 // ── "Let AI choose" ─────────────────────────────────────────────────────────
 
-const chooseSchema = z.object({ templateId: z.string() });
+const chooseSchema = z.object({ templateId: z.string(), reason: z.string().max(200).optional() });
 
 /**
- * Pick one of the five templates from the transcript (the run has already
- * paid for it, so this is one cheap text call). Falls back to the default.
+ * Pick one of the five templates from the transcript, with a one-line reason
+ * the picker can show ("It sounds like a fast tips video…"). One cheap text
+ * call. Falls back to the default (reason null) on any failure.
  */
-export async function chooseAutoEditTemplateId(words: WordTiming[], ids: readonly string[], fallback: string): Promise<string> {
-  if (words.length < 4) return fallback;
+export async function chooseAutoEditTemplate(
+  words: WordTiming[],
+  ids: readonly string[],
+  fallback: string,
+): Promise<{ templateId: string; reason: string | null; fromModel: boolean }> {
+  if (words.length < 4) return { templateId: fallback, reason: null, fromModel: false };
   const text = words.slice(0, 400).map((w) => w.word).join(" ");
   const answer = await geminiJson({
     label: "auto-edit-choose",
-    parts: [`Pick the editing style that fits this short vertical video best. Reply JSON {"templateId": one of ${JSON.stringify(ids)}}.
+    parts: [`Pick the editing style that fits this short vertical video best. Reply JSON {"templateId": one of ${JSON.stringify(ids)}, "reason": "<one short sentence, max 14 words, addressed to the creator, saying what the video sounds like>"}.
 - bold-talker: tips, opinions, hot takes, fast energetic talking.
 - clean-minimal: calm explainer, founder or coach speaking thoughtfully.
 - story-time: a personal story with a turn or reveal.
@@ -313,5 +318,12 @@ ${text}`],
     schema: chooseSchema,
     timeoutMs: 15_000,
   });
-  return answer && ids.includes(answer.templateId) ? answer.templateId : fallback;
+  if (!answer || !ids.includes(answer.templateId)) return { templateId: fallback, reason: null, fromModel: false };
+  const reason = answer.reason?.trim().replace(/\s+/g, " ").slice(0, 140) || null;
+  return { templateId: answer.templateId, reason, fromModel: true };
+}
+
+/** Just the id (the job's "Let AI choose"). */
+export async function chooseAutoEditTemplateId(words: WordTiming[], ids: readonly string[], fallback: string): Promise<string> {
+  return (await chooseAutoEditTemplate(words, ids, fallback)).templateId;
 }

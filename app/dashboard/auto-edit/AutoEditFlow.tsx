@@ -26,6 +26,8 @@ import {
   type AutoEditPace,
 } from "@/lib/auto-edit/templates";
 import { STYLE_LOOKS, styleLook } from "./styleLooks";
+import { autoEditOpenTo } from "@/lib/auto-edit/launch";
+import { AutoEditComingSoon } from "./AutoEditComingSoon";
 
 // ── Shapes from GET /api/auto-edit?projectId= ───────────────────────────────
 
@@ -202,6 +204,20 @@ export function AutoEditFlow() {
 
   const auth = useMemo(() => (token ? { Authorization: `Bearer ${token}` } : undefined), [token]);
 
+  // Coming soon (lib/auto-edit/launch.ts): everyone can look around, but only
+  // admins can upload, pick a video, start or tweak an edit. Everyone else
+  // gets the Coming-soon popup on those actions.
+  const canUse = autoEditOpenTo(user?.role);
+  const [soonOpen, setSoonOpen] = useState(false);
+  function openUpload() {
+    if (!canUse) { setSoonOpen(true); return; }
+    fileRef.current?.click();
+  }
+  function openLibrary() {
+    if (!canUse) { setSoonOpen(true); return; }
+    setPickerOpen(true);
+  }
+
   // ?asset=<id>: preselect a library video (Home's launch box).
   const assetParam = search.get("asset");
   useEffect(() => {
@@ -247,6 +263,25 @@ export function AutoEditFlow() {
         }
       : null;
 
+  // "AI suggests …": once the chosen video is in the library, the server
+  // transcribes it and picks a style (free to the user, cached for the edit).
+  // Only for people who can edit — while Auto Edit is Coming soon that is
+  // admins — so nobody else triggers the cost.
+  const [suggestion, setSuggestion] = useState<{ assetId: string; templateId: string | null; reason: string | null } | null>(null);
+  const suggestAsset = canUse && source?.state === "ready" && source.assetId ? source.assetId : null;
+  useEffect(() => {
+    if (!suggestAsset || !auth) return;
+    let gone = false;
+    void fetch("/api/auto-edit/suggest", { method: "POST", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify({ assetId: suggestAsset }) })
+      .then(async (r) => (r.status === 200 ? ((await r.json()) as { templateId: string; reason: string | null }) : null))
+      .catch(() => null)
+      .then((b) => { if (!gone) setSuggestion({ assetId: suggestAsset, templateId: b?.templateId ?? null, reason: b?.reason ?? null }); });
+    return () => { gone = true; };
+  }, [suggestAsset, auth]);
+  const suggestionHere = suggestAsset && suggestion?.assetId === suggestAsset ? suggestion : null;
+  const suggesting = !!suggestAsset && !suggestionHere;
+  const suggestedId = suggestionHere?.templateId ?? null;
+
   function clearSource() {
     if (upload && (upload.status === "uploading" || upload.status === "paused")) queue.cancel(upload.id);
     if (uploadId) queue.dismiss(uploadId);
@@ -269,6 +304,7 @@ export function AutoEditFlow() {
 
   async function start() {
     if (!token) { openAuthModal("login", "Auto Edit"); return; }
+    if (!canUse) { setSoonOpen(true); return; }
     if (!source?.assetId || source.state !== "ready") return;
     setStarting(true); setStartError(null);
     try {
@@ -292,6 +328,7 @@ export function AutoEditFlow() {
 
   async function runTweak(tweak: string, templateId?: string) {
     if (!projectId || !token) return;
+    if (!canUse) { setSoonOpen(true); return; }
     setTweaking(tweak); setTweakError(null);
     const r = await fetch("/api/auto-edit/tweak", {
       method: "POST",
@@ -345,8 +382,8 @@ export function AutoEditFlow() {
           <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-5">
             <SourceRow
               source={source}
-              onUpload={() => fileRef.current?.click()}
-              onLibrary={() => setPickerOpen(true)}
+              onUpload={openUpload}
+              onLibrary={openLibrary}
               onRemove={clearSource}
               onRetry={() => upload && queue.retry(upload.id)}
             />
@@ -358,15 +395,31 @@ export function AutoEditFlow() {
               onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void chooseFile(f); }}
             />
 
-            <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-emerald-bright/30 bg-tint-emerald px-4 py-3.5">
-              <span className="text-emerald-bright"><SparkIcon /></span>
-              <p className="min-w-[220px] flex-1 text-sm text-fg">
-                <span className="font-semibold">Not sure which style?</span>{" "}
-                <span className="text-fg-muted">Pick “Let AI choose” and it decides after it has listened to your video.</span>
-              </p>
-              <button type="button" onClick={() => setStyleId("auto")} className="min-h-9 rounded-full border border-emerald-bright/50 px-3.5 text-sm font-semibold text-emerald-bright hover:bg-emerald-bright/10 outline-none focus-visible:ring-2 focus-visible:ring-emerald-bright">
-                Let AI choose
-              </button>
+            <div role="status" aria-live="polite" className="flex flex-wrap items-center gap-3 rounded-2xl border border-emerald-bright/30 bg-tint-emerald px-4 py-3.5">
+              <span className={`text-emerald-bright ${suggesting ? "animate-pulse" : ""}`}><SparkIcon /></span>
+              {suggesting ? (
+                <p className="min-w-[220px] flex-1 text-sm text-fg-muted">Listening to your video to suggest a style…</p>
+              ) : suggestedId ? (
+                <>
+                  <p className="min-w-[220px] flex-1 text-sm text-fg">
+                    <span className="font-semibold">AI suggests {styleLook(suggestedId).label}.</span>{" "}
+                    {suggestionHere?.reason && <span className="text-fg-muted">{suggestionHere.reason}</span>}
+                  </p>
+                  <button type="button" onClick={() => setStyleId(suggestedId)} disabled={styleId === suggestedId} className="min-h-9 rounded-full border border-emerald-bright/50 px-3.5 text-sm font-semibold text-emerald-bright hover:bg-emerald-bright/10 disabled:opacity-60 outline-none focus-visible:ring-2 focus-visible:ring-emerald-bright">
+                    {styleId === suggestedId ? "Selected" : "Use it"}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p className="min-w-[220px] flex-1 text-sm text-fg">
+                    <span className="font-semibold">Not sure which style?</span>{" "}
+                    <span className="text-fg-muted">Pick “Let AI choose” and it decides after it has listened to your video.</span>
+                  </p>
+                  <button type="button" onClick={() => setStyleId("auto")} className="min-h-9 rounded-full border border-emerald-bright/50 px-3.5 text-sm font-semibold text-emerald-bright hover:bg-emerald-bright/10 outline-none focus-visible:ring-2 focus-visible:ring-emerald-bright">
+                    Let AI choose
+                  </button>
+                </>
+              )}
             </div>
 
             <div>
@@ -387,6 +440,9 @@ export function AutoEditFlow() {
                         <span className="text-sm font-semibold text-fg">{s.label}</span>
                       </span>
                       <span className="text-xs leading-snug text-fg-muted">{s.best}</span>
+                      {s.id === suggestedId && (
+                        <span className="absolute -top-2.5 right-2.5 rounded-full bg-emerald-bright px-2 py-0.5 text-[10px] font-bold tracking-wide text-canvas">AI PICK</span>
+                      )}
                     </button>
                   );
                 })}
@@ -579,6 +635,8 @@ export function AutoEditFlow() {
           </div>
         </section>
       )}
+
+      <AutoEditComingSoon open={soonOpen} onClose={() => setSoonOpen(false)} />
 
       <AssetPicker
         open={pickerOpen}
