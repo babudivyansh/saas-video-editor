@@ -16,7 +16,7 @@ import path from "path";
 import { uploadFileToS3 } from "@/utils/s3-upload";
 import { probeMediaDuration } from "@/utils/ffmpeg-render";
 
-type Mood = "energetic" | "calm" | "warm" | "upbeat";
+type Mood = "energetic" | "calm" | "warm" | "upbeat" | "cinematic" | "hype" | "playful" | "dreamy";
 
 // Instrumental only, steady, no drops or long intros: a bed that sits under
 // speech (Auto Edit ducks it) and loops cleanly.
@@ -36,6 +36,23 @@ const PROMPTS: Record<Mood, { title: string; prompt: string }[]> = {
   upbeat: [
     { title: "Bright Side", prompt: "Upbeat feel-good pop instrumental with claps, plucky synths and bouncy bass, positive product-showcase mood, no vocals, loopable" },
     { title: "Checklist", prompt: "Upbeat modern corporate pop instrumental, light percussion, clean guitar and synth, energetic but friendly, ideal for list-style videos, no vocals, loopable" },
+  ],
+  // Phase 2 moods for the new templates.
+  cinematic: [
+    { title: "Wide Open", prompt: "Cinematic travel vlog instrumental, airy synth pads, soft driving drums, uplifting and expansive, no vocals, steady background, loopable" },
+    { title: "Golden Road", prompt: "Cinematic indie folk instrumental with acoustic guitar, warm strings and light percussion, adventurous lifestyle vlog mood, no vocals, loopable" },
+  ],
+  hype: [
+    { title: "Grind", prompt: "Aggressive motivational trap instrumental, hard 808 bass, intense drums, gym workout energy, no vocals, no long intro, loopable" },
+    { title: "Rise Up", prompt: "Epic motivational hybrid orchestral trap instrumental, powerful drums and brass hits, intense determined mood, no vocals, loopable" },
+  ],
+  playful: [
+    { title: "Silly Walk", prompt: "Playful quirky comedy instrumental with pizzicato strings, bouncy bassoon and light percussion, funny meme video mood, no vocals, loopable" },
+    { title: "Bop", prompt: "Light bouncy funny ukulele and whistle instrumental, cheeky comedic reaction video mood, no vocals, loopable" },
+  ],
+  dreamy: [
+    { title: "Soft Focus", prompt: "Dreamy soft aesthetic lo-fi instrumental with warm electric piano and gentle vinyl texture, beauty and fashion mood, no vocals, loopable" },
+    { title: "Pastel Sky", prompt: "Ethereal dreamy pop instrumental with shimmering synths and soft slow beat, calm aesthetic lifestyle mood, no vocals, loopable" },
   ],
 };
 

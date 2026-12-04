@@ -180,36 +180,45 @@ async function addMusic(template: AutoEditTemplate, userId: string, seed: string
 }
 
 /**
- * The progress bar image, drawn here rather than stored: 2160×12 with the
- * template's accent on the left half and the right half transparent (the
- * assembler slides it across the frame). A failure just leaves it out.
+ * A graphic image drawn here with ffmpeg rather than stored, saved to the
+ * user's library so the doc can point at it. A failure just leaves it out.
  */
-async function addProgressBar(template: AutoEditTemplate, userId: string, tmp: string): Promise<string | null> {
-  if (!template.graphics.progressBar) return null;
+async function addDrawnGraphic(name: string, ffmpegInput: string[], userId: string, tmp: string): Promise<string | null> {
   try {
-    const hex = template.graphics.accent.replace("#", "");
-    if (!/^[0-9a-fA-F]{6}$/.test(hex)) return null;
-    const out = path.join(tmp, "progress-bar.png");
-    await runFFmpegArgs([
-      "-y",
-      "-f", "lavfi", "-i", `color=c=0x${hex}:s=1080x12,format=rgba`,
-      "-f", "lavfi", "-i", "color=c=black@0.0:s=1080x12,format=rgba",
-      "-filter_complex", "[0:v][1:v]hstack=inputs=2,format=rgba",
-      "-frames:v", "1", out,
-    ], 30_000);
+    const out = path.join(tmp, `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.png`);
+    await runFFmpegArgs(["-y", ...ffmpegInput, "-frames:v", "1", out], 30_000);
     const saved = await saveToolResult({
       userId,
       toolSlug: "auto-edit",
       source: { filePath: out },
       mimeType: "image/png",
-      name: "Progress bar.png",
-      meta: { from: "auto-edit", graphic: "progress-bar" },
+      name: `${name}.png`,
+      meta: { from: "auto-edit", graphic: name },
     });
     return saved.assetId ?? null;
   } catch (e) {
-    logger.warn("auto-edit", "progress bar skipped", e);
+    logger.warn("auto-edit", `${name} skipped`, e);
     return null;
   }
+}
+
+/** 2160×12: the template's accent on the left half, transparent on the right (the assembler slides it across). */
+function addProgressBar(template: AutoEditTemplate, userId: string, tmp: string): Promise<string | null> {
+  const hex = template.graphics.accent.replace("#", "");
+  if (!template.graphics.progressBar || !/^[0-9a-fA-F]{6}$/.test(hex)) return Promise.resolve(null);
+  return addDrawnGraphic("Progress bar", [
+    "-f", "lavfi", "-i", `color=c=0x${hex}:s=1080x12,format=rgba`,
+    "-f", "lavfi", "-i", "color=c=black@0.0:s=1080x12,format=rgba",
+    "-filter_complex", "[0:v][1:v]hstack=inputs=2,format=rgba",
+  ], userId, tmp);
+}
+
+/** 1080×1920, transparent with 2.39:1-style black bars top and bottom (220 px each). */
+function addLetterbox(template: AutoEditTemplate, userId: string, tmp: string): Promise<string | null> {
+  if (!template.look.letterbox) return Promise.resolve(null);
+  return addDrawnGraphic("Letterbox", [
+    "-f", "lavfi", "-i", "color=c=black@0.0:s=1080x1920,format=rgba,drawbox=x=0:y=0:w=1080:h=220:color=black@1:t=fill,drawbox=x=0:y=1700:w=1080:h=220:color=black@1:t=fill",
+  ], userId, tmp);
 }
 
 /**
@@ -387,6 +396,7 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
     }
     const music = await addMusic(template, userId, `${projectId}:${options.musicSeed}`, tmp);
     const progressBarAssetId = await addProgressBar(template, userId, tmp);
+    const letterboxAssetId = await addLetterbox(template, userId, tmp);
     const sfx = await addSoundEffects(template, userId, tmp);
     await pushLive({ finishing: { music: Boolean(music), grade: options.layers.colour } });
 
@@ -394,7 +404,7 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
     await setProgress(projectId, AUTO_EDIT_PROGRESS.assembling);
     const { doc, durationSec: outSec, hookSec } = assembleAutoEditDoc({
       assetId, sourceDurationSec: durationSec, words, plan, template, broll, music,
-      captionScale: options.captionScale, progressBarAssetId, sfx, newId: newClipId,
+      captionScale: options.captionScale, progressBarAssetId, letterboxAssetId, sfx, newId: newClipId,
     });
     const docError = validateDoc(doc);
     if (docError) throw new Error(`Auto Edit doc failed validation: ${docError}`);

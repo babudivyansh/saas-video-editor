@@ -16,7 +16,7 @@ import type { WordTiming } from "@/utils/elevenlabs";
 import { geminiJson } from "@/lib/autoclip-ai/gemini";
 import { formatIndexedTranscript } from "@/lib/autoclip-ai/edit-plan";
 import { normalizeRanges, type TimeRange } from "@/lib/editor/ripple-cut";
-import type { AutoEditTemplate } from "./templates";
+import { AUTO_EDIT_TEMPLATES, type AutoEditTemplate } from "./templates";
 
 // ── What the model returns ──────────────────────────────────────────────────
 
@@ -46,6 +46,7 @@ const actionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("point"), fromWord: wordIdx, number: z.number().int().min(1).max(20), label: z.string().min(1).max(40) }),
   z.object({ type: z.literal("topic"), text: z.string().min(2).max(32) }),
   z.object({ type: z.literal("cta"), text: z.string().min(2).max(40) }),
+  z.object({ type: z.literal("reveal"), word: wordIdx }),
 ]);
 
 // Models sometimes answer with the bare array instead of {"actions": [...]}
@@ -80,6 +81,8 @@ export interface AutoEditPlan {
     points: { sec: number; number: number; label: string }[];
     topic: string | null;
     cta: string | null;
+    /** Before / After: where the result is revealed (source seconds). */
+    reveal: number | null;
   };
   /** What the cuts were, for the live feed ("14 pauses, 3 um/uh, 1 retake"). */
   stats: { pauses: number; fillers: number; retakes: number };
@@ -312,6 +315,14 @@ function resolveGraphics(
     }
   }
 
+  // The reveal: somewhere past the opening and before the end, else none.
+  let reveal: number | null = null;
+  const revealA = g.beforeAfter ? actions.find((a): a is Extract<AutoEditAction, { type: "reveal" }> => a.type === "reveal" && a.word < n) : undefined;
+  if (revealA) {
+    const sec = uncut(words[revealA.word]!.start / 1000, cuts);
+    if (sec - firstSpoken >= PLAN_LIMITS.brollNotBeforeSec && sec < durationSec - 2) reveal = r3(sec);
+  }
+
   const topicA = g.topic ? actions.find((a): a is Extract<AutoEditAction, { type: "topic" }> => a.type === "topic") : undefined;
   const ctaA = g.cta ? actions.find((a): a is Extract<AutoEditAction, { type: "cta" }> => a.type === "cta") : undefined;
   return {
@@ -319,6 +330,7 @@ function resolveGraphics(
     points,
     topic: topicA ? cleanGraphicText(topicA.text, 32) || null : null,
     cta: ctaA ? cleanGraphicText(ctaA.text, 40) || null : null,
+    reveal,
   };
 }
 
@@ -361,6 +373,7 @@ function graphicsPrompt(t: AutoEditTemplate, durationSec: number): string {
   if (kw > 0) lines.push(`- {"type":"keyword","word":<i>,"text":"<1-3 words>"} — a big on-screen pop for a number, result or punchline as it is said ("$10K", "3X FASTER", "NEVER"). At most ${kw}, spaced out, never in the first few seconds.`);
   if (g.points) lines.push(`- {"type":"point","fromWord":<i>,"number":<n>,"label":"<2-5 words>"} — when the speaker starts list item n, a numbered card naming it. Only for a real list, numbered in order.`);
   if (g.topic) lines.push(`- {"type":"topic","text":"<2-4 words>"} — at most one: a short tag naming what the video is about ("Pricing lessons").`);
+  if (g.beforeAfter) lines.push(`- {"type":"reveal","word":<i>} — exactly one: the word where the result or "after" is first shown or stated.`);
   if (g.cta) lines.push(`- {"type":"cta","text":"<2-6 words>"} — at most one: the closing call to action, from what the speaker asks for, else a natural one ("Follow for part 2", "Save this for later").`);
   return lines.length ? lines.join("\n") + "\n\n" : "";
 }
@@ -388,7 +401,7 @@ export async function generateAutoEditPlan(args: {
 const chooseSchema = z.object({ templateId: z.string(), reason: z.string().max(200).optional() });
 
 /**
- * Pick one of the five templates from the transcript, with a one-line reason
+ * Pick one of the templates from the transcript, with a one-line reason
  * the picker can show ("It sounds like a fast tips video…"). One cheap text
  * call. Falls back to the default (reason null) on any failure.
  */
@@ -402,11 +415,7 @@ export async function chooseAutoEditTemplate(
   const answer = await geminiJson({
     label: "auto-edit-choose",
     parts: [`Pick the editing style that fits this short vertical video best. Reply JSON {"templateId": one of ${JSON.stringify(ids)}, "reason": "<one short sentence, max 14 words, addressed to the creator, saying what the video sounds like>"}.
-- bold-talker: tips, opinions, hot takes, fast energetic talking.
-- clean-minimal: calm explainer, founder or coach speaking thoughtfully.
-- story-time: a personal story with a turn or reveal.
-- listicle: a numbered list ("3 things", "first… second…").
-- product-showcase: selling or reviewing a product or service.
+${AUTO_EDIT_TEMPLATES.filter((t) => ids.includes(t.id)).map((t) => `- ${t.id}: ${t.chooseHint}.`).join("\n")}
 
 Transcript:
 ${text}`],

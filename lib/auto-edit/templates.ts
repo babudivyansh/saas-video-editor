@@ -3,9 +3,10 @@
 // B-roll), the caption look, the hook title, the music bed and the colour
 // look. The assembler (assemble.ts) turns plan + recipe into an ordinary
 // editor TimelineDoc, so every choice a template makes stays editable.
-// Pure data; checked by templates.test.ts.
+// Phase 1 shipped 5; Phase 2 (2026-12-04) adds the PRD's other 10. Pure data;
+// checked by auto-edit.test.ts.
 
-import type { FilterPreset, FontFamily, TextEntrancePreset, VideoAdjust } from "@/lib/editor/types";
+import type { EffectPreset, FilterPreset, FontFamily, TextEntrancePreset, VideoAdjust } from "@/lib/editor/types";
 import type { SfxId } from "./sfx";
 
 export type AutoEditTemplateId =
@@ -13,14 +14,30 @@ export type AutoEditTemplateId =
   | "clean-minimal"
   | "story-time"
   | "listicle"
-  | "product-showcase";
+  | "product-showcase"
+  | "raw-single-take"
+  | "podcast-clip"
+  | "tutorial"
+  | "cinematic-vlog"
+  | "news-explainer"
+  | "hype-motivation"
+  | "before-after"
+  | "meme-edit"
+  | "aesthetic-soft"
+  | "faceless-voiceover";
 
-export type MusicMood = "energetic" | "calm" | "warm" | "upbeat" | "none";
+export type MusicMood = "energetic" | "calm" | "warm" | "upbeat" | "cinematic" | "hype" | "playful" | "dreamy" | "none";
 
 export interface AutoEditTemplate {
   id: AutoEditTemplateId;
   label: string;
   description: string;
+  /** "Best for", on the picker card. */
+  best: string;
+  /** Caption words in the picker's live preview. */
+  sample: string;
+  /** What "Let AI choose" listens for (one line, for the model). */
+  chooseHint: string;
   /** How hard the edit cuts. */
   cut: {
     /** A pause between words longer than this is cut (seconds). */
@@ -40,6 +57,8 @@ export interface AutoEditTemplate {
     minSpacingSec: number;
     /** Scale while punched in (1 = no zoom). */
     scale: number;
+    /** An editor effect on each punched-in piece (Hype's shake). */
+    effect?: EffectPreset;
   };
   broll: {
     max: number;
@@ -73,6 +92,8 @@ export interface AutoEditTemplate {
     cta: boolean;
     /** A thin bar along the top edge that fills as the video plays. */
     progressBar: boolean;
+    /** BEFORE / AFTER tags around the reveal the planner marks. */
+    beforeAfter: boolean;
     fontFamily: FontFamily;
     /** Keyword pops, the bar and card fills. */
     accent: string;
@@ -92,7 +113,15 @@ export interface AutoEditTemplate {
     volume: number;
   };
   music: { mood: MusicMood; volume: number };
-  look: { filter: FilterPreset; adjust: VideoAdjust };
+  look: {
+    filter: FilterPreset;
+    adjust: VideoAdjust;
+    /** An editor effect over the whole take (Story Time's film grain). */
+    effect?: EffectPreset;
+    effectStrength?: number;
+    /** Black cinema bars top and bottom. */
+    letterbox?: boolean;
+  };
   /** One line on the editing voice, given to the planner. */
   plannerStyle: string;
 }
@@ -102,12 +131,15 @@ export const AUTO_EDIT_TEMPLATES: readonly AutoEditTemplate[] = [
     id: "bold-talker",
     label: "Bold Talker",
     description: "Fast cuts, hard punch-ins and big word-by-word captions. For tips and opinions.",
+    best: "Tips and opinions",
+    sample: "This changed it",
+    chooseHint: "tips, opinions, hot takes, fast energetic talking",
     cut: { maxPauseSec: 0.35, padSec: 0.08, removeFillers: true, removeRetakes: true, moveHook: true },
     zoom: { perMinute: 8, minSpacingSec: 3, scale: 1.22 },
     broll: { max: 4, minSpacingSec: 6 },
     captionTemplateId: "slam",
     hookTitle: { enabled: true, maxSec: 2.5, fontFamily: "Anton", fontSizePct: 0.055, color: "#ffffff", bgColor: null, y: 0.2, entrance: "pop" },
-    graphics: { keywordsPerMinute: 4, points: false, topic: false, cta: true, progressBar: false, fontFamily: "Anton", accent: "#facc15", onAccent: "#111111" },
+    graphics: { keywordsPerMinute: 4, points: false, topic: false, cta: true, progressBar: false, beforeAfter: false, fontFamily: "Anton", accent: "#facc15", onAccent: "#111111" },
     sfx: { whoosh: "whoosh-fast", pop: "pop-bright", hit: null, riser: null, volume: 0.45 },
     music: { mood: "energetic", volume: 0.18 },
     look: { filter: "punch", adjust: { brightness: 0.02, contrast: 1.12, saturation: 1.15, warmth: 0.05, sharpen: 0.3 } },
@@ -117,12 +149,15 @@ export const AUTO_EDIT_TEMPLATES: readonly AutoEditTemplate[] = [
     id: "clean-minimal",
     label: "Clean Minimal",
     description: "Only the pauses go. Small captions, a soft neutral look, no gimmicks.",
+    best: "Founders and coaches",
+    sample: "here is the idea",
+    chooseHint: "a calm explainer, a founder or coach speaking thoughtfully",
     cut: { maxPauseSec: 0.7, padSec: 0.15, removeFillers: true, removeRetakes: true, moveHook: false },
     zoom: { perMinute: 2, minSpacingSec: 8, scale: 1.1 },
     broll: { max: 2, minSpacingSec: 10 },
     captionTemplateId: "clean",
     hookTitle: { enabled: false, maxSec: 2.5, fontFamily: "Poppins", fontSizePct: 0.04, color: "#ffffff", bgColor: null, y: 0.2, entrance: "fade" },
-    graphics: { keywordsPerMinute: 0, points: false, topic: true, cta: false, progressBar: false, fontFamily: "Poppins", accent: "#ffffff", onAccent: "#111111" },
+    graphics: { keywordsPerMinute: 0, points: false, topic: true, cta: false, progressBar: false, beforeAfter: false, fontFamily: "Poppins", accent: "#ffffff", onAccent: "#111111" },
     sfx: { whoosh: "whoosh-soft", pop: "pop-soft", hit: null, riser: null, volume: 0.3 },
     music: { mood: "calm", volume: 0.12 },
     look: { filter: "none", adjust: { brightness: 0.02, contrast: 1.04, saturation: 1.02, warmth: 0.02 } },
@@ -131,18 +166,23 @@ export const AUTO_EDIT_TEMPLATES: readonly AutoEditTemplate[] = [
   {
     id: "story-time",
     label: "Story Time",
-    description: "Keeps pauses for tension, warm film look, gentle zooms on the turns of the story.",
+    description: "Keeps pauses for tension, warm film look with grain, gentle zooms on the turns of the story.",
+    best: "Personal stories",
+    sample: "and then it happened",
+    chooseHint: "a personal story with a turn or reveal",
     cut: { maxPauseSec: 1.0, padSec: 0.2, removeFillers: true, removeRetakes: true, moveHook: true },
     zoom: { perMinute: 4, minSpacingSec: 6, scale: 1.15 },
     broll: { max: 3, minSpacingSec: 8 },
     captionTemplateId: "story",
     hookTitle: { enabled: true, maxSec: 3, fontFamily: "Playfair Display", fontSizePct: 0.045, color: "#fff7e6", bgColor: null, y: 0.2, entrance: "fade" },
-    graphics: { keywordsPerMinute: 1, points: false, topic: false, cta: false, progressBar: false, fontFamily: "Playfair Display", accent: "#fde68a", onAccent: "#1c1917" },
+    graphics: { keywordsPerMinute: 1, points: false, topic: false, cta: false, progressBar: false, beforeAfter: false, fontFamily: "Playfair Display", accent: "#fde68a", onAccent: "#1c1917" },
     sfx: { whoosh: "whoosh-soft", pop: null, hit: null, riser: "riser-tension", volume: 0.35 },
     music: { mood: "warm", volume: 0.14 },
     look: {
       filter: "golden",
       adjust: { brightness: 0, contrast: 1.06, saturation: 0.95, warmth: 0.25, vignette: 0.25, grade: { shadows: { hue: 200, amount: 0.15 }, highlights: { hue: 35, amount: 0.2 } } },
+      effect: "filmGrain",
+      effectStrength: 0.5,
     },
     plannerStyle: "Narrative. Keep dramatic pauses. Zoom in at the turn and the reveal; never zoom during setup.",
   },
@@ -150,12 +190,15 @@ export const AUTO_EDIT_TEMPLATES: readonly AutoEditTemplate[] = [
     id: "listicle",
     label: "Listicle / Top 5",
     description: "Fast pace with B-roll for each point. Made for \"5 things you need to know\".",
+    best: "“5 things you need…”",
+    sample: "#3 Sleep early",
+    chooseHint: "a numbered list (\"3 things\", \"first… second…\")",
     cut: { maxPauseSec: 0.4, padSec: 0.1, removeFillers: true, removeRetakes: true, moveHook: false },
     zoom: { perMinute: 6, minSpacingSec: 4, scale: 1.18 },
     broll: { max: 4, minSpacingSec: 5 },
     captionTemplateId: "boardroom",
     hookTitle: { enabled: true, maxSec: 2.5, fontFamily: "Poppins", fontSizePct: 0.05, color: "#facc15", bgColor: null, y: 0.2, entrance: "pop" },
-    graphics: { keywordsPerMinute: 2, points: true, topic: false, cta: true, progressBar: true, fontFamily: "Poppins", accent: "#facc15", onAccent: "#111111" },
+    graphics: { keywordsPerMinute: 2, points: true, topic: false, cta: true, progressBar: true, beforeAfter: false, fontFamily: "Poppins", accent: "#facc15", onAccent: "#111111" },
     sfx: { whoosh: "whoosh-fast", pop: "pop-bright", hit: null, riser: null, volume: 0.45 },
     music: { mood: "upbeat", volume: 0.16 },
     look: { filter: "vivid", adjust: { brightness: 0.02, contrast: 1.08, saturation: 1.1, warmth: 0 } },
@@ -165,18 +208,203 @@ export const AUTO_EDIT_TEMPLATES: readonly AutoEditTemplate[] = [
     id: "product-showcase",
     label: "Product Showcase",
     description: "Punchy cuts and product B-roll with a bright, crisp look. For brands and UGC ads.",
+    best: "Brands and UGC ads",
+    sample: "try it today",
+    chooseHint: "selling or reviewing a product or service",
     cut: { maxPauseSec: 0.35, padSec: 0.08, removeFillers: true, removeRetakes: true, moveHook: true },
     zoom: { perMinute: 6, minSpacingSec: 4, scale: 1.2 },
     broll: { max: 4, minSpacingSec: 5 },
     captionTemplateId: "pill",
     hookTitle: { enabled: true, maxSec: 2.5, fontFamily: "Poppins", fontSizePct: 0.05, color: "#ffffff", bgColor: "#00a968", y: 0.2, entrance: "pop" },
-    graphics: { keywordsPerMinute: 3, points: false, topic: false, cta: true, progressBar: false, fontFamily: "Poppins", accent: "#00a968", onAccent: "#ffffff" },
+    graphics: { keywordsPerMinute: 3, points: false, topic: false, cta: true, progressBar: false, beforeAfter: false, fontFamily: "Poppins", accent: "#00a968", onAccent: "#ffffff" },
     sfx: { whoosh: "whoosh-fast", pop: "pop-bright", hit: "hit-bass", riser: null, volume: 0.45 },
     music: { mood: "upbeat", volume: 0.16 },
     look: { filter: "none", adjust: { brightness: 0.04, contrast: 1.1, saturation: 1.12, warmth: 0.05, sharpen: 0.35 } },
     plannerStyle: "Sales. Hook on the problem or the result. B-roll shows the product and the benefit, never abstract ideas.",
   },
+  // ── Phase 2 templates ────────────────────────────────────────────────────
+  {
+    id: "raw-single-take",
+    label: "Raw Single Take",
+    description: "Almost untouched: dead air trimmed, one clean caption line, natural colour. The authentic look.",
+    best: "Honest, unpolished stories",
+    sample: "this is just me talking",
+    chooseHint: "an authentic, unscripted single take where polish would hurt",
+    cut: { maxPauseSec: 1.4, padSec: 0.25, removeFillers: false, removeRetakes: false, moveHook: false },
+    zoom: { perMinute: 0, minSpacingSec: 10, scale: 1 },
+    broll: { max: 0, minSpacingSec: 10 },
+    captionTemplateId: "lowkey",
+    hookTitle: { enabled: false, maxSec: 2.5, fontFamily: "Poppins", fontSizePct: 0.04, color: "#ffffff", bgColor: null, y: 0.2, entrance: "fade" },
+    graphics: { keywordsPerMinute: 0, points: false, topic: false, cta: false, progressBar: false, beforeAfter: false, fontFamily: "Poppins", accent: "#ffffff", onAccent: "#111111" },
+    sfx: { whoosh: null, pop: null, hit: null, riser: null, volume: 0 },
+    music: { mood: "none", volume: 0 },
+    look: { filter: "none", adjust: { brightness: 0, contrast: 1, saturation: 1, warmth: 0 } },
+    plannerStyle: "Barely edit. Keep every word and the speaker's natural rhythm; no zooms, no B-roll.",
+  },
+  {
+    id: "podcast-clip",
+    label: "Podcast Clip",
+    description: "A tight interview moment: the best line first, captions low to keep faces clear, a topic tag.",
+    best: "Interviews and podcasts",
+    sample: "that's the part nobody says",
+    chooseHint: "a conversation, interview or podcast excerpt, often two voices",
+    cut: { maxPauseSec: 0.6, padSec: 0.12, removeFillers: true, removeRetakes: true, moveHook: true },
+    zoom: { perMinute: 3, minSpacingSec: 7, scale: 1.12 },
+    broll: { max: 1, minSpacingSec: 12 },
+    captionTemplateId: "twomic",
+    hookTitle: { enabled: true, maxSec: 2.5, fontFamily: "Poppins", fontSizePct: 0.045, color: "#ffffff", bgColor: null, y: 0.2, entrance: "fade" },
+    graphics: { keywordsPerMinute: 1, points: false, topic: true, cta: false, progressBar: false, beforeAfter: false, fontFamily: "Poppins", accent: "#ffffff", onAccent: "#111111" },
+    sfx: { whoosh: "whoosh-soft", pop: "pop-soft", hit: null, riser: null, volume: 0.3 },
+    music: { mood: "calm", volume: 0.08 },
+    look: { filter: "none", adjust: { brightness: 0.02, contrast: 1.06, saturation: 1.04, warmth: 0.03 } },
+    plannerStyle: "Conversational. Open on the most quotable line. Zoom only on the strongest answer; keep both voices' timing.",
+  },
+  {
+    id: "tutorial",
+    label: "Tutorial / How-to",
+    description: "Step cards as each step starts, a progress bar, calm pacing so viewers can follow.",
+    best: "Teaching and how-tos",
+    sample: "step two, open settings",
+    chooseHint: "teaching how to do something in steps",
+    cut: { maxPauseSec: 0.6, padSec: 0.12, removeFillers: true, removeRetakes: true, moveHook: false },
+    zoom: { perMinute: 3, minSpacingSec: 6, scale: 1.12 },
+    broll: { max: 2, minSpacingSec: 8 },
+    captionTemplateId: "explainer",
+    hookTitle: { enabled: true, maxSec: 2.5, fontFamily: "Poppins", fontSizePct: 0.05, color: "#ffffff", bgColor: "#2563eb", y: 0.2, entrance: "pop" },
+    graphics: { keywordsPerMinute: 1, points: true, topic: false, cta: true, progressBar: true, beforeAfter: false, fontFamily: "Poppins", accent: "#2563eb", onAccent: "#ffffff" },
+    sfx: { whoosh: "whoosh-soft", pop: "pop-soft", hit: null, riser: null, volume: 0.3 },
+    music: { mood: "calm", volume: 0.1 },
+    look: { filter: "none", adjust: { brightness: 0.03, contrast: 1.05, saturation: 1.04, warmth: 0 } },
+    plannerStyle: "Clear and patient. Number every step as it starts. Zoom when the speaker points at a detail; B-roll only to show a step.",
+  },
+  {
+    id: "cinematic-vlog",
+    label: "Cinematic Vlog",
+    description: "Teal-orange film look with letterbox bars, B-roll moments and an airy soundtrack.",
+    best: "Travel and lifestyle",
+    sample: "and then we found this place",
+    chooseHint: "a vlog about travel, a day out or lifestyle moments",
+    cut: { maxPauseSec: 0.8, padSec: 0.18, removeFillers: true, removeRetakes: true, moveHook: true },
+    zoom: { perMinute: 2, minSpacingSec: 8, scale: 1.1 },
+    broll: { max: 4, minSpacingSec: 5 },
+    captionTemplateId: "cinema",
+    hookTitle: { enabled: true, maxSec: 3, fontFamily: "Bebas Neue", fontSizePct: 0.06, color: "#ffffff", bgColor: null, y: 0.2, entrance: "fade" },
+    graphics: { keywordsPerMinute: 0, points: false, topic: false, cta: false, progressBar: false, beforeAfter: false, fontFamily: "Bebas Neue", accent: "#ffffff", onAccent: "#111111" },
+    sfx: { whoosh: "whoosh-soft", pop: null, hit: null, riser: null, volume: 0.35 },
+    music: { mood: "cinematic", volume: 0.2 },
+    look: { filter: "tealOrange", adjust: { brightness: 0, contrast: 1.08, saturation: 1.05, warmth: 0.05 }, letterbox: true },
+    plannerStyle: "Cinematic. Let moments breathe. Generous B-roll of places and details; zoom rarely.",
+  },
+  {
+    id: "news-explainer",
+    label: "News / Explainer",
+    description: "A headline tag, key numbers on screen and B-roll for each fact. For updates and commentary.",
+    best: "Updates and commentary",
+    sample: "here's what happened",
+    chooseHint: "news, an update or commentary explaining what happened",
+    cut: { maxPauseSec: 0.5, padSec: 0.1, removeFillers: true, removeRetakes: true, moveHook: true },
+    zoom: { perMinute: 3, minSpacingSec: 6, scale: 1.12 },
+    broll: { max: 4, minSpacingSec: 6 },
+    captionTemplateId: "breaking",
+    hookTitle: { enabled: true, maxSec: 2.5, fontFamily: "Oswald", fontSizePct: 0.055, color: "#ffffff", bgColor: "#dc2626", y: 0.2, entrance: "pop" },
+    graphics: { keywordsPerMinute: 2, points: false, topic: true, cta: false, progressBar: false, beforeAfter: false, fontFamily: "Oswald", accent: "#dc2626", onAccent: "#ffffff" },
+    sfx: { whoosh: "whoosh-fast", pop: "pop-soft", hit: null, riser: null, volume: 0.35 },
+    music: { mood: "calm", volume: 0.1 },
+    look: { filter: "none", adjust: { brightness: 0.02, contrast: 1.08, saturation: 1.02, warmth: -0.03 } },
+    plannerStyle: "Informative. Lead with the news. Put key numbers on screen; B-roll shows each fact concretely.",
+  },
+  {
+    id: "hype-motivation",
+    label: "Hype / Motivation",
+    description: "Very fast cuts, shaking punch-ins with bass hits, high saturation and a heavy beat.",
+    best: "Fitness and mindset",
+    sample: "NO EXCUSES",
+    chooseHint: "motivational, fitness or mindset talk with intense energy",
+    cut: { maxPauseSec: 0.28, padSec: 0.06, removeFillers: true, removeRetakes: true, moveHook: true },
+    zoom: { perMinute: 10, minSpacingSec: 2.5, scale: 1.25, effect: "shake" },
+    broll: { max: 3, minSpacingSec: 5 },
+    captionTemplateId: "hypestack",
+    hookTitle: { enabled: true, maxSec: 2.5, fontFamily: "Anton", fontSizePct: 0.065, color: "#ffffff", bgColor: null, y: 0.2, entrance: "pop" },
+    graphics: { keywordsPerMinute: 4, points: false, topic: false, cta: true, progressBar: false, beforeAfter: false, fontFamily: "Anton", accent: "#ef4444", onAccent: "#ffffff" },
+    sfx: { whoosh: "whoosh-fast", pop: null, hit: "hit-bass", riser: null, volume: 0.5 },
+    music: { mood: "hype", volume: 0.22 },
+    look: { filter: "punch", adjust: { brightness: 0, contrast: 1.15, saturation: 1.2, warmth: 0 } },
+    plannerStyle: "Relentless. Cut every breath. Punch in on every command, number and promise.",
+  },
+  {
+    id: "before-after",
+    label: "Before / After",
+    description: "Builds to the reveal: a BEFORE tag, then AFTER the moment the result lands.",
+    best: "Transformations and results",
+    sample: "and this is after",
+    chooseHint: "a transformation or result shown as before and after",
+    cut: { maxPauseSec: 0.45, padSec: 0.1, removeFillers: true, removeRetakes: true, moveHook: false },
+    zoom: { perMinute: 4, minSpacingSec: 5, scale: 1.18 },
+    broll: { max: 2, minSpacingSec: 8 },
+    captionTemplateId: "marker",
+    hookTitle: { enabled: true, maxSec: 2.5, fontFamily: "Poppins", fontSizePct: 0.05, color: "#ffffff", bgColor: null, y: 0.2, entrance: "pop" },
+    graphics: { keywordsPerMinute: 1, points: false, topic: false, cta: true, progressBar: false, beforeAfter: true, fontFamily: "Poppins", accent: "#22c55e", onAccent: "#ffffff" },
+    sfx: { whoosh: "whoosh-fast", pop: "pop-bright", hit: "hit-bass", riser: "riser-tension", volume: 0.45 },
+    music: { mood: "upbeat", volume: 0.15 },
+    look: { filter: "vivid", adjust: { brightness: 0.02, contrast: 1.08, saturation: 1.1, warmth: 0 } },
+    plannerStyle: "Build-up then payoff. Keep the setup tight, punch in hard on the reveal.",
+  },
+  {
+    id: "meme-edit",
+    label: "Meme Edit",
+    description: "Snap zooms on the face with a boom, emoji pops and a playful beat. For comedy and reactions.",
+    best: "Comedy and reactions",
+    sample: "wait what 😭",
+    chooseHint: "comedy, a funny reaction or a joke",
+    cut: { maxPauseSec: 0.35, padSec: 0.08, removeFillers: true, removeRetakes: true, moveHook: true },
+    zoom: { perMinute: 6, minSpacingSec: 4, scale: 1.4 },
+    broll: { max: 1, minSpacingSec: 10 },
+    captionTemplateId: "emojirain",
+    hookTitle: { enabled: true, maxSec: 2.5, fontFamily: "Impact", fontSizePct: 0.06, color: "#ffffff", bgColor: null, y: 0.2, entrance: "pop" },
+    graphics: { keywordsPerMinute: 2, points: false, topic: false, cta: false, progressBar: false, beforeAfter: false, fontFamily: "Impact", accent: "#ffffff", onAccent: "#111111" },
+    sfx: { whoosh: null, pop: "pop-bright", hit: "hit-bass", riser: null, volume: 0.5 },
+    music: { mood: "playful", volume: 0.16 },
+    look: { filter: "vivid", adjust: { brightness: 0.02, contrast: 1.1, saturation: 1.15, warmth: 0 } },
+    plannerStyle: "Comic timing. Punch in hard on the face right on the punchline or reaction, nowhere else.",
+  },
+  {
+    id: "aesthetic-soft",
+    label: "Aesthetic / Soft",
+    description: "Slow and smooth: pastel grade, serif captions, gentle zooms and a dreamy bed.",
+    best: "Beauty, fashion and food",
+    sample: "my slow morning routine",
+    chooseHint: "beauty, fashion, food or a calm aesthetic routine",
+    cut: { maxPauseSec: 0.9, padSec: 0.2, removeFillers: true, removeRetakes: true, moveHook: false },
+    zoom: { perMinute: 1, minSpacingSec: 10, scale: 1.06 },
+    broll: { max: 3, minSpacingSec: 7 },
+    captionTemplateId: "journal",
+    hookTitle: { enabled: true, maxSec: 3, fontFamily: "Playfair Display", fontSizePct: 0.045, color: "#fdf2f8", bgColor: null, y: 0.2, entrance: "fade" },
+    graphics: { keywordsPerMinute: 0, points: false, topic: false, cta: false, progressBar: false, beforeAfter: false, fontFamily: "Playfair Display", accent: "#fbcfe8", onAccent: "#1f2937" },
+    sfx: { whoosh: "whoosh-soft", pop: null, hit: null, riser: null, volume: 0.25 },
+    music: { mood: "dreamy", volume: 0.16 },
+    look: { filter: "pastel", adjust: { brightness: 0.03, contrast: 0.95, saturation: 0.95, warmth: 0.08 } },
+    plannerStyle: "Soft and slow. Keep breathing room; B-roll of textures and details; barely zoom.",
+  },
+  {
+    id: "faceless-voiceover",
+    label: "Faceless Voiceover",
+    description: "Narration over AI B-roll from start to finish, with centred captions.",
+    best: "Narration over visuals",
+    sample: "most people never notice this",
+    chooseHint: "narration or a voiceover about facts or a story, not tied to a face on camera",
+    cut: { maxPauseSec: 0.5, padSec: 0.1, removeFillers: true, removeRetakes: true, moveHook: false },
+    zoom: { perMinute: 0, minSpacingSec: 10, scale: 1 },
+    broll: { max: 10, minSpacingSec: 3.5 },
+    captionTemplateId: "documentary",
+    hookTitle: { enabled: true, maxSec: 3, fontFamily: "Bebas Neue", fontSizePct: 0.06, color: "#ffffff", bgColor: null, y: 0.2, entrance: "fade" },
+    graphics: { keywordsPerMinute: 1, points: false, topic: false, cta: true, progressBar: false, beforeAfter: false, fontFamily: "Bebas Neue", accent: "#ffffff", onAccent: "#111111" },
+    sfx: { whoosh: "whoosh-soft", pop: null, hit: null, riser: null, volume: 0.3 },
+    music: { mood: "cinematic", volume: 0.18 },
+    look: { filter: "cinematic", adjust: { brightness: 0, contrast: 1.06, saturation: 0.95, warmth: 0 } },
+    plannerStyle: "Visual storytelling. Give nearly every sentence its own B-roll shot that shows exactly what is said.",
+  },
 ];
+
 
 export const DEFAULT_AUTO_EDIT_TEMPLATE_ID: AutoEditTemplateId = "bold-talker";
 
@@ -231,6 +459,9 @@ export function parseAutoEditOptions(raw: unknown): AutoEditOptions {
   };
 }
 
+/** Faceless Voiceover needs B-roll nearly throughout; nothing else goes past 4. */
+export const MAX_BROLL = 10;
+
 const PACE = {
   calm: { pause: 1.6, pad: 1.5, zoom: 0.5, spacing: 1.5, broll: -1 },
   balanced: { pause: 1, pad: 1, zoom: 1, spacing: 1, broll: 0 },
@@ -247,7 +478,7 @@ export function applyAutoEditOptions(t: AutoEditTemplate, opts: AutoEditOptions)
   out.zoom.perMinute = t.zoom.perMinute * p.zoom;
   out.zoom.minSpacingSec = t.zoom.minSpacingSec * p.spacing;
   out.graphics.keywordsPerMinute = t.graphics.keywordsPerMinute * p.zoom;
-  out.broll.max = Math.max(0, Math.min(4, t.broll.max + p.broll));
+  out.broll.max = Math.max(0, Math.min(MAX_BROLL, t.broll.max + p.broll));
   if (!L.cuts) {
     // Only dead air at the very start/end is still trimmed.
     out.cut.maxPauseSec = 1e6;
@@ -261,9 +492,10 @@ export function applyAutoEditOptions(t: AutoEditTemplate, opts: AutoEditOptions)
   if (!L.captions) out.captionTemplateId = "";
   if (!L.zooms) out.zoom.perMinute = 0;
   if (!L.broll) out.broll.max = 0;
-  if (!L.graphics) out.graphics = { ...t.graphics, keywordsPerMinute: 0, points: false, topic: false, cta: false, progressBar: false };
+  if (!L.graphics) out.graphics = { ...t.graphics, keywordsPerMinute: 0, points: false, topic: false, cta: false, progressBar: false, beforeAfter: false };
   if (!L.sfx) out.sfx = { ...t.sfx, whoosh: null, pop: null, hit: null, riser: null };
   if (!L.music) out.music = { ...t.music, mood: "none" };
   if (!L.colour) out.look = { filter: "none", adjust: { brightness: 0, contrast: 1, saturation: 1, warmth: 0 } };
+  if (!L.zooms) delete out.zoom.effect;
   return out;
 }

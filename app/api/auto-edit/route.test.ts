@@ -170,7 +170,7 @@ describe("GET /api/auto-edit", () => {
 
   it("lists the templates and prices", async () => {
     const body = await (await get()).json();
-    expect(body.templates).toHaveLength(5);
+    expect(body.templates).toHaveLength(15);
     expect(body.credits).toBe(5);
   });
 

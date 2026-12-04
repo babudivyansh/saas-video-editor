@@ -35,8 +35,8 @@ export function findSfx(id: string | null | undefined): SfxTrack | null {
 
 /** Template caps (PRD: "template caps on zooms, SFX and graphics per 10 s"). */
 export const SFX_LIMITS = {
-  /** At most this many effects in any 10-second window. */
-  per10Sec: 2,
+  /** At most this many effects in any 10-second window (2 starved a Listicle's point cards of their pops). */
+  per10Sec: 3,
   /** Two effects closer than this blur into one. */
   minGapSec: 0.6,
 } as const;

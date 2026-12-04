@@ -32,15 +32,26 @@ const newId = () => `id-${++n}`;
 const bold = resolveAutoEditTemplate("bold-talker");
 
 describe("templates", () => {
-  it("has five unique, valid recipes", () => {
-    expect(AUTO_EDIT_TEMPLATES).toHaveLength(5);
-    expect(new Set(AUTO_EDIT_TEMPLATES.map((t) => t.id)).size).toBe(5);
+  it("has the PRD's 15 unique, valid recipes", async () => {
+    const { EFFECT_PRESETS } = await import("@/lib/editor/types");
+    const { AUTO_EDIT_MUSIC } = await import("./music");
+    expect(AUTO_EDIT_TEMPLATES).toHaveLength(15);
+    expect(new Set(AUTO_EDIT_TEMPLATES.map((t) => t.id)).size).toBe(15);
     for (const t of AUTO_EDIT_TEMPLATES) {
       expect(isKnownTemplateId(t.captionTemplateId), t.id).toBe(true);
       expect(FONT_WHITELIST).toContain(t.hookTitle.fontFamily);
-      expect(t.look.filter in FILTER_PRESETS).toBe(true);
-      expect(t.zoom.scale).toBeGreaterThan(1);
-      expect(t.zoom.scale).toBeLessThanOrEqual(1.3);
+      expect(t.look.filter in FILTER_PRESETS, t.id).toBe(true);
+      if (t.look.effect) expect(t.look.effect in EFFECT_PRESETS, t.id).toBe(true);
+      if (t.zoom.effect) expect(t.zoom.effect in EFFECT_PRESETS, t.id).toBe(true);
+      // Raw Single Take and Faceless Voiceover don't punch in at all.
+      if (t.zoom.perMinute > 0) {
+        expect(t.zoom.scale, t.id).toBeGreaterThan(1);
+        expect(t.zoom.scale, t.id).toBeLessThanOrEqual(1.4);
+      }
+      // Every music mood a recipe asks for has tracks.
+      if (t.music.mood !== "none") expect(AUTO_EDIT_MUSIC.some((m) => m.mood === t.music.mood), t.id).toBe(true);
+      expect(t.best.length, t.id).toBeGreaterThan(3);
+      expect(t.chooseHint.length, t.id).toBeGreaterThan(10);
     }
   });
 
@@ -507,7 +518,7 @@ describe("motion graphics (Phase 2)", async () => {
   it("the Motion graphics switch turns all of it off", () => {
     const off = applyAutoEditOptions(listicle, { ...DEFAULT_AUTO_EDIT_OPTIONS, layers: { ...DEFAULT_AUTO_EDIT_OPTIONS.layers, graphics: false } });
     const g = resolveAutoEditPlan([{ type: "keyword", word: 10, text: "X" }, { type: "cta", text: "Follow" }, { type: "point", fromWord: 10, number: 1, label: "a" }], words, dur, off).graphics;
-    expect(g).toEqual({ keywords: [], points: [], topic: null, cta: null });
+    expect(g).toEqual({ keywords: [], points: [], topic: null, cta: null, reveal: null });
     expect(buildAutoEditPrompt({ words, durationSec: dur, template: off })).not.toContain('"type":"keyword"');
     expect(buildAutoEditPrompt({ words, durationSec: dur, template: listicle })).toContain('"type":"point"');
   });
@@ -633,5 +644,60 @@ describe("sound effects (Phase 2)", async () => {
   it("the Sound effects switch leaves them all out", () => {
     const off = applyAutoEditOptions(resolveAutoEditTemplate("bold-talker"), { ...DEFAULT_AUTO_EDIT_OPTIONS, layers: { ...DEFAULT_AUTO_EDIT_OPTIONS.layers, sfx: false } });
     expect(off.sfx).toMatchObject({ whoosh: null, pop: null, hit: null, riser: null });
+  });
+});
+
+describe("Phase 2 templates: looks, letterbox, before/after", () => {
+  const words = speech(Array.from({ length: 60 }, (_, i) => `w${i}`).join(" "));
+  const dur = words[words.length - 1]!.end / 1000 + 0.5;
+
+  it("Story Time's film grain covers the take; Hype's shake only the punch-ins", () => {
+    const story = resolveAutoEditTemplate("story-time");
+    const s = assembleAutoEditDoc({ assetId: "a", sourceDurationSec: dur, words, plan: resolveAutoEditPlan([], words, dur, story), template: story, newId }).doc;
+    expect(s.tracks.video.every((c) => c.effect === "filmGrain" && c.effectStrength === 0.5)).toBe(true);
+    const hype = resolveAutoEditTemplate("hype-motivation");
+    const plan = resolveAutoEditPlan([{ type: "punch_in", fromWord: 20, toWord: 23 }], words, dur, hype);
+    const h = assembleAutoEditDoc({ assetId: "a", sourceDurationSec: dur, words, plan, template: hype, newId }).doc;
+    const zoomed = h.tracks.video.filter((c) => (c.scale ?? 1) > 1);
+    expect(zoomed.length).toBeGreaterThan(0);
+    expect(zoomed.every((c) => c.effect === "shake")).toBe(true);
+    expect(h.tracks.video.filter((c) => (c.scale ?? 1) === 1).every((c) => !c.effect)).toBe(true);
+    expect(validateDoc(h)).toBeNull();
+  });
+
+  it("Cinematic Vlog lays a full-frame letterbox under everything else on the image track", () => {
+    const cine = resolveAutoEditTemplate("cinematic-vlog");
+    const { doc, durationSec } = assembleAutoEditDoc({ assetId: "a", sourceDurationSec: dur, words, plan: resolveAutoEditPlan([], words, dur, cine), template: cine, letterboxAssetId: "lb", newId });
+    expect(doc.tracks.image[0]).toMatchObject({ name: "Letterbox", assetId: "lb", x: 0.5, y: 0.5, scalePct: 1, timelineStart: 0 });
+    expect(doc.tracks.image[0]!.duration).toBeCloseTo(durationSec, 3);
+    expect(doc.tracks.video.every((c) => c.filter === "tealOrange")).toBe(true);
+  });
+
+  it("Before / After: BEFORE up to the reveal, AFTER from it", () => {
+    const ba = resolveAutoEditTemplate("before-after");
+    const plan = resolveAutoEditPlan([{ type: "hook", title: "My skin in 30 days" }, { type: "reveal", word: 30 }], words, dur, ba);
+    expect(plan.graphics.reveal).toBeCloseTo(words[30]!.start / 1000, 3);
+    const { doc } = assembleAutoEditDoc({ assetId: "a", sourceDurationSec: dur, words, plan, template: ba, newId });
+    const before = doc.tracks.text.find((t) => t.name === "Before tag")!;
+    const after = doc.tracks.text.find((t) => t.name === "After tag")!;
+    expect(before.text).toBe("BEFORE");
+    expect(after.text).toBe("AFTER");
+    expect(before.timelineStart + before.duration).toBeLessThanOrEqual(after.timelineStart);
+    expect(after.bgColor).toBe(ba.graphics.accent);
+    expect(validateDoc(doc)).toBeNull();
+    // No reveal in the first seconds, and only templates that use it get one.
+    expect(resolveAutoEditPlan([{ type: "reveal", word: 1 }], words, dur, ba).graphics.reveal).toBeNull();
+    expect(resolveAutoEditPlan([{ type: "reveal", word: 30 }], words, dur, bold).graphics.reveal).toBeNull();
+  });
+
+  it("Faceless Voiceover may plan up to 10 B-roll shots; others stay at their own cap", async () => {
+    const { applyAutoEditOptions, DEFAULT_AUTO_EDIT_OPTIONS, MAX_BROLL } = await import("./templates");
+    const face = applyAutoEditOptions(resolveAutoEditTemplate("faceless-voiceover"), DEFAULT_AUTO_EDIT_OPTIONS);
+    expect(face.broll.max).toBe(MAX_BROLL);
+    expect(applyAutoEditOptions(bold, DEFAULT_AUTO_EDIT_OPTIONS).broll.max).toBe(bold.broll.max);
+  });
+
+  it("\"Let AI choose\" describes every template to the model", () => {
+    for (const t of AUTO_EDIT_TEMPLATES) expect(t.chooseHint).not.toMatch(/\n/);
   });
 });

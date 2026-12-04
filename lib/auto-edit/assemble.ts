@@ -164,6 +164,8 @@ export interface AssembleInput {
   captionScale?: number;
   /** The progress bar image (2:1 frame width, accent left half), when the template uses one. */
   progressBarAssetId?: string | null;
+  /** A full-frame 9:16 image with black cinema bars top and bottom, when the template uses one. */
+  letterboxAssetId?: string | null;
   /** The template's sound effects, copied into the user's library, by the moment they play on. */
   sfx?: Partial<Record<SfxKind, { assetId: string; durationSec: number }>>;
   newId: () => string;
@@ -173,7 +175,7 @@ export interface AssembleInput {
 // Animated with keyframes because the export renders those; the editor's text
 // entrance presets only play in the preview.
 
-const EMPTY_GRAPHICS: AutoEditPlan["graphics"] = { keywords: [], points: [], topic: null, cta: null };
+const EMPTY_GRAPHICS: AutoEditPlan["graphics"] = { keywords: [], points: [], topic: null, cta: null, reveal: null };
 
 /** In at `delay` with a small overshoot, held, faded out over the last 0.2 s. */
 export function popKeyframes(x: number, y: number, dur: number, delay = 0): TextKeyframe[] {
@@ -213,7 +215,9 @@ export function fadeKeyframes(x: number, y: number, dur: number, delay = 0): Tex
 }
 
 /** Where on screen each graphic lives (y centres, 0..1), clear of the captions. */
-export const GRAPHIC_Y = { bar: 0.004, topic: 0.09, keyword: 0.33, point: 0.27, cta: 0.42 } as const;
+// Point cards start after the hook title has gone, so they take its slot: lower, a
+// two-line label ran into the captions (Listicle test, 2026-12-04).
+export const GRAPHIC_Y = { bar: 0.004, topic: 0.09, keyword: 0.33, point: 0.19, cta: 0.42 } as const;
 
 const overlaps = (a: TimeRange, b: TimeRange) => a.start < b.end && b.start < a.end;
 
@@ -231,6 +235,7 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
 
   const look = {
     ...(t.look.filter !== "none" ? { filter: t.look.filter } : {}),
+    ...(t.look.effect ? { effect: t.look.effect, ...(t.look.effectStrength !== undefined ? { effectStrength: t.look.effectStrength } : {}) } : {}),
     adjust: structuredClone(t.look.adjust),
     fit: "fill" as const,
     ...(input.focusX !== undefined ? { focusX: Math.min(1, Math.max(0, input.focusX)) } : {}),
@@ -272,7 +277,7 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
         volume: 1,
         muted: false,
         ...structuredClone(look),
-        ...(zoomed ? { scale: t.zoom.scale } : {}),
+        ...(zoomed ? { scale: t.zoom.scale, ...(t.zoom.effect ? { effect: t.zoom.effect, effectStrength: 1 } : {}) } : {}),
       };
       doc.tracks.video.push(clip);
       a = b;
@@ -408,7 +413,7 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
  * Sound effects on the edit's own moments: a whoosh as each B-roll cutaway
  * comes in, a pop as each motion graphic appears, a hit on each punch-in, and
  * a riser that lands on the last big punch-in (the reveal). Placed by
- * priority — riser, whooshes, pops, hits — and capped at SFX_LIMITS.per10Sec
+ * priority — riser, pops, whooshes, hits — and capped at SFX_LIMITS.per10Sec
  * in any 10 s, so a busy edit doesn't turn into a sound board.
  */
 export function addSoundEffects(doc: TimelineDoc, input: AssembleInput, total: number) {
@@ -423,7 +428,6 @@ export function addSoundEffects(doc: TimelineDoc, input: AssembleInput, total: n
     const reveal = [...zoomStarts].reverse().find((t) => t >= total * 0.4 && t >= fx.riser!.durationSec);
     if (reveal !== undefined) want.push({ kind: "riser", at: reveal - fx.riser.durationSec });
   }
-  if (fx.whoosh) for (const o of doc.tracks.overlay) want.push({ kind: "whoosh", at: o.timelineStart - 0.15 });
   if (fx.pop) {
     // One pop per graphic: grouped lines appear together.
     const seen = new Set<string>();
@@ -435,6 +439,7 @@ export function addSoundEffects(doc: TimelineDoc, input: AssembleInput, total: n
       want.push({ kind: "pop", at: t.timelineStart });
     }
   }
+  if (fx.whoosh) for (const o of doc.tracks.overlay) want.push({ kind: "whoosh", at: o.timelineStart - 0.15 });
   if (fx.hit) for (const z of zoomStarts) want.push({ kind: "hit", at: z });
 
   const placed: { kind: SfxKind; at: number; dur: number }[] = [];
@@ -575,6 +580,23 @@ function addGraphics(doc: TimelineDoc, input: AssembleInput, segs: Segment[], to
   }
   doc.tracks.text.sort((a, b) => a.timelineStart - b.timelineStart);
 
+  // Before / After: a BEFORE tag up to the reveal, AFTER from it.
+  const reveal = plan.reveal !== null && plan.reveal !== undefined ? sourceToTimeline(segs, plan.reveal)?.tl ?? null : null;
+  if (g.beforeAfter && reveal !== null) {
+    const beforeStart = Math.max(hookEnd, 0.3);
+    const tag = (label: string, start: number, dur: number, fill: string, ink: string) => {
+      if (dur < 1) return;
+      doc.tracks.text.push(text({
+        name: label === "BEFORE" ? "Before tag" : "After tag",
+        text: label, timelineStart: start, duration: dur, fontSizePct: 0.04, y: GRAPHIC_Y.topic,
+        color: ink, bgColor: fill,
+        keyframes: popKeyframes(0.5, GRAPHIC_Y.topic, r3(dur)),
+      }));
+    };
+    tag("BEFORE", beforeStart, Math.min(reveal, ctaStart) - beforeStart - 0.05, "#111111", "#ffffff");
+    tag("AFTER", reveal, Math.min(4, ctaStart - reveal), g.accent, g.onAccent);
+  }
+
   // Progress bar: an image twice the frame width whose left half is the bar;
   // sliding its centre from 0 to 1 moves the bar's edge across the frame.
   if (g.progressBar && input.progressBarAssetId && total > 2) {
@@ -595,5 +617,21 @@ function addGraphics(doc: TimelineDoc, input: AssembleInput, segs: Segment[], to
       ],
     };
     doc.tracks.image.push(bar);
+  }
+
+  // Letterbox: black bars over the whole edit (Cinematic Vlog), under the text.
+  if (t.look.letterbox && input.letterboxAssetId && total > 1) {
+    doc.tracks.image.unshift({
+      type: "image",
+      id: input.newId(),
+      name: "Letterbox",
+      assetId: input.letterboxAssetId,
+      timelineStart: 0,
+      duration: total,
+      x: 0.5,
+      y: 0.5,
+      scalePct: 1,
+      opacity: 1,
+    } satisfies ImageClip);
   }
 }

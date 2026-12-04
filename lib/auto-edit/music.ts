@@ -5,7 +5,8 @@
 //
 // Decided 2026-12-04: the beds are generated with ElevenLabs Music on
 // Clipiro's paid plan (scripts/generate-auto-edit-music.ts re-makes them),
-// 2 instrumental tracks per mood the recipes use. Each track lives once in our
+// 2 instrumental tracks per mood the recipes use (cinematic, hype, playful and
+// dreamy added for the Phase 2 templates). Each track lives once in our
 // bucket and is COPIED into the user's library per edit (the clip must point
 // at an Asset the user owns, and deleting it must never touch ours).
 
@@ -31,6 +32,14 @@ export const AUTO_EDIT_MUSIC: readonly MusicTrack[] = [
   { id: "warm-old-letters", mood: "warm", title: "Old Letters", s3Key: "auto-edit-music/warm-old-letters.mp3", durationSec: 60.1, licence: "ElevenLabs Music (music_v1), generated 2026-12-04 on Clipiro's paid plan" },
   { id: "upbeat-bright-side", mood: "upbeat", title: "Bright Side", s3Key: "auto-edit-music/upbeat-bright-side.mp3", durationSec: 60.1, licence: "ElevenLabs Music (music_v1), generated 2026-12-04 on Clipiro's paid plan" },
   { id: "upbeat-checklist", mood: "upbeat", title: "Checklist", s3Key: "auto-edit-music/upbeat-checklist.mp3", durationSec: 60.1, licence: "ElevenLabs Music (music_v1), generated 2026-12-04 on Clipiro's paid plan" },
+  { id: "cinematic-wide-open", mood: "cinematic", title: "Wide Open", s3Key: "auto-edit-music/cinematic-wide-open.mp3", durationSec: 60.1, licence: "ElevenLabs Music (music_v1), generated 2026-12-04 on Clipiro's paid plan" },
+  { id: "cinematic-golden-road", mood: "cinematic", title: "Golden Road", s3Key: "auto-edit-music/cinematic-golden-road.mp3", durationSec: 60.1, licence: "ElevenLabs Music (music_v1), generated 2026-12-04 on Clipiro's paid plan" },
+  { id: "hype-grind", mood: "hype", title: "Grind", s3Key: "auto-edit-music/hype-grind.mp3", durationSec: 60.1, licence: "ElevenLabs Music (music_v1), generated 2026-12-04 on Clipiro's paid plan" },
+  { id: "hype-rise-up", mood: "hype", title: "Rise Up", s3Key: "auto-edit-music/hype-rise-up.mp3", durationSec: 60.1, licence: "ElevenLabs Music (music_v1), generated 2026-12-04 on Clipiro's paid plan" },
+  { id: "playful-silly-walk", mood: "playful", title: "Silly Walk", s3Key: "auto-edit-music/playful-silly-walk.mp3", durationSec: 60.1, licence: "ElevenLabs Music (music_v1), generated 2026-12-04 on Clipiro's paid plan" },
+  { id: "playful-bop", mood: "playful", title: "Bop", s3Key: "auto-edit-music/playful-bop.mp3", durationSec: 60, licence: "ElevenLabs Music (music_v1), generated 2026-12-04 on Clipiro's paid plan" },
+  { id: "dreamy-soft-focus", mood: "dreamy", title: "Soft Focus", s3Key: "auto-edit-music/dreamy-soft-focus.mp3", durationSec: 60.1, licence: "ElevenLabs Music (music_v1), generated 2026-12-04 on Clipiro's paid plan" },
+  { id: "dreamy-pastel-sky", mood: "dreamy", title: "Pastel Sky", s3Key: "auto-edit-music/dreamy-pastel-sky.mp3", durationSec: 60.1, licence: "ElevenLabs Music (music_v1), generated 2026-12-04 on Clipiro's paid plan" },
 ];
 
 /** A stable pick per project, so a retry or a re-render keeps the same track. */
