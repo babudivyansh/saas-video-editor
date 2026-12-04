@@ -8,7 +8,7 @@
 //     library (useLaunchSource), then "Get clips in 1 click" starts the run;
 //   • Assets: pick a video already in the library, same one-click start.
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
@@ -19,6 +19,8 @@ import { useAuth } from "@/app/components/AuthContext";
 import { DEFAULT_TEMPLATE_ID, indexForTemplateId } from "@/lib/captions/legacyStyleIndex";
 import { ACCEPTED_VIDEO_TYPES } from "@/lib/autoclip-source";
 import { useLaunchSource, type LaunchSourceView } from "./useLaunchSource";
+import { AUTO_EDIT_POLISH, PolishIcon, WandIcon } from "./autoEditPolish";
+import { autoEditOpenTo } from "@/lib/auto-edit/launch";
 
 type Length = "short" | "standard" | "long";
 type Ratio = "9:16" | "1:1" | "16:9";
@@ -124,6 +126,95 @@ function SourceBar({ view, onRemove, onRetry }: { view: LaunchSourceView; onRemo
   );
 }
 
+type LaunchTab = "clip" | "auto-edit";
+
+const IcClip = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-[18px] w-[18px]" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2.5" /><path d="M10.5 9.5l4 2.5-4 2.5z" /></svg>;
+const IcScissors = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true"><circle cx="6" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12" /></svg>;
+const IcChevron = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>;
+
+/**
+ * The box's tabs: clip a long video (AutoClip, the default) or auto-edit a
+ * raw take (Auto Edit — "Coming soon" until lib/auto-edit/launch.ts flips),
+ * plus a plain link into the editor on the right.
+ */
+function LaunchTabs({ tab, onTab, uid }: { tab: LaunchTab; onTab: (t: LaunchTab) => void; uid: string }) {
+  const t = useTranslations("Dashboard.home");
+  const item = (id: LaunchTab, icon: React.ReactNode, label: string, extra?: React.ReactNode) => {
+    const on = tab === id;
+    return (
+      <button
+        type="button"
+        role="tab"
+        id={`${uid}-tab-${id}`}
+        aria-selected={on}
+        aria-controls={`${uid}-panel-${id}`}
+        onClick={() => onTab(id)}
+        className={`relative inline-flex h-12 flex-shrink-0 items-center gap-2 rounded-t-[18px] border border-b-0 px-4 text-[15px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary/70 sm:px-5 ${
+          on ? "border-line bg-surface-2 text-fg" : "border-transparent text-fg-muted hover:text-fg"
+        }`}
+      >
+        {icon}
+        {label}
+        {extra}
+      </button>
+    );
+  };
+  return (
+    <div className="home-rise mt-6 flex items-end justify-between gap-2" style={{ "--d": "0.12s" } as React.CSSProperties}>
+      <div role="tablist" aria-label={t("tabsLabel")} className="flex min-w-0 gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none]">
+        {item("clip", <span className="text-primary"><IcClip /></span>, t("tabClip"))}
+        {item(
+          "auto-edit",
+          <span className="text-emerald-bright"><WandIcon /></span>,
+          t("tabAutoEdit"),
+          <span className="rounded-full border border-emerald-bright/40 bg-tint-emerald px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-bright">{t("autoEdit.soon")}</span>,
+        )}
+      </div>
+      <Link
+        href="/dashboard/editor"
+        className="mb-2.5 inline-flex flex-shrink-0 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-fg-muted outline-none transition-colors hover:text-fg focus-visible:ring-2 focus-visible:ring-primary/70"
+      >
+        <IcScissors />
+        <span className="hidden sm:inline">{t("tabOpenEditor")}</span>
+        <span className="sr-only sm:hidden">{t("tabOpenEditor")}</span>
+      </Link>
+    </div>
+  );
+}
+
+/**
+ * "Auto-edit footage": a raw take in, a finished Reel out. Coming soon for
+ * everyone but admins; once open, "Choose video" goes to the Auto Edit page
+ * (with the video already picked in this box, if any).
+ */
+function AutoEditTab({ open, assetId, uid }: { open: boolean; assetId: string | null; uid: string }) {
+  const t = useTranslations("Dashboard.home.autoEdit");
+  const href = `/dashboard/auto-edit${assetId ? `?asset=${encodeURIComponent(assetId)}` : ""}`;
+  return (
+    <div id={`${uid}-panel-auto-edit`} role="tabpanel" aria-labelledby={`${uid}-tab-auto-edit`} className="flex min-h-[148px] flex-col items-center justify-center gap-5 rounded-[20px] border border-dashed border-line-strong px-4 py-8 text-center">
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        <span className="text-[15px] font-semibold text-fg">{t("dropText")}</span>
+        {open ? (
+          <Link href={href} className="inline-flex h-11 items-center gap-2 rounded-xl bg-fg px-4 text-sm font-semibold text-bg outline-none transition-colors hover:bg-fg/90 focus-visible:ring-2 focus-visible:ring-primary/70">
+            {t("chooseVideo")} <IcChevron />
+          </Link>
+        ) : (
+          <button type="button" disabled aria-describedby={`${uid}-soon-note`} className="inline-flex h-11 cursor-not-allowed items-center gap-2 rounded-xl bg-fg/30 px-4 text-sm font-semibold text-bg/80">
+            {t("soon")}
+          </button>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm text-fg-subtle">
+        <span>{t("polishWith")}</span>
+        {AUTO_EDIT_POLISH.map((p) => (
+          <span key={p} className="inline-flex items-center gap-1.5 text-fg-muted"><PolishIcon name={p} />{t(`polish.${p}`)}</span>
+        ))}
+      </div>
+      {!open && <p id={`${uid}-soon-note`} className="max-w-[520px] text-xs leading-relaxed text-fg-subtle">{t("comingSoonNote")}</p>}
+    </div>
+  );
+}
+
 /**
  * "Turn long videos into ___", the last words cycling through where clips end
  * up. English only: the other locales put the object mid-sentence, so they
@@ -162,6 +253,8 @@ export function AutoClipLaunchBox() {
   const [ratio, setRatio] = useState<Ratio>("9:16");
   const [captions, setCaptions] = useState(true);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [tab, setTab] = useState<LaunchTab>("clip");
+  const uid = useId();
   const fileRef = useRef<HTMLInputElement>(null);
   const launch = useLaunchSource();
   const view = launch.view;
@@ -226,7 +319,12 @@ export function AutoClipLaunchBox() {
         {t("heroSubtitle")}
       </p>
 
-      <form onSubmit={submit} className="mt-6" noValidate>
+      <LaunchTabs tab={tab} onTab={setTab} uid={uid} />
+      <div className="relative rounded-[26px] rounded-tl-none border border-line bg-surface-2 p-2 sm:p-3">
+      {tab === "auto-edit" ? (
+        <AutoEditTab open={autoEditOpenTo(user?.role)} assetId={launch.assetId} uid={uid} />
+      ) : (
+      <form id={`${uid}-panel-clip`} role="tabpanel" aria-labelledby={`${uid}-tab-clip`} onSubmit={submit} noValidate>
         {/* A light circles the box (home-ring-spin); the 1.5px padding is the
             ring, the inner box keeps its own focus border. */}
         <div className="home-rise relative overflow-hidden rounded-[23.5px] p-[1.5px]" style={{ "--d": "0.16s" } as React.CSSProperties}>
@@ -367,6 +465,8 @@ export function AutoClipLaunchBox() {
           </div>
         </div>
       </form>
+      )}
+      </div>
 
       <AssetPicker
         open={pickerOpen}

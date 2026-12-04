@@ -73,6 +73,8 @@ export type SourceFeature =
   | "video-bg-remover"
   | "editor-broll"
   | "editor-dub"
+  // Auto Edit (lib/auto-edit/run.ts): generated B-roll and music beds.
+  | "auto-edit"
   // A shared sample video picked on Home (lib/sample-projects.ts).
   | "sample";
 

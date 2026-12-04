@@ -1,0 +1,744 @@
+"use client";
+
+// Auto Edit, UI direction "A+" (PRD "AI Auto-Edit"): three guided steps.
+//   1. Pick: the video, a style (with a live preview of its look), pace and
+//      the layers the AI may add, optional notes → one paid click.
+//   2. AI edits: the stages, plus a live feed of what the AI has decided so
+//      far (hook, trims, B-roll as it is drawn), polled from GET /api/auto-edit.
+//   3. Your video: Before/After, an edit map, quick tweaks (2 credits each,
+//      POST /api/auto-edit/tweak), title, rating, captions download.
+// The finished edit is an ordinary editor project, so "Open in editor" works.
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useAuth } from "@/app/components/AuthContext";
+import { Button } from "@/app/components/ui/Button";
+import { AssetPicker } from "@/app/components/assets/AssetPicker";
+import type { PickerAsset } from "@/app/components/assets/assetPickerData";
+import { useUploadQueue } from "@/app/dashboard/assets/hooks/useUploadQueue";
+import { useOpenPlans } from "@/app/components/billing/BillingOverlayContext";
+import { ACCEPTED_VIDEO_TYPES } from "@/lib/autoclip-source";
+import {
+  AUTO_EDIT_LAYERS,
+  DEFAULT_AUTO_EDIT_OPTIONS,
+  type AutoEditLayer,
+  type AutoEditOptions,
+  type AutoEditPace,
+} from "@/lib/auto-edit/templates";
+import { STYLE_LOOKS, styleLook } from "./styleLooks";
+
+// ── Shapes from GET /api/auto-edit?projectId= ───────────────────────────────
+
+interface Live {
+  templateId?: string;
+  hook?: { title: string | null; text: string | null; moved: boolean };
+  cuts?: { pauses: number; fillers: number; retakes: number };
+  broll?: { prompt: string; ready: boolean }[];
+  finishing?: { music: boolean; grade: boolean };
+}
+interface EditMap {
+  durationSec: number;
+  hook: { start: number; end: number } | null;
+  broll: { start: number; end: number }[];
+  zooms: { start: number; end: number }[];
+  cuts: number[];
+}
+interface Status {
+  projectId: string;
+  title: string;
+  status: string;
+  progress: number;
+  stage: string;
+  failureReason: string | null;
+  videoUrl: string | null;
+  sourceVideoUrl: string | null;
+  source: { assetId: string; name: string; durationSec: number | null } | null;
+  meta: { templateId: string; options: AutoEditOptions; live?: Live; inSec?: number; outSec?: number; tweaks?: number; tweakError?: string | null; rating?: "up" | "down" | null };
+  editMap: EditMap | null;
+  editorHref: string;
+}
+interface Source { assetId: string | null; name: string; durationSec: number | null; previewUrl: string | null; state: "uploading" | "processing" | "ready" | "error"; progress: number; error?: string }
+
+const LAYER_LABEL: Record<AutoEditLayer, string> = {
+  cuts: "Remove pauses", hook: "Hook first", captions: "Captions", zooms: "Zooms", broll: "AI B-roll", music: "Music", colour: "Colour grade",
+};
+const PACES: { id: AutoEditPace; label: string }[] = [{ id: "calm", label: "Calm" }, { id: "balanced", label: "Balanced" }, { id: "fast", label: "Fast" }];
+const STAGES = [
+  { id: "transcribing", label: "Listening to your video" },
+  { id: "planning", label: "Planning the edit" },
+  { id: "broll", label: "Making B-roll" },
+  { id: "assembling", label: "Putting it together" },
+  { id: "rendering", label: "Rendering" },
+];
+const TWEAKS: { id: string; label: string }[] = [
+  { id: "more_zooms", label: "More zooms" }, { id: "calmer", label: "Calmer pace" }, { id: "bigger_captions", label: "Bigger captions" },
+  { id: "different_music", label: "Different music" }, { id: "new_broll", label: "New B-roll" }, { id: "keep_order", label: "Keep original order" },
+];
+const CREDITS = 5;
+const MAX_SEC = 180;
+const FREE_MAX_SEC = 60;
+const TWEAK_CREDITS = 2;
+
+function fmt(sec: number | null | undefined): string {
+  if (sec == null || !Number.isFinite(sec)) return "–";
+  const s = Math.max(0, Math.round(sec));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+const minutesFor = (sec: number | null) => (sec && sec > 0 ? Math.max(1, Math.ceil(sec / 60)) : null);
+
+// ── Small pieces ────────────────────────────────────────────────────────────
+
+function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { id: T; label: string }[]; onChange: (v: T) => void }) {
+  return (
+    <div role="group" aria-label={label} className="inline-flex rounded-full border border-line bg-surface-3 p-1">
+      {options.map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          aria-pressed={value === o.id}
+          onClick={() => onChange(o.id)}
+          className={`min-h-9 rounded-full px-4 text-sm font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-emerald-bright ${value === o.id ? "bg-surface-1 text-fg shadow-card" : "text-fg-muted hover:text-fg"}`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Steps({ index }: { index: number }) {
+  return (
+    <ol aria-label="Steps" className="flex flex-wrap gap-2">
+      {["Pick a style", "AI edits", "Your video"].map((label, i) => {
+        const on = i === index, done = i < index;
+        return (
+          <li key={label} aria-current={on ? "step" : undefined} className={`flex items-center gap-2 rounded-full border px-3.5 py-2 text-sm ${on ? "border-emerald-bright/50 bg-tint-emerald text-fg" : done ? "border-line text-fg" : "border-line text-fg-subtle"}`}>
+            <span className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${on || done ? "bg-emerald-bright text-canvas" : "bg-surface-3 text-fg-muted"}`}>{done ? "✓" : i + 1}</span>
+            {label}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function SparkIcon({ className = "h-5 w-5" }: { className?: string }) {
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true"><path d="M12 3l1.8 4.6L18 9.4l-4.2 1.8L12 16l-1.8-4.8L6 9.4l4.2-1.8z" /><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" /></svg>;
+}
+
+/** The picker's phone-frame preview of the chosen style over the real video. */
+function LivePreview({ styleId, options, previewUrl, title }: { styleId: string; options: AutoEditOptions; previewUrl: string | null; title: string }) {
+  const look = styleLook(styleId);
+  const L = options.layers;
+  const badges = [L.zooms && "Zooms", L.broll && "B-roll", L.music && "Music", L.colour && "Grade"].filter(Boolean) as string[];
+  return (
+    <div className="relative mx-auto aspect-[9/16] w-full max-w-[260px] overflow-hidden rounded-[26px] border border-line-strong bg-surface-3">
+      {previewUrl ? (
+        <video
+          src={previewUrl}
+          muted
+          playsInline
+          autoPlay
+          loop
+          preload="metadata"
+          aria-hidden
+          className="absolute inset-0 h-full w-full object-cover transition-transform duration-500"
+          style={{ transform: `scale(${L.zooms ? look.zoom : 1})`, filter: L.colour ? look.grade : "none" }}
+        />
+      ) : (
+        <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-xs text-fg-subtle">Add a video to see it here</div>
+      )}
+      {L.hook && (
+        <p className="absolute inset-x-3 top-[9%] text-center text-[17px] font-extrabold uppercase leading-tight drop-shadow" style={{ fontFamily: look.title.font, color: look.title.color }}>
+          {title}
+        </p>
+      )}
+      {L.captions && (
+        <p
+          className="absolute inset-x-3 bottom-[19%] rounded-md px-1.5 py-0.5 text-center font-extrabold leading-tight drop-shadow"
+          style={{ fontFamily: look.caption.font, fontSize: look.caption.size * options.captionScale, color: look.caption.color, background: look.caption.bg, textTransform: look.caption.upper ? "uppercase" : "none" }}
+        >
+          {look.caption.text}
+        </p>
+      )}
+      <div className="absolute inset-x-2.5 bottom-2.5 flex flex-wrap gap-1">
+        {badges.map((b) => <span key={b} className="rounded-full bg-canvas/75 px-2 py-0.5 text-[10px] font-bold uppercase text-fg-muted">{b}</span>)}
+      </div>
+    </div>
+  );
+}
+
+// ── The flow ────────────────────────────────────────────────────────────────
+
+export function AutoEditFlow() {
+  const router = useRouter();
+  const search = useSearchParams();
+  const { token, openAuthModal, user } = useAuth();
+  const openPlans = useOpenPlans("other");
+  const queue = useUploadQueue();
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const [projectId, setProjectId] = useState<string | null>(search.get("project"));
+  const [status, setStatus] = useState<Status | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  // Pick state
+  const [picked, setPicked] = useState<PickerAsset | null>(null);
+  const [uploadId, setUploadId] = useState<string | null>(null);
+  const [localUrl, setLocalUrl] = useState<string | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [styleId, setStyleId] = useState("bold-talker");
+  const [options, setOptions] = useState<AutoEditOptions>(DEFAULT_AUTO_EDIT_OPTIONS);
+  const [notes, setNotes] = useState("");
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState<{ message: string; upgrade?: boolean } | null>(null);
+
+  // Result state
+  const [view, setView] = useState<"after" | "before">("after");
+  const [title, setTitle] = useState("");
+  const [tweaking, setTweaking] = useState<string | null>(null);
+  const [tweakError, setTweakError] = useState<string | null>(null);
+  const [nextStyle, setNextStyle] = useState("");
+
+  const auth = useMemo(() => (token ? { Authorization: `Bearer ${token}` } : undefined), [token]);
+
+  // ?asset=<id>: preselect a library video (Home's launch box).
+  const assetParam = search.get("asset");
+  useEffect(() => {
+    if (!assetParam || !auth || picked) return;
+    void fetch(`/api/assets/${encodeURIComponent(assetParam)}`, { headers: auth })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((b) => { if (b?.asset?.kind === "video") setPicked(b.asset as PickerAsset); })
+      .catch(() => {});
+  }, [assetParam, auth, picked]);
+
+  // Poll the run while it works.
+  const load = useCallback(async () => {
+    if (!projectId || !auth) return;
+    const r = await fetch(`/api/auto-edit?projectId=${encodeURIComponent(projectId)}`, { headers: auth, cache: "no-store" });
+    if (!r.ok) { setLoadError(r.status === 404 ? "This Auto Edit wasn't found." : "Couldn't load this edit. Retrying…"); return; }
+    setLoadError(null);
+    const s = (await r.json()) as Status;
+    setStatus(s);
+    if (s.status !== "processing") setTweaking(null);
+    setTitle((t) => (t && s.status === "processing" ? t : s.title));
+  }, [projectId, auth]);
+  useEffect(() => { void load(); }, [load]);
+  const processing = status?.status === "processing";
+  useEffect(() => {
+    if (!processing) return;
+    const id = setInterval(() => { void load(); }, 2000);
+    return () => clearInterval(id);
+  }, [processing, load]);
+
+  // The chosen source (a library asset, or a file uploading right here).
+  const upload = uploadId ? queue.items.find((i) => i.id === uploadId) : null;
+  const source: Source | null = picked
+    ? { assetId: picked.id, name: picked.name, durationSec: picked.duration, previewUrl: picked.url, state: "ready", progress: 100 }
+    : upload
+      ? {
+          assetId: upload.asset?.id ?? null,
+          name: upload.file.name,
+          durationSec: upload.asset?.duration ?? null,
+          previewUrl: localUrl,
+          state: upload.status === "done" || upload.status === "duplicate" ? "ready" : upload.status === "processing" ? "processing" : upload.status === "error" || upload.status === "canceled" ? "error" : "uploading",
+          progress: upload.progress,
+          error: upload.error,
+        }
+      : null;
+
+  function clearSource() {
+    if (upload && (upload.status === "uploading" || upload.status === "paused")) queue.cancel(upload.id);
+    if (uploadId) queue.dismiss(uploadId);
+    if (localUrl) URL.revokeObjectURL(localUrl);
+    setPicked(null); setUploadId(null); setLocalUrl(null); setStartError(null);
+  }
+  async function chooseFile(f: File) {
+    clearSource();
+    const [id] = await queue.addFiles([f]);
+    setUploadId(id ?? null);
+    setLocalUrl(URL.createObjectURL(f));
+  }
+
+  const toggleLayer = (l: AutoEditLayer) => setOptions((o) => ({ ...o, layers: { ...o.layers, [l]: !o.layers[l] } }));
+  const layersOn = AUTO_EDIT_LAYERS.filter((l) => options.layers[l]).length;
+  const minutes = minutesFor(source?.durationSec ?? null);
+  // The plan's length limit, checked before the paid click (the API enforces it too).
+  const maxSec = user?.tier === "free" ? FREE_MAX_SEC : MAX_SEC;
+  const tooLong = !!source?.durationSec && source.durationSec > maxSec + 1;
+
+  async function start() {
+    if (!token) { openAuthModal("login", "Auto Edit"); return; }
+    if (!source?.assetId || source.state !== "ready") return;
+    setStarting(true); setStartError(null);
+    try {
+      const r = await fetch("/api/auto-edit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ assetId: source.assetId, templateId: styleId, options, instructions: notes.trim() || undefined }),
+      });
+      const b = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        setStartError({ message: typeof b.error === "string" ? b.error : "Couldn't start Auto Edit.", upgrade: r.status === 402 || b.code === "free_limit" || b.code === "length" });
+        return;
+      }
+      setProjectId(b.projectId);
+      setStatus(null);
+      router.replace(`/dashboard/auto-edit?project=${encodeURIComponent(b.projectId)}`);
+    } finally {
+      setStarting(false);
+    }
+  }
+
+  async function runTweak(tweak: string, templateId?: string) {
+    if (!projectId || !token) return;
+    setTweaking(tweak); setTweakError(null);
+    const r = await fetch("/api/auto-edit/tweak", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ projectId, tweak, ...(templateId ? { templateId } : {}) }),
+    });
+    const b = await r.json().catch(() => ({}));
+    if (!r.ok) { setTweaking(null); setTweakError(typeof b.error === "string" ? b.error : "Couldn't start the tweak."); return; }
+    setView("after");
+    await load();
+  }
+
+  async function patch(body: Record<string, unknown>) {
+    if (!projectId || !token) return;
+    await fetch("/api/auto-edit", { method: "PATCH", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ projectId, ...body }) }).catch(() => {});
+  }
+  async function downloadSrt() {
+    if (!projectId || !token) return;
+    const r = await fetch(`/api/auto-edit/srt?projectId=${encodeURIComponent(projectId)}`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!r.ok) return;
+    const url = URL.createObjectURL(await r.blob());
+    const a = document.createElement("a");
+    a.href = url; a.download = `${(title || "captions").replace(/[^\w\s-]/g, "").trim().replace(/\s+/g, "-").toLowerCase() || "captions"}.srt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+  function startOver() {
+    setProjectId(null); setStatus(null); clearSource(); setTweakError(null);
+    router.replace("/dashboard/auto-edit");
+  }
+
+  const screen: "pick" | "progress" | "result" | "failed" =
+    !projectId ? "pick" : !status ? "progress" : status.status === "completed" ? "result" : status.status === "failed" ? "failed" : "progress";
+  const stepIndex = screen === "pick" ? 0 : screen === "result" ? 2 : 1;
+  const heading = screen === "pick" ? "Turn your raw take into a finished Reel" : screen === "result" ? "Your video is ready" : screen === "failed" ? "This edit didn't finish" : tweaking || (status?.meta.tweaks && processing) ? "Re-editing your video…" : "Editing your video…";
+
+  return (
+    <main className="mx-auto w-full max-w-[1180px] px-4 py-7 sm:px-6">
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-emerald-bright">Auto Edit</p>
+          <h1 className="mt-1.5 text-2xl font-bold text-fg sm:text-[28px]">{heading}</h1>
+        </div>
+        <Steps index={stepIndex} />
+      </header>
+
+      {loadError && <p role="alert" className="mt-4 text-sm text-warning">{loadError}</p>}
+
+      {screen === "pick" && (
+        <section className="mt-6 flex flex-wrap items-start gap-6">
+          <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-5">
+            <SourceRow
+              source={source}
+              onUpload={() => fileRef.current?.click()}
+              onLibrary={() => setPickerOpen(true)}
+              onRemove={clearSource}
+              onRetry={() => upload && queue.retry(upload.id)}
+            />
+            <input
+              ref={fileRef}
+              type="file"
+              accept={ACCEPTED_VIDEO_TYPES.join(",")}
+              className="hidden"
+              onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void chooseFile(f); }}
+            />
+
+            <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-emerald-bright/30 bg-tint-emerald px-4 py-3.5">
+              <span className="text-emerald-bright"><SparkIcon /></span>
+              <p className="min-w-[220px] flex-1 text-sm text-fg">
+                <span className="font-semibold">Not sure which style?</span>{" "}
+                <span className="text-fg-muted">Pick “Let AI choose” and it decides after it has listened to your video.</span>
+              </p>
+              <button type="button" onClick={() => setStyleId("auto")} className="min-h-9 rounded-full border border-emerald-bright/50 px-3.5 text-sm font-semibold text-emerald-bright hover:bg-emerald-bright/10 outline-none focus-visible:ring-2 focus-visible:ring-emerald-bright">
+                Let AI choose
+              </button>
+            </div>
+
+            <div>
+              <h2 className="text-[17px] font-semibold text-fg">Style</h2>
+              <div className="mt-2.5 grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3">
+                {STYLE_LOOKS.map((s) => {
+                  const on = s.id === styleId;
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => setStyleId(s.id)}
+                      className={`relative flex min-h-[84px] flex-col gap-1.5 rounded-2xl border-2 p-3 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-emerald-bright ${on ? "border-emerald-bright bg-tint-emerald" : "border-line bg-panel hover:border-line-strong"}`}
+                    >
+                      <span className="flex items-center gap-2">
+                        {s.id === "auto" ? <span className="text-emerald-bright"><SparkIcon className="h-3.5 w-3.5" /></span> : <span aria-hidden className="h-2.5 w-2.5 rounded-[3px]" style={{ background: s.swatch }} />}
+                        <span className="text-sm font-semibold text-fg">{s.label}</span>
+                      </span>
+                      <span className="text-xs leading-snug text-fg-muted">{s.best}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-4 rounded-[18px] border border-line bg-panel p-4">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="text-[17px] font-semibold text-fg">Fine-tune</h2>
+                <p className="text-xs text-fg-subtle">Optional. The style sets good defaults.</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="min-w-16 text-sm font-semibold text-fg-muted">Pace</span>
+                <Segmented label="Pace" value={options.pace} options={PACES} onChange={(pace) => setOptions((o) => ({ ...o, pace }))} />
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-fg-muted">What the AI adds</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {AUTO_EDIT_LAYERS.map((l) => {
+                    const on = options.layers[l];
+                    return (
+                      <button
+                        key={l}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => toggleLayer(l)}
+                        className={`inline-flex min-h-[38px] items-center gap-2 rounded-full border px-3.5 text-sm font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-emerald-bright ${on ? "border-emerald-bright/55 bg-tint-emerald text-fg" : "border-line-strong text-fg-muted hover:text-fg"}`}
+                      >
+                        <span aria-hidden className={`flex h-3.5 w-3.5 items-center justify-center rounded-[4px] border text-[9px] font-extrabold ${on ? "border-emerald-bright bg-emerald-bright text-canvas" : "border-line-strong"}`}>{on ? "✓" : ""}</span>
+                        {LAYER_LABEL[l]}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <div>
+                <label htmlFor="ae-notes" className="text-sm font-semibold text-fg-muted">Tell the AI anything</label>
+                <input
+                  id="ae-notes"
+                  type="text"
+                  value={notes}
+                  maxLength={500}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="e.g. it's for a skincare brand, keep it calm, end with “link in bio”"
+                  className="mt-1.5 h-11 w-full rounded-xl border border-line-strong bg-surface-2 px-3.5 text-sm text-fg placeholder:text-fg-subtle outline-none focus-visible:border-emerald-bright"
+                />
+              </div>
+            </div>
+          </div>
+
+          <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-3.5 rounded-3xl border border-line-strong bg-panel-raised p-4 lg:sticky lg:top-4">
+            <p className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">Live style preview</p>
+            <LivePreview styleId={styleId} options={options} previewUrl={source?.previewUrl ?? null} title="Your hook here" />
+            <p className="text-center text-sm text-fg-muted">
+              {styleLook(styleId).label} · {PACES.find((p) => p.id === options.pace)!.label} pace · {layersOn} of {AUTO_EDIT_LAYERS.length} AI layers on
+            </p>
+            <dl className="space-y-1 border-t border-line pt-3 text-sm">
+              <div className="flex justify-between"><dt className="text-fg-muted">Cost</dt><dd className="text-fg">{minutes ? `${minutes} Clip Minute${minutes > 1 ? "s" : ""} + ${CREDITS} credits` : `${CREDITS} credits + Clip Minutes`}</dd></div>
+              <div className="flex justify-between"><dt className="text-fg-muted">Ready in</dt><dd className="text-fg">about 2–3 min</dd></div>
+            </dl>
+            {tooLong && (
+              <p role="alert" className="text-sm text-warning">
+                {maxSec === FREE_MAX_SEC
+                  ? "On the Free plan Auto Edit takes videos up to 1 minute. Upgrade for up to 3 minutes, or pick a shorter video."
+                  : "Auto Edit takes videos up to 3 minutes. For longer videos, use AutoClip."}{" "}
+                {maxSec === FREE_MAX_SEC && <button type="button" onClick={openPlans} className="font-semibold text-emerald-bright underline-offset-2 hover:underline">See plans</button>}
+              </p>
+            )}
+            {startError && (
+              <p role="alert" className="text-sm text-error">
+                {startError.message}{" "}
+                {startError.upgrade && <button type="button" onClick={openPlans} className="font-semibold text-emerald-bright underline-offset-2 hover:underline">See plans</button>}
+              </p>
+            )}
+            <Button type="button" size="lg" onClick={start} loading={starting} disabled={!source?.assetId || source.state !== "ready" || tooLong} className="w-full">
+              Edit my video
+            </Button>
+            {!source && <p className="text-center text-xs text-fg-subtle">Upload a video up to 3 minutes to start.</p>}
+          </aside>
+        </section>
+      )}
+
+      {screen === "progress" && <ProgressView status={status} />}
+
+      {screen === "failed" && status && (
+        <section className="mt-8 max-w-xl rounded-3xl border border-line bg-panel p-6">
+          <p className="text-base text-fg">{status.failureReason ?? "Something went wrong while editing."}</p>
+          <p className="mt-2 text-sm text-fg-muted">You weren&rsquo;t charged for it.</p>
+          <div className="mt-5 flex flex-wrap gap-2.5">
+            <Button type="button" onClick={startOver}>Start a new edit</Button>
+            <Button type="button" variant="secondary" href={status.editorHref}>Open in editor</Button>
+          </div>
+        </section>
+      )}
+
+      {screen === "result" && status && (
+        <section className="mt-6 flex flex-wrap items-start gap-7">
+          <div className="flex min-w-[280px] flex-[0_1_360px] flex-col gap-3">
+            <div className="self-center">
+              <Segmented label="Compare" value={view} options={[{ id: "before", label: "Before" }, { id: "after", label: "After" }]} onChange={setView} />
+            </div>
+            <div className="relative aspect-[9/16] overflow-hidden rounded-[28px] border border-line-strong bg-surface-3">
+              <video
+                key={view}
+                src={(view === "after" ? status.videoUrl : status.sourceVideoUrl) ?? undefined}
+                controls
+                playsInline
+                preload="metadata"
+                className="absolute inset-0 h-full w-full bg-canvas object-contain"
+              />
+              <span className="pointer-events-none absolute left-3 top-3 rounded-full bg-canvas/75 px-2.5 py-1 text-[11px] font-bold text-fg-muted">
+                {view === "after" ? `Edited · ${fmt(status.meta.outSec)}` : `Raw take · ${fmt(status.meta.inSec ?? status.source?.durationSec)}`}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-5">
+            <div>
+              <p className="text-sm font-semibold text-success">
+                Ready · {styleLook(status.meta.live?.templateId ?? status.meta.templateId).label} · {PACES.find((p) => p.id === status.meta.options.pace)?.label} pace
+              </p>
+              <label htmlFor="ae-title" className="sr-only">Video title</label>
+              <input
+                id="ae-title"
+                type="text"
+                value={title}
+                maxLength={120}
+                onChange={(e) => setTitle(e.target.value)}
+                onBlur={() => { if (title.trim() && title.trim() !== status.title) void patch({ title }); }}
+                className="mt-1.5 w-full border-0 border-b border-dashed border-line-strong bg-transparent py-1.5 text-2xl font-bold text-fg outline-none focus-visible:border-emerald-bright"
+              />
+              <p className="mt-1.5 text-sm text-fg-muted">{fmt(status.meta.inSec)} of footage → {fmt(status.meta.outSec)} finished · 9:16 · {user?.tier === "free" ? "720p (Free plan)" : "1080p"}</p>
+            </div>
+
+            {status.editMap && <EditMapBar map={status.editMap} />}
+
+            <div>
+              <p className="text-sm font-semibold text-fg-muted">
+                Quick tweaks <span className="font-normal text-fg-subtle">· re-edit in about a minute, {TWEAK_CREDITS} credits</span>
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {TWEAKS.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    disabled={!!tweaking}
+                    onClick={() => void runTweak(t.id)}
+                    className="min-h-[38px] rounded-full border border-line-strong bg-surface-3 px-3.5 text-sm font-semibold text-fg transition-colors hover:border-emerald-bright/50 disabled:opacity-50 outline-none focus-visible:ring-2 focus-visible:ring-emerald-bright"
+                  >
+                    {tweaking === t.id ? "Starting…" : t.label}
+                  </button>
+                ))}
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <label htmlFor="ae-restyle" className="text-sm text-fg-muted">Try another style</label>
+                <select
+                  id="ae-restyle"
+                  value={nextStyle}
+                  onChange={(e) => setNextStyle(e.target.value)}
+                  className="h-9 rounded-full border border-line-strong bg-surface-3 px-3 text-sm text-fg outline-none focus-visible:ring-2 focus-visible:ring-emerald-bright"
+                >
+                  <option value="">Choose…</option>
+                  {STYLE_LOOKS.filter((s) => s.id !== "auto" && s.id !== (status.meta.live?.templateId ?? status.meta.templateId)).map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+                </select>
+                <Button type="button" size="sm" variant="secondary" disabled={!nextStyle || !!tweaking} onClick={() => void runTweak("style", nextStyle)}>
+                  Re-edit · {TWEAK_CREDITS} credits
+                </Button>
+              </div>
+              {(tweakError || status.meta.tweakError) && <p role="alert" className="mt-2 text-sm text-error">{tweakError ?? status.meta.tweakError}</p>}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Button type="button" size="lg" href={status.videoUrl ?? undefined} disabled={!status.videoUrl}>Download video</Button>
+              <Button type="button" size="lg" variant="secondary" href={status.editorHref}>Open in editor</Button>
+              <Button type="button" size="lg" variant="secondary" onClick={startOver}>New edit</Button>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
+              <button type="button" onClick={() => void downloadSrt()} className="text-sm font-semibold text-emerald-bright underline-offset-2 hover:underline outline-none focus-visible:ring-2 focus-visible:ring-emerald-bright rounded">
+                Download captions (.srt)
+              </button>
+              <Rating
+                value={status.meta.rating ?? null}
+                onChange={(rating) => {
+                  setStatus((s) => (s ? { ...s, meta: { ...s.meta, rating } } : s));
+                  void patch({ rating });
+                }}
+              />
+            </div>
+          </div>
+        </section>
+      )}
+
+      <AssetPicker
+        open={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        accept={["video"]}
+        title="Pick a video to edit"
+        onSelect={(asset) => { setPickerOpen(false); clearSource(); setPicked(asset); }}
+      />
+    </main>
+  );
+}
+
+// ── Pick: the video row ─────────────────────────────────────────────────────
+
+function SourceRow({ source, onUpload, onLibrary, onRemove, onRetry }: { source: Source | null; onUpload: () => void; onLibrary: () => void; onRemove: () => void; onRetry: () => void }) {
+  if (!source) {
+    return (
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-line-strong bg-panel px-4 py-5">
+        <p className="min-w-[200px] flex-1 text-sm text-fg-muted">Add your raw footage — one take, up to 3 minutes.</p>
+        <Button type="button" variant="secondary" onClick={onUpload}>Upload video</Button>
+        <Button type="button" variant="secondary" onClick={onLibrary}>From Assets</Button>
+      </div>
+    );
+  }
+  const status = source.state === "uploading" ? `Uploading ${source.progress}%` : source.state === "processing" ? "Processing…" : source.state === "error" ? (source.error ?? "Upload failed") : `${fmt(source.durationSec)} · ready`;
+  return (
+    <div className="flex flex-wrap items-center gap-3.5 rounded-2xl border border-line bg-panel px-3.5 py-3">
+      <div aria-hidden className="h-[50px] w-[38px] overflow-hidden rounded-lg bg-surface-3">
+        {source.previewUrl && <video src={source.previewUrl} muted playsInline preload="metadata" className="h-full w-full object-cover" />}
+      </div>
+      <div className="min-w-[180px] flex-1">
+        <p className="truncate text-[15px] font-semibold text-fg" title={source.name}>{source.name}</p>
+        <p role="status" aria-live="polite" className={`mt-0.5 text-sm ${source.state === "error" ? "text-error" : "text-fg-muted"}`}>{status}</p>
+      </div>
+      {source.state === "error" && <Button type="button" size="sm" variant="secondary" onClick={onRetry}>Retry</Button>}
+      <Button type="button" size="sm" variant="secondary" onClick={onRemove}>Change video</Button>
+    </div>
+  );
+}
+
+// ── Progress ────────────────────────────────────────────────────────────────
+
+function ProgressView({ status }: { status: Status | null }) {
+  const pct = status?.progress ?? 0;
+  const active = Math.max(0, STAGES.findIndex((s) => s.id === status?.stage));
+  const live = status?.meta.live;
+  const brollReady = live?.broll?.filter((b) => b.ready).length ?? 0;
+  return (
+    <section className="mt-6 flex flex-wrap items-start gap-6">
+      <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-4 rounded-3xl border border-line bg-panel p-5">
+        <div>
+          <div className="flex justify-between text-sm"><span className="font-semibold text-fg">{STAGES[active]?.label ?? "Starting…"}</span><span className="text-fg-muted">{pct}%</span></div>
+          <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Edit progress">
+            <div className="h-full rounded-full bg-emerald-bright transition-[width] duration-700" style={{ width: `${pct}%` }} />
+          </div>
+        </div>
+        <ul className="flex flex-col">
+          {STAGES.map((s, i) => {
+            const done = i < active, on = i === active;
+            return (
+              <li key={s.id} className={`flex items-center gap-3 py-2 text-sm ${done || on ? "text-fg" : "text-fg-subtle"}`}>
+                <span aria-hidden className={`flex h-[22px] w-[22px] items-center justify-center rounded-full border text-xs font-extrabold ${done ? "border-emerald-bright bg-emerald-bright text-canvas" : on ? "border-emerald-bright" : "border-line-strong"}`}>{done ? "✓" : ""}</span>
+                {s.label}{on && <span className="sr-only"> (in progress)</span>}
+              </li>
+            );
+          })}
+        </ul>
+        <p className="text-sm text-fg-subtle">You can leave — we&rsquo;ll notify you when it&rsquo;s ready.</p>
+      </div>
+
+      <div className="flex min-w-0 flex-[999_1_520px] flex-col gap-3" aria-live="polite">
+        <p className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">Live from the AI</p>
+        {!live?.hook && !live?.cuts && (
+          <div className="rounded-[18px] border border-line bg-panel p-4 text-sm text-fg-muted">Listening to your video. The AI&rsquo;s decisions will show up here.</div>
+        )}
+        {live?.hook && (live.hook.text || live.hook.title) && (
+          <div className="rounded-[18px] border border-info/40 bg-panel p-4">
+            <p className="text-xs font-bold uppercase text-info">Hook found{live.hook.moved ? " · moved to the first second" : ""}</p>
+            {live.hook.text && <p className="mt-1.5 text-lg font-bold text-fg">“{live.hook.text}”</p>}
+            {live.hook.title && <p className="mt-1 text-sm text-fg-muted">On-screen title: <span className="text-fg">{live.hook.title}</span></p>}
+          </div>
+        )}
+        {live?.cuts && (
+          <div className="flex flex-wrap items-center gap-6 rounded-[18px] border border-line bg-panel p-4">
+            <p className="w-full text-xs font-bold uppercase text-error">Trimmed</p>
+            {[{ n: live.cuts.pauses, label: "long pauses" }, { n: live.cuts.fillers, label: "“um” / “uh”" }, { n: live.cuts.retakes, label: live.cuts.retakes === 1 ? "retake" : "retakes" }].map((c) => (
+              <div key={c.label}><p className="text-2xl font-bold text-fg">{c.n}</p><p className="mt-0.5 text-xs text-fg-muted">{c.label}</p></div>
+            ))}
+          </div>
+        )}
+        {live?.broll && live.broll.length > 0 && (
+          <div className="rounded-[18px] border border-line bg-panel p-4">
+            <p className="text-xs font-bold uppercase text-success">AI B-roll · {brollReady} of {live.broll.length} ready</p>
+            <ul className="mt-2.5 grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2.5">
+              {live.broll.map((b, i) => (
+                <li key={i} className={`rounded-xl border p-2.5 text-xs leading-snug ${b.ready ? "border-emerald-bright/40 text-fg" : "border-line text-fg-muted"}`}>
+                  <span className="block font-semibold">{b.ready ? "Ready" : "Drawing…"}</span>
+                  <span className="mt-1 block">{b.prompt}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {live?.finishing && (live.finishing.music || live.finishing.grade) && (
+          <div className="rounded-[18px] border border-line bg-panel p-4 text-sm text-fg">
+            <span className="text-xs font-bold uppercase text-warning">Finishing</span>
+            <span className="ml-2.5">{[live.finishing.music && "Music bed that dips under your voice", live.finishing.grade && "colour grade"].filter(Boolean).join(" · ")}</span>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+// ── Result pieces ───────────────────────────────────────────────────────────
+
+const MAP_COLOURS = { hook: "var(--info)", broll: "var(--emerald-bright)", zoom: "var(--warning)", cut: "var(--error)" };
+
+function EditMapBar({ map }: { map: EditMap }) {
+  const d = map.durationSec || 1;
+  const pct = (t: number) => `${Math.max(0, Math.min(100, (t / d) * 100))}%`;
+  const width = (a: number, b: number) => `${Math.max(0.8, ((b - a) / d) * 100)}%`;
+  const summary = `Hook ${map.hook ? "at the start" : "not moved"}, ${map.broll.length} B-roll cutaways, ${map.zooms.length} zooms, ${map.cuts.length} cuts.`;
+  return (
+    <div className="rounded-[20px] border border-line bg-panel p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">Edit map</p>
+        <p className="text-xs text-fg-subtle">0:00 → {fmt(map.durationSec)}</p>
+      </div>
+      <div className="relative mt-3 h-11 overflow-hidden rounded-[10px] bg-surface-3" role="img" aria-label={summary}>
+        {map.hook && <span className="absolute top-1.5 h-8 rounded" style={{ left: pct(map.hook.start), width: width(map.hook.start, map.hook.end), background: MAP_COLOURS.hook }} />}
+        {map.broll.map((b, i) => <span key={`b${i}`} className="absolute top-1.5 h-8 rounded" style={{ left: pct(b.start), width: width(b.start, b.end), background: MAP_COLOURS.broll }} />)}
+        {map.zooms.map((z, i) => <span key={`z${i}`} className="absolute bottom-1.5 h-2 rounded" style={{ left: pct(z.start), width: width(z.start, z.end), background: MAP_COLOURS.zoom }} />)}
+        {map.cuts.map((c, i) => <span key={`c${i}`} className="absolute inset-y-0 w-[2px]" style={{ left: pct(c), background: MAP_COLOURS.cut }} />)}
+      </div>
+      <div className="mt-2.5 flex flex-wrap gap-3.5 text-xs text-fg-muted">
+        {([["Hook", MAP_COLOURS.hook], ["AI B-roll", MAP_COLOURS.broll], ["Zoom", MAP_COLOURS.zoom], ["Cut", MAP_COLOURS.cut]] as const).map(([label, colour]) => (
+          <span key={label} className="inline-flex items-center gap-1.5"><span aria-hidden className="h-2.5 w-2.5 rounded-[3px]" style={{ background: colour }} />{label}</span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Rating({ value, onChange }: { value: "up" | "down" | null; onChange: (v: "up" | "down" | null) => void }) {
+  const thumb = (dir: "up" | "down") => (
+    <button
+      type="button"
+      aria-label={dir === "up" ? "Good edit" : "Needs work"}
+      aria-pressed={value === dir}
+      onClick={() => onChange(value === dir ? null : dir)}
+      className={`flex h-10 w-10 items-center justify-center rounded-full border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-emerald-bright ${value === dir ? "border-emerald-bright bg-tint-emerald text-emerald-bright" : "border-line-strong text-fg-muted hover:text-fg"}`}
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={`h-4 w-4 ${dir === "down" ? "rotate-180" : ""}`} aria-hidden="true"><path d="M7 10v11H4V10z" /><path d="M7 10l4-8a2 2 0 0 1 2 2v5h6a2 2 0 0 1 2 2.3l-1.4 8A2 2 0 0 1 17.6 21H7" /></svg>
+    </button>
+  );
+  return (
+    <div className="flex items-center gap-2 text-sm text-fg-muted">
+      <span>{value ? "Thanks — this helps tune the AI." : "How did the AI do?"}</span>
+      {thumb("up")}{thumb("down")}
+    </div>
+  );
+}

@@ -37,6 +37,9 @@ export async function startWorkers() {
   // cron is the fallback when an enqueue is lost).
   const { socialPublishJob } = await import("./lib/social/publish-queue");
   createRenderQueue("social-publish", socialPublishJob);
+  // Auto Edit: raw take → finished edit (lib/auto-edit/run.ts).
+  const { getAutoEditQueue } = await import("./lib/auto-edit/queue");
+  getAutoEditQueue();
   // Created at that module's top level (like video-compressor below); it was
   // the one name in KNOWN_RENDER_QUEUE_NAMES never started at boot, so a scan
   // enqueued from a process that hadn't loaded it sat in "waiting" forever.
