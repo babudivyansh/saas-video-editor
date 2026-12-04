@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthUser, getUserTier } from "@/lib/auth";
+import { getAuthUser, getUserTier, requireAdmin } from "@/lib/auth";
 import { withRateLimit } from "@/lib/with-rate-limit";
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
@@ -28,6 +28,7 @@ import { progressStage } from "@/lib/auto-edit/run";
 import { getAutoEditQueue } from "@/lib/auto-edit/queue";
 import { patchAutoEditMeta, publicAutoEditMeta, readAutoEditMeta } from "@/lib/auto-edit/meta";
 import { buildEditMap } from "@/lib/auto-edit/edit-map";
+import { AUTO_EDIT_COMING_SOON_MESSAGE, AUTO_EDIT_LIVE } from "@/lib/auto-edit/launch";
 
 // POST /api/auto-edit { assetId, templateId?, instructions?, options? }
 //
@@ -58,6 +59,10 @@ async function presign(url: string | null | undefined): Promise<string | null> {
 async function handlePOST(req: NextRequest) {
   const auth = await getAuthUser(req);
   if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  // Coming soon: closed to everyone but admins until launch (lib/auto-edit/launch.ts).
+  if (!AUTO_EDIT_LIVE && !(await requireAdmin(req))) {
+    return NextResponse.json({ error: AUTO_EDIT_COMING_SOON_MESSAGE, code: "coming_soon" }, { status: 403 });
+  }
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body) return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
 

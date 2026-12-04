@@ -16,7 +16,12 @@ const enqueue = vi.fn(async (_id: string, _p: unknown, _o?: unknown) => { if (s.
 const patchAutoEditMeta = vi.fn(async (..._a: unknown[]) => {});
 const projectUpdate = vi.fn(async (_a: { data: Record<string, unknown> }) => ({}));
 
-vi.mock("@/lib/auth", () => ({ getAuthUser: vi.fn(async () => ({ userId: "u1" })), getUserTier: vi.fn(async () => "pro") }));
+vi.mock("@/lib/auth", () => ({ getAuthUser: vi.fn(async () => ({ userId: "u1" })), getUserTier: vi.fn(async () => "pro"), requireAdmin: vi.fn(async () => (launch.admin ? { userId: "u1" } : null)) }));
+const launch = vi.hoisted(() => ({ live: true, admin: false }));
+vi.mock("@/lib/auto-edit/launch", () => ({
+  get AUTO_EDIT_LIVE() { return launch.live; },
+  AUTO_EDIT_COMING_SOON_MESSAGE: "Auto Edit is coming soon.",
+}));
 vi.mock("@/lib/with-rate-limit", () => ({ withRateLimit: (h: unknown) => h }));
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/credits", () => ({ spendCredits: (p: never) => spendCredits(p) }));
@@ -53,6 +58,8 @@ const finished = (extra: Record<string, unknown> = {}) => ({
 });
 
 beforeEach(() => {
+  launch.live = true;
+  launch.admin = false;
   Object.assign(s, { project: finished(), claimCount: 1, creditsOk: true, enqueueFails: false });
   for (const f of [spendCredits, refundAutoEdit, enqueue, patchAutoEditMeta, projectUpdate]) f.mockClear();
 });
@@ -107,5 +114,17 @@ describe("POST /api/auto-edit/tweak", () => {
   it("404s for a plain editor project", async () => {
     s.project = { status: "completed", sourceAssetId: "a1", subtitlesStyle: {} };
     expect((await post({ projectId: "p1", tweak: "calmer" })).status).toBe(404);
+  });
+});
+
+describe("Coming soon (launch switch off)", () => {
+  it("refuses everyone but admins with 403 coming_soon, before charging anything", async () => {
+    launch.live = false;
+    const res = await post({ projectId: "p1", tweak: "calmer" });
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("coming_soon");
+    expect(spendCredits).not.toHaveBeenCalled();
+    launch.admin = true;
+    expect((await post({ projectId: "p1", tweak: "calmer" })).status).not.toBe(403);
   });
 });

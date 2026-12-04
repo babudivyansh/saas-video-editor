@@ -135,6 +135,27 @@
     "stillWantTo": "Still want to {goal}?",
     "tryItNow": "Try it now",
     "home": {
+      "tabClip": "Clip long video",
+      "tabAutoEdit": "Auto-edit footage",
+      "tabOpenEditor": "Open editor",
+      "tabsLabel": "What to make",
+      "autoEdit": {
+        "soon": "Coming soon",
+        "dropText": "Drag and drop a video or",
+        "chooseVideo": "Choose video",
+        "polishWith": "Polish video with:",
+        "polish": {
+          "caption": "Caption",
+          "broll": "B-roll",
+          "speech": "Speech cleanup",
+          "headline": "Headline"
+        },
+        "comingSoonNote": "Auto Edit is coming soon — drop in a raw take (up to 3 minutes) and get a finished, captioned Reel back in one click.",
+        "pageTitle": "Turn your raw take into a finished Reel",
+        "pageBody": "Upload up to 3 minutes of footage and pick a style. The AI cuts the pauses, “um”s and retakes, adds a headline, captions, zooms, B-roll and a colour look — ready to post or fine-tune in the editor.",
+        "clipInstead": "Clip a long video meanwhile",
+        "openEditor": "Open the editor"
+      },
       "urlLabel": "Video link",
       "urlPlaceholder": "Drop a YouTube, Vimeo, Loom or Drive link",
       "invalidUrl": "Paste a full link, starting with https://",
@@ -194,6 +215,12 @@
   },
   "Tools": {
     "hub": {
+      "comingSoon": {
+        "badge": "Coming soon",
+        "title": "Auto Edit",
+        "desc": "Raw footage in, finished Reel out: AI cuts pauses and retakes, then adds captions, B-roll, zooms and a headline.",
+        "cta": "See what's coming"
+      },
       "title": "AI Tools",
       "subtitle": "Voice, image and video tools for everything around your clips.",
       "searchLabel": "Search AI tools",

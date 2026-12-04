@@ -14,6 +14,8 @@ import { effectivePlan } from "@/lib/plans/effective-plan";
 import { tierAtLeast, TIER_LABEL, type TierId } from "@/lib/plans/tiers";
 import { ToolStage, ToolThumb, STAGE_GROUPS } from "./HubPreviews";
 import s from "./hub.module.css";
+import { AUTO_EDIT_POLISH, PolishIcon, WandIcon } from "@/app/components/dashboard/autoEditPolish";
+import { AUTO_EDIT_LIVE } from "@/lib/auto-edit/launch";
 
 // The cheapest a run can actually cost, where that differs from creditCost.
 // The duration-priced tools store their per-MINUTE rate there, so the badge
@@ -189,6 +191,41 @@ function Hero({ toolCount }: { toolCount: number }) {
   );
 }
 
+/**
+ * Auto Edit isn't a single-purpose tool (it lives on Home's launch box), but
+ * the hub is where people look for what Clipiro can do, so it is announced
+ * here until it launches.
+ */
+function AutoEditSoonCard() {
+  const t = useTranslations("Tools.hub.comingSoon");
+  const tp = useTranslations("Dashboard.home.autoEdit");
+  return (
+    <section aria-labelledby="hub-auto-edit" className="mx-auto mt-12 max-w-[920px]">
+      <Link
+        href="/dashboard/auto-edit"
+        className={`${s.card} flex flex-col gap-4 rounded-3xl border border-emerald-bright/30 bg-tint-emerald p-6 text-fg outline-none sm:flex-row sm:items-center sm:gap-6`}
+      >
+        <span className="flex h-14 w-14 flex-none items-center justify-center rounded-2xl bg-surface-2 text-emerald-bright">
+          <WandIcon className="h-7 w-7" />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <span className="flex flex-wrap items-center gap-2">
+            <span id="hub-auto-edit" className="text-lg font-semibold">{t("title")}</span>
+            <span className="rounded-full border border-emerald-bright/40 bg-surface-2 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-emerald-bright">{t("badge")}</span>
+          </span>
+          <span className="text-sm leading-snug text-fg-muted">{t("desc")}</span>
+          <span className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-fg-muted">
+            {AUTO_EDIT_POLISH.map((p) => (
+              <span key={p} className="inline-flex items-center gap-1.5"><PolishIcon name={p} />{tp(`polish.${p}`)}</span>
+            ))}
+          </span>
+        </span>
+        <span className="flex-none text-sm font-semibold text-emerald-bright">{t("cta")} →</span>
+      </Link>
+    </section>
+  );
+}
+
 export default function ToolsPage() {
   const t = useTranslations("Tools.hub");
   const { user } = useAuth();
@@ -261,6 +298,9 @@ export default function ToolsPage() {
           />
         </label>
       </div>
+
+      {/* ── Coming soon: Auto Edit (lib/auto-edit/launch.ts) ── */}
+      {!AUTO_EDIT_LIVE && filter === "all" && !q && <AutoEditSoonCard />}
 
       {/* ── Recently used ── */}
       {recent.length > 0 && filter === "all" && !q && (

@@ -29,7 +29,12 @@ const projectUpdate = vi.fn(async (_a: { data: Record<string, unknown> }) => ({}
 const patchAutoEditMeta = vi.fn(async (..._a: unknown[]) => {});
 const projectDelete = vi.fn(async (_a: unknown) => ({}));
 
-vi.mock("@/lib/auth", () => ({ getAuthUser: vi.fn(async () => state.auth), getUserTier: vi.fn(async () => state.tier) }));
+vi.mock("@/lib/auth", () => ({ getAuthUser: vi.fn(async () => state.auth), getUserTier: vi.fn(async () => state.tier), requireAdmin: vi.fn(async () => (launch.admin ? state.auth : null)) }));
+const launch = vi.hoisted(() => ({ live: true, admin: false }));
+vi.mock("@/lib/auto-edit/launch", () => ({
+  get AUTO_EDIT_LIVE() { return launch.live; },
+  AUTO_EDIT_COMING_SOON_MESSAGE: "Auto Edit is coming soon.",
+}));
 vi.mock("@/lib/with-rate-limit", () => ({ withRateLimit: (h: unknown) => h }));
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/minutes", () => ({ spendMinutes: (p: never) => spendMinutes(p), restoreMinutes: (p: never) => restoreMinutes(p) }));
@@ -65,6 +70,8 @@ const post = (body: unknown) =>
   POST(new NextRequest("http://localhost/api/auto-edit", { method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json" } }));
 
 beforeEach(() => {
+  launch.live = true;
+  launch.admin = false;
   Object.assign(state, {
     auth: { userId: "u1" }, tier: "pro",
     asset: { id: "a1", name: "take.mp4", kind: "video", duration: 75, url: "https://b.s3.amazonaws.com/uploads/u1/take.mp4" },
@@ -216,5 +223,17 @@ describe("PATCH /api/auto-edit", () => {
     expect((await patch({ projectId: "p1", rating: "meh" })).status).toBe(400);
     state.statusProject = { subtitlesStyle: {} };
     expect((await patch({ projectId: "p1", rating: "up" })).status).toBe(404);
+  });
+});
+
+describe("Coming soon (launch switch off)", () => {
+  it("refuses everyone but admins with 403 coming_soon, before charging anything", async () => {
+    launch.live = false;
+    const res = await post({ assetId: "a1" });
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("coming_soon");
+    expect(spendMinutes).not.toHaveBeenCalled();
+    launch.admin = true;
+    expect((await post({ assetId: "a1" })).status).not.toBe(403);
   });
 });

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthUser, getUserTier } from "@/lib/auth";
+import { getAuthUser, getUserTier, requireAdmin } from "@/lib/auth";
 import { withRateLimit } from "@/lib/with-rate-limit";
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
@@ -9,6 +9,7 @@ import { AUTO_EDIT_MAX_TWEAKS, AUTO_EDIT_TWEAK_CREDITS, autoEditTweakRefId, refu
 import { patchAutoEditMeta, readAutoEditMeta } from "@/lib/auto-edit/meta";
 import { applyTweak } from "@/lib/auto-edit/tweaks";
 import { getAutoEditQueue } from "@/lib/auto-edit/queue";
+import { AUTO_EDIT_COMING_SOON_MESSAGE, AUTO_EDIT_LIVE } from "@/lib/auto-edit/launch";
 
 // POST /api/auto-edit/tweak { projectId, tweak, templateId? }
 //
@@ -20,6 +21,9 @@ import { getAutoEditQueue } from "@/lib/auto-edit/queue";
 async function handlePOST(req: NextRequest) {
   const auth = await getAuthUser(req);
   if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!AUTO_EDIT_LIVE && !(await requireAdmin(req))) {
+    return NextResponse.json({ error: AUTO_EDIT_COMING_SOON_MESSAGE, code: "coming_soon" }, { status: 403 });
+  }
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   const projectId = typeof body?.projectId === "string" ? body.projectId : "";
   const tweakId = typeof body?.tweak === "string" ? body.tweak : "";
