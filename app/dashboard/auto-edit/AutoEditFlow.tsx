@@ -26,6 +26,8 @@ import {
   type AutoEditPace,
 } from "@/lib/auto-edit/templates";
 import { STYLE_LOOKS, styleLook } from "./styleLooks";
+import { autoEditOpenTo } from "@/lib/auto-edit/launch";
+import { AutoEditComingSoon } from "./AutoEditComingSoon";
 
 // ── Shapes from GET /api/auto-edit?projectId= ───────────────────────────────
 
@@ -202,6 +204,20 @@ export function AutoEditFlow() {
 
   const auth = useMemo(() => (token ? { Authorization: `Bearer ${token}` } : undefined), [token]);
 
+  // Coming soon (lib/auto-edit/launch.ts): everyone can look around, but only
+  // admins can upload, pick a video, start or tweak an edit. Everyone else
+  // gets the Coming-soon popup on those actions.
+  const canUse = autoEditOpenTo(user?.role);
+  const [soonOpen, setSoonOpen] = useState(false);
+  function openUpload() {
+    if (!canUse) { setSoonOpen(true); return; }
+    fileRef.current?.click();
+  }
+  function openLibrary() {
+    if (!canUse) { setSoonOpen(true); return; }
+    setPickerOpen(true);
+  }
+
   // ?asset=<id>: preselect a library video (Home's launch box).
   const assetParam = search.get("asset");
   useEffect(() => {
@@ -269,6 +285,7 @@ export function AutoEditFlow() {
 
   async function start() {
     if (!token) { openAuthModal("login", "Auto Edit"); return; }
+    if (!canUse) { setSoonOpen(true); return; }
     if (!source?.assetId || source.state !== "ready") return;
     setStarting(true); setStartError(null);
     try {
@@ -292,6 +309,7 @@ export function AutoEditFlow() {
 
   async function runTweak(tweak: string, templateId?: string) {
     if (!projectId || !token) return;
+    if (!canUse) { setSoonOpen(true); return; }
     setTweaking(tweak); setTweakError(null);
     const r = await fetch("/api/auto-edit/tweak", {
       method: "POST",
@@ -345,8 +363,8 @@ export function AutoEditFlow() {
           <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-5">
             <SourceRow
               source={source}
-              onUpload={() => fileRef.current?.click()}
-              onLibrary={() => setPickerOpen(true)}
+              onUpload={openUpload}
+              onLibrary={openLibrary}
               onRemove={clearSource}
               onRetry={() => upload && queue.retry(upload.id)}
             />
@@ -579,6 +597,8 @@ export function AutoEditFlow() {
           </div>
         </section>
       )}
+
+      <AutoEditComingSoon open={soonOpen} onClose={() => setSoonOpen(false)} />
 
       <AssetPicker
         open={pickerOpen}
