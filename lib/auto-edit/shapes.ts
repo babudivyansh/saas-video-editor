@@ -6,7 +6,6 @@
 //   ring       — a hand-drawn-looking circle around a thing on screen (Tutorial)
 //   arrow      — a chunky arrow, pointing right; rotated by the clip
 //   lightLeak  — a soft warm glow from one edge (Aesthetic / Soft)
-//   wipeEdge   — a thin bright bar that sweeps across for the Before/After wipe
 //   lowerBar   — the accent bar behind a lower-third name
 
 const hex = (c: string) => (/^#[0-9a-f]{6}$/i.test(c) ? c : "#FFD400");
@@ -24,19 +23,14 @@ export function arrowSvg(color: string): string {
 <path d="M 240 40 L 360 100 L 240 160 Z" fill="${hex(color)}" stroke="${hex(color)}" stroke-width="14" stroke-linejoin="round"/></svg>`;
 }
 
-export function lightLeakSvg(): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920">
+export function lightLeakSvg(aspect: "9:16" | "16:9" = "9:16"): string {
+  const [w, h] = aspect === "16:9" ? [1920, 1080] : [1080, 1920];
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
 <defs><radialGradient id="g" cx="0" cy="0.3" r="0.9">
 <stop offset="0" stop-color="#FFB27A" stop-opacity="0.85"/>
 <stop offset="0.35" stop-color="#FF7AA8" stop-opacity="0.35"/>
 <stop offset="1" stop-color="#FF7AA8" stop-opacity="0"/></radialGradient></defs>
-<rect width="1080" height="1920" fill="url(#g)"/></svg>`;
-}
-
-export function wipeEdgeSvg(): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="1920" viewBox="0 0 40 1920">
-<defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="0.5" stop-color="#fff" stop-opacity="1"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
-<rect width="40" height="1920" fill="url(#g)"/></svg>`;
+<rect width="${w}" height="${h}" fill="url(#g)"/></svg>`;
 }
 
 export function lowerBarSvg(color: string): string {

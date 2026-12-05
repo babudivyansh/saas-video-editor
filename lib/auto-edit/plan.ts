@@ -18,6 +18,7 @@ import { formatIndexedTranscript } from "@/lib/autoclip-ai/edit-plan";
 import { normalizeRanges, type TimeRange } from "@/lib/editor/ripple-cut";
 import { AUTO_EDIT_TEMPLATES, type AutoEditTemplate } from "./templates";
 import { EMOJI_SET } from "@clipiro/shared/caption-emoji";
+import { speakerCount, speakerTurns } from "./vision";
 
 // ── What the model returns ──────────────────────────────────────────────────
 
@@ -55,6 +56,7 @@ const actionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("emoji"), word: wordIdx, emoji: z.string().min(1).max(8) }),
   z.object({ type: z.literal("source"), word: wordIdx, text: z.string().min(2).max(48) }),
   z.object({ type: z.literal("price"), text: z.string().min(1).max(24) }),
+  z.object({ type: z.literal("speaker"), speaker: z.string().max(20), name: z.string().min(2).max(30) }),
   // Post copy (Phase 4): what the result screen pre-fills when posting.
   z.object({ type: z.literal("post"), caption: z.string().min(2).max(400), hashtags: z.array(z.string().max(40)).max(12).optional() }),
 ]);
@@ -103,6 +105,8 @@ export interface AutoEditPlan {
     sources?: { sec: number; text: string }[];
     /** Product price for the end card. */
     price?: string | null;
+    /** Podcast: diarized speaker label → the name they're called in the take. */
+    speakers?: Record<string, string>;
   };
   /** What the cuts were, for the live feed ("14 pauses, 3 um/uh, 1 retake"). */
   stats: { pauses: number; fillers: number; retakes: number };
@@ -423,6 +427,16 @@ function resolveGraphics(
     sources.sort((a, b) => a.sec - b.sec);
   }
 
+  // Podcast speaker names: only labels the transcript actually has.
+  const known = new Set(words.map((w) => w.speaker).filter(Boolean));
+  const speakers: Record<string, string> = {};
+  if (template.splitScreen) {
+    for (const a of actions) {
+      if (a.type !== "speaker" || !known.has(a.speaker) || speakers[a.speaker]) continue;
+      const nm = cleanGraphicText(a.name, 30);
+      if (nm) speakers[a.speaker] = nm;
+    }
+  }
   const priceA = g.priceCard ? actions.find((a): a is Extract<AutoEditAction, { type: "price" }> => a.type === "price") : undefined;
   const topicA = g.topic ? actions.find((a): a is Extract<AutoEditAction, { type: "topic" }> => a.type === "topic") : undefined;
   const ctaA = g.cta ? actions.find((a): a is Extract<AutoEditAction, { type: "cta" }> => a.type === "cta") : undefined;
@@ -438,6 +452,7 @@ function resolveGraphics(
     ...(emoji.length ? { emoji } : {}),
     ...(sources.length ? { sources } : {}),
     ...(priceA && cleanGraphicText(priceA.text, 24) ? { price: cleanGraphicText(priceA.text, 24) } : {}),
+    ...(Object.keys(speakers).length ? { speakers } : {}),
   };
 }
 
@@ -471,12 +486,21 @@ Return JSON: {"actions":[...]} using ONLY these action types:
 - {"type":"punch_in","fromWord":<i>,"toWord":<i>} — a jump-cut zoom on a key claim, number, punchline or emotional peak. ${zoomCount > 0 ? `At most ${zoomCount}, spaced out.` : "This edit has zooms switched off: return none."}
 - {"type":"broll","fromWord":<i>,"toWord":<i>,"prompt":"<image prompt>"} — cut away to a generated vertical image illustrating that phrase. The prompt describes ONE concrete photographic shot ("close-up of a hand dropping coins into a glass jar, warm light"), never text, logos or real people. ${t.broll.max > 0 ? `At most ${t.broll.max}; never in the first few seconds.` : "This edit has B-roll switched off: return none."}
 
-${graphicsPrompt(t, args.durationSec)}- {"type":"post","caption":"<1-2 sentence caption for posting this video, in the speaker's language and voice, no hashtags inside>","hashtags":["<3-6 relevant hashtags>"]} — exactly one.
+${graphicsPrompt(t, args.durationSec)}${speakerPrompt(t, args.words)}- {"type":"post","caption":"<1-2 sentence caption for posting this video, in the speaker's language and voice, no hashtags inside>","hashtags":["<3-6 relevant hashtags>"]} — exactly one.
 
 Fewer, better edits beat many.
 ${args.scene ? `\nWhat the camera shows (seconds of the raw take): ${args.scene}. Don't punch in during screen recordings, and don't cover a product demo with B-roll.\n` : ""}${args.instructions?.trim() ? `\nThe creator asked: ${args.instructions.trim().slice(0, 500)}\n` : ""}
 Transcript:
 ${formatIndexedTranscript(args.words)}`;
+}
+
+/** Podcast: ask for each speaker's name, with their turns so the model can tell who is who. */
+function speakerPrompt(t: AutoEditTemplate, words: WordTiming[]): string {
+  if (!t.splitScreen || speakerCount(words) < 2) return "";
+  return `- {"type":"speaker","speaker":"<speaker label>","name":"<their first name>"} — ONLY when a speaker's name is said in the take (an intro, someone addressing them). Never guess. The speaker turns are:
+${speakerTurns(words, 8).map((s) => `  ${s}`).join("\n")}
+
+`;
 }
 
 /** The motion-graphics actions this style allows, as prompt lines (empty when it uses none). */

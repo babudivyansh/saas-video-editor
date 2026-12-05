@@ -136,6 +136,18 @@ export interface AutoEditTemplate {
   };
   /** One line on the editing voice, given to the planner. */
   plannerStyle: string;
+  /** Podcast: the crop follows whoever is talking (diarization + the vision pass's faces). */
+  speakerFollow?: boolean;
+  /** Podcast: two people in frame → one face per half of the 9:16 frame, with name labels when known. */
+  splitScreen?: boolean;
+  /** Cinematic: B-roll lands on the music's beats. */
+  beatSync?: boolean;
+  /** Cinematic: each longer B-roll shot ramps into slow motion. */
+  speedRamps?: boolean;
+  /** Before / After: a wipe transition at the reveal. */
+  revealWipe?: boolean;
+  /** Aesthetic: soft warm light leaks drifting through. */
+  lightLeaks?: boolean;
 }
 
 export const AUTO_EDIT_TEMPLATES: readonly AutoEditTemplate[] = [
@@ -219,7 +231,7 @@ export const AUTO_EDIT_TEMPLATES: readonly AutoEditTemplate[] = [
   {
     id: "product-showcase",
     label: "Product Showcase",
-    description: "Punchy cuts and product B-roll with a bright, crisp look. For brands and UGC ads.",
+    description: "Punchy cuts, product B-roll, callouts on the product and the price on the end card. For brands and UGC ads.",
     best: "Brands and UGC ads",
     sample: "try it today",
     chooseHint: "selling or reviewing a product or service",
@@ -256,7 +268,7 @@ export const AUTO_EDIT_TEMPLATES: readonly AutoEditTemplate[] = [
   {
     id: "podcast-clip",
     label: "Podcast Clip",
-    description: "A tight interview moment: the best line first, captions low to keep faces clear, a topic tag.",
+    description: "A tight interview moment: the best line first, the crop follows whoever talks, a split screen when both are in frame.",
     best: "Interviews and podcasts",
     sample: "that's the part nobody says",
     chooseHint: "a conversation, interview or podcast excerpt, often two voices",
@@ -269,12 +281,14 @@ export const AUTO_EDIT_TEMPLATES: readonly AutoEditTemplate[] = [
     sfx: { whoosh: "whoosh-soft", pop: "pop-soft", hit: null, riser: null, volume: 0.3 },
     music: { mood: "calm", volume: 0.08 },
     look: { filter: "none", adjust: { brightness: 0.02, contrast: 1.06, saturation: 1.04, warmth: 0.03 } },
+    speakerFollow: true,
+    splitScreen: true,
     plannerStyle: "Conversational. Open on the most quotable line. Zoom only on the strongest answer; keep both voices' timing.",
   },
   {
     id: "tutorial",
     label: "Tutorial / How-to",
-    description: "Step cards as each step starts, a progress bar, calm pacing so viewers can follow.",
+    description: "Step cards as each step starts, circles and arrows on what you point at, calm pacing so viewers can follow.",
     best: "Teaching and how-tos",
     sample: "step two, open settings",
     chooseHint: "teaching how to do something in steps",
@@ -292,7 +306,7 @@ export const AUTO_EDIT_TEMPLATES: readonly AutoEditTemplate[] = [
   {
     id: "cinematic-vlog",
     label: "Cinematic Vlog",
-    description: "Teal-orange film look with letterbox bars, B-roll moments and an airy soundtrack.",
+    description: "Teal-orange film look with letterbox bars, B-roll on the beat with slow-motion ramps, and an airy soundtrack.",
     best: "Travel and lifestyle",
     sample: "and then we found this place",
     chooseHint: "a vlog about travel, a day out or lifestyle moments",
@@ -305,12 +319,14 @@ export const AUTO_EDIT_TEMPLATES: readonly AutoEditTemplate[] = [
     sfx: { whoosh: "whoosh-soft", pop: null, hit: null, riser: null, volume: 0.35 },
     music: { mood: "cinematic", volume: 0.2 },
     look: { filter: "tealOrange", adjust: { brightness: 0, contrast: 1.08, saturation: 1.05, warmth: 0.05 }, letterbox: true },
+    beatSync: true,
+    speedRamps: true,
     plannerStyle: "Cinematic. Let moments breathe. Generous B-roll of places and details; zoom rarely.",
   },
   {
     id: "news-explainer",
     label: "News / Explainer",
-    description: "A headline tag, key numbers on screen and B-roll for each fact. For updates and commentary.",
+    description: "A headline tag, key numbers counting up, source cards and B-roll for each fact. For updates and commentary.",
     best: "Updates and commentary",
     sample: "here's what happened",
     chooseHint: "news, an update or commentary explaining what happened",
@@ -346,7 +362,7 @@ export const AUTO_EDIT_TEMPLATES: readonly AutoEditTemplate[] = [
   {
     id: "before-after",
     label: "Before / After",
-    description: "Builds to the reveal: a BEFORE tag, then AFTER the moment the result lands.",
+    description: "Builds to the reveal: a BEFORE tag, a wipe, then AFTER the moment the result lands.",
     best: "Transformations and results",
     sample: "and this is after",
     chooseHint: "a transformation or result shown as before and after",
@@ -359,6 +375,7 @@ export const AUTO_EDIT_TEMPLATES: readonly AutoEditTemplate[] = [
     sfx: { whoosh: "whoosh-fast", pop: "pop-bright", hit: "hit-bass", riser: "riser-tension", volume: 0.45 },
     music: { mood: "upbeat", volume: 0.15 },
     look: { filter: "vivid", adjust: { brightness: 0.02, contrast: 1.08, saturation: 1.1, warmth: 0 } },
+    revealWipe: true,
     plannerStyle: "Build-up then payoff. Keep the setup tight, punch in hard on the reveal.",
   },
   {
@@ -382,7 +399,7 @@ export const AUTO_EDIT_TEMPLATES: readonly AutoEditTemplate[] = [
   {
     id: "aesthetic-soft",
     label: "Aesthetic / Soft",
-    description: "Slow and smooth: pastel grade, serif captions, gentle zooms and a dreamy bed.",
+    description: "Slow and smooth: pastel grade, serif captions, soft light leaks and a dreamy bed.",
     best: "Beauty, fashion and food",
     sample: "my slow morning routine",
     chooseHint: "beauty, fashion, food or a calm aesthetic routine",
@@ -395,6 +412,7 @@ export const AUTO_EDIT_TEMPLATES: readonly AutoEditTemplate[] = [
     sfx: { whoosh: "whoosh-soft", pop: null, hit: null, riser: null, volume: 0.25 },
     music: { mood: "dreamy", volume: 0.16 },
     look: { filter: "pastel", adjust: { brightness: 0.03, contrast: 0.95, saturation: 0.95, warmth: 0.08 } },
+    lightLeaks: true,
     plannerStyle: "Soft and slow. Keep breathing room; B-roll of textures and details; barely zoom.",
   },
   {
