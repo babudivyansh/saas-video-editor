@@ -397,6 +397,8 @@ export function buildAutoEditPrompt(args: {
   durationSec: number;
   template: AutoEditTemplate;
   instructions?: string;
+  /** The vision pass's per-shot summary ("0-8s talking head; 8-30s screen"). */
+  scene?: string | null;
 }): string {
   const t = args.template;
   const zoomCount = t.zoom.perMinute <= 0 ? 0 : Math.max(1, Math.round((t.zoom.perMinute * args.durationSec) / 60));
@@ -416,7 +418,7 @@ Return JSON: {"actions":[...]} using ONLY these action types:
 ${graphicsPrompt(t, args.durationSec)}- {"type":"post","caption":"<1-2 sentence caption for posting this video, in the speaker's language and voice, no hashtags inside>","hashtags":["<3-6 relevant hashtags>"]} — exactly one.
 
 Fewer, better edits beat many.
-${args.instructions?.trim() ? `\nThe creator asked: ${args.instructions.trim().slice(0, 500)}\n` : ""}
+${args.scene ? `\nWhat the camera shows (seconds of the raw take): ${args.scene}. Don't punch in during screen recordings, and don't cover a product demo with B-roll.\n` : ""}${args.instructions?.trim() ? `\nThe creator asked: ${args.instructions.trim().slice(0, 500)}\n` : ""}
 Transcript:
 ${formatIndexedTranscript(args.words)}`;
 }
@@ -441,6 +443,7 @@ export async function generateAutoEditPlan(args: {
   durationSec: number;
   template: AutoEditTemplate;
   instructions?: string;
+  scene?: string | null;
 }): Promise<{ plan: AutoEditPlan; usedModel: boolean }> {
   if (args.words.length < 4) return { plan: fallbackAutoEditPlan(args.words, args.durationSec, args.template), usedModel: false };
   const answer = await geminiJson({
@@ -466,6 +469,8 @@ export async function chooseAutoEditTemplate(
   words: WordTiming[],
   ids: readonly string[],
   fallback: string,
+  /** The vision pass's shot summary, when the take has been watched. */
+  scene?: string | null,
 ): Promise<{ templateId: string; reason: string | null; fromModel: boolean }> {
   if (words.length < 4) return { templateId: fallback, reason: null, fromModel: false };
   const text = words.slice(0, 400).map((w) => w.word).join(" ");
@@ -473,7 +478,7 @@ export async function chooseAutoEditTemplate(
     label: "auto-edit-choose",
     parts: [`Pick the editing style that fits this short vertical video best. Reply JSON {"templateId": one of ${JSON.stringify(ids)}, "reason": "<one short sentence, max 14 words, addressed to the creator, saying what the video sounds like>"}.
 ${AUTO_EDIT_TEMPLATES.filter((t) => ids.includes(t.id)).map((t) => `- ${t.id}: ${t.chooseHint}.`).join("\n")}
-
+${scene ? `\nWhat the camera shows: ${scene}.\n` : ""}
 Transcript:
 ${text}`],
     schema: chooseSchema,
@@ -485,6 +490,6 @@ ${text}`],
 }
 
 /** Just the id (the job's "Let AI choose"). */
-export async function chooseAutoEditTemplateId(words: WordTiming[], ids: readonly string[], fallback: string): Promise<string> {
-  return (await chooseAutoEditTemplate(words, ids, fallback)).templateId;
+export async function chooseAutoEditTemplateId(words: WordTiming[], ids: readonly string[], fallback: string, scene?: string | null): Promise<string> {
+  return (await chooseAutoEditTemplate(words, ids, fallback, scene)).templateId;
 }

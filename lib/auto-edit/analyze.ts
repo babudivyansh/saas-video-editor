@@ -10,6 +10,7 @@
 import { NEUTRAL_ADJUST, type CleanVoice, type VideoAdjust } from "@/lib/editor/types";
 import { averageStats, matchAdjust, type ColorStats } from "@/lib/editor/color-match";
 import { logger } from "@/lib/logger";
+import type { TakeVision } from "./vision";
 
 export interface AudioCheck {
   noiseFloorDb: number | null;
@@ -22,6 +23,19 @@ export interface AudioCheck {
 export interface TakeAnalysis {
   audio?: AudioCheck | null;
   colour?: ColorStats | null;
+  /** The vision pass (vision.ts): shots, faces, screen/product boxes, lighting, who is who. */
+  vision?: TakeVision | null;
+  /** Speakers with a real share of the talk (from diarization). */
+  speakers?: number;
+}
+
+/** A take mostly shot in bad light gets a firmer correction. */
+export function correctionStrength(vision: TakeVision | null | undefined): number {
+  const shots = vision?.shots ?? [];
+  const total = shots.reduce((a, s) => a + (s.endSec - s.startSec), 0);
+  if (total <= 0) return CORRECTION_STRENGTH;
+  const bad = shots.filter((s) => s.lighting !== "ok").reduce((a, s) => a + (s.endSec - s.startSec), 0);
+  return bad / total >= 0.5 ? 0.8 : CORRECTION_STRENGTH;
 }
 
 /** Above this noise floor the room is audible under the voice: denoise harder. */

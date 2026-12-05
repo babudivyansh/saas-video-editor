@@ -77,3 +77,13 @@ describe("doc fields", () => {
     expect(validateDoc(bad)).toBe("overlay clip invalid adjust");
   });
 });
+
+describe("correction strength", () => {
+  it("is firmer when most of the take is badly lit", async () => {
+    const { correctionStrength, CORRECTION_STRENGTH } = await import("./analyze");
+    const shot = (lighting: "ok" | "dark", s: number, e: number) => ({ startSec: s, endSec: e, type: "talking_head" as const, lighting, faces: [] });
+    expect(correctionStrength({ shots: [shot("dark", 0, 8), shot("ok", 8, 10)], speakerFace: {}, pointers: [] })).toBe(0.8);
+    expect(correctionStrength({ shots: [shot("dark", 0, 2), shot("ok", 2, 10)], speakerFace: {}, pointers: [] })).toBe(CORRECTION_STRENGTH);
+    expect(correctionStrength(null)).toBe(CORRECTION_STRENGTH);
+  });
+});
