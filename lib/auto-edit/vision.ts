@@ -21,6 +21,9 @@ import { fromBox2d } from "@/lib/autoclip-ai/scene-vision";
 import type { NormBox } from "@/lib/autoclip-ai/types";
 import type { WordTiming } from "@/utils/elevenlabs";
 
+/** The vision pass's first-choice model (falls back to the usual Flash-Lite). */
+export const VISION_MODEL = "gemini-3.5-flash";
+
 export const VISION_SHOT_TYPES = ["talking_head", "two_people", "group", "screen", "product", "other"] as const;
 export type VisionShotType = (typeof VISION_SHOT_TYPES)[number];
 export const LIGHTING = ["ok", "dark", "bright", "backlit"] as const;
@@ -116,7 +119,7 @@ Give "speaker_face": which face index (0 = leftmost) each speaker label is, judg
 What is said, with times:
 ${timedTranscript(words)}
 
-Give "pointers": moments where the speaker refers to a specific thing ON SCREEN ("click this button", "look at the menu on the left", "this part here"), with the time "t" in seconds when they say it, the "box" of that thing in the frame at that time, and a 1-3 word "label". Empty when there are none.
+Give "pointers": moments where the speaker refers to a specific thing ON SCREEN ("click this button", "look at the menu on the left", "this part here"), with the time "t" in seconds when they say it, the "box" of that thing where it is visible in the frame at or near that time (within a few seconds), and a 1-3 word "label". Include every such reference you can locate on screen; empty only when nothing said can be found in the picture.
 
 Return JSON {"shots":[{"start":0,"end":7.5,"type":"talking_head","lighting":"ok","faces":[[...]]}],"speaker_face":{},"pointers":[]}.`;
 }
@@ -207,6 +210,8 @@ export function startVision(srcPath: string, durationSec: number, tmp: string): 
           schema: visionSchema,
           timeoutMs: 90_000,
           temperature: 0.1,
+          // Finding what the speaker points at needs the full Flash model (Flash-Lite returned no pointers in testing).
+          primaryModel: VISION_MODEL,
         });
         if (!answer) return null;
         const speakers = [...new Set(words.map((w) => w.speaker).filter((s): s is string => Boolean(s)))];

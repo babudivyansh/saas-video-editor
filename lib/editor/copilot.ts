@@ -27,6 +27,7 @@ export type CopilotAction =
   | { action: "setFps"; fps: FrameRate }
   | { action: "setBackground"; color: string }
   | { action: "setNormalizeAudio"; on: boolean }
+  | { action: "setCleanVoice"; on: boolean; strong?: boolean }
   | { action: "setSpeedAll"; speed: number }
   | { action: "fadeInOut"; seconds: number }
   | { action: "addTitle"; text: string; at?: number; duration?: number }
@@ -64,6 +65,7 @@ Available actions (JSON objects, use ONLY these):
 - {"action":"setFps","fps":one of [${FRAME_RATES.join(", ")}]}
 - {"action":"setBackground","color":"#rrggbb"}
 - {"action":"setNormalizeAudio","on":true|false}
+- {"action":"setCleanVoice","on":true|false,"strong":true|false} — remove background noise / hum and clarify the voice ("strong" for a noisy room)
 - {"action":"setSpeedAll","speed":one of [${SPEED_OPTIONS.join(", ")}]}
 - {"action":"fadeInOut","seconds":0.2..3} (fade the start and end of the video)
 - {"action":"addTitle","text":"short title, max 60 chars","at":seconds,"duration":seconds}
@@ -124,6 +126,8 @@ function validate(r: Record<string, unknown>): CopilotAction | null {
       return typeof r.color === "string" && HEX.test(r.color) ? { action: "setBackground", color: r.color } : null;
     case "setNormalizeAudio":
       return typeof r.on === "boolean" ? { action: "setNormalizeAudio", on: r.on } : null;
+    case "setCleanVoice":
+      return typeof r.on === "boolean" ? { action: "setCleanVoice", on: r.on, ...(r.strong === true ? { strong: true } : {}) } : null;
     case "setSpeedAll":
       return (SPEED_OPTIONS as readonly number[]).includes(r.speed as number) ? { action: "setSpeedAll", speed: r.speed as number } : null;
     case "fadeInOut": {
@@ -154,6 +158,7 @@ export function describeAction(a: CopilotAction): string {
     case "setFps": return `Export at ${a.fps} fps`;
     case "setBackground": return `Canvas colour ${a.color}`;
     case "setNormalizeAudio": return a.on ? "Normalise loudness on export" : "Don't normalise loudness";
+    case "setCleanVoice": return a.on ? `Clean up the voice${a.strong ? " (strong)" : ""}` : "Don't clean up the voice";
     case "setSpeedAll": return `Play every clip at ${a.speed}×`;
     case "fadeInOut": return `Fade in and out (${a.seconds}s)`;
     case "addTitle": return `Add the title “${a.text}”`;
@@ -193,6 +198,9 @@ export function applyCopilotPlan(doc: TimelineDoc, plan: CopilotAction[], newId:
         break;
       case "setBackground":
         d = { ...d, background: a.color };
+        break;
+      case "setCleanVoice":
+        d = { ...d, cleanVoice: a.on ? { denoise: a.strong ? "strong" : "light" } : undefined };
         break;
       case "setNormalizeAudio":
         d = { ...d, normalizeAudio: a.on || undefined };

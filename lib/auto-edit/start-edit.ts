@@ -6,6 +6,7 @@
 // and queues lib/auto-edit/run.ts. Any failure after a charge refunds it.
 // Answers with the response the route sends (202 on success).
 
+import { checkExportQuality } from "@/lib/editor/export-quality";
 import { NextResponse } from "next/server";
 import { getUserTier } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -67,6 +68,9 @@ export async function startAutoEdit(args: {
     const ok = new Set(own.map((a) => a.id));
     options.ownBroll = options.ownBroll.filter((id) => ok.has(id) && id !== asset.id);
   }
+
+  // 4K: Pro and Agency, within the export length cap — else the edit renders in 1080p.
+  if (options.quality === "4k" && checkExportQuality("4k", tier, durationSec)) options.quality = "1080p";
 
   // AI video shots: what this plan allows, and how many of them are paid.
   options.videoShots = autoEditShotsAllowed(tier, options.videoShots);

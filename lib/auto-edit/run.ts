@@ -57,6 +57,8 @@ import { analyzeSource, measureClipColour } from "./analyze";
 import { speakerCount, startVision, visionSummary } from "./vision";
 import { arrowSvg, dimSvg, lightLeakSvg, lowerBarSvg, renderSvgPng, ringSvg } from "./shapes";
 import { detectMusicBeats } from "./beats";
+import { applyTemplateOverride } from "./template-overrides";
+import { loadTemplateOverrides } from "./template-overrides-db";
 import { keptIndexes, scoreBroll } from "./broll-score";
 import { describeOwnClips, fillCrop, loadOwnAssets, type OwnAsset } from "./own-broll";
 import { makeLineFixes, type LineFix } from "./line-fix";
@@ -91,13 +93,16 @@ export const AUTO_EDIT_PROGRESS = {
   broll: 30,
   assembling: 55,
   rendering: 60,
+  /** The 540p draft is up (first-run edits only). */
+  drafted: 70,
   uploading: 95,
 } as const;
-export type AutoEditStage = keyof typeof AUTO_EDIT_PROGRESS | "done";
+export type AutoEditStage = Exclude<keyof typeof AUTO_EDIT_PROGRESS, "drafted"> | "done";
 
 export function progressStage(progress: number): AutoEditStage {
   if (progress >= 100) return "done";
-  const order = Object.entries(AUTO_EDIT_PROGRESS).sort((a, b) => b[1] - a[1]);
+  // "drafted" is a milestone inside rendering, not a stage of its own.
+  const order = Object.entries(AUTO_EDIT_PROGRESS).filter(([s]) => s !== "drafted").sort((a, b) => b[1] - a[1]);
   for (const [stage, from] of order) if (progress >= from) return stage as AutoEditStage;
   return "transcribing";
 }
@@ -615,6 +620,8 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
     const meta = readAutoEditMeta(project?.subtitlesStyle);
     const options = parseAutoEditOptions(payload.options ?? meta?.options);
     await pushLive({});
+    // A tweak shows no draft: the first run's would be the old cut.
+    if (tweak && meta?.draftUrl) await patchAutoEditMeta(projectId, { draftUrl: null }).catch(() => {});
 
     // ── 1. Understand ──
     await setProgress(projectId, AUTO_EDIT_PROGRESS.transcribing);
@@ -629,7 +636,10 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
       : resolveAutoEditTemplate(payload.templateId).id;
     // The user's brand kit, unless this run switched it off. A lookup failure just leaves it out.
     const brand = options.brandKit ? await loadBrandKit(userId).catch(() => null) : null;
-    const template = applyBrandKit(applyAutoEditOptions(resolveAutoEditTemplate(templateId), options), brand);
+    // An admin's tuning of this template (Admin → Models), then the run's options and brand kit.
+    const overrides = await loadTemplateOverrides(AUTO_EDIT_TEMPLATES.map((t) => t.id));
+    const tuned = applyTemplateOverride(resolveAutoEditTemplate(templateId), overrides[templateId]);
+    const template = applyBrandKit(applyAutoEditOptions(tuned, options), brand);
     const ownAssets = template.broll.max > 0 ? await loadOwnAssets(userId, options.ownBroll) : [];
     const ownClips = await describeOwnClips(ownAssets, tmp);
     const { plan, usedModel } = await generateAutoEditPlan({
@@ -709,22 +719,41 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
     // ── 5. Render ──
     await setProgress(projectId, AUTO_EDIT_PROGRESS.rendering);
     const outPath = path.join(tmp, "out.mp4");
-    const tempFiles: string[] = [];
-    try {
-      await renderTimeline({
-        doc, userId, assetUrls: await docAssetUrls(doc, userId), tag: `auto-edit-${projectId}`, outPath, tempFiles, quality: "1080p",
-        onProgress: async (stage, pct) => {
-          // renderTimeline reports 5-85; Auto Edit's render band is 60-95.
-          const p = AUTO_EDIT_PROGRESS.rendering + Math.round((pct / 85) * (AUTO_EDIT_PROGRESS.uploading - AUTO_EDIT_PROGRESS.rendering));
-          // Best effort: ffmpeg reports many times a second, and waiting on a
-          // slow progress store (Redis) must never hold the render up.
-          void setRenderProgress(projectId, stage, p).catch(() => {});
-          void setProgress(projectId, p);
-        },
-      });
-    } finally {
-      for (const f of tempFiles) fs.rmSync(f, { force: true });
+    const assetUrls = await docAssetUrls(doc, userId);
+    // renderTimeline reports 5-85; this pass's share of Auto Edit's 60-95 band.
+    const pass = async (opts: { draft: boolean; out: string; from: number; to: number }) => {
+      const tempFiles: string[] = [];
+      try {
+        await renderTimeline({
+          doc, userId, assetUrls, tag: `auto-edit-${projectId}${opts.draft ? "-draft" : ""}`, outPath: opts.out, tempFiles,
+          quality: options.quality, draft: opts.draft,
+          onProgress: async (stage, pct) => {
+            const p = opts.from + Math.round((pct / 85) * (opts.to - opts.from));
+            // Best effort: ffmpeg reports many times a second, and waiting on a
+            // slow progress store (Redis) must never hold the render up.
+            void setRenderProgress(projectId, stage, p).catch(() => {});
+            void setProgress(projectId, p);
+          },
+        });
+      } finally {
+        for (const f of tempFiles) fs.rmSync(f, { force: true });
+      }
+    };
+    // A quick 540p draft first (PRD: something to watch inside the 3-minute target),
+    // then the full-quality render. A failed draft just isn't shown.
+    if (!tweak) {
+      const draftPath = path.join(tmp, "draft.mp4");
+      try {
+        await pass({ draft: true, out: draftPath, from: AUTO_EDIT_PROGRESS.rendering, to: AUTO_EDIT_PROGRESS.drafted });
+        const draftUrl = await uploadFileToS3(draftPath, `renders/${projectId}-draft.mp4`, "video/mp4");
+        await patchAutoEditMeta(projectId, { draftUrl });
+      } catch (e) {
+        logger.warn("auto-edit", `draft render skipped for ${projectId}`, e);
+      } finally {
+        fs.rmSync(draftPath, { force: true });
+      }
     }
+    await pass({ draft: false, out: outPath, from: tweak ? AUTO_EDIT_PROGRESS.rendering : AUTO_EDIT_PROGRESS.drafted, to: AUTO_EDIT_PROGRESS.uploading });
 
     await setProgress(projectId, AUTO_EDIT_PROGRESS.uploading);
     // A tweak gets its own key, so a browser never plays a cached older cut.

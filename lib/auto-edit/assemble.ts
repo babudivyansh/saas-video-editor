@@ -1064,7 +1064,13 @@ function rampBroll(doc: TimelineDoc, newId: () => string) {
 function revealWipe(doc: TimelineDoc, segs: Segment[], reveal: number) {
   const at = sourceToTimeline(segs, reveal)?.tl;
   if (at === undefined) return;
-  const i = doc.tracks.video.findIndex((c) => Math.abs(c.timelineStart + c.duration - at) < 0.01);
+  // The cut at the reveal, or the nearest one within 0.7 s (a reveal right after a cut isn't split again).
+  let i = -1;
+  let best = 0.7;
+  doc.tracks.video.forEach((c, k) => {
+    const d = Math.abs(c.timelineStart + c.duration - at);
+    if (d < best && k < doc.tracks.video.length - 1) { best = d; i = k; }
+  });
   const before = doc.tracks.video[i], after = doc.tracks.video[i + 1];
   if (!before || !after || before.duration < 0.8 || after.duration < 0.8) return;
   before.transitionOut = "wipe";
