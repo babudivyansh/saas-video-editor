@@ -20,19 +20,18 @@ import { FETCH_TIMEOUT } from "@/lib/fetch-timeout";
 //                            (refreshing a token never adds scope it wasn't
 //                            originally granted) — see uploadVideo's
 //                            needsReauth handling.
-//   drive.readonly         — import a source video the user already has in
-//                            Google Drive (P4.4). Read-only and, like
-//                            youtube.upload, a sensitive scope requiring
-//                            Google Cloud OAuth verification. It is listed
-//                            LAST deliberately: `include_granted_scopes` means
-//                            an existing connection keeps working without it,
-//                            and Drive import simply fails with a reconnect
-//                            prompt rather than the whole integration breaking.
-const SCOPES = [
+//
+// drive.readonly was requested here until 2026-12-06 and nothing ever used it:
+// Drive sources come in through AutoClip's shared-link import, which needs no
+// Google permission. Google classes drive.readonly as RESTRICTED (a yearly
+// third-party security assessment on top of OAuth verification), so it was
+// dropped to let the three YouTube scopes go through the normal review. Don't
+// add it back; if browsing Drive is ever wanted, use the Google Picker with
+// the non-sensitive drive.file scope instead.
+export const SCOPES = [
   "https://www.googleapis.com/auth/youtube.readonly",
   "https://www.googleapis.com/auth/yt-analytics.readonly",
   "https://www.googleapis.com/auth/youtube.upload",
-  "https://www.googleapis.com/auth/drive.readonly",
 ];
 
 const AUTH = "https://accounts.google.com/o/oauth2/v2/auth";
@@ -60,7 +59,8 @@ export function getAuthUrl(state: string, challenge: string): string {
     scope: SCOPES.join(" "),
     access_type: "offline", // request a refresh token
     prompt: "consent", // force refresh-token issuance on re-consent
-    include_granted_scopes: "true",
+    // No include_granted_scopes: every connect asks for exactly SCOPES, so a
+    // reconnect no longer carries drive.readonly over from an older grant.
     state,
     code_challenge: challenge,
     code_challenge_method: "S256",

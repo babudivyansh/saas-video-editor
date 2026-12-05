@@ -74,7 +74,7 @@ In the Google Cloud project that owns the web OAuth client:
 | `EXPO_ACCESS_TOKEN` | Sending pushes through Expo, if push security is enabled on the Expo project |
 | `GEMINI_API_KEY` | Clipiro AI (already used by the web's AI features) |
 | `GOOGLE_ANDROID_CLIENT_ID` | Google sign-in from the app (§1.4) |
-| `SOCIAL_YOUTUBE_DAILY_UPLOADS` | YouTube posting cap, default 6. Raise it once Google raises the quota |
+| `SOCIAL_YOUTUBE_DAILY_UPLOADS` | YouTube posting cap, default 90 (the project's quota is 100 uploads a day). Raise it if Google grants more |
 | `SOCIAL_POSTS_PER_USER_DAY` | Posts per person per day, default 10 |
 | `VOICE_CLONING_ENABLED` | `true` only after ElevenLabs is on a plan with Instant Voice Cloning |
 
@@ -255,7 +255,7 @@ To roll back: `npx eas-cli@latest update:republish` with the previous update's g
 | Device checks: Maestro runs, TalkBack, large fonts, startup and scrolling (`QA.md` §6) | 14 | you run the build; the checks can then be done |
 | Firebase project and `google-services.json`; FCM key on EAS | 7 | you |
 | Android OAuth client for Google sign-in | 6 | you |
-| **YouTube API quota increase** (about 6 uploads a day app-wide on the default quota) | 11 | you (Google's audit form) |
+| YouTube API quota increase, only once usage nears the project's 100 uploads a day | 11 | you (Google's audit form) |
 | **Google OAuth verification** of `youtube.upload` (until then, new connects see "unverified app") | 11 | you (needs B1 first) |
 | Meta App Review, only if Instagram/Facebook posting is ever automated (today it's the manual "your turn" flow) | 11 | later |
 | ElevenLabs plan with Instant Voice Cloning, then `VOICE_CLONING_ENABLED=true` and `ELEVENLABS_MAX_VOICE_SLOTS` | 12 | you |

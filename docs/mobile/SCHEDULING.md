@@ -113,10 +113,10 @@ the bell on the web:
 
 ### 3.6 Limits and risks
 
-- **YouTube API quota — the big one.** An upload costs 1,600 units; the
-  default project quota is 10,000 units/day, i.e. **about 6 uploads per day for
-  all users together**. Before launch the Google Cloud project needs a quota
-  increase (Google's audit form). Until then: a global daily cap with a clear
+- **YouTube API quota.** Originally an upload cost 1,600 of 10,000 daily units
+  (about 6 a day for everyone). YouTube now meters uploads with their own
+  **"Video uploads per day" quota: 100** on this project (checked 2026-12-06);
+  file Google's audit form only when usage nears that. Meanwhile: a global daily cap with a clear
   "Posting is busy today — it'll go out tomorrow / post it yourself" fallback,
   and a per-user cap (proposal: 10 a day).
 - **Google verification.** `youtube.upload` is a sensitive scope; until the
@@ -175,7 +175,7 @@ Backend done as above, with these differences from §3:
 - **Instagram/Facebook "now"** is `awaiting_manual` straight away (no push:
   the person is in the app); a scheduled one becomes `awaiting_manual` with a
   "your turn" push when its time comes.
-- **Quota guard.** `SOCIAL_YOUTUBE_DAILY_UPLOADS` (default 6) is a Redis
+- **Quota guard.** `SOCIAL_YOUTUBE_DAILY_UPLOADS` (default 90; 6 until 2026-12-06) is a Redis
   counter per Pacific day, taken just before an upload. When it's used up the
   post stays pending and goes out on a later tick (after midnight Pacific);
   past the 24 h window it is Missed. Creating a "now" post on a full day
