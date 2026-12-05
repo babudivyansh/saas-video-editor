@@ -480,7 +480,7 @@ Gap: AI output reporting (TOOL-002).
 | # | Risk | Likelihood | Impact | Mitigation |
 |---|---|---|---|---|
 | R1 | First native build surfaces many device-only bugs | High | Medium | M0 is dedicated to bring-up; Maestro flows exist |
-| R2 | YouTube API quota (~6 uploads/day app-wide) blocks auto-posting at launch | High | Medium | File the quota increase now; show "your turn" fallback when the quota is out |
+| R2 | YouTube upload quota (100 a day, server cap 90) runs out after launch | Low | Medium | Watch daily usage; file the quota form near 100 a day; "your turn" fallback when the cap is reached |
 | R3 | YouTube link import in AutoClip is treated as "downloading YouTube content" by Play review | Medium | **High** (removal) | D3: hide YouTube links in the Play build at launch, or limit them to the person's own connected channel |
 | R4 | `READ_MEDIA_VIDEO` declaration refused | Medium | Medium | Fallback: save to MediaStore without the album (no read permission needed on Android 10+) |
 | R5 | `youtube.upload` OAuth verification pending → "unverified app" screen | Medium | Medium | Start verification now (the privacy policy is ready) |

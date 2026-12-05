@@ -93,11 +93,14 @@ export async function uploadPost(row: PostRow): Promise<{ videoId: string; perma
 }
 
 // ── Quota guard (D5) ─────────────────────────────────────────────────────────
-// A YouTube upload costs 1,600 of the project's 10,000 daily units, so the
-// whole app gets about 6 a day until Google raises the quota. The counter is
-// per Pacific day, which is when YouTube resets it.
+// YouTube now meters uploads with their own "Video uploads per day" quota,
+// 100 on this project (Cloud console → YouTube Data API v3 → Quotas, checked
+// 2026-12-06), instead of 1,600 of the 10,000 query units as before. Keep a
+// margin for retries and test posts under Google's limit; raise it with
+// SOCIAL_YOUTUBE_DAILY_UPLOADS if Google grants more. The counter is per
+// Pacific day, which is when YouTube resets it.
 
-const DEFAULT_DAILY_UPLOADS = 6;
+const DEFAULT_DAILY_UPLOADS = 90;
 const DEFAULT_USER_DAILY_POSTS = 10;
 const num = (v: string | undefined, d: number) => (v && Number.isFinite(Number(v)) && Number(v) >= 0 ? Math.floor(Number(v)) : d);
 export const dailyUploadCap = () => num(env.SOCIAL_YOUTUBE_DAILY_UPLOADS, DEFAULT_DAILY_UPLOADS);

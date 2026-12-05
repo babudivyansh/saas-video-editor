@@ -117,7 +117,7 @@ Legend:
 |---|---|---|---|---|
 | Connect YouTube / IG / FB | ✅ | ✅ | `clipiro://social` redirect | P1 |
 | Overview / analytics / audience / competitors / reports / share links | ✅ | ✅ | — | P2 |
-| Composer: clip or Asset → YouTube auto-post; IG/FB "your turn" | ✅ | ✅ | Quota is ~6 uploads/day app-wide | P1 |
+| Composer: clip or Asset → YouTube auto-post; IG/FB "your turn" | ✅ | ✅ | Quota is 100 uploads/day (server cap 90) | P1 |
 | Scheduled list, calendar | ✅ | ✅ | — | P1 |
 
 ## 6. Billing

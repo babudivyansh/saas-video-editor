@@ -165,7 +165,9 @@ describe("create", () => {
 
   it("warns when YouTube won't make it a Short, and when today's uploads are used up", async () => {
     h.asset.mockResolvedValueOnce({ id: "a1", kind: "video", status: "ready", duration: 300, width: 1920, height: 1080 });
-    h.uploadsUsed.n = 6;
+    // Today's counter at the app-wide cap (lib/social/publish.ts, env unset here).
+    const { dailyUploadCap } = await import("@/lib/social/publish");
+    h.uploadsUsed.n = dailyUploadCap();
     const res = await posts.createPosts("u1", body({ source: { assetId: "a1" } }));
     expect(res.warnings).toEqual(["not_short", "uploads_busy"]);
   });
