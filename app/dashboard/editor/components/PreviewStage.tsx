@@ -310,8 +310,13 @@ export default function PreviewStage() {
               style={{
                 left: `${ps.x * 100}%`,
                 top: `${ps.y * 100}%`,
-                width: `${o.scalePct * ps.scale * 100}%`,
-                transform: `translate(-50%, -50%) rotate(${ps.rotation}deg) scale(${o.flipH ? -1 : 1}, ${o.flipV ? -1 : 1})`,
+                // A cropped overlay: the element is drawn larger, clipped to the crop, and
+                // shifted so the crop's centre sits where the clip is placed (as the export does).
+                width: `${(o.scalePct * ps.scale * 100) / (o.crop?.w ?? 1)}%`,
+                transform: o.crop
+                  ? `translate(${-50 + (0.5 - (o.crop.x + o.crop.w / 2)) * 100}%, ${-50 + (0.5 - (o.crop.y + o.crop.h / 2)) * 100}%) rotate(${ps.rotation}deg) scale(${o.flipH ? -1 : 1}, ${o.flipV ? -1 : 1})`
+                  : `translate(-50%, -50%) rotate(${ps.rotation}deg) scale(${o.flipH ? -1 : 1}, ${o.flipV ? -1 : 1})`,
+                clipPath: o.crop ? `inset(${o.crop.y * 100}% ${(1 - o.crop.x - o.crop.w) * 100}% ${(1 - o.crop.y - o.crop.h) * 100}% ${o.crop.x * 100}%)` : undefined,
                 zIndex: 1 + o.lane,
                 opacity: 0,
                 filter: adjustCss(o.adjust) || undefined,

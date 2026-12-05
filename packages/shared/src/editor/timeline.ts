@@ -406,6 +406,8 @@ export interface OverlayClip extends ClipBase {
   keyframes?: PlaceKeyframe[];
   /** Colour fine-tune, as on main-lane clips (Auto Edit shot-matches B-roll with it). */
   adjust?: VideoAdjust;
+  /** Show only this part of the source picture (fractions 0..1), e.g. one face for a split screen. */
+  crop?: { x: number; y: number; w: number; h: number };
 }
 
 /** A named point on the timeline (M). */
@@ -1056,6 +1058,11 @@ export function validateDoc(doc: unknown): string | null {
     if (o.adjust !== undefined) {
       const adjustErr = validateAdjust(o.adjust);
       if (adjustErr) return `overlay clip ${adjustErr}`;
+    }
+    if (o.crop !== undefined) {
+      const c = o.crop;
+      if (typeof c !== "object" || c === null || !isFiniteInRange(c.x, 0, 1) || !isFiniteInRange(c.y, 0, 1) || !isFiniteInRange(c.w, 0.05, 1) || !isFiniteInRange(c.h, 0.05, 1) || c.x + c.w > 1.0001 || c.y + c.h > 1.0001)
+        return "overlay clip invalid crop";
     }
   }
   for (const c of d.tracks.caption) {

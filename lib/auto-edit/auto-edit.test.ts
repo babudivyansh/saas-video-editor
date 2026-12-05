@@ -212,6 +212,19 @@ describe("assembleAutoEditDoc", () => {
     expect(doc.tracks.caption.map((c) => c.text).join(" ")).not.toMatch(/\bum\b/);
   });
 
+  it("uses the vision pass: follows the face in a landscape take, never punches in on a screen recording, corrects bad light harder", () => {
+    const plan = resolveAutoEditPlan([{ type: "punch_in", fromWord: 13, toWord: 14 }], words, dur, bold);
+    const z = plan.zooms[0]!;
+    const shots = (type: "talking_head" | "screen") => [{ startSec: 0, endSec: dur, type, lighting: "dark" as const, faces: [{ x: 0.6, y: 0.2, w: 0.2, h: 0.3 }] }];
+    const face = assembleAutoEditDoc({ assetId: "a", sourceDurationSec: dur, words, plan, template: bold, newId, analysis: { vision: { shots: shots("talking_head"), speakerFace: {}, pointers: [] } } }).doc;
+    expect(face.tracks.video[0]!.focusX).toBe(0.7);
+    expect(face.tracks.video.some((c) => (c.scale ?? 1) > 1)).toBe(true);
+    const screen = assembleAutoEditDoc({ assetId: "a", sourceDurationSec: dur, words, plan, template: bold, newId, analysis: { vision: { shots: shots("screen"), speakerFace: {}, pointers: [] } } }).doc;
+    expect(screen.tracks.video.some((c) => (c.scale ?? 1) > 1 && c.srcIn < z.end && c.srcIn + c.duration > z.start)).toBe(false);
+    const portrait = assembleAutoEditDoc({ assetId: "a", sourceDurationSec: dur, words, plan, template: bold, newId, sourcePortrait: true, analysis: { vision: { shots: shots("talking_head"), speakerFace: {}, pointers: [] } } }).doc;
+    expect(portrait.tracks.video[0]!.focusX).toBeUndefined();
+  });
+
   it("with only the fallback plan still yields a valid, tighter edit", () => {
     const plan = fallbackAutoEditPlan(words, dur, bold);
     const { doc, durationSec } = assembleAutoEditDoc({ assetId: "a", sourceDurationSec: dur, words, plan, template: bold, newId });

@@ -144,6 +144,8 @@ export interface RenderTimelineInput {
   onProgress: (stage: "downloading" | "rendering", percent: number) => Promise<void>;
   /** 1080p unless asked; 4K doubles every side (export-quality.ts). */
   quality?: ExportQuality;
+  /** A quick half-size (540p) preview render (Auto Edit's draft); overrides quality. */
+  draft?: boolean;
 }
 
 /**
@@ -153,7 +155,7 @@ export interface RenderTimelineInput {
  * frame, and run ffmpeg into outPath. Status, upload and refunds stay with the
  * caller.
  */
-export async function renderTimeline({ doc: rawDoc, userId, assetUrls, tag, outPath, tempFiles, onProgress, quality = "1080p" }: RenderTimelineInput): Promise<void> {
+export async function renderTimeline({ doc: rawDoc, userId, assetUrls, tag, outPath, tempFiles, onProgress, quality = "1080p", draft = false }: RenderTimelineInput): Promise<void> {
   // Hidden/muted tracks and hidden clips are left out (track header switches).
   const doc = exportView(rawDoc);
   const tmp = os.tmpdir();
@@ -181,16 +183,21 @@ export async function renderTimeline({ doc: rawDoc, userId, assetUrls, tag, outP
   const textFiles = writeTextFiles(doc, tmp, tag);
   for (const p of textFiles.values()) tempFiles.push(p);
 
+  // The frame this render draws at: half size for a draft, else the quality's.
+  const renderScale = draft ? 0.5 : qualityScale(quality);
+  const base = docDimensions(doc);
+  const renderFrame = draft ? { w: base.w * renderScale, h: base.h * renderScale } : exportFrame(base, quality);
+
   // Plain cues keep the editor's own per-cue styling; cues carrying a
   // caption template are burned by the template engine instead.
   let captionAssPath: string | undefined;
   const plainCues = doc.tracks.caption.filter((c) => !c.templateId);
   if (plainCues.length > 0) {
     captionAssPath = path.join(tmp, `${tag}-captions.ass`);
-    generateCaptionASS(plainCues, exportFrame(docDimensions(doc), quality), captionAssPath);
+    generateCaptionASS(plainCues, renderFrame, captionAssPath);
     tempFiles.push(captionAssPath);
   }
-  const { w: capW, h: capH } = exportFrame(docDimensions(doc), quality);
+  const { w: capW, h: capH } = renderFrame;
   const captionTemplateTracks: { track: CaptionTrack; assPath: string }[] = [];
   templateCaptionGroups(doc.tracks.caption).forEach((group, i) => {
     const { template, positionY, positionX } = effectiveCaptionTemplate(group.templateId, doc.captionStyle, { w: capW, h: capH });
@@ -222,7 +229,7 @@ export async function renderTimeline({ doc: rawDoc, userId, assetUrls, tag, outP
   const result = buildFilterGraph({
     doc, assets, textFiles, captionAssPath, captionTemplateTracks,
     watermark: tier === "free",
-    scale: qualityScale(quality),
+    scale: renderScale,
     outputPath: outPath,
   });
   const scriptPath = path.join(tmp, `${tag}-graph.txt`);

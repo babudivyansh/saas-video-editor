@@ -17,6 +17,7 @@ import type { WordTiming } from "@/utils/elevenlabs";
 import {
   DEFAULT_DOC,
   MIN_CLIP_DURATION,
+  MAX_CLIPS_PER_TRACK,
   type AudioClip,
   type CaptionClip,
   type ImageClip,
@@ -29,7 +30,10 @@ import {
 import { normalizeRanges, type TimeRange } from "@/lib/editor/ripple-cut";
 import type { ColorStats } from "@/lib/editor/color-match";
 import { isNeutral } from "@/lib/editor/video-look";
-import { combineAdjust, correctionAdjust, voicePlan, type TakeAnalysis } from "./analyze";
+import { combineAdjust, correctionAdjust, correctionStrength, voicePlan, type TakeAnalysis } from "./analyze";
+import { mainFaceX, shotAt, type TakeVision } from "./vision";
+import { COUNTER_STEP_SEC, counterFrames } from "./counter";
+import { wordsWithFixes, type LineFix } from "./line-fix-core";
 import { wordsToCaptionCues } from "@/lib/editor/caption-generation";
 import { NON_WORD_FILLERS, type AutoEditPlan } from "./plan";
 import { SFX_LIMITS, type SfxKind } from "./sfx";
@@ -161,12 +165,26 @@ export interface AssembleInput {
   plan: AutoEditPlan;
   template: AutoEditTemplate;
   /** Generated B-roll, one per plan.broll window that succeeded (source seconds). */
-  broll?: { startSec: number; endSec: number; assetId: string; colour?: ColorStats | null }[];
+  broll?: { startSec: number; endSec: number; assetId: string; colour?: ColorStats | null; crop?: { x: number; y: number; w: number; h: number } }[];
+  /** Opt-in line fixes, re-voiced (line-fix.ts): the slip is muted and the fix plays over it. */
+  lineFixes?: LineFix[];
+  /** Long-form intro: a 55% black frame under the opening title. */
+  dimAssetId?: string | null;
   music?: { assetId: string; durationSec: number } | null;
   /** The take's measured audio + colour (analyze.ts): voice clean-up and colour correction. */
   analysis?: TakeAnalysis | null;
   /** The Colour layer (false = no correction, no look, no B-roll shot-match). Default on. */
   colour?: boolean;
+  /** Source width / height (callouts map on-screen boxes into the frame; screen recordings are fitted). */
+  sourceAspect?: number;
+  /** Library image per emoji the plan pops (public/emoji PNGs copied in once). */
+  emojiAssets?: Record<string, string>;
+  /** Drawn shapes in the template's accent: callout ring + arrow, lower-third bar. */
+  shapeAssets?: { ring?: string | null; arrow?: string | null; lowerBar?: string | null };
+  /** Beat times (seconds into the music file) for beat-synced B-roll. */
+  musicBeats?: number[];
+  /** A soft light-leak overlay image (frame-sized), for templates that use them. */
+  leakAssetId?: string | null;
   /** Horizontal focus for a landscape take filled into 9:16 (0..1, default centre). */
   focusX?: number;
   /** Short (9:16, default) or long-form (16:9). */
@@ -260,23 +278,37 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
   doc.cleanVoice = voicePlan(input.analysis?.audio);
   // Colour correction runs under the template's look — unless colour is off for this edit.
   const colourOn = input.colour !== false;
-  const fix = colourOn ? correctionAdjust(input.analysis?.colour) : null;
+  const vision = input.analysis?.vision ?? null;
+  const fix = colourOn ? correctionAdjust(input.analysis?.colour, correctionStrength(vision)) : null;
+  // A landscape take cropped into 9:16 follows the speaker's face (the vision pass), not the centre.
+  const focusX = input.focusX ?? (format === "short" && !input.sourcePortrait ? mainFaceX(vision) : undefined);
+  // A landscape screen recording cropped to 9:16 loses most of the UI: fit it instead.
+  const screenTake = format === "short" && !input.sourcePortrait && mostlyScreen(vision);
 
   const look = {
     ...(t.look.filter !== "none" ? { filter: t.look.filter } : {}),
     ...(t.look.effect ? { effect: t.look.effect, ...(t.look.effectStrength !== undefined ? { effectStrength: t.look.effectStrength } : {}) } : {}),
     adjust: combineAdjust(fix, t.look.adjust),
-    fit: format === "long" && input.sourcePortrait ? ("fit" as const) : ("fill" as const),
-    ...(input.focusX !== undefined ? { focusX: Math.min(1, Math.max(0, input.focusX)) } : {}),
+    fit: (format === "long" && input.sourcePortrait) || screenTake ? ("fit" as const) : ("fill" as const),
+    ...(focusX !== undefined ? { focusX: Math.min(1, Math.max(0, focusX)) } : {}),
   };
 
-  // Main lane: each segment, split at punch-in edges.
+  // Main lane: each segment, split at punch-in edges (and speaker turns / the reveal where the style uses them).
   const zooms = plan.zooms;
+  const follow = t.speakerFollow && vision && Object.keys(vision.speakerFace).length > 0 ? speakerTurnPoints(input.words) : [];
+  const reveal = t.revealWipe ? plan.graphics?.reveal ?? null : null;
+  const fixes = input.lineFixes ?? [];
   for (const seg of segs) {
     const cutsAt = new Set<number>([seg.srcStart, seg.srcEnd]);
     for (const z of zooms) {
       if (z.start > seg.srcStart && z.start < seg.srcEnd) cutsAt.add(z.start);
       if (z.end > seg.srcStart && z.end < seg.srcEnd) cutsAt.add(z.end);
+    }
+    for (const p of follow) if (p > seg.srcStart + MIN_SEGMENT_SEC && p < seg.srcEnd - MIN_SEGMENT_SEC) cutsAt.add(p);
+    if (reveal !== null && reveal > seg.srcStart + 0.6 && reveal < seg.srcEnd - 0.6) cutsAt.add(reveal);
+    for (const f of fixes) {
+      if (f.startSec > seg.srcStart + MIN_SEGMENT_SEC && f.startSec < seg.srcEnd) cutsAt.add(f.startSec);
+      if (f.endSec > seg.srcStart && f.endSec < seg.srcEnd - MIN_SEGMENT_SEC) cutsAt.add(f.endSec);
     }
     const points = [...cutsAt].sort((a, b) => a - b);
     let a = points[0]!;
@@ -294,7 +326,8 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
         }
       }
       const mid = (a + b) / 2;
-      const zoomed = zooms.some((z) => mid >= z.start && mid < z.end);
+      // No punch-in on a screen recording: zooming crops the UI the viewer needs to read.
+      const zoomed = zooms.some((z) => mid >= z.start && mid < z.end) && shotAt(vision, mid)?.type !== "screen";
       const clip: VideoClip = {
         type: "video",
         id: input.newId(),
@@ -308,13 +341,21 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
         ...structuredClone(look),
         ...(zoomed ? { scale: t.zoom.scale, ...(t.zoom.effect ? { effect: t.zoom.effect, effectStrength: 1 } : {}) } : {}),
       };
+      // A re-voiced slip: the take's own sound is muted under the fix.
+      if (fixes.some((f) => mid > f.startSec && mid < f.endSec)) clip.volume = 0;
+      // Speaker follow: the crop centres on whoever talks most in this piece.
+      if (follow.length && vision && !input.sourcePortrait) {
+        const fx = speakerFaceX(input.words, vision, a, b);
+        if (fx !== null) clip.focusX = fx;
+      }
       doc.tracks.video.push(clip);
       a = b;
     }
   }
 
   // Captions: from the kept words only, one pass per segment.
-  const words = t.cut.removeFillers ? input.words.filter((w) => !NON_WORD_FILLERS.has(w.word.toLowerCase().replace(/[^a-z']/g, ""))) : input.words;
+  const spoken = wordsWithFixes(input.words, fixes);
+  const words = t.cut.removeFillers ? spoken.filter((w) => !NON_WORD_FILLERS.has(w.word.toLowerCase().replace(/[^a-z']/g, ""))) : spoken;
   const cues: CaptionClip[] = [];
   // An empty captionTemplateId = captions switched off for this run.
   for (const seg of t.captionTemplateId ? segs : []) {
@@ -367,6 +408,8 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
       lane: 0,
       fadeIn: 0.15,
       fadeOut: 0.15,
+      // The user's own clip in another shape is cropped to fill the frame.
+      ...(b.crop ? { crop: b.crop } : {}),
     };
     // Shot-match: the cutaway is pulled to the same target as the take, then
     // gets the same look, so it doesn't jump out of the edit.
@@ -376,6 +419,12 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
     }
     doc.tracks.overlay.push(overlay);
   }
+  // Style extras on the picture (each a no-op unless the template asks for it).
+  if (t.beatSync && input.musicBeats?.length && input.music) beatSyncBroll(doc, input.musicBeats, input.music.durationSec, total);
+  if (t.speedRamps) rampBroll(doc, input.newId);
+  if (t.revealWipe && reveal !== null) revealWipe(doc, segs, reveal);
+  if (t.splitScreen && vision && format === "short" && (input.sourceAspect ?? 0) > 1.2) addSplitScreen(doc, input, vision, input.sourceAspect!);
+  if (t.lightLeaks && input.leakAssetId) addLightLeaks(doc, input.leakAssetId, total, input.newId);
   doc.tracks.overlay.sort((a, b) => a.timelineStart - b.timelineStart);
 
   // Hook title over the opening seconds, wrapped to fit the 9:16 width. drawtext
@@ -383,7 +432,16 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
   // centred text clip, stacked and grouped (they move together in the editor).
   // A one-line title ran off both edges in the first Hinglish test.
   if (plan.hook.title && t.hookTitle.enabled && total > 1) {
-    const h = t.hookTitle;
+    // Long-form opens YouTube-style: the title big and centred over a dimmed first shot.
+    const intro = format === "long" && Boolean(input.dimAssetId);
+    const h = intro ? { ...t.hookTitle, y: 0.5, maxSec: Math.max(t.hookTitle.maxSec, 2.5), fontSizePct: t.hookTitle.fontSizePct * 1.3 } : t.hookTitle;
+    if (intro) {
+      const d = r3(Math.min(h.maxSec, total));
+      doc.tracks.image.push({
+        type: "image", id: input.newId(), name: "Intro", assetId: input.dimAssetId!, timelineStart: 0, duration: d, x: 0.5, y: 0.5, scalePct: 1, opacity: 1,
+        keyframes: [placeKf(0, 0.5, 0.5, 1, 1), placeKf(Math.max(0.1, d - 0.35), 0.5, 0.5, 1, 1), placeKf(d, 0.5, 0.5, 1, 0)],
+      } satisfies ImageClip);
+    }
     const { lines, fontSizePct } = fitTitle(plan.hook.title, h.fontFamily, h.fontSizePct * (format === "long" ? LONG_FORM_TEXT_SCALE : 1), frame);
     const groupId = lines.length > 1 ? input.newId() : undefined;
     const gap = fontSizePct * 1.18;
@@ -441,6 +499,15 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
       };
       doc.tracks.audio.push(bed);
     });
+  }
+
+  // Re-voiced line fixes play over their (muted) slip.
+  for (const f of input.lineFixes ?? []) {
+    const at = sourceToTimeline(segs, f.startSec)?.tl;
+    if (at === undefined) continue;
+    const dur = Math.min(f.durationSec, total - at);
+    if (dur < 0.2) continue;
+    doc.tracks.audio.push({ type: "audio", id: input.newId(), name: "Line fix", assetId: f.assetId, srcIn: 0, timelineStart: r3(at), duration: r3(dur), volume: 1 } as AudioClip);
   }
 
   // The moved hook plays first: its pieces are the segments inside its range.
@@ -522,6 +589,9 @@ function addGraphics(doc: TimelineDoc, input: AssembleInput, segs: Segment[], to
   const hookEnd = doc.tracks.text.reduce((m, c) => Math.max(m, c.timelineStart + c.duration), 0);
   const upper: TimeRange[] = hookEnd > 0 ? [{ start: 0, end: hookEnd }] : [];
   const stroke = { strokeColor: "#000000", strokeWidthPct: 0.004 };
+  // Outlined pops (keywords, counters, price) in the accent — unless it's too dark to read
+  // over footage (a navy brand kit vanished on a dark background in testing): then white.
+  const popInk = readableInk(g.accent);
   const text = (over: Partial<TextClip> & Pick<TextClip, "text" | "timelineStart" | "duration" | "fontSizePct" | "y">): TextClip => ({
     type: "text",
     id: input.newId(),
@@ -541,6 +611,15 @@ function addGraphics(doc: TimelineDoc, input: AssembleInput, segs: Segment[], to
   if (plan.cta && g.cta && total >= 6) {
     const dur = Math.min(2.5, total * 0.25);
     ctaStart = total - dur;
+    // Product Showcase: the price, as said, sits big above the call to action.
+    if (g.priceCard && plan.price) {
+      const py = r3(GRAPHIC_Y.cta - 0.1 * k);
+      doc.tracks.text.push(text({
+        name: "Price", text: plan.price, timelineStart: ctaStart, duration: dur, fontSizePct: 0.085 * k, y: py,
+        color: popInk, ...stroke,
+        keyframes: popKeyframes(0.5, py, r3(dur)),
+      }));
+    }
     const { lines, fontSizePct } = fitTitle(plan.cta, g.fontFamily, 0.05 * k, frame);
     const groupId = lines.length > 1 ? input.newId() : undefined;
     lines.forEach((line, i) => {
@@ -609,6 +688,28 @@ function addGraphics(doc: TimelineDoc, input: AssembleInput, segs: Segment[], to
     const win = { start: at, end: at + dur };
     if (upper.some((u) => overlaps(u, win))) continue;
     upper.push(win);
+    // A single number counts up instead of just appearing.
+    const frames = counterFrames(kw.text.toUpperCase());
+    if (frames) {
+      const { fontSizePct } = fitTitle(frames[frames.length - 1]!, g.fontFamily, 0.07 * k, frame);
+      const y = GRAPHIC_Y.keyword;
+      const groupId = input.newId();
+      frames.forEach((f, i) => {
+        const last = i === frames.length - 1;
+        const start = at + i * COUNTER_STEP_SEC;
+        const d = last ? at + dur - start : COUNTER_STEP_SEC;
+        if (d <= 0.02) return;
+        const s = counterScale(i * COUNTER_STEP_SEC);
+        doc.tracks.text.push(text({
+          groupId, name: "Counter", text: f, timelineStart: start, duration: d, fontSizePct, y,
+          color: popInk, ...stroke,
+          keyframes: last
+            ? [{ t: 0, x: 0.5, y, scale: s, opacity: 1 }, { t: r3(Math.min(0.1, d / 2)), x: 0.5, y, scale: 1, opacity: 1 }, { t: r3(Math.max(0.12, d - 0.2)), x: 0.5, y, scale: 1, opacity: 1 }, { t: r3(d), x: 0.5, y, scale: 1, opacity: 0 }]
+            : [{ t: 0, x: 0.5, y, scale: s, opacity: i === 0 ? 0.4 : 1 }],
+        }));
+      });
+      continue;
+    }
     const { lines, fontSizePct } = fitTitle(kw.text.toUpperCase(), g.fontFamily, 0.07 * k, frame);
     const groupId = lines.length > 1 ? input.newId() : undefined;
     lines.forEach((line, i) => {
@@ -617,11 +718,12 @@ function addGraphics(doc: TimelineDoc, input: AssembleInput, segs: Segment[], to
         ...(groupId ? { groupId } : {}),
         name: "Keyword",
         text: line, timelineStart: at, duration: dur, fontSizePct, y,
-        color: g.accent, ...stroke,
+        color: popInk, ...stroke,
         keyframes: popKeyframes(0.5, y, r3(dur)),
       }));
     });
   }
+  addExtras(doc, input, segs, total, { ctaStart, hookEnd, upper, text, k });
   doc.tracks.text.sort((a, b) => a.timelineStart - b.timelineStart);
 
   // Long-form chapter cards: top left, YouTube-style, 3 s each.
@@ -692,4 +794,346 @@ function addGraphics(doc: TimelineDoc, input: AssembleInput, segs: Segment[], to
       opacity: 1,
     } satisfies ImageClip);
   }
+}
+
+/** An accent dark enough to vanish over footage reads as white instead (black-outlined text). */
+export function readableInk(hex: string): string {
+  const n = parseInt(hex.replace("#", ""), 16);
+  if (!Number.isFinite(n)) return "#ffffff";
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 90 ? "#ffffff" : hex;
+}
+
+/** The counter's size along the usual pop curve (it grows in while counting). */
+export function counterScale(tau: number): number {
+  if (tau < 0.12) return r3(0.6 + (0.48 * tau) / 0.12);
+  if (tau < 0.22) return r3(1.08 - (0.08 * (tau - 0.12)) / 0.1);
+  return 1;
+}
+
+/** Most of the take is a screen recording (by the vision pass). */
+export function mostlyScreen(vision: TakeVision | null | undefined): boolean {
+  const shots = vision?.shots ?? [];
+  const total = shots.reduce((a, s) => a + (s.endSec - s.startSec), 0);
+  const screen = shots.filter((s) => s.type === "screen").reduce((a, s) => a + (s.endSec - s.startSec), 0);
+  return total > 0 && screen / total >= 0.6;
+}
+
+/**
+ * A box on the source picture → where it lands in the output frame, given how
+ * the take is framed (filled and cropped around focusX, or fitted). Centre and
+ * width in frame fractions; null when it falls outside the frame.
+ */
+export function mapBoxToFrame(
+  box: { x: number; y: number; w: number; h: number },
+  srcAspect: number,
+  frameAspect: number,
+  fit: "fill" | "fit",
+  focusX = 0.5,
+): { cx: number; cy: number; w: number } | null {
+  const bx = box.x + box.w / 2, by = box.y + box.h / 2;
+  let cx = bx, cy = by, w = box.w;
+  if (fit === "fill") {
+    if (srcAspect > frameAspect) {
+      const v = frameAspect / srcAspect;
+      const left = Math.min(1 - v, Math.max(0, focusX - v / 2));
+      cx = (bx - left) / v; w = box.w / v;
+    } else if (srcAspect < frameAspect) {
+      const v = srcAspect / frameAspect;
+      cy = (by - (1 - v) / 2) / v;
+    }
+  } else if (srcAspect > frameAspect) {
+    const v = frameAspect / srcAspect;
+    cy = (1 - v) / 2 + by * v;
+  } else if (srcAspect < frameAspect) {
+    const v = srcAspect / frameAspect;
+    cx = (1 - v) / 2 + bx * v; w = box.w * v;
+  }
+  if (cx < 0.03 || cx > 0.97 || cy < 0.03 || cy > 0.97) return null;
+  return { cx: r3(cx), cy: r3(cy), w: r3(w) };
+}
+
+const placeKf = (t: number, x: number, y: number, scale: number, opacity: number, rotation = 0) =>
+  ({ t: r3(t), x: r3(Math.min(1, Math.max(0, x))), y: r3(Math.min(1, Math.max(0, y))), scale, opacity, rotation });
+
+/** Pops an image in and out (image keyframes: scale is a multiplier on scalePct). */
+function imagePop(x: number, y: number, dur: number, rotation = 0) {
+  const out = Math.max(0.35, dur - 0.2);
+  return [placeKf(0, x, y, 0.3, 0, rotation), placeKf(0.12, x, y, 1.12, 1, rotation), placeKf(0.22, x, y, 1, 1, rotation), placeKf(out, x, y, 1, 1, rotation), placeKf(Math.max(out + 0.01, dur), x, y, 1, 0, rotation)];
+}
+
+const MAX_CALLOUTS = 6;
+
+/**
+ * PRD follow-up graphics: the name lower third, emoji pops, news source cards
+ * and on-screen callouts (a drawn ring + arrow on what the speaker points at).
+ */
+function addExtras(
+  doc: TimelineDoc,
+  input: AssembleInput,
+  segs: Segment[],
+  total: number,
+  ctx: {
+    ctaStart: number;
+    hookEnd: number;
+    upper: TimeRange[];
+    text: (over: Partial<TextClip> & Pick<TextClip, "text" | "timelineStart" | "duration" | "fontSizePct" | "y">) => TextClip;
+    k: number;
+  },
+) {
+  const { template: t } = input;
+  const g = t.graphics;
+  const plan = input.plan.graphics ?? EMPTY_GRAPHICS;
+  const format = input.format ?? "short";
+  const FA = FRAME_ASPECT[format];
+  const { ctaStart, hookEnd, upper, text, k } = ctx;
+  const brollWindows = doc.tracks.overlay.map((o) => ({ start: o.timelineStart, end: o.timelineStart + o.duration }));
+
+  // Name lower third: a dark bar with the accent edge, name over role, sliding in.
+  if (g.lowerThird && plan.name) {
+    // Said during the hook title (people introduce themselves first): it follows the title.
+    const said = sourceToTimeline(segs, plan.name.sec)?.tl;
+    const at = said === undefined ? undefined : Math.max(said, hookEnd > 0 ? hookEnd + 0.2 : 0.5);
+    const dur = at === undefined ? 0 : Math.min(3.2, ctaStart - at);
+    if (at !== undefined && dur >= 1.5) {
+      const barW = format === "long" ? 0.36 : 0.66;
+      const barH = barW * (200 / 900) * FA;
+      const x = format === "long" ? 0.05 + barW / 2 : 0.5;
+      const y = format === "long" ? 0.8 : 0.6;
+      const left = x - barW / 2;
+      if (input.shapeAssets?.lowerBar) {
+        doc.tracks.image.push({
+          type: "image", id: input.newId(), name: "Lower third", assetId: input.shapeAssets.lowerBar,
+          timelineStart: r3(at), duration: r3(dur), x: r3(x), y, scalePct: barW, opacity: 1,
+          keyframes: [placeKf(0, x - 0.06, y, 1, 0), placeKf(0.25, x, y, 1, 1), placeKf(dur - 0.25, x, y, 1, 1), placeKf(dur, x, y, 1, 0)],
+        } satisfies ImageClip);
+      }
+      const groupId = input.newId();
+      const tx = r3(left + barW * 0.07);
+      const nameY = r3(plan.name.role ? y - barH * 0.16 : y);
+      doc.tracks.text.push(text({
+        groupId, name: "Lower third", text: plan.name.name, timelineStart: at, duration: dur,
+        fontSizePct: r3(barH * (plan.name.role ? 0.34 : 0.42)), x: tx, y: nameY, align: "left", color: "#ffffff",
+        keyframes: slideKeyframes(tx, nameY, r3(dur), 0.08),
+      }));
+      if (plan.name.role) {
+        const roleY = r3(y + barH * 0.2);
+        doc.tracks.text.push(text({
+          groupId, name: "Lower third", text: plan.name.role, timelineStart: at, duration: dur,
+          fontSizePct: r3(barH * 0.24), x: tx, y: roleY, align: "left", color: "#d1d5db", bold: false,
+          keyframes: slideKeyframes(tx, roleY, r3(dur), 0.14),
+        }));
+      }
+    }
+  }
+
+  // Emoji pops in the upper zone, alternating sides, wherever it's free.
+  let side = 0;
+  for (const e of plan.emoji ?? []) {
+    const assetId = input.emojiAssets?.[e.emoji];
+    const at = sourceToTimeline(segs, e.sec)?.tl;
+    if (!assetId || at === undefined) continue;
+    const dur = Math.min(1.1, ctaStart - at);
+    const win = { start: at, end: at + dur };
+    if (dur < 0.7 || upper.some((u) => overlaps(u, win))) continue;
+    upper.push(win);
+    const x = side++ % 2 === 0 ? 0.28 : 0.72;
+    const y = 0.3;
+    const rot = side % 2 === 0 ? 8 : -8;
+    doc.tracks.image.push({
+      type: "image", id: input.newId(), name: "Emoji", assetId,
+      timelineStart: r3(at), duration: r3(dur), x, y, scalePct: format === "long" ? 0.09 : 0.18, opacity: 1,
+      keyframes: imagePop(x, y, r3(dur), rot),
+    } satisfies ImageClip);
+  }
+
+  // News source cards, small, bottom left.
+  for (const s of g.sourceCards ? plan.sources ?? [] : []) {
+    const at = sourceToTimeline(segs, s.sec)?.tl;
+    if (at === undefined || at < hookEnd) continue;
+    const dur = Math.min(3, ctaStart - at);
+    if (dur < 1.2) continue;
+    const x = 0.05, y = format === "long" ? 0.86 : 0.64;
+    doc.tracks.text.push(text({
+      name: "Source", text: s.text, timelineStart: at, duration: dur, fontSizePct: r3(0.026 * k), x, y, align: "left",
+      color: "#ffffff", bgColor: "#000000", bold: false,
+      keyframes: slideKeyframes(x, y, r3(dur)),
+    }));
+  }
+
+  // Callouts: a drawn ring on what the speaker points at, with an arrow sliding toward it.
+  const pointers = g.callouts ? input.analysis?.vision?.pointers ?? [] : [];
+  const ringId = input.shapeAssets?.ring;
+  if (pointers.length && ringId && input.sourceAspect) {
+    const main = doc.tracks.video[0];
+    const fit = main?.fit === "fit" ? "fit" : "fill";
+    let last = -Infinity;
+    let made = 0;
+    for (const p of [...pointers].sort((a, b) => a.t - b.t)) {
+      if (made >= MAX_CALLOUTS) break;
+      const at = sourceToTimeline(segs, p.t)?.tl;
+      if (at === undefined || at < hookEnd || at - last < 2.5) continue;
+      const dur = Math.min(2, ctaStart - at);
+      if (dur < 1) continue;
+      const win = { start: at, end: at + dur };
+      if (brollWindows.some((b) => overlaps(b, win))) continue;
+      const clip = doc.tracks.video.find((c) => at >= c.timelineStart && at < c.timelineStart + c.duration);
+      if (!clip || (clip.scale ?? 1) > 1.001) continue;
+      const m = mapBoxToFrame(p.box, input.sourceAspect, FA, fit, clip.focusX ?? 0.5);
+      if (!m) continue;
+      const ringW = Math.min(0.8, Math.max(0.12, m.w * 1.6));
+      doc.tracks.image.push({
+        type: "image", id: input.newId(), name: `Callout · ${p.label}`, assetId: ringId,
+        timelineStart: r3(at), duration: r3(dur), x: m.cx, y: m.cy, scalePct: r3(ringW), opacity: 1,
+        keyframes: imagePop(m.cx, m.cy, r3(dur)),
+      } satisfies ImageClip);
+      const arrowId = input.shapeAssets?.arrow;
+      if (arrowId) {
+        const arrowW = Math.min(0.3, Math.max(0.1, ringW * 0.55));
+        const leftX = m.cx - ringW / 2 - arrowW / 2 - 0.01;
+        const onLeft = leftX - arrowW / 2 > 0.02;
+        const ax = r3(onLeft ? leftX : Math.min(0.98, m.cx + ringW / 2 + arrowW / 2 + 0.01));
+        const rot = onLeft ? 0 : 180;
+        const from = onLeft ? ax - 0.06 : ax + 0.06;
+        doc.tracks.image.push({
+          type: "image", id: input.newId(), name: "Callout arrow", assetId: arrowId,
+          timelineStart: r3(at + 0.1), duration: r3(dur - 0.1), x: ax, y: m.cy, scalePct: r3(arrowW), opacity: 1, rotationDeg: rot,
+          keyframes: [placeKf(0, from, m.cy, 1, 0, rot), placeKf(0.25, ax, m.cy, 1, 1, rot), placeKf(dur - 0.35, ax, m.cy, 1, 1, rot), placeKf(dur - 0.1, ax, m.cy, 1, 0, rot)],
+        } satisfies ImageClip);
+      }
+      last = at;
+      made++;
+    }
+  }
+}
+
+// ── Template extras on the picture (PRD template gaps) ─────────────────────
+
+/** Source seconds where the talking passes from one diarized speaker to another. */
+export function speakerTurnPoints(words: WordTiming[]): number[] {
+  const out: number[] = [];
+  for (let i = 1; i < words.length; i++) {
+    const a = words[i - 1]!, b = words[i]!;
+    if (a.speaker && b.speaker && a.speaker !== b.speaker) out.push(r3((a.end + b.start) / 2000));
+  }
+  return out;
+}
+
+/** Horizontal centre of the face of whoever talks most between two source seconds (null = unknown). */
+export function speakerFaceX(words: WordTiming[], vision: TakeVision, from: number, to: number): number | null {
+  const talk = new Map<string, number>();
+  for (const w of words) {
+    if (!w.speaker) continue;
+    const ov = Math.min(to, w.end / 1000) - Math.max(from, w.start / 1000);
+    if (ov > 0) talk.set(w.speaker, (talk.get(w.speaker) ?? 0) + ov);
+  }
+  const top = [...talk.entries()].sort((x, y) => y[1] - x[1])[0]?.[0];
+  if (!top) return null;
+  const idx = vision.speakerFace[top];
+  const face = idx === undefined ? undefined : shotAt(vision, (from + to) / 2)?.faces[idx];
+  return face ? r3(face.x + face.w / 2) : null;
+}
+
+/** B-roll inserts move (at most 0.3 s) onto the nearest beat of the music bed. */
+function beatSyncBroll(doc: TimelineDoc, beats: number[], musicLen: number, total: number) {
+  const onTimeline: number[] = [];
+  for (let at = 0; at < total; at += musicLen) for (const b of beats) if (b < musicLen && at + b < total) onTimeline.push(at + b);
+  for (const o of doc.tracks.overlay) {
+    const near = onTimeline.reduce((best, b) => (Math.abs(b - o.timelineStart) < Math.abs(best - o.timelineStart) ? b : best), Infinity);
+    if (!Number.isFinite(near) || Math.abs(near - o.timelineStart) > 0.3) continue;
+    const start = r3(Math.max(0, near));
+    o.duration = r3(Math.min(o.duration, total - start));
+    o.timelineStart = start;
+  }
+}
+
+/** Each B-roll shot of 1.6 s or more: real time, then a slow-motion tail (0.5×). */
+function rampBroll(doc: TimelineDoc, newId: () => string) {
+  const out: OverlayClip[] = [];
+  for (const o of doc.tracks.overlay) {
+    if (o.duration < 1.6 || (o.speed ?? 1) !== 1) { out.push(o); continue; }
+    const d1 = r3(o.duration * 0.55);
+    const d2 = r3(o.duration - d1);
+    out.push({ ...o, duration: d1, fadeOut: 0 });
+    out.push({ ...structuredClone(o), id: newId(), timelineStart: r3(o.timelineStart + d1), duration: d2, srcIn: r3(o.srcIn + d1), speed: 0.5, fadeIn: 0 });
+  }
+  doc.tracks.overlay = out;
+}
+
+/** Before / After: the clip that ends on the reveal wipes into it. */
+function revealWipe(doc: TimelineDoc, segs: Segment[], reveal: number) {
+  const at = sourceToTimeline(segs, reveal)?.tl;
+  if (at === undefined) return;
+  // The cut at the reveal, or the nearest one within 0.7 s (a reveal right after a cut isn't split again).
+  let i = -1;
+  let best = 0.7;
+  doc.tracks.video.forEach((c, k) => {
+    const d = Math.abs(c.timelineStart + c.duration - at);
+    if (d < best && k < doc.tracks.video.length - 1) { best = d; i = k; }
+  });
+  const before = doc.tracks.video[i], after = doc.tracks.video[i + 1];
+  if (!before || !after || before.duration < 0.8 || after.duration < 0.8) return;
+  before.transitionOut = "wipe";
+  before.transitionDurationSec = 0.5;
+}
+
+/**
+ * Podcast split screen: while two people share the frame, one face fills each
+ * half of the 9:16 picture — two cropped copies of the same take over the
+ * main lane — with each speaker's name when the planner heard it.
+ */
+function addSplitScreen(doc: TimelineDoc, input: AssembleInput, vision: TakeVision, srcAspect: number) {
+  const halfAspect = 1080 / 960;
+  const cropW = Math.min(1, r3(halfAspect / srcAspect));
+  const names = input.plan.graphics?.speakers ?? {};
+  const faceName = new Map<number, string>();
+  for (const [spk, idx] of Object.entries(vision.speakerFace)) if (names[spk]) faceName.set(idx, names[spk]);
+  let lanesUsed = false;
+  const g = input.template.graphics;
+  for (const c of doc.tracks.video) {
+    const mid = c.srcIn + c.duration / 2;
+    const shot = shotAt(vision, mid);
+    if (!shot || shot.type !== "two_people" || shot.faces.length < 2) continue;
+    if (doc.tracks.overlay.length > MAX_CLIPS_PER_TRACK - 4) break;
+    const faces = [shot.faces[0]!, shot.faces[shot.faces.length - 1]!];
+    faces.forEach((f, half) => {
+      const cx = f.x + f.w / 2;
+      const x = r3(Math.min(1 - cropW, Math.max(0, cx - cropW / 2)));
+      doc.tracks.overlay.push({
+        type: "overlay", id: input.newId(), assetId: c.assetId, srcIn: c.srcIn, timelineStart: c.timelineStart, duration: c.duration,
+        volume: 0, muted: true, x: 0.5, y: half === 0 ? 0.25 : 0.75, scalePct: 1, lane: half,
+        crop: { x, y: 0, w: cropW, h: 1 },
+        ...(c.adjust ? { adjust: structuredClone(c.adjust) } : {}),
+      });
+      const name = faceName.get(half === 0 ? 0 : shot.faces.length - 1);
+      if (name) {
+        const y = half === 0 ? 0.455 : 0.955;
+        doc.tracks.text.push({
+          type: "text", id: input.newId(), name: "Speaker label", text: name, timelineStart: c.timelineStart, duration: c.duration,
+          fontFamily: g.fontFamily, fontSizePct: 0.026, color: g.onAccent, bgColor: g.accent, bold: true, align: "left", x: 0.04, y,
+        });
+      }
+    });
+    lanesUsed = true;
+  }
+  // Cutaways stay above the split halves.
+  if (lanesUsed) for (const o of doc.tracks.overlay) if (!o.crop) o.lane = 2;
+}
+
+/** Aesthetic: a warm light leak drifts through every ~6 s (and as B-roll comes in), at most 5. */
+function addLightLeaks(doc: TimelineDoc, assetId: string, total: number, newId: () => string) {
+  const moments = new Set<number>();
+  for (let t = 3; t < total - 2; t += 6) moments.add(r3(t));
+  for (const o of doc.tracks.overlay) if (o.timelineStart > 1 && o.timelineStart < total - 2) moments.add(r3(o.timelineStart - 0.3));
+  const picked = [...moments].sort((a, b) => a - b).filter((t, i, arr) => i === 0 || t - arr[i - 1]! >= 3).slice(0, 5);
+  picked.forEach((at, i) => {
+    const dur = Math.min(1.8, total - at);
+    if (dur < 1) return;
+    const x = i % 2 === 0 ? 0.5 : 0.5;
+    doc.tracks.image.push({
+      type: "image", id: newId(), name: "Light leak", assetId, timelineStart: at, duration: r3(dur), x, y: 0.5, scalePct: 1, opacity: 0,
+      ...(i % 2 === 1 ? { flipH: true } : {}),
+      keyframes: [placeKf(0, x, 0.5, 1, 0), placeKf(dur * 0.4, x, 0.5, 1, 0.55), placeKf(dur, x, 0.5, 1, 0)],
+    } satisfies ImageClip);
+  });
 }

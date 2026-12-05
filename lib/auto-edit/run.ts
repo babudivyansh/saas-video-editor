@@ -54,6 +54,17 @@ import { autoEditRefId, refundAutoEdit } from "./billing";
 import { patchAutoEditMeta, readAutoEditMeta, type AutoEditLive, type AutoEditRunCache } from "./meta";
 import { getCachedTake, setCachedTake, type CachedTake } from "./suggest";
 import { analyzeSource, measureClipColour } from "./analyze";
+import { speakerCount, startVision, visionSummary } from "./vision";
+import { arrowSvg, dimSvg, lightLeakSvg, lowerBarSvg, renderSvgPng, ringSvg } from "./shapes";
+import { detectMusicBeats } from "./beats";
+import { applyTemplateOverride } from "./template-overrides";
+import { loadTemplateOverrides } from "./template-overrides-db";
+import { keptIndexes, scoreBroll } from "./broll-score";
+import { describeOwnClips, fillCrop, loadOwnAssets, type OwnAsset } from "./own-broll";
+import { makeLineFixes, type LineFix } from "./line-fix";
+import { parseS3Url } from "@/lib/s3-url";
+import { stillMotionArgs } from "@/lib/autoclip-ai/broll-generate";
+import { emojiAssetName } from "@clipiro/shared/caption-emoji";
 import { applyBrandKit, loadBrandKit } from "./brand";
 
 export interface AutoEditPayload {
@@ -82,13 +93,16 @@ export const AUTO_EDIT_PROGRESS = {
   broll: 30,
   assembling: 55,
   rendering: 60,
+  /** The 540p draft is up (first-run edits only). */
+  drafted: 70,
   uploading: 95,
 } as const;
-export type AutoEditStage = keyof typeof AUTO_EDIT_PROGRESS | "done";
+export type AutoEditStage = Exclude<keyof typeof AUTO_EDIT_PROGRESS, "drafted"> | "done";
 
 export function progressStage(progress: number): AutoEditStage {
   if (progress >= 100) return "done";
-  const order = Object.entries(AUTO_EDIT_PROGRESS).sort((a, b) => b[1] - a[1]);
+  // "drafted" is a milestone inside rendering, not a stage of its own.
+  const order = Object.entries(AUTO_EDIT_PROGRESS).filter(([s]) => s !== "drafted").sort((a, b) => b[1] - a[1]);
   for (const [stage, from] of order) if (progress >= from) return stage as AutoEditStage;
   return "transcribing";
 }
@@ -142,19 +156,35 @@ async function generateBroll(args: {
   projectId: string;
   tmp: string;
   onProgress: (done: boolean[]) => Promise<void>;
+  /** The user's own clips the plan may cut to. */
+  ownAssets?: OwnAsset[];
 }): Promise<{ broll: AutoEditRunCache["broll"]; videoShotsMade: number }> {
-  if (args.plan.broll.length === 0 || !falConfigured()) return { broll: [], videoShotsMade: 0 };
+  const out: AutoEditRunCache["broll"] = [];
+  const done = args.plan.broll.map(() => false);
+  // The user's own clips first: nothing to generate.
+  for (const [i, b] of args.plan.broll.entries()) {
+    if (!b.assetId) continue;
+    const a = args.ownAssets?.find((x) => x.id === b.assetId);
+    const placed = a ? await placeOwnClip(a, b, args.format, args.userId, args.projectId, args.tmp) : null;
+    if (placed) out.push(placed);
+    done[i] = true;
+  }
+  const generate = args.plan.broll.filter((b) => !b.assetId);
+  if (generate.length === 0 || !falConfigured()) {
+    out.sort((x, y) => x.startSec - y.startSec);
+    return { broll: out, videoShotsMade: 0 };
+  }
   const cfg = await getAutoClipAiConfig();
-  const shots = Math.min(args.videoShots, args.plan.broll.length);
+  const shots = Math.min(args.videoShots, generate.length);
   const budget = new AiBudget(cfg.unitCostUsd.falImage * Math.max(1, args.template.broll.max) + cfg.unitCostUsd.falVideo * shots + 1e-6);
   const aspect = args.format === "long" ? "16:9" : "9:16";
   // Videos take minutes: ask for them before drawing any image.
-  const pending = await Promise.all(args.plan.broll.slice(0, shots).map((b, i) =>
+  const pending = await Promise.all(generate.slice(0, shots).map((b, i) =>
     submitVideoBroll({ queries: [b.prompt], sentence: b.sentence, clip: 100 + i, cfg, budget })));
-  const out: AutoEditRunCache["broll"] = [];
-  const done = args.plan.broll.map(() => false);
+  const scored: { outIndex: number; s3Url: string; sentence: string }[] = [];
   for (let i = 0; i < args.plan.broll.length; i++) {
     const b = args.plan.broll[i]!;
+    if (b.assetId) continue;
     const durationSec = b.endSec - b.startSec;
     const s3Url = await generateImageBroll({
       queries: [b.prompt], sentence: b.sentence, aspect, durationSec,
@@ -170,17 +200,36 @@ async function generateBroll(args: {
         durationMs: Math.round((durationSec + 0.3) * 1000),
         meta: { from: "auto-edit", projectId: args.projectId },
       });
-      if (saved.assetId) out.push({ startSec: b.startSec, endSec: b.endSec, assetId: saved.assetId, prompt: b.prompt });
+      if (saved.assetId) {
+        scored.push({ outIndex: out.length, s3Url, sentence: b.sentence });
+        out.push({ startSec: b.startSec, endSec: b.endSec, assetId: saved.assetId, prompt: b.prompt });
+      }
     }
     done[i] = true;
     await args.onProgress([...done]);
+  }
+
+  // Each generated still is checked against its sentence; a poor match is dropped (the speaker plays instead).
+  if (scored.length) {
+    const inputs = await Promise.all(scored.map(async (s) => {
+      const key = parseS3Url(s.s3Url)?.key;
+      return { input: key ? await getAssetReadUrl(key, 600) : s.s3Url, sentence: s.sentence };
+    }));
+    const scores = await scoreBroll(inputs, args.tmp);
+    const keep = new Set(keptIndexes(scored.length, scores).map((k) => scored[k]!.outIndex));
+    const dropped = scored.filter((s) => !keep.has(s.outIndex)).length;
+    if (dropped) logger.info("auto-edit", `B-roll scoring dropped ${dropped} of ${scored.length} for ${args.projectId}`);
+    const generated = new Set(scored.map((s) => s.outIndex));
+    const kept = out.filter((_, i) => !generated.has(i) || keep.has(i));
+    out.length = 0;
+    out.push(...kept);
   }
 
   // Swap in each AI video shot that finished.
   let videoShotsMade = 0;
   for (let i = 0; i < pending.length; i++) {
     const req = pending[i];
-    const b = args.plan.broll[i]!;
+    const b = generate[i]!;
     if (!req) continue;
     const raw = path.join(args.tmp, `shot-${i}.raw.mp4`);
     if (!(await collectVideoBroll(req, raw))) continue;
@@ -217,6 +266,31 @@ async function generateBroll(args: {
   return { broll: out, videoShotsMade };
 }
 
+/** One of the user's own clips as a cutaway: a video cropped to fill the frame, an image given a slow camera move. */
+async function placeOwnClip(a: OwnAsset, b: AutoEditPlan["broll"][number], format: AutoEditFormat, userId: string, projectId: string, tmp: string): Promise<AutoEditRunCache["broll"][number] | null> {
+  const frameAspect = format === "long" ? 16 / 9 : 9 / 16;
+  if (a.kind === "video") {
+    const crop = a.width && a.height ? fillCrop(a.width / a.height, frameAspect) : null;
+    return { startSec: b.startSec, endSec: b.endSec, assetId: a.id, prompt: b.prompt, ...(crop ? { crop } : {}) };
+  }
+  try {
+    const img = path.join(tmp, `own-${a.id}.img`);
+    const out = path.join(tmp, `own-${a.id}.mp4`);
+    await downloadFile(await getAssetReadUrl(a.s3Key, 600), img);
+    await runFFmpegArgs(stillMotionArgs(img, out, format === "long" ? "16:9" : "9:16", b.endSec - b.startSec + 0.3), 120_000);
+    const s3Url = await uploadFileToS3(out, `auto-edit-broll/${userId}/${projectId}-own-${a.id}-${Date.now()}.mp4`, "video/mp4");
+    const saved = await saveToolResult({
+      userId, toolSlug: "auto-edit", source: { s3Url }, mimeType: "video/mp4",
+      name: `Auto Edit B-roll · ${a.name.slice(0, 40)}.mp4`, durationMs: Math.round((b.endSec - b.startSec + 0.3) * 1000),
+      meta: { from: "auto-edit", projectId, ownAssetId: a.id },
+    });
+    return saved.assetId ? { startSec: b.startSec, endSec: b.endSec, assetId: saved.assetId, prompt: b.prompt } : null;
+  } catch (e) {
+    logger.warn("auto-edit", `own B-roll ${a.id} skipped`, e);
+    return null;
+  }
+}
+
 /** Paid AI video shots that weren't made are refunded, one refId each. */
 async function refundUnmadeShots(userId: string, refIds: string[] | undefined, made: number, included: number) {
   const paidMade = Math.max(0, made - included);
@@ -228,7 +302,7 @@ async function refundUnmadeShots(userId: string, refIds: string[] | undefined, m
 }
 
 /** Copy the template's licensed music bed into the user's library. */
-async function addMusic(template: AutoEditTemplate, userId: string, seed: string, tmp: string) {
+async function addMusic(template: AutoEditTemplate, userId: string, seed: string, tmp: string): Promise<{ assetId: string; durationSec: number; beats?: number[] } | null> {
   const track = pickMusicTrack(template.music.mood, seed);
   if (!track) return null;
   try {
@@ -243,7 +317,10 @@ async function addMusic(template: AutoEditTemplate, userId: string, seed: string
       durationMs: Math.round(track.durationSec * 1000),
       meta: { from: "auto-edit", trackId: track.id, licence: track.licence },
     });
-    return saved.assetId ? { assetId: saved.assetId, durationSec: track.durationSec } : null;
+    if (!saved.assetId) return null;
+    // Beat-synced styles need the bed's beats (decoded from the local copy).
+    const beats = template.beatSync ? await detectMusicBeats(local) : undefined;
+    return { assetId: saved.assetId, durationSec: track.durationSec, ...(beats?.length ? { beats } : {}) };
   } catch (e) {
     logger.warn("auto-edit", `music bed skipped (${seed})`, e);
     return null;
@@ -332,10 +409,81 @@ async function addSoundEffects(template: AutoEditTemplate, userId: string, tmp: 
   return out;
 }
 
-/** The source is taller than wide (unknown = not portrait). */
-async function isPortrait(assetId: string): Promise<boolean> {
+/** The source's width / height (null = unknown). */
+async function sourceAspect(assetId: string): Promise<number | null> {
   const a = await prisma.asset.findUnique({ where: { id: assetId }, select: { width: true, height: true } }).catch(() => null);
-  return Boolean(a?.width && a?.height && a.height > a.width);
+  return a?.width && a?.height ? a.width / a.height : null;
+}
+
+/**
+ * A PNG made once per user and name, then reused from their library (graphics
+ * the assembler places: emoji, callout ring/arrow, lower-third bar).
+ */
+async function libraryImage(userId: string, name: string, make: (out: string) => Promise<void>, tmp: string): Promise<string | null> {
+  try {
+    const existing = await prisma.asset.findFirst({
+      where: { userId, archivedAt: null, sourceFeature: "auto-edit", kind: "image", name: `${name}.png` },
+      select: { id: true },
+    });
+    if (existing?.id) return existing.id;
+    const out = path.join(tmp, `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.png`);
+    await make(out);
+    const saved = await saveToolResult({
+      userId, toolSlug: "auto-edit", source: { filePath: out }, mimeType: "image/png", name: `${name}.png`,
+      meta: { from: "auto-edit", graphic: name },
+    });
+    return saved.assetId ?? null;
+  } catch (e) {
+    logger.warn("auto-edit", `${name} skipped`, e);
+    return null;
+  }
+}
+
+/** Emoji PNGs (public/emoji) for the plan's pops. */
+async function addEmojiAssets(emoji: string[], userId: string, tmp: string): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  for (const e of [...new Set(emoji)]) {
+    const file = path.join(process.cwd(), "public/emoji", emojiAssetName(e));
+    if (!fs.existsSync(file)) continue;
+    const id = await libraryImage(userId, `Emoji ${emojiAssetName(e).replace(/\.png$/, "")}`, async (o) => { fs.copyFileSync(file, o); }, tmp);
+    if (id) out[e] = id;
+  }
+  return out;
+}
+
+/** Aesthetic's warm light leak, frame-sized for the format. */
+function addLightLeak(template: AutoEditTemplate, format: AutoEditFormat, userId: string, tmp: string): Promise<string | null> {
+  if (!template.lightLeaks) return Promise.resolve(null);
+  return libraryImage(userId, `Light leak ${format}`, (o) => renderSvgPng(lightLeakSvg(format === "long" ? "16:9" : "9:16"), o), tmp);
+}
+
+/** Re-voices the plan's fixes in the speaker's own (temporarily cloned) voice. */
+async function reVoiceFixes(plan: AutoEditPlan, assetId: string, userId: string, projectId: string, tmp: string): Promise<LineFix[]> {
+  let sample = path.join(tmp, "audio.mp3");
+  if (!fs.existsSync(sample)) {
+    const { src } = await downloadTake(assetId, userId, tmp);
+    sample = path.join(tmp, "voice-sample.mp3");
+    await extractAudio(src, sample).catch(() => {});
+  }
+  return makeLineFixes({
+    fixes: plan.fixes ?? [], voiceSample: sample, tmp, projectId,
+    save: async (file, name, durationSec) => (await saveToolResult({
+      userId, toolSlug: "auto-edit", source: { filePath: file }, mimeType: "audio/mpeg", name: `${name}.mp3`,
+      durationMs: Math.round(durationSec * 1000), meta: { from: "auto-edit", projectId, lineFix: true },
+    })).assetId ?? null,
+  });
+}
+
+/** The template's drawn shapes, in its accent colour. */
+async function addShapeAssets(template: AutoEditTemplate, userId: string, tmp: string) {
+  const g = template.graphics;
+  const accent = g.accent.toUpperCase();
+  const tag = accent.replace("#", "");
+  return {
+    ring: g.callouts ? await libraryImage(userId, `Callout ring ${tag}`, (o) => renderSvgPng(ringSvg(accent), o), tmp) : null,
+    arrow: g.callouts ? await libraryImage(userId, `Callout arrow ${tag}`, (o) => renderSvgPng(arrowSvg(accent), o), tmp) : null,
+    lowerBar: g.lowerThird ? await libraryImage(userId, `Lower third ${tag}`, (o) => renderSvgPng(lowerBarSvg(accent), o), tmp) : null,
+  };
 }
 
 /** Every asset the doc points at, presigned for the render. */
@@ -357,9 +505,11 @@ export async function transcribeTake(assetId: string, userId: string, tmp: strin
   const cached = await getCachedTake(assetId);
   if (cached && cached.words.length > 0) {
     if (cached.analysis) return cached;
-    // Transcribed by the pre-pay suggestion, never measured: measure now.
+    // Transcribed by the pre-pay suggestion, never measured: measure + watch now.
     const { src } = await downloadTake(assetId, userId, tmp);
-    const take = { ...cached, analysis: await analyzeSource(src, cached.durationSec) };
+    const vision = startVision(src, cached.durationSec, tmp);
+    const [measured, seen] = await Promise.all([analyzeSource(src, cached.durationSec), vision.ask(cached.words)]);
+    const take = { ...cached, analysis: { ...measured, vision: seen, speakers: speakerCount(cached.words) } };
     await setCachedTake(assetId, take);
     return take;
   }
@@ -385,8 +535,9 @@ async function understand(assetId: string, userId: string, tmp: string): Promise
   mark("downloaded");
   const durationSec = (await probeMediaDuration(src)).durationSec ?? assetDuration ?? 0;
   if (!(durationSec > 0)) throw new AutoEditFailure("We couldn't read this video. Try re-uploading it.");
-  // Audio + colour measurement runs alongside transcription (never fails the edit).
+  // Audio + colour measurement and the vision upload run alongside transcription (never fail the edit).
   const analysisP = analyzeSource(src, durationSec);
+  const vision = startVision(src, durationSec, tmp);
   const audio = path.join(tmp, "audio.mp3");
   await extractAudio(src, audio);
   mark("audio extracted");
@@ -404,9 +555,9 @@ async function understand(assetId: string, userId: string, tmp: string): Promise
   }
   mark(`transcribed, ${words.length} words`);
   if (words.length === 0) throw new AutoEditFailure("We couldn't hear any speech in this video. Auto Edit needs someone talking.");
-  const analysis = await analysisP;
-  mark("measured");
-  return { words, durationSec, analysis };
+  const [measured, seen] = await Promise.all([analysisP, vision.ask(words)]);
+  mark(`measured + watched (${seen ? `${seen.shots.length} shots` : "no vision"})`);
+  return { words, durationSec, analysis: { ...measured, vision: seen, speakers: speakerCount(words) } };
 }
 
 /** Measures each B-roll shot's colour once (kept in the run cache) for the shot-match. */
@@ -469,6 +620,8 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
     const meta = readAutoEditMeta(project?.subtitlesStyle);
     const options = parseAutoEditOptions(payload.options ?? meta?.options);
     await pushLive({});
+    // A tweak shows no draft: the first run's would be the old cut.
+    if (tweak && meta?.draftUrl) await patchAutoEditMeta(projectId, { draftUrl: null }).catch(() => {});
 
     // ── 1. Understand ──
     await setProgress(projectId, AUTO_EDIT_PROGRESS.transcribing);
@@ -479,12 +632,20 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
     // ── 2. Plan ──
     await setProgress(projectId, AUTO_EDIT_PROGRESS.planning);
     const templateId = payload.templateId === "auto"
-      ? await chooseAutoEditTemplateId(words, AUTO_EDIT_TEMPLATES.map((t) => t.id), DEFAULT_AUTO_EDIT_TEMPLATE_ID)
+      ? await chooseAutoEditTemplateId(words, AUTO_EDIT_TEMPLATES.map((t) => t.id), DEFAULT_AUTO_EDIT_TEMPLATE_ID, visionSummary(analysis?.vision))
       : resolveAutoEditTemplate(payload.templateId).id;
     // The user's brand kit, unless this run switched it off. A lookup failure just leaves it out.
     const brand = options.brandKit ? await loadBrandKit(userId).catch(() => null) : null;
-    const template = applyBrandKit(applyAutoEditOptions(resolveAutoEditTemplate(templateId), options), brand);
-    const { plan, usedModel } = await generateAutoEditPlan({ words, durationSec, template, instructions: payload.instructions });
+    // An admin's tuning of this template (Admin → Models), then the run's options and brand kit.
+    const overrides = await loadTemplateOverrides(AUTO_EDIT_TEMPLATES.map((t) => t.id));
+    const tuned = applyTemplateOverride(resolveAutoEditTemplate(templateId), overrides[templateId]);
+    const template = applyBrandKit(applyAutoEditOptions(tuned, options), brand);
+    const ownAssets = template.broll.max > 0 ? await loadOwnAssets(userId, options.ownBroll) : [];
+    const ownClips = await describeOwnClips(ownAssets, tmp);
+    const { plan, usedModel } = await generateAutoEditPlan({
+      words, durationSec, template, instructions: payload.instructions, scene: visionSummary(analysis?.vision),
+      ownClips, fixLines: options.fixLines,
+    });
     if (!usedModel) logger.warn("auto-edit", `planner unavailable for ${projectId}; pauses + fillers only`);
     await pushLive({
       templateId,
@@ -504,7 +665,7 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
       // Tweaks never make new AI video shots: they were paid for once.
       const wantShots = tweak ? 0 : options.videoShots;
       const made = await generateBroll({
-        plan, template, format: options.format, videoShots: wantShots, userId, projectId, tmp,
+        plan, template, format: options.format, videoShots: wantShots, userId, projectId, tmp, ownAssets,
         onProgress: (done) => pushLive({ broll: plan.broll.map((b, i) => ({ prompt: b.prompt, ready: done[i] ?? false })) }),
       });
       broll = made.broll;
@@ -515,6 +676,15 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
     const progressBarAssetId = await addProgressBar(template, userId, tmp);
     const letterboxAssetId = await addLetterbox(template, options.format, userId, tmp);
     const sfx = await addSoundEffects(template, userId, tmp);
+    const emojiAssets = await addEmojiAssets((plan.graphics.emoji ?? []).map((e) => e.emoji), userId, tmp);
+    const shapeAssets = plan.graphics.name || analysis?.vision?.pointers.length ? await addShapeAssets(template, userId, tmp) : {};
+    const aspect = await sourceAspect(assetId);
+    const leakAssetId = await addLightLeak(template, options.format, userId, tmp);
+    // Line fixes: made once (a tweak reuses them — the voice clone is gone by then).
+    const lineFixes = cached?.lineFixes ?? (options.fixLines && plan.fixes?.length ? await reVoiceFixes(plan, assetId, userId, projectId, tmp) : []);
+    const dimAssetId = options.format === "long" && plan.hook.title && options.layers.hook
+      ? await libraryImage(userId, "Intro dim 16x9", (o) => renderSvgPng(dimSvg(), o), tmp)
+      : null;
     await pushLive({ finishing: { music: Boolean(music), grade: options.layers.colour } });
 
     // ── 4. Assemble ──
@@ -522,14 +692,17 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
     const { doc, durationSec: outSec, hookSec } = assembleAutoEditDoc({
       assetId, sourceDurationSec: durationSec, words, plan, template, broll, music,
       analysis, colour: options.layers.colour,
-      format: options.format, sourcePortrait: await isPortrait(assetId),
+      format: options.format, sourcePortrait: aspect !== null && aspect < 1,
+      ...(aspect ? { sourceAspect: aspect } : {}), emojiAssets, shapeAssets, leakAssetId,
+      ...(music?.beats ? { musicBeats: music.beats } : {}),
+      lineFixes, dimAssetId,
       logoAssetId: brand?.logoAssetId ?? null,
       captionScale: options.captionScale, progressBarAssetId, letterboxAssetId, sfx, newId: newClipId,
     });
     const docError = validateDoc(doc);
     if (docError) throw new Error(`Auto Edit doc failed validation: ${docError}`);
     if (doc.tracks.video.length === 0) throw new AutoEditFailure("There was nothing left to keep after removing the silences.");
-    const run: AutoEditRunCache = { words, durationSec, broll, analysis: analysis ?? null };
+    const run: AutoEditRunCache = { words, durationSec, broll, analysis: analysis ?? null, ...(lineFixes.length ? { lineFixes } : {}) };
     const resultMeta = { options, hookSec, inSec: Math.round(durationSec * 10) / 10, outSec, run, tweakError: null, brandKit: brand?.name ?? null, postCopy: plan.post ?? null };
     if (!tweak) {
       await prisma.project.update({
@@ -546,22 +719,41 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
     // ── 5. Render ──
     await setProgress(projectId, AUTO_EDIT_PROGRESS.rendering);
     const outPath = path.join(tmp, "out.mp4");
-    const tempFiles: string[] = [];
-    try {
-      await renderTimeline({
-        doc, userId, assetUrls: await docAssetUrls(doc, userId), tag: `auto-edit-${projectId}`, outPath, tempFiles, quality: "1080p",
-        onProgress: async (stage, pct) => {
-          // renderTimeline reports 5-85; Auto Edit's render band is 60-95.
-          const p = AUTO_EDIT_PROGRESS.rendering + Math.round((pct / 85) * (AUTO_EDIT_PROGRESS.uploading - AUTO_EDIT_PROGRESS.rendering));
-          // Best effort: ffmpeg reports many times a second, and waiting on a
-          // slow progress store (Redis) must never hold the render up.
-          void setRenderProgress(projectId, stage, p).catch(() => {});
-          void setProgress(projectId, p);
-        },
-      });
-    } finally {
-      for (const f of tempFiles) fs.rmSync(f, { force: true });
+    const assetUrls = await docAssetUrls(doc, userId);
+    // renderTimeline reports 5-85; this pass's share of Auto Edit's 60-95 band.
+    const pass = async (opts: { draft: boolean; out: string; from: number; to: number }) => {
+      const tempFiles: string[] = [];
+      try {
+        await renderTimeline({
+          doc, userId, assetUrls, tag: `auto-edit-${projectId}${opts.draft ? "-draft" : ""}`, outPath: opts.out, tempFiles,
+          quality: options.quality, draft: opts.draft,
+          onProgress: async (stage, pct) => {
+            const p = opts.from + Math.round((pct / 85) * (opts.to - opts.from));
+            // Best effort: ffmpeg reports many times a second, and waiting on a
+            // slow progress store (Redis) must never hold the render up.
+            void setRenderProgress(projectId, stage, p).catch(() => {});
+            void setProgress(projectId, p);
+          },
+        });
+      } finally {
+        for (const f of tempFiles) fs.rmSync(f, { force: true });
+      }
+    };
+    // A quick 540p draft first (PRD: something to watch inside the 3-minute target),
+    // then the full-quality render. A failed draft just isn't shown.
+    if (!tweak) {
+      const draftPath = path.join(tmp, "draft.mp4");
+      try {
+        await pass({ draft: true, out: draftPath, from: AUTO_EDIT_PROGRESS.rendering, to: AUTO_EDIT_PROGRESS.drafted });
+        const draftUrl = await uploadFileToS3(draftPath, `renders/${projectId}-draft.mp4`, "video/mp4");
+        await patchAutoEditMeta(projectId, { draftUrl });
+      } catch (e) {
+        logger.warn("auto-edit", `draft render skipped for ${projectId}`, e);
+      } finally {
+        fs.rmSync(draftPath, { force: true });
+      }
     }
+    await pass({ draft: false, out: outPath, from: tweak ? AUTO_EDIT_PROGRESS.rendering : AUTO_EDIT_PROGRESS.drafted, to: AUTO_EDIT_PROGRESS.uploading });
 
     await setProgress(projectId, AUTO_EDIT_PROGRESS.uploading);
     // A tweak gets its own key, so a browser never plays a cached older cut.

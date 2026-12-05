@@ -447,6 +447,7 @@ export function buildFilterGraph(input: FiltergraphInput): FiltergraphResult {
         `setpts=PTS-STARTPTS`,
         ...(speed !== 1 ? [`setpts=PTS/${num(speed)}`] : []),
         `fps=${F}`,
+        ...(o.crop ? [cropFilter(o.crop)] : []),
         ...place.size,
         `setsar=1`,
         ...adjustFilters(o.adjust),
@@ -839,6 +840,11 @@ function placedFilters(c: PlacedClip, W: number, origin: number): { size: string
   }
   if (scaleAnimates) look.push(`scale=w='max(2,trunc(iw*(${ex("scale")})/2)*2)':h=-2:eval=frame`);
   return { size, look };
+}
+
+/** Crops an overlay to part of its picture (even pixel sizes for the encoder). */
+export function cropFilter(c: { x: number; y: number; w: number; h: number }): string {
+  return `crop=w=trunc(iw*${num(c.w)}/2)*2:h=trunc(ih*${num(c.h)}/2)*2:x=iw*${num(c.x)}:y=ih*${num(c.y)}`;
 }
 
 /**
