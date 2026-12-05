@@ -10,6 +10,8 @@
 //     re-plans without paying for transcription or images again;
 //   * the result screen's bits: hook length (edit map), rating, tweak errors.
 
+import type { ColorStats } from "@/lib/editor/color-match";
+import type { TakeAnalysis } from "./analyze";
 import { prisma } from "@/lib/prisma";
 import type { WordTiming } from "@/utils/elevenlabs";
 import { DEFAULT_AUTO_EDIT_OPTIONS, parseAutoEditOptions, type AutoEditOptions } from "./templates";
@@ -26,7 +28,9 @@ export interface AutoEditLive {
 export interface AutoEditRunCache {
   words: WordTiming[];
   durationSec: number;
-  broll: { startSec: number; endSec: number; assetId: string; prompt: string }[];
+  broll: { startSec: number; endSec: number; assetId: string; prompt: string; colour?: ColorStats | null }[];
+  /** The take's audio + colour measurements, reused by tweaks. */
+  analysis?: TakeAnalysis | null;
 }
 
 export interface AutoEditMeta {

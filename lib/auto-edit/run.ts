@@ -52,7 +52,8 @@ import { pickMusicTrack } from "./music";
 import { findSfx, type SfxKind } from "./sfx";
 import { autoEditRefId, refundAutoEdit } from "./billing";
 import { patchAutoEditMeta, readAutoEditMeta, type AutoEditLive, type AutoEditRunCache } from "./meta";
-import { getCachedTake, setCachedTake } from "./suggest";
+import { getCachedTake, setCachedTake, type CachedTake } from "./suggest";
+import { analyzeSource, measureClipColour } from "./analyze";
 import { applyBrandKit, loadBrandKit } from "./brand";
 
 export interface AutoEditPayload {
@@ -352,26 +353,40 @@ async function docAssetUrls(doc: TimelineDoc, userId: string): Promise<Record<st
  * (suggest.ts) when there is one, else download + transcribe (and fill it).
  * Skipped entirely by a tweak, which keeps its own copy in the project meta.
  */
-export async function transcribeTake(assetId: string, userId: string, tmp: string): Promise<{ words: WordTiming[]; durationSec: number }> {
+export async function transcribeTake(assetId: string, userId: string, tmp: string): Promise<CachedTake> {
   const cached = await getCachedTake(assetId);
-  if (cached && cached.words.length > 0) return cached;
+  if (cached && cached.words.length > 0) {
+    if (cached.analysis) return cached;
+    // Transcribed by the pre-pay suggestion, never measured: measure now.
+    const { src } = await downloadTake(assetId, userId, tmp);
+    const take = { ...cached, analysis: await analyzeSource(src, cached.durationSec) };
+    await setCachedTake(assetId, take);
+    return take;
+  }
   const take = await understand(assetId, userId, tmp);
   await setCachedTake(assetId, take);
   return take;
 }
 
-/** Download + transcribe the take. */
-async function understand(assetId: string, userId: string, tmp: string): Promise<{ words: WordTiming[]; durationSec: number }> {
-  const t0 = Date.now();
-  const mark = (what: string) => logger.info("auto-edit", `understand ${assetId}: ${what} (+${Date.now() - t0}ms)`);
+async function downloadTake(assetId: string, userId: string, tmp: string): Promise<{ src: string; assetDuration: number | null }> {
   const asset = await prisma.asset.findFirst({ where: { id: assetId, userId }, select: { s3Key: true, url: true, duration: true } });
   if (!asset) throw new AutoEditFailure("The uploaded video is no longer in your library.");
   const ext = path.extname(new URL(asset.url).pathname) || ".mp4";
   const src = path.join(tmp, `src${ext}`);
-  await downloadFile(await getAssetReadUrl(asset.s3Key, 3600), src);
+  if (!fs.existsSync(src)) await downloadFile(await getAssetReadUrl(asset.s3Key, 3600), src);
+  return { src, assetDuration: asset.duration };
+}
+
+/** Download, measure and transcribe the take. */
+async function understand(assetId: string, userId: string, tmp: string): Promise<CachedTake> {
+  const t0 = Date.now();
+  const mark = (what: string) => logger.info("auto-edit", `understand ${assetId}: ${what} (+${Date.now() - t0}ms)`);
+  const { src, assetDuration } = await downloadTake(assetId, userId, tmp);
   mark("downloaded");
-  const durationSec = (await probeMediaDuration(src)).durationSec ?? asset.duration ?? 0;
+  const durationSec = (await probeMediaDuration(src)).durationSec ?? assetDuration ?? 0;
   if (!(durationSec > 0)) throw new AutoEditFailure("We couldn't read this video. Try re-uploading it.");
+  // Audio + colour measurement runs alongside transcription (never fails the edit).
+  const analysisP = analyzeSource(src, durationSec);
   const audio = path.join(tmp, "audio.mp3");
   await extractAudio(src, audio);
   mark("audio extracted");
@@ -389,7 +404,23 @@ async function understand(assetId: string, userId: string, tmp: string): Promise
   }
   mark(`transcribed, ${words.length} words`);
   if (words.length === 0) throw new AutoEditFailure("We couldn't hear any speech in this video. Auto Edit needs someone talking.");
-  return { words, durationSec };
+  const analysis = await analysisP;
+  mark("measured");
+  return { words, durationSec, analysis };
+}
+
+/** Measures each B-roll shot's colour once (kept in the run cache) for the shot-match. */
+async function withBrollColour(broll: AutoEditRunCache["broll"], userId: string): Promise<AutoEditRunCache["broll"]> {
+  const missing = broll.filter((b) => b.colour === undefined).map((b) => b.assetId);
+  if (missing.length === 0) return broll;
+  const assets = await prisma.asset.findMany({ where: { id: { in: missing }, userId }, select: { id: true, s3Key: true } });
+  const keys = new Map(assets.map((a) => [a.id, a.s3Key]));
+  return Promise.all(broll.map(async (b) => {
+    if (b.colour !== undefined) return b;
+    const key = keys.get(b.assetId);
+    const colour = key ? await measureClipColour(await getAssetReadUrl(key, 600)).catch(() => null) : null;
+    return { ...b, colour };
+  }));
 }
 
 export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): Promise<void> {
@@ -443,7 +474,7 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
     await setProgress(projectId, AUTO_EDIT_PROGRESS.transcribing);
     void setRenderProgress(projectId, "downloading", AUTO_EDIT_PROGRESS.transcribing).catch(() => {});
     const cached = tweak && meta?.run?.words?.length ? meta.run : null;
-    const { words, durationSec } = cached ?? (await transcribeTake(assetId, userId, tmp));
+    const { words, durationSec, analysis } = cached ?? (await transcribeTake(assetId, userId, tmp));
 
     // ── 2. Plan ──
     await setProgress(projectId, AUTO_EDIT_PROGRESS.planning);
@@ -479,6 +510,7 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
       broll = made.broll;
       if (!tweak) await refundUnmadeShots(userId, payload.videoShotRefIds, made.videoShotsMade, wantShots - (payload.videoShotRefIds?.length ?? 0));
     }
+    if (options.layers.colour) broll = await withBrollColour(broll, userId);
     const music = await addMusic(template, userId, `${projectId}:${options.musicSeed}`, tmp);
     const progressBarAssetId = await addProgressBar(template, userId, tmp);
     const letterboxAssetId = await addLetterbox(template, options.format, userId, tmp);
@@ -489,6 +521,7 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
     await setProgress(projectId, AUTO_EDIT_PROGRESS.assembling);
     const { doc, durationSec: outSec, hookSec } = assembleAutoEditDoc({
       assetId, sourceDurationSec: durationSec, words, plan, template, broll, music,
+      analysis, colour: options.layers.colour,
       format: options.format, sourcePortrait: await isPortrait(assetId),
       logoAssetId: brand?.logoAssetId ?? null,
       captionScale: options.captionScale, progressBarAssetId, letterboxAssetId, sfx, newId: newClipId,
@@ -496,7 +529,7 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
     const docError = validateDoc(doc);
     if (docError) throw new Error(`Auto Edit doc failed validation: ${docError}`);
     if (doc.tracks.video.length === 0) throw new AutoEditFailure("There was nothing left to keep after removing the silences.");
-    const run: AutoEditRunCache = { words, durationSec, broll };
+    const run: AutoEditRunCache = { words, durationSec, broll, analysis: analysis ?? null };
     const resultMeta = { options, hookSec, inSec: Math.round(durationSec * 10) / 10, outSec, run, tweakError: null, brandKit: brand?.name ?? null, postCopy: plan.post ?? null };
     if (!tweak) {
       await prisma.project.update({

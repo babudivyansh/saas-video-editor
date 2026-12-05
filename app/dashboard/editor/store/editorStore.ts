@@ -6,7 +6,7 @@
 // call the *Transient variants per-frame and commit once on pointer-up.
 
 import { create } from "zustand";
-import type { AnyClip, Aspect, AudioClip, CaptionClip, ExportSize, FrameRate, ImageClip, Marker, OverlayClip, TextClip, TimelineDoc, TrackKind, TrackState, VideoClip } from "@/lib/editor/types";
+import type { AnyClip, Aspect, AudioClip, CaptionClip, CleanVoice, ExportSize, FrameRate, ImageClip, Marker, OverlayClip, TextClip, TimelineDoc, TrackKind, TrackState, VideoClip } from "@/lib/editor/types";
 import { DEFAULT_DOC, MAX_CAPTION_CLIPS_PER_TRACK, MAX_CLIPS_PER_TRACK, MAX_MARKERS, normalizeDoc } from "@/lib/editor/types";
 import { showPanelToast } from "../components/ui/PanelToast";
 import {
@@ -292,6 +292,8 @@ interface EditorState {
   setScopesOpen: (on: boolean) => void;
   setBackground: (hex: string | undefined) => void;
   setNormalizeAudio: (on: boolean) => void;
+  /** Voice clean-up on the main-lane audio (null = off). */
+  setCleanVoice: (cv: CleanVoice | null) => void;
   setExportOptions: (opts: { exportRange?: boolean; exportSize?: ExportSize }) => void;
   /** Starts the project from a template (empty projects only; one undo step). */
   applyTemplate: (t: ProjectTemplate) => void;
@@ -1040,6 +1042,13 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       const next = { ...s.doc } as TimelineDoc;
       if (on) next.normalizeAudio = true;
       else delete next.normalizeAudio;
+      return { history: pushHistory(s.history, s.doc), doc: next, saveState: "dirty" };
+    }),
+  setCleanVoice: (cv) =>
+    set((s) => {
+      const next = { ...s.doc } as TimelineDoc;
+      if (cv) next.cleanVoice = cv;
+      else delete next.cleanVoice;
       return { history: pushHistory(s.history, s.doc), doc: next, saveState: "dirty" };
     }),
   addMarkers: (times) => {
