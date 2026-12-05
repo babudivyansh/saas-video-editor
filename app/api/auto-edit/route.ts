@@ -115,6 +115,8 @@ async function handleGET(req: NextRequest) {
     stage: done ? "done" : progressStage(p.progress),
     failureReason: p.status === "failed" ? p.failureReason : null,
     videoUrl: done ? await presign(p.videoUrl) : null,
+    // While the full-quality render finishes, the quick draft (if it's up).
+    draftUrl: !done && p.status === "processing" && meta.draftUrl ? await presign(meta.draftUrl) : null,
     sourceVideoUrl: p.sourceAsset ? await getAssetReadUrl(p.sourceAsset.s3Key, 3600) : null,
     source: p.sourceAsset ? { assetId: p.sourceAssetId, name: p.sourceAsset.name, durationSec: p.sourceAsset.duration } : null,
     meta: publicAutoEditMeta(meta),

@@ -12,6 +12,7 @@ import { useToast } from "@/app/components/ui/Toast";
 import { Button } from "@/app/components/ui/Button";
 import { Card } from "@/app/components/ui/Card";
 import { AutoClipAiCard } from "./AutoClipAiCard";
+import { AutoEditTemplatesCard } from "./AutoEditTemplatesCard";
 
 interface ModelRow {
   id: string;
@@ -118,6 +119,7 @@ export default function AdminModelsPage() {
           )}
 
           <AutoClipAiCard headers={headers} />
+          <AutoEditTemplatesCard headers={headers} />
         </div>
       )}
     </AdminShell>

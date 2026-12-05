@@ -33,6 +33,7 @@ import { isNeutral } from "@/lib/editor/video-look";
 import { combineAdjust, correctionAdjust, correctionStrength, voicePlan, type TakeAnalysis } from "./analyze";
 import { mainFaceX, shotAt, type TakeVision } from "./vision";
 import { COUNTER_STEP_SEC, counterFrames } from "./counter";
+import { wordsWithFixes, type LineFix } from "./line-fix-core";
 import { wordsToCaptionCues } from "@/lib/editor/caption-generation";
 import { NON_WORD_FILLERS, type AutoEditPlan } from "./plan";
 import { SFX_LIMITS, type SfxKind } from "./sfx";
@@ -164,7 +165,11 @@ export interface AssembleInput {
   plan: AutoEditPlan;
   template: AutoEditTemplate;
   /** Generated B-roll, one per plan.broll window that succeeded (source seconds). */
-  broll?: { startSec: number; endSec: number; assetId: string; colour?: ColorStats | null }[];
+  broll?: { startSec: number; endSec: number; assetId: string; colour?: ColorStats | null; crop?: { x: number; y: number; w: number; h: number } }[];
+  /** Opt-in line fixes, re-voiced (line-fix.ts): the slip is muted and the fix plays over it. */
+  lineFixes?: LineFix[];
+  /** Long-form intro: a 55% black frame under the opening title. */
+  dimAssetId?: string | null;
   music?: { assetId: string; durationSec: number } | null;
   /** The take's measured audio + colour (analyze.ts): voice clean-up and colour correction. */
   analysis?: TakeAnalysis | null;
@@ -292,6 +297,7 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
   const zooms = plan.zooms;
   const follow = t.speakerFollow && vision && Object.keys(vision.speakerFace).length > 0 ? speakerTurnPoints(input.words) : [];
   const reveal = t.revealWipe ? plan.graphics?.reveal ?? null : null;
+  const fixes = input.lineFixes ?? [];
   for (const seg of segs) {
     const cutsAt = new Set<number>([seg.srcStart, seg.srcEnd]);
     for (const z of zooms) {
@@ -300,6 +306,10 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
     }
     for (const p of follow) if (p > seg.srcStart + MIN_SEGMENT_SEC && p < seg.srcEnd - MIN_SEGMENT_SEC) cutsAt.add(p);
     if (reveal !== null && reveal > seg.srcStart + 0.6 && reveal < seg.srcEnd - 0.6) cutsAt.add(reveal);
+    for (const f of fixes) {
+      if (f.startSec > seg.srcStart + MIN_SEGMENT_SEC && f.startSec < seg.srcEnd) cutsAt.add(f.startSec);
+      if (f.endSec > seg.srcStart && f.endSec < seg.srcEnd - MIN_SEGMENT_SEC) cutsAt.add(f.endSec);
+    }
     const points = [...cutsAt].sort((a, b) => a - b);
     let a = points[0]!;
     for (let i = 1; i < points.length; i++) {
@@ -331,6 +341,8 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
         ...structuredClone(look),
         ...(zoomed ? { scale: t.zoom.scale, ...(t.zoom.effect ? { effect: t.zoom.effect, effectStrength: 1 } : {}) } : {}),
       };
+      // A re-voiced slip: the take's own sound is muted under the fix.
+      if (fixes.some((f) => mid > f.startSec && mid < f.endSec)) clip.volume = 0;
       // Speaker follow: the crop centres on whoever talks most in this piece.
       if (follow.length && vision && !input.sourcePortrait) {
         const fx = speakerFaceX(input.words, vision, a, b);
@@ -342,7 +354,8 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
   }
 
   // Captions: from the kept words only, one pass per segment.
-  const words = t.cut.removeFillers ? input.words.filter((w) => !NON_WORD_FILLERS.has(w.word.toLowerCase().replace(/[^a-z']/g, ""))) : input.words;
+  const spoken = wordsWithFixes(input.words, fixes);
+  const words = t.cut.removeFillers ? spoken.filter((w) => !NON_WORD_FILLERS.has(w.word.toLowerCase().replace(/[^a-z']/g, ""))) : spoken;
   const cues: CaptionClip[] = [];
   // An empty captionTemplateId = captions switched off for this run.
   for (const seg of t.captionTemplateId ? segs : []) {
@@ -395,6 +408,8 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
       lane: 0,
       fadeIn: 0.15,
       fadeOut: 0.15,
+      // The user's own clip in another shape is cropped to fill the frame.
+      ...(b.crop ? { crop: b.crop } : {}),
     };
     // Shot-match: the cutaway is pulled to the same target as the take, then
     // gets the same look, so it doesn't jump out of the edit.
@@ -417,7 +432,16 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
   // centred text clip, stacked and grouped (they move together in the editor).
   // A one-line title ran off both edges in the first Hinglish test.
   if (plan.hook.title && t.hookTitle.enabled && total > 1) {
-    const h = t.hookTitle;
+    // Long-form opens YouTube-style: the title big and centred over a dimmed first shot.
+    const intro = format === "long" && Boolean(input.dimAssetId);
+    const h = intro ? { ...t.hookTitle, y: 0.5, maxSec: Math.max(t.hookTitle.maxSec, 2.5), fontSizePct: t.hookTitle.fontSizePct * 1.3 } : t.hookTitle;
+    if (intro) {
+      const d = r3(Math.min(h.maxSec, total));
+      doc.tracks.image.push({
+        type: "image", id: input.newId(), name: "Intro", assetId: input.dimAssetId!, timelineStart: 0, duration: d, x: 0.5, y: 0.5, scalePct: 1, opacity: 1,
+        keyframes: [placeKf(0, 0.5, 0.5, 1, 1), placeKf(Math.max(0.1, d - 0.35), 0.5, 0.5, 1, 1), placeKf(d, 0.5, 0.5, 1, 0)],
+      } satisfies ImageClip);
+    }
     const { lines, fontSizePct } = fitTitle(plan.hook.title, h.fontFamily, h.fontSizePct * (format === "long" ? LONG_FORM_TEXT_SCALE : 1), frame);
     const groupId = lines.length > 1 ? input.newId() : undefined;
     const gap = fontSizePct * 1.18;
@@ -475,6 +499,15 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
       };
       doc.tracks.audio.push(bed);
     });
+  }
+
+  // Re-voiced line fixes play over their (muted) slip.
+  for (const f of input.lineFixes ?? []) {
+    const at = sourceToTimeline(segs, f.startSec)?.tl;
+    if (at === undefined) continue;
+    const dur = Math.min(f.durationSec, total - at);
+    if (dur < 0.2) continue;
+    doc.tracks.audio.push({ type: "audio", id: input.newId(), name: "Line fix", assetId: f.assetId, srcIn: 0, timelineStart: r3(at), duration: r3(dur), volume: 1 } as AudioClip);
   }
 
   // The moved hook plays first: its pieces are the segments inside its range.
@@ -1031,7 +1064,13 @@ function rampBroll(doc: TimelineDoc, newId: () => string) {
 function revealWipe(doc: TimelineDoc, segs: Segment[], reveal: number) {
   const at = sourceToTimeline(segs, reveal)?.tl;
   if (at === undefined) return;
-  const i = doc.tracks.video.findIndex((c) => Math.abs(c.timelineStart + c.duration - at) < 0.01);
+  // The cut at the reveal, or the nearest one within 0.7 s (a reveal right after a cut isn't split again).
+  let i = -1;
+  let best = 0.7;
+  doc.tracks.video.forEach((c, k) => {
+    const d = Math.abs(c.timelineStart + c.duration - at);
+    if (d < best && k < doc.tracks.video.length - 1) { best = d; i = k; }
+  });
   const before = doc.tracks.video[i], after = doc.tracks.video[i + 1];
   if (!before || !after || before.duration < 0.8 || after.duration < 0.8) return;
   before.transitionOut = "wipe";

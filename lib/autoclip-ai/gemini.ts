@@ -48,6 +48,8 @@ export async function geminiJson<S extends z.ZodTypeAny>(args: {
    * Default: off-schema. A detector can map it to "found nothing".
    */
   emptyAnswer?: z.infer<S>;
+  /** A stronger first model for a step that needs it (vision); the usual fallback still applies. */
+  primaryModel?: string;
 }): Promise<z.infer<S> | null> {
   if (!env.GEMINI_API_KEY) return null;
   const genAI = new GoogleGenerativeAI(env.GEMINI_API_KEY);
@@ -59,13 +61,13 @@ export async function geminiJson<S extends z.ZodTypeAny>(args: {
           generationConfig: { responseMimeType: "application/json", temperature: args.temperature ?? 0.4 },
         })
         .generateContent(args.parts, { signal }),
-      primary: AI_PRIMARY_MODEL,
+      primary: args.primaryModel ?? AI_PRIMARY_MODEL,
       fallback: AI_FALLBACK_MODEL,
       timeoutMs: args.timeoutMs ?? 45_000,
       // These steps are optional: one short retry, not the pick's 46s ladder.
       primaryBackoffMs: args.primaryBackoffMs ?? [3_000],
       fallbackBackoffMs: args.fallbackBackoffMs ?? [3_000],
-      onFallback: () => logger.warn("autoclip-ai", `${args.label}: ${AI_PRIMARY_MODEL} busy, slow or retired, using ${AI_FALLBACK_MODEL}`),
+      onFallback: () => logger.warn("autoclip-ai", `${args.label}: ${args.primaryModel ?? AI_PRIMARY_MODEL} busy, slow or retired, using ${AI_FALLBACK_MODEL}`),
     });
     const raw = extractJson(result.response.text());
     if (raw == null && args.emptyAnswer !== undefined) return args.emptyAnswer;

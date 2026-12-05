@@ -12,6 +12,7 @@
 
 import type { ColorStats } from "@/lib/editor/color-match";
 import type { TakeAnalysis } from "./analyze";
+import type { LineFix } from "./line-fix-core";
 import { prisma } from "@/lib/prisma";
 import type { WordTiming } from "@/utils/elevenlabs";
 import { DEFAULT_AUTO_EDIT_OPTIONS, parseAutoEditOptions, type AutoEditOptions } from "./templates";
@@ -28,9 +29,11 @@ export interface AutoEditLive {
 export interface AutoEditRunCache {
   words: WordTiming[];
   durationSec: number;
-  broll: { startSec: number; endSec: number; assetId: string; prompt: string; colour?: ColorStats | null }[];
+  broll: { startSec: number; endSec: number; assetId: string; prompt: string; colour?: ColorStats | null; crop?: { x: number; y: number; w: number; h: number } }[];
   /** The take's audio + colour measurements, reused by tweaks. */
   analysis?: TakeAnalysis | null;
+  /** Opt-in line fixes already re-voiced (the voice clone is deleted, so tweaks reuse these). */
+  lineFixes?: LineFix[];
 }
 
 export interface AutoEditMeta {
@@ -52,6 +55,8 @@ export interface AutoEditMeta {
   revisions?: { message: string; summary: string; at: string }[];
   /** Phase 3: the brand kit applied to this edit, by name (null = none). */
   brandKit?: string | null;
+  /** The quick 540p draft render, shown while the full-quality one finishes. */
+  draftUrl?: string | null;
   /** Phase 4: the planner's ready-to-post caption and hashtags. */
   postCopy?: { caption: string; hashtags: string[] } | null;
   /** Phase 4: the library asset of the posted video, and which render it is (a tweak makes a new one). */
@@ -74,8 +79,9 @@ export function readAutoEditMeta(subtitlesStyle: unknown): AutoEditMeta | null {
 }
 
 /** The meta with the transcript cache left out (it's for the job, not the browser). */
-export function publicAutoEditMeta(m: AutoEditMeta): Omit<AutoEditMeta, "run"> {
-  const { run: _run, ...rest } = m;
+export function publicAutoEditMeta(m: AutoEditMeta): Omit<AutoEditMeta, "run" | "draftUrl"> {
+  // The draft's raw S3 URL stays server-side; the status route hands out a signed one.
+  const { run: _run, draftUrl: _draft, ...rest } = m;
   return rest;
 }
 
