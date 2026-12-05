@@ -58,6 +58,8 @@ interface Status {
   stage: string;
   failureReason: string | null;
   videoUrl: string | null;
+  /** The quick 540p draft while the full-quality render finishes. */
+  draftUrl?: string | null;
   sourceVideoUrl: string | null;
   source: { assetId: string; name: string; durationSec: number | null } | null;
   meta: { templateId: string; options: AutoEditOptions; live?: Live; inSec?: number; outSec?: number; tweaks?: number; tweakError?: string | null; rating?: "up" | "down" | null; postCopy?: { caption: string; hashtags: string[] } | null };
@@ -609,6 +611,10 @@ export function AutoEditFlow() {
                   </ul>
                 )}
               </div>
+              <label className={`flex items-center gap-2.5 text-sm ${tier === "pro" || tier === "studio" ? "text-fg" : "text-fg-subtle"}`}>
+                <input type="checkbox" disabled={!(tier === "pro" || tier === "studio")} checked={options.quality === "4k"} onChange={(e) => setOptions((o) => ({ ...o, quality: e.target.checked ? "4k" : "1080p" }))} className="h-4 w-4 accent-emerald-bright" />
+                Export in 4K <span className="text-fg-subtle">{tier === "pro" || tier === "studio" ? "(takes longer to render)" : "(Pro and Agency plans)"}</span>
+              </label>
               <label className="flex items-center gap-2.5 text-sm text-fg">
                 <input type="checkbox" checked={options.fixLines} onChange={(e) => setOptions((o) => ({ ...o, fixLines: e.target.checked }))} className="h-4 w-4 accent-emerald-bright" />
                 Fix a slip in my voice <span className="text-fg-subtle">(re-says a clearly wrong word in your own voice; the voice copy is deleted right after)</span>
@@ -913,6 +919,17 @@ function ProgressView({ status }: { status: Status | null }) {
       </div>
 
       <div className="flex min-w-0 flex-[999_1_520px] flex-col gap-3" aria-live="polite">
+        {status?.draftUrl && (
+          <div className="flex flex-col gap-2 rounded-3xl border border-line bg-panel p-4">
+            <p className="text-sm font-semibold text-fg">Draft preview <span className="font-normal text-fg-subtle">· lower quality, the full video is finishing</span></p>
+            <video
+              src={status.draftUrl}
+              controls
+              playsInline
+              className={`mx-auto w-full rounded-2xl bg-surface-3 ${status.meta.options.format === "long" ? "aspect-video max-w-[520px]" : "aspect-[9/16] max-w-[260px]"}`}
+            />
+          </div>
+        )}
         <p className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">Live from the AI</p>
         {!live?.hook && !live?.cuts && (
           <div className="rounded-[18px] border border-line bg-panel p-4 text-sm text-fg-muted">Listening to your video. The AI&rsquo;s decisions will show up here.</div>
