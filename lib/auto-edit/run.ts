@@ -55,6 +55,8 @@ import { patchAutoEditMeta, readAutoEditMeta, type AutoEditLive, type AutoEditRu
 import { getCachedTake, setCachedTake, type CachedTake } from "./suggest";
 import { analyzeSource, measureClipColour } from "./analyze";
 import { speakerCount, startVision, visionSummary } from "./vision";
+import { arrowSvg, lowerBarSvg, renderSvgPng, ringSvg } from "./shapes";
+import { emojiAssetName } from "@clipiro/shared/caption-emoji";
 import { applyBrandKit, loadBrandKit } from "./brand";
 
 export interface AutoEditPayload {
@@ -333,10 +335,58 @@ async function addSoundEffects(template: AutoEditTemplate, userId: string, tmp: 
   return out;
 }
 
-/** The source is taller than wide (unknown = not portrait). */
-async function isPortrait(assetId: string): Promise<boolean> {
+/** The source's width / height (null = unknown). */
+async function sourceAspect(assetId: string): Promise<number | null> {
   const a = await prisma.asset.findUnique({ where: { id: assetId }, select: { width: true, height: true } }).catch(() => null);
-  return Boolean(a?.width && a?.height && a.height > a.width);
+  return a?.width && a?.height ? a.width / a.height : null;
+}
+
+/**
+ * A PNG made once per user and name, then reused from their library (graphics
+ * the assembler places: emoji, callout ring/arrow, lower-third bar).
+ */
+async function libraryImage(userId: string, name: string, make: (out: string) => Promise<void>, tmp: string): Promise<string | null> {
+  try {
+    const existing = await prisma.asset.findFirst({
+      where: { userId, archivedAt: null, sourceFeature: "auto-edit", kind: "image", name: `${name}.png` },
+      select: { id: true },
+    });
+    if (existing?.id) return existing.id;
+    const out = path.join(tmp, `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.png`);
+    await make(out);
+    const saved = await saveToolResult({
+      userId, toolSlug: "auto-edit", source: { filePath: out }, mimeType: "image/png", name: `${name}.png`,
+      meta: { from: "auto-edit", graphic: name },
+    });
+    return saved.assetId ?? null;
+  } catch (e) {
+    logger.warn("auto-edit", `${name} skipped`, e);
+    return null;
+  }
+}
+
+/** Emoji PNGs (public/emoji) for the plan's pops. */
+async function addEmojiAssets(emoji: string[], userId: string, tmp: string): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  for (const e of [...new Set(emoji)]) {
+    const file = path.join(process.cwd(), "public/emoji", emojiAssetName(e));
+    if (!fs.existsSync(file)) continue;
+    const id = await libraryImage(userId, `Emoji ${emojiAssetName(e).replace(/\.png$/, "")}`, async (o) => { fs.copyFileSync(file, o); }, tmp);
+    if (id) out[e] = id;
+  }
+  return out;
+}
+
+/** The template's drawn shapes, in its accent colour. */
+async function addShapeAssets(template: AutoEditTemplate, userId: string, tmp: string) {
+  const g = template.graphics;
+  const accent = g.accent.toUpperCase();
+  const tag = accent.replace("#", "");
+  return {
+    ring: g.callouts ? await libraryImage(userId, `Callout ring ${tag}`, (o) => renderSvgPng(ringSvg(accent), o), tmp) : null,
+    arrow: g.callouts ? await libraryImage(userId, `Callout arrow ${tag}`, (o) => renderSvgPng(arrowSvg(accent), o), tmp) : null,
+    lowerBar: g.lowerThird ? await libraryImage(userId, `Lower third ${tag}`, (o) => renderSvgPng(lowerBarSvg(accent), o), tmp) : null,
+  };
 }
 
 /** Every asset the doc points at, presigned for the render. */
@@ -519,6 +569,9 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
     const progressBarAssetId = await addProgressBar(template, userId, tmp);
     const letterboxAssetId = await addLetterbox(template, options.format, userId, tmp);
     const sfx = await addSoundEffects(template, userId, tmp);
+    const emojiAssets = await addEmojiAssets((plan.graphics.emoji ?? []).map((e) => e.emoji), userId, tmp);
+    const shapeAssets = plan.graphics.name || analysis?.vision?.pointers.length ? await addShapeAssets(template, userId, tmp) : {};
+    const aspect = await sourceAspect(assetId);
     await pushLive({ finishing: { music: Boolean(music), grade: options.layers.colour } });
 
     // ── 4. Assemble ──
@@ -526,7 +579,8 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
     const { doc, durationSec: outSec, hookSec } = assembleAutoEditDoc({
       assetId, sourceDurationSec: durationSec, words, plan, template, broll, music,
       analysis, colour: options.layers.colour,
-      format: options.format, sourcePortrait: await isPortrait(assetId),
+      format: options.format, sourcePortrait: aspect !== null && aspect < 1,
+      ...(aspect ? { sourceAspect: aspect } : {}), emojiAssets, shapeAssets,
       logoAssetId: brand?.logoAssetId ?? null,
       captionScale: options.captionScale, progressBarAssetId, letterboxAssetId, sfx, newId: newClipId,
     });

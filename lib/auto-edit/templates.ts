@@ -96,6 +96,16 @@ export interface AutoEditTemplate {
     beforeAfter: boolean;
     /** Chapter title cards (long-form only; set by applyAutoEditOptions). */
     chapters?: boolean;
+    /** A name + role lower third when the speaker introduces themself. */
+    lowerThird?: boolean;
+    /** Emoji pops at the right words, at most this many per minute (0/absent = none). */
+    emojiPerMinute?: number;
+    /** A drawn circle + arrow on the thing the speaker points at on screen (vision pass). */
+    callouts?: boolean;
+    /** News: a small "Source: …" card when the speaker cites where something comes from. */
+    sourceCards?: boolean;
+    /** Product Showcase: the price, said aloud, on the end card. */
+    priceCard?: boolean;
     fontFamily: FontFamily;
     /** Keyword pops, the bar and card fills. */
     accent: string;
@@ -141,7 +151,7 @@ export const AUTO_EDIT_TEMPLATES: readonly AutoEditTemplate[] = [
     broll: { max: 4, minSpacingSec: 6 },
     captionTemplateId: "slam",
     hookTitle: { enabled: true, maxSec: 2.5, fontFamily: "Anton", fontSizePct: 0.055, color: "#ffffff", bgColor: null, y: 0.2, entrance: "pop" },
-    graphics: { keywordsPerMinute: 4, points: false, topic: false, cta: true, progressBar: false, beforeAfter: false, fontFamily: "Anton", accent: "#facc15", onAccent: "#111111" },
+    graphics: { keywordsPerMinute: 4, points: false, topic: false, cta: true, progressBar: false, beforeAfter: false, lowerThird: true, emojiPerMinute: 2, fontFamily: "Anton", accent: "#facc15", onAccent: "#111111" },
     sfx: { whoosh: "whoosh-fast", pop: "pop-bright", hit: null, riser: null, volume: 0.45 },
     music: { mood: "energetic", volume: 0.18 },
     look: { filter: "punch", adjust: { brightness: 0.02, contrast: 1.12, saturation: 1.15, warmth: 0.05, sharpen: 0.3 } },
@@ -159,7 +169,7 @@ export const AUTO_EDIT_TEMPLATES: readonly AutoEditTemplate[] = [
     broll: { max: 2, minSpacingSec: 10 },
     captionTemplateId: "clean",
     hookTitle: { enabled: false, maxSec: 2.5, fontFamily: "Poppins", fontSizePct: 0.04, color: "#ffffff", bgColor: null, y: 0.2, entrance: "fade" },
-    graphics: { keywordsPerMinute: 0, points: false, topic: true, cta: false, progressBar: false, beforeAfter: false, fontFamily: "Poppins", accent: "#ffffff", onAccent: "#111111" },
+    graphics: { keywordsPerMinute: 0, points: false, topic: true, cta: false, progressBar: false, beforeAfter: false, lowerThird: true, fontFamily: "Poppins", accent: "#ffffff", onAccent: "#111111" },
     sfx: { whoosh: "whoosh-soft", pop: "pop-soft", hit: null, riser: null, volume: 0.3 },
     music: { mood: "calm", volume: 0.12 },
     look: { filter: "none", adjust: { brightness: 0.02, contrast: 1.04, saturation: 1.02, warmth: 0.02 } },
@@ -177,7 +187,7 @@ export const AUTO_EDIT_TEMPLATES: readonly AutoEditTemplate[] = [
     broll: { max: 3, minSpacingSec: 8 },
     captionTemplateId: "story",
     hookTitle: { enabled: true, maxSec: 3, fontFamily: "Playfair Display", fontSizePct: 0.045, color: "#fff7e6", bgColor: null, y: 0.2, entrance: "fade" },
-    graphics: { keywordsPerMinute: 1, points: false, topic: false, cta: false, progressBar: false, beforeAfter: false, fontFamily: "Playfair Display", accent: "#fde68a", onAccent: "#1c1917" },
+    graphics: { keywordsPerMinute: 1, points: false, topic: false, cta: false, progressBar: false, beforeAfter: false, lowerThird: true, fontFamily: "Playfair Display", accent: "#fde68a", onAccent: "#1c1917" },
     sfx: { whoosh: "whoosh-soft", pop: null, hit: null, riser: "riser-tension", volume: 0.35 },
     music: { mood: "warm", volume: 0.14 },
     look: {
@@ -200,7 +210,7 @@ export const AUTO_EDIT_TEMPLATES: readonly AutoEditTemplate[] = [
     broll: { max: 4, minSpacingSec: 5 },
     captionTemplateId: "boardroom",
     hookTitle: { enabled: true, maxSec: 2.5, fontFamily: "Poppins", fontSizePct: 0.05, color: "#facc15", bgColor: null, y: 0.2, entrance: "pop" },
-    graphics: { keywordsPerMinute: 2, points: true, topic: false, cta: true, progressBar: true, beforeAfter: false, fontFamily: "Poppins", accent: "#facc15", onAccent: "#111111" },
+    graphics: { keywordsPerMinute: 2, points: true, topic: false, cta: true, progressBar: true, beforeAfter: false, emojiPerMinute: 2, fontFamily: "Poppins", accent: "#facc15", onAccent: "#111111" },
     sfx: { whoosh: "whoosh-fast", pop: "pop-bright", hit: null, riser: null, volume: 0.45 },
     music: { mood: "upbeat", volume: 0.16 },
     look: { filter: "vivid", adjust: { brightness: 0.02, contrast: 1.08, saturation: 1.1, warmth: 0 } },
@@ -218,7 +228,7 @@ export const AUTO_EDIT_TEMPLATES: readonly AutoEditTemplate[] = [
     broll: { max: 4, minSpacingSec: 5 },
     captionTemplateId: "pill",
     hookTitle: { enabled: true, maxSec: 2.5, fontFamily: "Poppins", fontSizePct: 0.05, color: "#ffffff", bgColor: "#00a968", y: 0.2, entrance: "pop" },
-    graphics: { keywordsPerMinute: 3, points: false, topic: false, cta: true, progressBar: false, beforeAfter: false, fontFamily: "Poppins", accent: "#00a968", onAccent: "#ffffff" },
+    graphics: { keywordsPerMinute: 3, points: false, topic: false, cta: true, progressBar: false, beforeAfter: false, lowerThird: true, callouts: true, priceCard: true, fontFamily: "Poppins", accent: "#00a968", onAccent: "#ffffff" },
     sfx: { whoosh: "whoosh-fast", pop: "pop-bright", hit: "hit-bass", riser: null, volume: 0.45 },
     music: { mood: "upbeat", volume: 0.16 },
     look: { filter: "none", adjust: { brightness: 0.04, contrast: 1.1, saturation: 1.12, warmth: 0.05, sharpen: 0.35 } },
@@ -255,7 +265,7 @@ export const AUTO_EDIT_TEMPLATES: readonly AutoEditTemplate[] = [
     broll: { max: 1, minSpacingSec: 12 },
     captionTemplateId: "twomic",
     hookTitle: { enabled: true, maxSec: 2.5, fontFamily: "Poppins", fontSizePct: 0.045, color: "#ffffff", bgColor: null, y: 0.2, entrance: "fade" },
-    graphics: { keywordsPerMinute: 1, points: false, topic: true, cta: false, progressBar: false, beforeAfter: false, fontFamily: "Poppins", accent: "#ffffff", onAccent: "#111111" },
+    graphics: { keywordsPerMinute: 1, points: false, topic: true, cta: false, progressBar: false, beforeAfter: false, lowerThird: true, fontFamily: "Poppins", accent: "#ffffff", onAccent: "#111111" },
     sfx: { whoosh: "whoosh-soft", pop: "pop-soft", hit: null, riser: null, volume: 0.3 },
     music: { mood: "calm", volume: 0.08 },
     look: { filter: "none", adjust: { brightness: 0.02, contrast: 1.06, saturation: 1.04, warmth: 0.03 } },
@@ -273,7 +283,7 @@ export const AUTO_EDIT_TEMPLATES: readonly AutoEditTemplate[] = [
     broll: { max: 2, minSpacingSec: 8 },
     captionTemplateId: "explainer",
     hookTitle: { enabled: true, maxSec: 2.5, fontFamily: "Poppins", fontSizePct: 0.05, color: "#ffffff", bgColor: "#2563eb", y: 0.2, entrance: "pop" },
-    graphics: { keywordsPerMinute: 1, points: true, topic: false, cta: true, progressBar: true, beforeAfter: false, fontFamily: "Poppins", accent: "#2563eb", onAccent: "#ffffff" },
+    graphics: { keywordsPerMinute: 1, points: true, topic: false, cta: true, progressBar: true, beforeAfter: false, lowerThird: true, callouts: true, fontFamily: "Poppins", accent: "#2563eb", onAccent: "#ffffff" },
     sfx: { whoosh: "whoosh-soft", pop: "pop-soft", hit: null, riser: null, volume: 0.3 },
     music: { mood: "calm", volume: 0.1 },
     look: { filter: "none", adjust: { brightness: 0.03, contrast: 1.05, saturation: 1.04, warmth: 0 } },
@@ -309,7 +319,7 @@ export const AUTO_EDIT_TEMPLATES: readonly AutoEditTemplate[] = [
     broll: { max: 4, minSpacingSec: 6 },
     captionTemplateId: "breaking",
     hookTitle: { enabled: true, maxSec: 2.5, fontFamily: "Oswald", fontSizePct: 0.055, color: "#ffffff", bgColor: "#dc2626", y: 0.2, entrance: "pop" },
-    graphics: { keywordsPerMinute: 2, points: false, topic: true, cta: false, progressBar: false, beforeAfter: false, fontFamily: "Oswald", accent: "#dc2626", onAccent: "#ffffff" },
+    graphics: { keywordsPerMinute: 2, points: false, topic: true, cta: false, progressBar: false, beforeAfter: false, lowerThird: true, sourceCards: true, fontFamily: "Oswald", accent: "#dc2626", onAccent: "#ffffff" },
     sfx: { whoosh: "whoosh-fast", pop: "pop-soft", hit: null, riser: null, volume: 0.35 },
     music: { mood: "calm", volume: 0.1 },
     look: { filter: "none", adjust: { brightness: 0.02, contrast: 1.08, saturation: 1.02, warmth: -0.03 } },
@@ -327,7 +337,7 @@ export const AUTO_EDIT_TEMPLATES: readonly AutoEditTemplate[] = [
     broll: { max: 3, minSpacingSec: 5 },
     captionTemplateId: "hypestack",
     hookTitle: { enabled: true, maxSec: 2.5, fontFamily: "Anton", fontSizePct: 0.065, color: "#ffffff", bgColor: null, y: 0.2, entrance: "pop" },
-    graphics: { keywordsPerMinute: 4, points: false, topic: false, cta: true, progressBar: false, beforeAfter: false, fontFamily: "Anton", accent: "#ef4444", onAccent: "#ffffff" },
+    graphics: { keywordsPerMinute: 4, points: false, topic: false, cta: true, progressBar: false, beforeAfter: false, emojiPerMinute: 3, fontFamily: "Anton", accent: "#ef4444", onAccent: "#ffffff" },
     sfx: { whoosh: "whoosh-fast", pop: null, hit: "hit-bass", riser: null, volume: 0.5 },
     music: { mood: "hype", volume: 0.22 },
     look: { filter: "punch", adjust: { brightness: 0, contrast: 1.15, saturation: 1.2, warmth: 0 } },
@@ -363,7 +373,7 @@ export const AUTO_EDIT_TEMPLATES: readonly AutoEditTemplate[] = [
     broll: { max: 1, minSpacingSec: 10 },
     captionTemplateId: "emojirain",
     hookTitle: { enabled: true, maxSec: 2.5, fontFamily: "Impact", fontSizePct: 0.06, color: "#ffffff", bgColor: null, y: 0.2, entrance: "pop" },
-    graphics: { keywordsPerMinute: 2, points: false, topic: false, cta: false, progressBar: false, beforeAfter: false, fontFamily: "Impact", accent: "#ffffff", onAccent: "#111111" },
+    graphics: { keywordsPerMinute: 2, points: false, topic: false, cta: false, progressBar: false, beforeAfter: false, emojiPerMinute: 6, fontFamily: "Impact", accent: "#ffffff", onAccent: "#111111" },
     sfx: { whoosh: null, pop: "pop-bright", hit: "hit-bass", riser: null, volume: 0.5 },
     music: { mood: "playful", volume: 0.16 },
     look: { filter: "vivid", adjust: { brightness: 0.02, contrast: 1.1, saturation: 1.15, warmth: 0 } },
@@ -528,7 +538,7 @@ export function applyAutoEditOptions(t: AutoEditTemplate, opts: AutoEditOptions)
   if (!L.captions) out.captionTemplateId = "";
   if (!L.zooms) out.zoom.perMinute = 0;
   if (!L.broll) out.broll.max = 0;
-  if (!L.graphics) out.graphics = { ...t.graphics, keywordsPerMinute: 0, points: false, topic: false, cta: false, progressBar: false, beforeAfter: false };
+  if (!L.graphics) out.graphics = { ...t.graphics, keywordsPerMinute: 0, points: false, topic: false, cta: false, progressBar: false, beforeAfter: false, lowerThird: false, emojiPerMinute: 0, callouts: false, sourceCards: false, priceCard: false };
   if (!L.sfx) out.sfx = { ...t.sfx, whoosh: null, pop: null, hit: null, riser: null };
   if (!L.music) out.music = { ...t.music, mood: "none" };
   if (!L.colour) out.look = { filter: "none", adjust: { brightness: 0, contrast: 1, saturation: 1, warmth: 0 } };
