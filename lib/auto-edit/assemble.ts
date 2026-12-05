@@ -30,7 +30,8 @@ import { normalizeRanges, type TimeRange } from "@/lib/editor/ripple-cut";
 import type { ColorStats } from "@/lib/editor/color-match";
 import { isNeutral } from "@/lib/editor/video-look";
 import { combineAdjust, correctionAdjust, correctionStrength, voicePlan, type TakeAnalysis } from "./analyze";
-import { mainFaceX, shotAt } from "./vision";
+import { mainFaceX, shotAt, type TakeVision } from "./vision";
+import { COUNTER_STEP_SEC, counterFrames } from "./counter";
 import { wordsToCaptionCues } from "@/lib/editor/caption-generation";
 import { NON_WORD_FILLERS, type AutoEditPlan } from "./plan";
 import { SFX_LIMITS, type SfxKind } from "./sfx";
@@ -168,6 +169,12 @@ export interface AssembleInput {
   analysis?: TakeAnalysis | null;
   /** The Colour layer (false = no correction, no look, no B-roll shot-match). Default on. */
   colour?: boolean;
+  /** Source width / height (callouts map on-screen boxes into the frame; screen recordings are fitted). */
+  sourceAspect?: number;
+  /** Library image per emoji the plan pops (public/emoji PNGs copied in once). */
+  emojiAssets?: Record<string, string>;
+  /** Drawn shapes in the template's accent: callout ring + arrow, lower-third bar. */
+  shapeAssets?: { ring?: string | null; arrow?: string | null; lowerBar?: string | null };
   /** Horizontal focus for a landscape take filled into 9:16 (0..1, default centre). */
   focusX?: number;
   /** Short (9:16, default) or long-form (16:9). */
@@ -265,12 +272,14 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
   const fix = colourOn ? correctionAdjust(input.analysis?.colour, correctionStrength(vision)) : null;
   // A landscape take cropped into 9:16 follows the speaker's face (the vision pass), not the centre.
   const focusX = input.focusX ?? (format === "short" && !input.sourcePortrait ? mainFaceX(vision) : undefined);
+  // A landscape screen recording cropped to 9:16 loses most of the UI: fit it instead.
+  const screenTake = format === "short" && !input.sourcePortrait && mostlyScreen(vision);
 
   const look = {
     ...(t.look.filter !== "none" ? { filter: t.look.filter } : {}),
     ...(t.look.effect ? { effect: t.look.effect, ...(t.look.effectStrength !== undefined ? { effectStrength: t.look.effectStrength } : {}) } : {}),
     adjust: combineAdjust(fix, t.look.adjust),
-    fit: format === "long" && input.sourcePortrait ? ("fit" as const) : ("fill" as const),
+    fit: (format === "long" && input.sourcePortrait) || screenTake ? ("fit" as const) : ("fill" as const),
     ...(focusX !== undefined ? { focusX: Math.min(1, Math.max(0, focusX)) } : {}),
   };
 
@@ -546,6 +555,15 @@ function addGraphics(doc: TimelineDoc, input: AssembleInput, segs: Segment[], to
   if (plan.cta && g.cta && total >= 6) {
     const dur = Math.min(2.5, total * 0.25);
     ctaStart = total - dur;
+    // Product Showcase: the price, as said, sits big above the call to action.
+    if (g.priceCard && plan.price) {
+      const py = r3(GRAPHIC_Y.cta - 0.1 * k);
+      doc.tracks.text.push(text({
+        name: "Price", text: plan.price, timelineStart: ctaStart, duration: dur, fontSizePct: 0.085 * k, y: py,
+        color: g.accent, ...stroke,
+        keyframes: popKeyframes(0.5, py, r3(dur)),
+      }));
+    }
     const { lines, fontSizePct } = fitTitle(plan.cta, g.fontFamily, 0.05 * k, frame);
     const groupId = lines.length > 1 ? input.newId() : undefined;
     lines.forEach((line, i) => {
@@ -614,6 +632,28 @@ function addGraphics(doc: TimelineDoc, input: AssembleInput, segs: Segment[], to
     const win = { start: at, end: at + dur };
     if (upper.some((u) => overlaps(u, win))) continue;
     upper.push(win);
+    // A single number counts up instead of just appearing.
+    const frames = counterFrames(kw.text.toUpperCase());
+    if (frames) {
+      const { fontSizePct } = fitTitle(frames[frames.length - 1]!, g.fontFamily, 0.07 * k, frame);
+      const y = GRAPHIC_Y.keyword;
+      const groupId = input.newId();
+      frames.forEach((f, i) => {
+        const last = i === frames.length - 1;
+        const start = at + i * COUNTER_STEP_SEC;
+        const d = last ? at + dur - start : COUNTER_STEP_SEC;
+        if (d <= 0.02) return;
+        const s = counterScale(i * COUNTER_STEP_SEC);
+        doc.tracks.text.push(text({
+          groupId, name: "Counter", text: f, timelineStart: start, duration: d, fontSizePct, y,
+          color: g.accent, ...stroke,
+          keyframes: last
+            ? [{ t: 0, x: 0.5, y, scale: s, opacity: 1 }, { t: r3(Math.min(0.1, d / 2)), x: 0.5, y, scale: 1, opacity: 1 }, { t: r3(Math.max(0.12, d - 0.2)), x: 0.5, y, scale: 1, opacity: 1 }, { t: r3(d), x: 0.5, y, scale: 1, opacity: 0 }]
+            : [{ t: 0, x: 0.5, y, scale: s, opacity: i === 0 ? 0.4 : 1 }],
+        }));
+      });
+      continue;
+    }
     const { lines, fontSizePct } = fitTitle(kw.text.toUpperCase(), g.fontFamily, 0.07 * k, frame);
     const groupId = lines.length > 1 ? input.newId() : undefined;
     lines.forEach((line, i) => {
@@ -627,6 +667,7 @@ function addGraphics(doc: TimelineDoc, input: AssembleInput, segs: Segment[], to
       }));
     });
   }
+  addExtras(doc, input, segs, total, { ctaStart, hookEnd, upper, text, k });
   doc.tracks.text.sort((a, b) => a.timelineStart - b.timelineStart);
 
   // Long-form chapter cards: top left, YouTube-style, 3 s each.
@@ -696,5 +737,206 @@ function addGraphics(doc: TimelineDoc, input: AssembleInput, segs: Segment[], to
       scalePct: 1,
       opacity: 1,
     } satisfies ImageClip);
+  }
+}
+
+/** The counter's size along the usual pop curve (it grows in while counting). */
+export function counterScale(tau: number): number {
+  if (tau < 0.12) return r3(0.6 + (0.48 * tau) / 0.12);
+  if (tau < 0.22) return r3(1.08 - (0.08 * (tau - 0.12)) / 0.1);
+  return 1;
+}
+
+/** Most of the take is a screen recording (by the vision pass). */
+export function mostlyScreen(vision: TakeVision | null | undefined): boolean {
+  const shots = vision?.shots ?? [];
+  const total = shots.reduce((a, s) => a + (s.endSec - s.startSec), 0);
+  const screen = shots.filter((s) => s.type === "screen").reduce((a, s) => a + (s.endSec - s.startSec), 0);
+  return total > 0 && screen / total >= 0.6;
+}
+
+/**
+ * A box on the source picture → where it lands in the output frame, given how
+ * the take is framed (filled and cropped around focusX, or fitted). Centre and
+ * width in frame fractions; null when it falls outside the frame.
+ */
+export function mapBoxToFrame(
+  box: { x: number; y: number; w: number; h: number },
+  srcAspect: number,
+  frameAspect: number,
+  fit: "fill" | "fit",
+  focusX = 0.5,
+): { cx: number; cy: number; w: number } | null {
+  const bx = box.x + box.w / 2, by = box.y + box.h / 2;
+  let cx = bx, cy = by, w = box.w;
+  if (fit === "fill") {
+    if (srcAspect > frameAspect) {
+      const v = frameAspect / srcAspect;
+      const left = Math.min(1 - v, Math.max(0, focusX - v / 2));
+      cx = (bx - left) / v; w = box.w / v;
+    } else if (srcAspect < frameAspect) {
+      const v = srcAspect / frameAspect;
+      cy = (by - (1 - v) / 2) / v;
+    }
+  } else if (srcAspect > frameAspect) {
+    const v = frameAspect / srcAspect;
+    cy = (1 - v) / 2 + by * v;
+  } else if (srcAspect < frameAspect) {
+    const v = srcAspect / frameAspect;
+    cx = (1 - v) / 2 + bx * v; w = box.w * v;
+  }
+  if (cx < 0.03 || cx > 0.97 || cy < 0.03 || cy > 0.97) return null;
+  return { cx: r3(cx), cy: r3(cy), w: r3(w) };
+}
+
+const placeKf = (t: number, x: number, y: number, scale: number, opacity: number, rotation = 0) =>
+  ({ t: r3(t), x: r3(Math.min(1, Math.max(0, x))), y: r3(Math.min(1, Math.max(0, y))), scale, opacity, rotation });
+
+/** Pops an image in and out (image keyframes: scale is a multiplier on scalePct). */
+function imagePop(x: number, y: number, dur: number, rotation = 0) {
+  const out = Math.max(0.35, dur - 0.2);
+  return [placeKf(0, x, y, 0.3, 0, rotation), placeKf(0.12, x, y, 1.12, 1, rotation), placeKf(0.22, x, y, 1, 1, rotation), placeKf(out, x, y, 1, 1, rotation), placeKf(Math.max(out + 0.01, dur), x, y, 1, 0, rotation)];
+}
+
+const MAX_CALLOUTS = 6;
+
+/**
+ * PRD follow-up graphics: the name lower third, emoji pops, news source cards
+ * and on-screen callouts (a drawn ring + arrow on what the speaker points at).
+ */
+function addExtras(
+  doc: TimelineDoc,
+  input: AssembleInput,
+  segs: Segment[],
+  total: number,
+  ctx: {
+    ctaStart: number;
+    hookEnd: number;
+    upper: TimeRange[];
+    text: (over: Partial<TextClip> & Pick<TextClip, "text" | "timelineStart" | "duration" | "fontSizePct" | "y">) => TextClip;
+    k: number;
+  },
+) {
+  const { template: t } = input;
+  const g = t.graphics;
+  const plan = input.plan.graphics ?? EMPTY_GRAPHICS;
+  const format = input.format ?? "short";
+  const FA = FRAME_ASPECT[format];
+  const { ctaStart, hookEnd, upper, text, k } = ctx;
+  const brollWindows = doc.tracks.overlay.map((o) => ({ start: o.timelineStart, end: o.timelineStart + o.duration }));
+
+  // Name lower third: a dark bar with the accent edge, name over role, sliding in.
+  if (g.lowerThird && plan.name) {
+    const at = sourceToTimeline(segs, plan.name.sec)?.tl;
+    const dur = at === undefined ? 0 : Math.min(3.2, ctaStart - at);
+    if (at !== undefined && at >= Math.min(hookEnd, 2) && dur >= 1.5) {
+      const barW = format === "long" ? 0.36 : 0.66;
+      const barH = barW * (200 / 900) * FA;
+      const x = format === "long" ? 0.05 + barW / 2 : 0.5;
+      const y = format === "long" ? 0.8 : 0.6;
+      const left = x - barW / 2;
+      if (input.shapeAssets?.lowerBar) {
+        doc.tracks.image.push({
+          type: "image", id: input.newId(), name: "Lower third", assetId: input.shapeAssets.lowerBar,
+          timelineStart: r3(at), duration: r3(dur), x: r3(x), y, scalePct: barW, opacity: 1,
+          keyframes: [placeKf(0, x - 0.06, y, 1, 0), placeKf(0.25, x, y, 1, 1), placeKf(dur - 0.25, x, y, 1, 1), placeKf(dur, x, y, 1, 0)],
+        } satisfies ImageClip);
+      }
+      const groupId = input.newId();
+      const tx = r3(left + barW * 0.07);
+      const nameY = r3(plan.name.role ? y - barH * 0.16 : y);
+      doc.tracks.text.push(text({
+        groupId, name: "Lower third", text: plan.name.name, timelineStart: at, duration: dur,
+        fontSizePct: r3(barH * (plan.name.role ? 0.34 : 0.42)), x: tx, y: nameY, align: "left", color: "#ffffff",
+        keyframes: slideKeyframes(tx, nameY, r3(dur), 0.08),
+      }));
+      if (plan.name.role) {
+        const roleY = r3(y + barH * 0.2);
+        doc.tracks.text.push(text({
+          groupId, name: "Lower third", text: plan.name.role, timelineStart: at, duration: dur,
+          fontSizePct: r3(barH * 0.24), x: tx, y: roleY, align: "left", color: "#d1d5db", bold: false,
+          keyframes: slideKeyframes(tx, roleY, r3(dur), 0.14),
+        }));
+      }
+    }
+  }
+
+  // Emoji pops in the upper zone, alternating sides, wherever it's free.
+  let side = 0;
+  for (const e of plan.emoji ?? []) {
+    const assetId = input.emojiAssets?.[e.emoji];
+    const at = sourceToTimeline(segs, e.sec)?.tl;
+    if (!assetId || at === undefined) continue;
+    const dur = Math.min(1.1, ctaStart - at);
+    const win = { start: at, end: at + dur };
+    if (dur < 0.7 || upper.some((u) => overlaps(u, win))) continue;
+    upper.push(win);
+    const x = side++ % 2 === 0 ? 0.28 : 0.72;
+    const y = 0.3;
+    const rot = side % 2 === 0 ? 8 : -8;
+    doc.tracks.image.push({
+      type: "image", id: input.newId(), name: "Emoji", assetId,
+      timelineStart: r3(at), duration: r3(dur), x, y, scalePct: format === "long" ? 0.09 : 0.18, opacity: 1,
+      keyframes: imagePop(x, y, r3(dur), rot),
+    } satisfies ImageClip);
+  }
+
+  // News source cards, small, bottom left.
+  for (const s of g.sourceCards ? plan.sources ?? [] : []) {
+    const at = sourceToTimeline(segs, s.sec)?.tl;
+    if (at === undefined || at < hookEnd) continue;
+    const dur = Math.min(3, ctaStart - at);
+    if (dur < 1.2) continue;
+    const x = 0.05, y = format === "long" ? 0.86 : 0.64;
+    doc.tracks.text.push(text({
+      name: "Source", text: s.text, timelineStart: at, duration: dur, fontSizePct: r3(0.026 * k), x, y, align: "left",
+      color: "#ffffff", bgColor: "#000000", bold: false,
+      keyframes: slideKeyframes(x, y, r3(dur)),
+    }));
+  }
+
+  // Callouts: a drawn ring on what the speaker points at, with an arrow sliding toward it.
+  const pointers = g.callouts ? input.analysis?.vision?.pointers ?? [] : [];
+  const ringId = input.shapeAssets?.ring;
+  if (pointers.length && ringId && input.sourceAspect) {
+    const main = doc.tracks.video[0];
+    const fit = main?.fit === "fit" ? "fit" : "fill";
+    let last = -Infinity;
+    let made = 0;
+    for (const p of [...pointers].sort((a, b) => a.t - b.t)) {
+      if (made >= MAX_CALLOUTS) break;
+      const at = sourceToTimeline(segs, p.t)?.tl;
+      if (at === undefined || at < hookEnd || at - last < 2.5) continue;
+      const dur = Math.min(2, ctaStart - at);
+      if (dur < 1) continue;
+      const win = { start: at, end: at + dur };
+      if (brollWindows.some((b) => overlaps(b, win))) continue;
+      const clip = doc.tracks.video.find((c) => at >= c.timelineStart && at < c.timelineStart + c.duration);
+      if (!clip || (clip.scale ?? 1) > 1.001) continue;
+      const m = mapBoxToFrame(p.box, input.sourceAspect, FA, fit, clip.focusX ?? 0.5);
+      if (!m) continue;
+      const ringW = Math.min(0.8, Math.max(0.12, m.w * 1.6));
+      doc.tracks.image.push({
+        type: "image", id: input.newId(), name: `Callout · ${p.label}`, assetId: ringId,
+        timelineStart: r3(at), duration: r3(dur), x: m.cx, y: m.cy, scalePct: r3(ringW), opacity: 1,
+        keyframes: imagePop(m.cx, m.cy, r3(dur)),
+      } satisfies ImageClip);
+      const arrowId = input.shapeAssets?.arrow;
+      if (arrowId) {
+        const arrowW = Math.min(0.3, Math.max(0.1, ringW * 0.55));
+        const leftX = m.cx - ringW / 2 - arrowW / 2 - 0.01;
+        const onLeft = leftX - arrowW / 2 > 0.02;
+        const ax = r3(onLeft ? leftX : Math.min(0.98, m.cx + ringW / 2 + arrowW / 2 + 0.01));
+        const rot = onLeft ? 0 : 180;
+        const from = onLeft ? ax - 0.06 : ax + 0.06;
+        doc.tracks.image.push({
+          type: "image", id: input.newId(), name: "Callout arrow", assetId: arrowId,
+          timelineStart: r3(at + 0.1), duration: r3(dur - 0.1), x: ax, y: m.cy, scalePct: r3(arrowW), opacity: 1, rotationDeg: rot,
+          keyframes: [placeKf(0, from, m.cy, 1, 0, rot), placeKf(0.25, ax, m.cy, 1, 1, rot), placeKf(dur - 0.35, ax, m.cy, 1, 1, rot), placeKf(dur - 0.1, ax, m.cy, 1, 0, rot)],
+        } satisfies ImageClip);
+      }
+      last = at;
+      made++;
+    }
   }
 }

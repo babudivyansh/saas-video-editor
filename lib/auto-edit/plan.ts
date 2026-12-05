@@ -17,6 +17,7 @@ import { geminiJson } from "@/lib/autoclip-ai/gemini";
 import { formatIndexedTranscript } from "@/lib/autoclip-ai/edit-plan";
 import { normalizeRanges, type TimeRange } from "@/lib/editor/ripple-cut";
 import { AUTO_EDIT_TEMPLATES, type AutoEditTemplate } from "./templates";
+import { EMOJI_SET } from "@clipiro/shared/caption-emoji";
 
 // ── What the model returns ──────────────────────────────────────────────────
 
@@ -49,6 +50,11 @@ const actionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("reveal"), word: wordIdx }),
   // Long-form (Phase 3).
   z.object({ type: z.literal("chapter"), word: wordIdx, title: z.string().min(2).max(40) }),
+  // PRD follow-up: lower third, emoji pops, news source cards, product price.
+  z.object({ type: z.literal("name"), word: wordIdx, name: z.string().min(2).max(40), role: z.string().max(48).optional() }),
+  z.object({ type: z.literal("emoji"), word: wordIdx, emoji: z.string().min(1).max(8) }),
+  z.object({ type: z.literal("source"), word: wordIdx, text: z.string().min(2).max(48) }),
+  z.object({ type: z.literal("price"), text: z.string().min(1).max(24) }),
   // Post copy (Phase 4): what the result screen pre-fills when posting.
   z.object({ type: z.literal("post"), caption: z.string().min(2).max(400), hashtags: z.array(z.string().max(40)).max(12).optional() }),
 ]);
@@ -89,6 +95,14 @@ export interface AutoEditPlan {
     reveal: number | null;
     /** Long-form chapter cards (source seconds). */
     chapters?: { sec: number; title: string }[];
+    /** The speaker's name lower third, where they introduce themself. */
+    name?: { sec: number; name: string; role: string | null } | null;
+    /** Emoji pops at words (one of EMOJI_SET, each has a PNG). */
+    emoji?: { sec: number; emoji: string }[];
+    /** News source cards ("Source: Reuters"). */
+    sources?: { sec: number; text: string }[];
+    /** Product price for the end card. */
+    price?: string | null;
   };
   /** What the cuts were, for the live feed ("14 pauses, 3 um/uh, 1 retake"). */
   stats: { pauses: number; fillers: number; retakes: number };
@@ -112,6 +126,8 @@ export const PLAN_LIMITS = {
   retakeMaxSec: 20,
   /** Keyword pops closer together than this read as clutter. */
   keywordMinSpacingSec: 4,
+  emojiMinSpacingSec: 3,
+  maxSources: 4,
   maxPoints: 10,
   maxChapters: 6,
   /** Chapters closer than this aren't chapters. */
@@ -372,6 +388,42 @@ function resolveGraphics(
     }
   }
 
+  // Lower third: the first self-introduction past the opening second.
+  let name: NonNullable<AutoEditPlan["graphics"]["name"]> | null = null;
+  const nameA = g.lowerThird ? actions.find((a): a is Extract<AutoEditAction, { type: "name" }> => a.type === "name" && a.word < n) : undefined;
+  if (nameA) {
+    const sec = uncut(words[nameA.word]!.start / 1000, cuts);
+    const clean = cleanGraphicText(nameA.name, 40);
+    if (clean && sec < durationSec - 3) name = { sec: r3(sec), name: clean, role: nameA.role ? cleanGraphicText(nameA.role, 48) || null : null };
+  }
+
+  const maxEmoji = !g.emojiPerMinute ? 0 : Math.max(1, Math.round((g.emojiPerMinute * durationSec) / 60));
+  const emoji: { sec: number; emoji: string }[] = [];
+  const emojiCands = actions
+    .filter((a): a is Extract<AutoEditAction, { type: "emoji" }> => a.type === "emoji" && a.word < n)
+    .map((a) => ({ sec: uncut(words[a.word]!.start / 1000, cuts), emoji: a.emoji.trim() }))
+    .filter((e) => EMOJI_SET.includes(e.emoji) && e.sec < durationSec - 0.8)
+    .sort((a, b) => a.sec - b.sec);
+  for (const e of emojiCands) {
+    if (emoji.length >= maxEmoji) break;
+    if (e.sec - firstSpoken < PLAN_LIMITS.brollNotBeforeSec) continue;
+    const prev = emoji[emoji.length - 1];
+    if (prev && e.sec - prev.sec < PLAN_LIMITS.emojiMinSpacingSec) continue;
+    emoji.push({ sec: r3(e.sec), emoji: e.emoji });
+  }
+
+  const sources: { sec: number; text: string }[] = [];
+  if (g.sourceCards) {
+    for (const a of actions) {
+      if (a.type !== "source" || a.word >= n || sources.length >= PLAN_LIMITS.maxSources) continue;
+      const text = cleanGraphicText(a.text, 48);
+      const sec = uncut(words[a.word]!.start / 1000, cuts);
+      if (text && sec < durationSec - 2 && !sources.some((s) => Math.abs(s.sec - sec) < 4)) sources.push({ sec: r3(sec), text });
+    }
+    sources.sort((a, b) => a.sec - b.sec);
+  }
+
+  const priceA = g.priceCard ? actions.find((a): a is Extract<AutoEditAction, { type: "price" }> => a.type === "price") : undefined;
   const topicA = g.topic ? actions.find((a): a is Extract<AutoEditAction, { type: "topic" }> => a.type === "topic") : undefined;
   const ctaA = g.cta ? actions.find((a): a is Extract<AutoEditAction, { type: "cta" }> => a.type === "cta") : undefined;
   return {
@@ -382,6 +434,10 @@ function resolveGraphics(
     cta: (ctaA ? cleanGraphicText(ctaA.text, 40) || null : null) ?? (g.chapters && g.cta ? LONG_FORM_OUTRO : null),
     reveal,
     ...(g.chapters ? { chapters } : {}),
+    ...(name ? { name } : {}),
+    ...(emoji.length ? { emoji } : {}),
+    ...(sources.length ? { sources } : {}),
+    ...(priceA && cleanGraphicText(priceA.text, 24) ? { price: cleanGraphicText(priceA.text, 24) } : {}),
   };
 }
 
@@ -433,6 +489,11 @@ function graphicsPrompt(t: AutoEditTemplate, durationSec: number): string {
   if (g.topic) lines.push(`- {"type":"topic","text":"<2-4 words>"} — at most one: a short tag naming what the video is about ("Pricing lessons").`);
   if (g.chapters) lines.push(`- {"type":"chapter","word":<i>,"title":"<2-5 words>"} — where the video moves to a new section, a chapter card naming it (YouTube-style). 2 to ${PLAN_LIMITS.maxChapters}, at least ${PLAN_LIMITS.chapterMinSpacingSec}s apart, never in the first few seconds.`);
   if (g.beforeAfter) lines.push(`- {"type":"reveal","word":<i>} — exactly one: the word where the result or "after" is first shown or stated.`);
+  if (g.lowerThird) lines.push(`- {"type":"name","word":<i>,"name":"<their name>","role":"<what they do, optional, max 6 words>"} — ONLY if the speaker says who they are ("I'm Priya, I run a bakery"): a name card where they say it. Never invent a name.`);
+  const emo = !g.emojiPerMinute ? 0 : Math.max(1, Math.round((g.emojiPerMinute * durationSec) / 60));
+  if (emo > 0) lines.push(`- {"type":"emoji","word":<i>,"emoji":"<one of ${EMOJI_SET.join(" ")}>"} — an emoji that pops up as a word is said, for a feeling or a punchline. At most ${emo}, spaced out.`);
+  if (g.sourceCards) lines.push(`- {"type":"source","word":<i>,"text":"<Source: who, max 6 words>"} — when the speaker cites where a fact comes from (a report, a publication, a study). Only real citations they say.`);
+  if (g.priceCard) lines.push(`- {"type":"price","text":"<the price as said, e.g. ₹999 or $29/month>"} — at most one: the product's price, ONLY if the speaker says it.`);
   if (g.cta) lines.push(`- {"type":"cta","text":"<2-6 words>"} — at most one: the closing call to action, from what the speaker asks for, else a natural one ("Follow for part 2", "Save this for later").`);
   return lines.length ? lines.join("\n") + "\n\n" : "";
 }
