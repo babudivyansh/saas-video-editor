@@ -9,10 +9,12 @@
 //      POST /api/auto-edit/tweak), title, rating, captions download.
 // The finished edit is an ordinary editor project, so "Open in editor" works.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/app/components/AuthContext";
 import { Button } from "@/app/components/ui/Button";
+import { Switch } from "@/app/components/ui/Switch";
+import { ChevronDown } from "lucide-react";
 import { AssetPicker } from "@/app/components/assets/AssetPicker";
 import type { PickerAsset } from "@/app/components/assets/assetPickerData";
 import { useUploadQueue } from "@/app/dashboard/assets/hooks/useUploadQueue";
@@ -101,20 +103,51 @@ const minutesFor = (sec: number | null) => (sec && sec > 0 ? Math.max(1, Math.ce
 
 // ── Small pieces ────────────────────────────────────────────────────────────
 
-function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { id: T; label: string }[]; onChange: (v: T) => void }) {
+function Segmented<T extends string>({ label, value, options, onChange, fill = false }: { label: string; value: T; options: { id: T; label: string }[]; onChange: (v: T) => void; fill?: boolean }) {
   return (
-    <div role="group" aria-label={label} className="inline-flex rounded-full border border-line bg-surface-3 p-1">
+    <div role="group" aria-label={label} className={`${fill ? "flex w-full" : "inline-flex"} rounded-full border border-line bg-surface-3 p-1`}>
       {options.map((o) => (
         <button
           key={o.id}
           type="button"
           aria-pressed={value === o.id}
           onClick={() => onChange(o.id)}
-          className={`min-h-9 rounded-full px-4 text-sm font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-emerald-bright ${value === o.id ? "bg-surface-1 text-fg shadow-card" : "text-fg-muted hover:text-fg"}`}
+          className={`min-h-9 rounded-full px-4 text-sm font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-emerald-bright ${fill ? "flex-1" : ""} ${value === o.id ? "bg-surface-1 text-fg shadow-card" : "text-fg-muted hover:text-fg"}`}
         >
           {o.label}
         </button>
       ))}
+    </div>
+  );
+}
+
+/** One "More options" row: what it is on the left, its control on the right (stacks on a phone). */
+function OptionRow({ title, hint, locked, onUnlock, below, children }: {
+  title: string;
+  hint: string;
+  /** The plan that unlocks it, when this user's doesn't. */
+  locked?: string | null;
+  onUnlock?: () => void;
+  below?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-3 px-4 py-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
+        <div className="min-w-0 flex-[1_1_160px]">
+          <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-fg">
+            {title}
+            {locked && (
+              <button type="button" onClick={onUnlock} className="rounded-full border border-emerald-bright/45 px-2 py-0.5 text-[11px] font-semibold text-emerald-bright outline-none hover:bg-tint-emerald focus-visible:ring-2 focus-visible:ring-emerald-bright">
+                {locked}
+              </button>
+            )}
+          </p>
+          <p className="mt-0.5 text-xs text-fg-subtle">{hint}</p>
+        </div>
+        <div className="shrink-0">{children}</div>
+      </div>
+      {below}
     </div>
   );
 }
@@ -228,6 +261,8 @@ export function AutoEditFlow() {
   const [pickerFor, setPickerFor] = useState<"source" | "bulk" | "broll">("source");
   // The user's own B-roll clips (library videos or images), offered to the AI before generating any.
   const [ownBroll, setOwnBroll] = useState<PickerAsset[]>([]);
+  // "More options" in Fine-tune: folded until opened.
+  const [moreOpen, setMoreOpen] = useState(false);
   const batchId = search.get("batch");
 
   const auth = useMemo(() => (token ? { Authorization: `Bearer ${token}` } : undefined), [token]);
@@ -361,6 +396,15 @@ export function AutoEditFlow() {
   // The plan's length limit, checked before the paid click (the API enforces it too).
   const maxSec = user?.tier === "free" ? FREE_MAX_SEC : MAX_SEC;
   const tooLong = !!source?.durationSec && source.durationSec > maxSec + 1;
+  const canUse4k = tier === "pro" || tier === "studio";
+  // What "More options" has switched on, for its folded summary.
+  const extrasOn = [
+    options.videoShots > 0 && tier !== "free" ? `${options.videoShots} AI video shot${options.videoShots > 1 ? "s" : ""}` : null,
+    ownBroll.length ? `${ownBroll.length} own clip${ownBroll.length > 1 ? "s" : ""}` : null,
+    options.quality === "4k" ? "4K" : null,
+    options.fixLines ? "Slip fix" : null,
+    brandKitName && options.brandKit ? "Brand kit" : null,
+  ].filter((x): x is string => Boolean(x));
 
   async function start() {
     if (!token) { openAuthModal("login", "Auto Edit"); return; }
@@ -567,67 +611,30 @@ export function AutoEditFlow() {
               </div>
             </div>
 
-            <div className="flex flex-col gap-4 rounded-[18px] border border-line bg-panel p-4">
+            <section aria-labelledby="ae-finetune" className="flex flex-col gap-5 rounded-[18px] border border-line bg-panel p-4 sm:p-5">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="text-[17px] font-semibold text-fg">Fine-tune</h2>
+                <h2 id="ae-finetune" className="text-[17px] font-semibold text-fg">Fine-tune</h2>
                 <p className="text-xs text-fg-subtle">Optional. The style sets good defaults.</p>
               </div>
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="min-w-16 text-sm font-semibold text-fg-muted">Pace</span>
-                <Segmented label="Pace" value={options.pace} options={PACES} onChange={(pace) => setOptions((o) => ({ ...o, pace }))} />
-              </div>
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="min-w-16 text-sm font-semibold text-fg-muted">Format</span>
-                <Segmented label="Format" value={format} options={FORMATS} onChange={(f) => setFormatChoice(f)} />
-                <span className="text-xs text-fg-subtle">{format === "long" ? "YouTube: chapters, end card, fewer zooms" : "Reels, Shorts and TikTok"}</span>
-              </div>
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="min-w-16 text-sm font-semibold text-fg-muted">AI video</span>
-                <div className="inline-flex items-center rounded-full border border-line-strong">
-                  <button type="button" aria-label="Fewer AI video shots" disabled={tier === "free" || options.videoShots === 0} onClick={() => setOptions((o) => ({ ...o, videoShots: o.videoShots - 1 }))} className="h-9 w-9 rounded-l-full text-fg-muted hover:text-fg disabled:opacity-40 outline-none focus-visible:ring-2 focus-visible:ring-emerald-bright">−</button>
-                  <span className="min-w-8 text-center text-sm font-semibold text-fg" aria-live="polite">{tier === "free" ? 0 : options.videoShots}</span>
-                  <button type="button" aria-label="More AI video shots" disabled={tier === "free" || options.videoShots >= MAX_VIDEO_SHOTS} onClick={() => setOptions((o) => ({ ...o, videoShots: o.videoShots + 1 }))} className="h-9 w-9 rounded-r-full text-fg-muted hover:text-fg disabled:opacity-40 outline-none focus-visible:ring-2 focus-visible:ring-emerald-bright">+</button>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="flex flex-col gap-2">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">Pace</span>
+                  <Segmented fill label="Pace" value={options.pace} options={PACES} onChange={(pace) => setOptions((o) => ({ ...o, pace }))} />
                 </div>
-                <span className="text-xs text-fg-subtle">
-                  {tier === "free"
-                    ? "Generated video shots are on paid plans"
-                    : `Generated video in place of B-roll images · ${includedShots ? `${includedShots} included, then ` : ""}${VIDEO_SHOT_CREDITS} credits each`}
-                </span>
+                <div className="flex flex-col gap-2">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">Format</span>
+                  <Segmented fill label="Format" value={format} options={FORMATS} onChange={(f) => setFormatChoice(f)} />
+                  <span className="text-xs text-fg-subtle">{format === "long" ? "YouTube: chapters, end card, fewer zooms" : "Reels, Shorts and TikTok"}</span>
+                </div>
               </div>
+
               <div className="flex flex-col gap-2">
-                <div className="flex flex-wrap items-center gap-3">
-                  <span className="text-sm font-semibold text-fg-muted">Your own B-roll</span>
-                  <Button type="button" size="sm" variant="secondary" disabled={ownBroll.length >= MAX_OWN_BROLL} onClick={() => { setPickerFor("broll"); setPickerOpen(true); }}>Add clips</Button>
-                  <span className="text-xs text-fg-subtle">Extra shots you filmed; the AI cuts to them before generating any</span>
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">What the AI adds</span>
+                  <span className="text-xs text-fg-subtle">{layersOn} of {AUTO_EDIT_LAYERS.length} on</span>
                 </div>
-                {ownBroll.length > 0 && (
-                  <ul className="flex flex-wrap gap-2">
-                    {ownBroll.map((b) => (
-                      <li key={b.id} className="inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-surface-3 py-1 pl-3 pr-1 text-sm text-fg">
-                        <span className="max-w-[180px] truncate">{b.name}</span>
-                        <button type="button" aria-label={`Remove ${b.name}`} onClick={() => setOwnBroll((x) => x.filter((y) => y.id !== b.id))} className="h-6 w-6 rounded-full text-fg-muted hover:text-fg outline-none focus-visible:ring-2 focus-visible:ring-emerald-bright">×</button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-              <label className={`flex items-start gap-2.5 text-sm ${tier === "pro" || tier === "studio" ? "text-fg" : "text-fg-subtle"}`}>
-                <input type="checkbox" disabled={!(tier === "pro" || tier === "studio")} checked={options.quality === "4k"} onChange={(e) => setOptions((o) => ({ ...o, quality: e.target.checked ? "4k" : "1080p" }))} className="mt-0.5 h-4 w-4 shrink-0 accent-emerald-bright" />
-                <span>Export in 4K<span className="block text-xs text-fg-subtle">{tier === "pro" || tier === "studio" ? "Sharper on big screens; takes longer to render" : "On the Pro and Agency plans"}</span></span>
-              </label>
-              <label className="flex items-start gap-2.5 text-sm text-fg">
-                <input type="checkbox" checked={options.fixLines} onChange={(e) => setOptions((o) => ({ ...o, fixLines: e.target.checked }))} className="mt-0.5 h-4 w-4 shrink-0 accent-emerald-bright" />
-                <span>Fix a slip in my voice<span className="block text-xs text-fg-subtle">Re-says a clearly wrong word or number in your own voice. The voice copy is deleted right after.</span></span>
-              </label>
-              {brandKitName && (
-                <label className="flex items-center gap-2.5 text-sm text-fg">
-                  <input type="checkbox" checked={options.brandKit} onChange={(e) => setOptions((o) => ({ ...o, brandKit: e.target.checked }))} className="h-4 w-4 accent-emerald-bright" />
-                  Use my brand kit <span className="text-fg-subtle">({brandKitName}: caption style, colour and logo)</span>
-                </label>
-              )}
-              <div>
-                <p className="text-sm font-semibold text-fg-muted">What the AI adds</p>
-                <div className="mt-2 flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2">
                   {AUTO_EDIT_LAYERS.map((l) => {
                     const on = options.layers[l];
                     return (
@@ -645,8 +652,70 @@ export function AutoEditFlow() {
                   })}
                 </div>
               </div>
-              <div>
-                <label htmlFor="ae-notes" className="text-sm font-semibold text-fg-muted">Tell the AI anything</label>
+
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  aria-expanded={moreOpen}
+                  aria-controls="ae-more-options"
+                  onClick={() => setMoreOpen((v) => !v)}
+                  className="flex min-h-[40px] items-center justify-between gap-3 rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-emerald-bright"
+                >
+                  <span className="shrink-0 whitespace-nowrap text-xs font-semibold uppercase tracking-wider text-fg-subtle">More options</span>
+                  <span className="flex min-w-0 items-center gap-2 text-xs text-fg-muted">
+                    <span className="truncate">{extrasOn.length > 0 ? extrasOn.join(" · ") : "AI video, own B-roll, 4K, slip fix"}</span>
+                    <ChevronDown aria-hidden className={`h-4 w-4 shrink-0 text-fg-subtle transition-transform ${moreOpen ? "rotate-180" : ""}`} />
+                  </span>
+                </button>
+                {moreOpen && (
+                  <div id="ae-more-options" className="divide-y divide-line rounded-2xl border border-line bg-surface-2">
+                    <OptionRow
+                      title="AI video shots"
+                      hint={tier === "free" ? "Generated video instead of B-roll images" : `Generated video instead of B-roll images · ${includedShots ? `${includedShots} included, then ` : ""}${VIDEO_SHOT_CREDITS} credits each`}
+                      locked={tier === "free" ? "Paid plans" : null}
+                      onUnlock={openPlans}
+                    >
+                      <div className="inline-flex items-center rounded-full border border-line-strong bg-surface-1">
+                        <button type="button" aria-label="Fewer AI video shots" disabled={tier === "free" || options.videoShots === 0} onClick={() => setOptions((o) => ({ ...o, videoShots: o.videoShots - 1 }))} className="h-9 w-9 rounded-l-full text-fg-muted hover:text-fg disabled:opacity-40 outline-none focus-visible:ring-2 focus-visible:ring-emerald-bright">−</button>
+                        <span className="min-w-8 text-center text-sm font-semibold text-fg" aria-live="polite">{tier === "free" ? 0 : options.videoShots}</span>
+                        <button type="button" aria-label="More AI video shots" disabled={tier === "free" || options.videoShots >= MAX_VIDEO_SHOTS} onClick={() => setOptions((o) => ({ ...o, videoShots: o.videoShots + 1 }))} className="h-9 w-9 rounded-r-full text-fg-muted hover:text-fg disabled:opacity-40 outline-none focus-visible:ring-2 focus-visible:ring-emerald-bright">+</button>
+                      </div>
+                    </OptionRow>
+                    <OptionRow
+                      title="Your own B-roll"
+                      hint={`Shots you filmed. The AI cuts to them before generating any (up to ${MAX_OWN_BROLL}).`}
+                      below={ownBroll.length > 0 && (
+                        <ul className="flex flex-wrap gap-2">
+                          {ownBroll.map((b) => (
+                            <li key={b.id} className="inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-surface-3 py-1 pl-3 pr-1 text-sm text-fg">
+                              <span className="max-w-[180px] truncate">{b.name}</span>
+                              <button type="button" aria-label={`Remove ${b.name}`} onClick={() => setOwnBroll((x) => x.filter((y) => y.id !== b.id))} className="h-6 w-6 rounded-full text-fg-muted hover:text-fg outline-none focus-visible:ring-2 focus-visible:ring-emerald-bright">×</button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    >
+                      <Button type="button" size="sm" variant="secondary" disabled={ownBroll.length >= MAX_OWN_BROLL} onClick={() => { setPickerFor("broll"); setPickerOpen(true); }}>
+                        {ownBroll.length ? "Add more" : "Add clips"}
+                      </Button>
+                    </OptionRow>
+                    <OptionRow title="Export in 4K" hint="Sharper on big screens. Takes longer to render." locked={canUse4k ? null : "Pro and Agency"} onUnlock={openPlans}>
+                      <Switch label="Export in 4K" disabled={!canUse4k} checked={options.quality === "4k"} onChange={(on) => setOptions((o) => ({ ...o, quality: on ? "4k" : "1080p" }))} />
+                    </OptionRow>
+                    <OptionRow title="Fix a slip in my voice" hint="Re-says a clearly wrong word or number in your own voice. The voice copy is deleted right after.">
+                      <Switch label="Fix a slip in my voice" checked={options.fixLines} onChange={(on) => setOptions((o) => ({ ...o, fixLines: on }))} />
+                    </OptionRow>
+                    {brandKitName && (
+                      <OptionRow title={`Brand kit · ${brandKitName}`} hint="Your caption style, colour and logo">
+                        <Switch label="Use my brand kit" checked={options.brandKit} onChange={(on) => setOptions((o) => ({ ...o, brandKit: on }))} />
+                      </OptionRow>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <label htmlFor="ae-notes" className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">Tell the AI anything</label>
                 <input
                   id="ae-notes"
                   type="text"
@@ -654,10 +723,10 @@ export function AutoEditFlow() {
                   maxLength={500}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="e.g. it's for a skincare brand, keep it calm, end with “link in bio”"
-                  className="mt-1.5 h-11 w-full rounded-xl border border-line-strong bg-surface-2 px-3.5 text-sm text-fg placeholder:text-fg-subtle outline-none focus-visible:border-emerald-bright"
+                  className="h-11 w-full rounded-xl border border-line-strong bg-surface-2 px-3.5 text-sm text-fg placeholder:text-fg-subtle outline-none focus-visible:border-emerald-bright"
                 />
               </div>
-            </div>
+            </section>
           </div>
 
           <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-3.5 rounded-3xl border border-line-strong bg-panel-raised p-4 lg:sticky lg:top-4">
