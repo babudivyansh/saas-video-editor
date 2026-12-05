@@ -48,11 +48,12 @@ export function voicePlan(audio: AudioCheck | null | undefined): CleanVoice {
 
 /**
  * Where a corrected picture lands: mid exposure, a healthy tonal spread and a
- * neutral white balance. Saturation is kept (only lifted when very washed out)
- * — the template's look decides how colourful the edit is.
+ * neutral white balance. Saturation is never touched here — on a tinted take
+ * most of the "saturation" IS the tint, and boosting it made a blue cast
+ * bluer (first real test). The template's look decides how colourful it is.
  */
 export function correctionTarget(src: ColorStats): ColorStats {
-  return { y: 118, spread: Math.max(src.spread, 165), sat: Math.max(src.sat, 14), u: 128, v: 128 };
+  return { y: 118, spread: Math.max(src.spread, 165), sat: src.sat, u: 128, v: 128 };
 }
 
 /** How far the correction goes (1 = all the way to the target). Kept partial so it never looks processed. */
@@ -72,8 +73,8 @@ export function correctionAdjust(src: ColorStats | null | undefined, strength = 
     brightness: r2(full.brightness * k),
     contrast: r2(1 + (full.contrast - 1) * k),
     saturation: r2(1 + (full.saturation - 1) * k),
-    // White balance is the riskiest guess (warm rooms, sunsets): half again.
-    warmth: r2(full.warmth * k * 0.5),
+    // White balance is the riskiest guess (warm rooms, sunsets): a bit less again.
+    warmth: r2(full.warmth * k * 0.75),
   };
   if (Math.abs(out.brightness) < MIN_CHANGE.brightness) out.brightness = 0;
   if (Math.abs(out.contrast - 1) < MIN_CHANGE.contrast) out.contrast = 1;
