@@ -41,6 +41,7 @@ export default function ExportModal() {
   const saveState = useEditorStore((s) => s.saveState);
   const setFps = useEditorStore((s) => s.setFps);
   const setNormalizeAudio = useEditorStore((s) => s.setNormalizeAudio);
+  const setCleanVoice = useEditorStore((s) => s.setCleanVoice);
   const setExportOptions = useEditorStore((s) => s.setExportOptions);
   const select = useEditorStore((s) => s.select);
   const setCurrentTime = useEditorStore((s) => s.setCurrentTime);
@@ -275,6 +276,13 @@ export default function ExportModal() {
                   <span className="block text-[12px] text-fg-subtle">Evens the mix out to -14 LUFS, the level TikTok, Reels and YouTube play at.</span>
                 </span>
                 <input type="checkbox" checked={!!doc.normalizeAudio} onChange={(e) => setNormalizeAudio(e.target.checked)} className="h-4 w-4 accent-[var(--primary)]" />
+              </label>
+              <label className="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface-1 px-3.5 py-2.5 text-[13px] text-fg-muted">
+                <span>
+                  <b className="text-fg">Clean up voice</b>
+                  <span className="block text-[12px] text-fg-subtle">Removes background noise and hum, and makes the voice clearer.</span>
+                </span>
+                <input type="checkbox" checked={!!doc.cleanVoice} onChange={(e) => setCleanVoice(e.target.checked ? (doc.cleanVoice ?? { denoise: "light" }) : null)} className="h-4 w-4 accent-[var(--primary)]" />
               </label>
               <div className="flex items-center justify-between rounded-xl border border-line bg-surface-1 px-3.5 py-2.5 text-[13px] text-fg-muted">
                 <span><b className="text-fg">{CREDIT_COST} credit</b> · refunded if the render fails</span>

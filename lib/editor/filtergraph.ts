@@ -14,7 +14,7 @@
 import fs from "fs";
 import { logger } from "@/lib/logger";
 import path from "path";
-import type { FocusKeyframe, TextClip, TimelineDoc, TransitionPreset, VideoClip } from "./types";
+import type { CleanVoice, FocusKeyframe, TextClip, TimelineDoc, TransitionPreset, VideoClip } from "./types";
 import { EXPORT_SIZES } from "./types";
 import {
   docDimensions,
@@ -449,6 +449,7 @@ export function buildFilterGraph(input: FiltergraphInput): FiltergraphResult {
         `fps=${F}`,
         ...place.size,
         `setsar=1`,
+        ...adjustFilters(o.adjust),
         ...place.look,
         ...(fadeIn > 0 ? [`fade=t=in:st=0:d=${num(fadeIn)}:alpha=1`] : []),
         ...(fadeOut > 0 ? [`fade=t=out:st=${num(o.duration - fadeOut)}:d=${num(fadeOut)}:alpha=1`] : []),
@@ -602,6 +603,12 @@ export function buildFilterGraph(input: FiltergraphInput): FiltergraphResult {
     filters.push(buildCaptionFilterChain({ track, assPath, inLabel: videoOut.slice(1, -1), outLabel: out, prefix: `ct${i}` }));
     videoOut = `[${out}]`;
   });
+
+  // ── Voice clean-up on the main-lane audio, before music joins it ──
+  if (doc.cleanVoice) {
+    filters.push(`${baseAudio}${cleanVoiceFilter(doc.cleanVoice)}[avoice]`);
+    baseAudio = "[avoice]";
+  }
 
   // ── Music/audio track: adelay + amix over the base audio ──
   let audioOut = baseAudio;
@@ -832,6 +839,23 @@ function placedFilters(c: PlacedClip, W: number, origin: number): { size: string
   }
   if (scaleAnimates) look.push(`scale=w='max(2,trunc(iw*(${ex("scale")})/2)*2)':h=-2:eval=frame`);
   return { size, look };
+}
+
+/**
+ * Voice clean-up chain: rumble cut, FFT noise reduction (stronger for noisy
+ * rooms), a little mud out and presence in, then gentle compression. adeclip
+ * first when the take was clipping.
+ */
+export function cleanVoiceFilter(cv: CleanVoice): string {
+  const nr = cv.denoise === "strong" ? 18 : 9;
+  return [
+    ...(cv.declip ? ["adeclip"] : []),
+    "highpass=f=80",
+    `afftdn=nr=${nr}:nf=-40:tn=1`,
+    "equalizer=f=250:t=q:w=1:g=-2",
+    "equalizer=f=3500:t=q:w=1.2:g=3",
+    "acompressor=threshold=-20dB:ratio=2.5:attack=15:release=250:makeup=2",
+  ].join(",");
 }
 
 /** overlay x/y for a placed clip; keyframed positions follow the timeline clock. */

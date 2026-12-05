@@ -13,6 +13,7 @@ import { useEditorStore } from "../store/editorStore";
 import { usePlayback, type MediaRegistry } from "../hooks/usePlayback";
 import { recordSourceDuration } from "../store/sourceDurations";
 import { docDuration, fadeOpacityAt, placementPatch, placeStateAt, trackHidden, videoClipAt } from "@/lib/editor/doc-utils";
+import { adjustCss } from "@/lib/editor/video-look";
 import { docDimensions, type ImageClip, type OverlayClip } from "@/lib/editor/types";
 import { useAssets } from "./panels/shared/assetData";
 import { buildTextCss } from "./text/textStyle";
@@ -313,6 +314,7 @@ export default function PreviewStage() {
                 transform: `translate(-50%, -50%) rotate(${ps.rotation}deg) scale(${o.flipH ? -1 : 1}, ${o.flipV ? -1 : 1})`,
                 zIndex: 1 + o.lane,
                 opacity: 0,
+                filter: adjustCss(o.adjust) || undefined,
               }}
             />
             );

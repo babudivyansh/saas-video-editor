@@ -41,7 +41,7 @@ vi.mock("@/lib/render-queue", () => {
   return { NonRetryableError, setRenderProgress: vi.fn(async () => {}) };
 });
 vi.mock("@/utils/download", () => ({ downloadFile: vi.fn(async () => {}) }));
-vi.mock("@/utils/ffmpeg-render", () => ({ extractAudio: vi.fn(async () => {}), runFFmpegArgs: vi.fn(async () => {}), probeMediaDuration: vi.fn(async () => ({ durationSec: 12, reason: "" })) }));
+vi.mock("@/utils/ffmpeg-render", () => ({ extractAudio: vi.fn(async () => {}), runFFmpegArgs: vi.fn(async () => {}), probeMediaDuration: vi.fn(async () => ({ durationSec: 12, reason: "" })), measureAudioLevels: vi.fn(async () => ({ noiseFloorDb: -70, peakDb: -3, rmsDb: -20, peakCount: 1, samples: 1000 })), measureColorStats: vi.fn(async () => []) }));
 vi.mock("@/utils/s3-upload", () => ({ getAssetReadUrl: vi.fn(async (k: string) => `https://signed/${k}`), uploadFileToS3 }));
 vi.mock("@/lib/transcription", () => ({
   transcribe: vi.fn(async () => {

@@ -27,6 +27,9 @@ import {
   type VideoClip,
 } from "@/lib/editor/types";
 import { normalizeRanges, type TimeRange } from "@/lib/editor/ripple-cut";
+import type { ColorStats } from "@/lib/editor/color-match";
+import { isNeutral } from "@/lib/editor/video-look";
+import { combineAdjust, correctionAdjust, voicePlan, type TakeAnalysis } from "./analyze";
 import { wordsToCaptionCues } from "@/lib/editor/caption-generation";
 import { NON_WORD_FILLERS, type AutoEditPlan } from "./plan";
 import { SFX_LIMITS, type SfxKind } from "./sfx";
@@ -158,8 +161,12 @@ export interface AssembleInput {
   plan: AutoEditPlan;
   template: AutoEditTemplate;
   /** Generated B-roll, one per plan.broll window that succeeded (source seconds). */
-  broll?: { startSec: number; endSec: number; assetId: string }[];
+  broll?: { startSec: number; endSec: number; assetId: string; colour?: ColorStats | null }[];
   music?: { assetId: string; durationSec: number } | null;
+  /** The take's measured audio + colour (analyze.ts): voice clean-up and colour correction. */
+  analysis?: TakeAnalysis | null;
+  /** The Colour layer (false = no correction, no look, no B-roll shot-match). Default on. */
+  colour?: boolean;
   /** Horizontal focus for a landscape take filled into 9:16 (0..1, default centre). */
   focusX?: number;
   /** Short (9:16, default) or long-form (16:9). */
@@ -250,11 +257,15 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
   doc.fps = 30;
   doc.magnet = true;
   doc.normalizeAudio = true;
+  doc.cleanVoice = voicePlan(input.analysis?.audio);
+  // Colour correction runs under the template's look — unless colour is off for this edit.
+  const colourOn = input.colour !== false;
+  const fix = colourOn ? correctionAdjust(input.analysis?.colour) : null;
 
   const look = {
     ...(t.look.filter !== "none" ? { filter: t.look.filter } : {}),
     ...(t.look.effect ? { effect: t.look.effect, ...(t.look.effectStrength !== undefined ? { effectStrength: t.look.effectStrength } : {}) } : {}),
-    adjust: structuredClone(t.look.adjust),
+    adjust: combineAdjust(fix, t.look.adjust),
     fit: format === "long" && input.sourcePortrait ? ("fit" as const) : ("fill" as const),
     ...(input.focusX !== undefined ? { focusX: Math.min(1, Math.max(0, input.focusX)) } : {}),
   };
@@ -357,6 +368,12 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
       fadeIn: 0.15,
       fadeOut: 0.15,
     };
+    // Shot-match: the cutaway is pulled to the same target as the take, then
+    // gets the same look, so it doesn't jump out of the edit.
+    if (colourOn) {
+      const shotAdjust = combineAdjust(correctionAdjust(b.colour), t.look.adjust);
+      if (!isNeutral(shotAdjust)) overlay.adjust = shotAdjust;
+    }
     doc.tracks.overlay.push(overlay);
   }
   doc.tracks.overlay.sort((a, b) => a.timelineStart - b.timelineStart);

@@ -7,6 +7,7 @@
 //   * a per-user daily cap bounds what Clipiro absorbs for people who look
 //     and never edit (transcription is the only real cost; Gemini is ~free).
 
+import type { TakeAnalysis } from "./analyze";
 import { redis } from "@/lib/redis";
 import type { WordTiming } from "@/utils/elevenlabs";
 
@@ -17,6 +18,8 @@ const SUGGESTION_TTL_SEC = 7 * 24 * 60 * 60;
 export interface CachedTake {
   words: WordTiming[];
   durationSec: number;
+  /** Audio + colour measurements (analyze.ts); absent on takes cached before they existed. */
+  analysis?: TakeAnalysis;
 }
 
 export interface Suggestion {

@@ -900,3 +900,51 @@ export function measureColorStats(
     proc.on("error", (err) => { clearWatchdog(); reject(err); });
   });
 }
+
+export interface AudioLevelStats {
+  /** astats "Noise floor dB": the quietest windows, i.e. the room under the voice. */
+  noiseFloorDb: number | null;
+  peakDb: number | null;
+  rmsDb: number | null;
+  /** How many samples sat at the peak (high + peak near 0 dBFS = clipping). */
+  peakCount: number;
+  samples: number;
+}
+
+/** The "Overall" block of an `astats` log. */
+export function parseAstatsLog(log: string): AudioLevelStats {
+  const overall = log.slice(Math.max(0, log.lastIndexOf("] Overall")));
+  const val = (key: string) => {
+    const m = overall.match(new RegExp(`${key}: (-?[0-9.]+|-?inf)`));
+    if (!m) return null;
+    const n = parseFloat(m[1]);
+    return Number.isFinite(n) ? n : null;
+  };
+  return {
+    noiseFloorDb: val("Noise floor dB"),
+    peakDb: val("Peak level dB"),
+    rmsDb: val("RMS level dB"),
+    peakCount: val("Peak count") ?? 0,
+    samples: val("Number of samples") ?? 0,
+  };
+}
+
+/** Noise floor, peak and loudness of a file's audio (one astats pass, no output written). */
+export function measureAudioLevels(input: string, timeoutMs = 120_000): Promise<AudioLevelStats> {
+  return new Promise((resolve, reject) => {
+    const proc = spawnFfmpeg(ffmpegBin!, [
+      "-hide_banner", "-nostats", "-i", input,
+      "-vn", "-af", "aformat=channel_layouts=mono,astats=measure_perchannel=none",
+      "-f", "null", "-",
+    ], { stdio: ["ignore", "ignore", "pipe"] });
+    let buf = "";
+    const clearWatchdog = killAfterTimeout(proc, timeoutMs, () => reject(new Error("audio measurement timed out")));
+    proc.stderr.on("data", (chunk: Buffer) => { buf += chunk.toString(); });
+    proc.on("close", (code) => {
+      clearWatchdog();
+      if (code !== 0) { reject(new Error(`ffmpeg exited ${code}`)); return; }
+      resolve(parseAstatsLog(buf));
+    });
+    proc.on("error", (err) => { clearWatchdog(); reject(err); });
+  });
+}

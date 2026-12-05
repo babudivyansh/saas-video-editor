@@ -404,6 +404,8 @@ export interface OverlayClip extends ClipBase {
   lane: number; // 0..MAX_OVERLAY_LANES-1
   /** Animated placement, as on image clips. */
   keyframes?: PlaceKeyframe[];
+  /** Colour fine-tune, as on main-lane clips (Auto Edit shot-matches B-roll with it). */
+  adjust?: VideoAdjust;
 }
 
 /** A named point on the timeline (M). */
@@ -696,6 +698,13 @@ export interface TimeRangeMark {
   end: number;
 }
 
+/** Voice clean-up strength (Auto Edit picks it from a noise-floor measurement). */
+export interface CleanVoice {
+  denoise: "light" | "strong";
+  /** Repair clipped peaks (adeclip) — only when the take was measured clipping. */
+  declip?: boolean;
+}
+
 export interface TimelineDoc {
   version: 1;
   aspect: Aspect;
@@ -714,6 +723,8 @@ export interface TimelineDoc {
   exportSize?: ExportSize;
   /** Normalise the exported mix to -14 LUFS (social platforms' target). */
   normalizeAudio?: boolean;
+  /** Voice clean-up on the main-lane audio: noise removal, voice EQ, light compression, optional de-clip. */
+  cleanVoice?: CleanVoice;
   /** Canvas colour behind everything (gaps, letterboxing, shrunk clips); default black. */
   background?: string;
   /** In/out range (I/O keys): loop playback (Phase 3) and export a part (Phase 8). */
@@ -812,6 +823,23 @@ function isFiniteInRange(n: unknown, min: number, max: number): n is number {
 }
 
 /** Returns null if valid, otherwise a human-readable error string. */
+/** A clip's colour fine-tune; null when valid. */
+function validateAdjust(a: VideoAdjust): string | null {
+  if (typeof a !== "object" || a === null || !isFiniteInRange(a.brightness, -0.3, 0.3) || !isFiniteInRange(a.contrast, 0.5, 1.5) || !isFiniteInRange(a.saturation, 0, 2) || !isFiniteInRange(a.warmth, -1, 1))
+    return "invalid adjust";
+  if ((a.sharpen !== undefined && !isFiniteInRange(a.sharpen, 0, 1)) || (a.vignette !== undefined && !isFiniteInRange(a.vignette, 0, 1)))
+    return "invalid adjust";
+  if (a.grade !== undefined) {
+    if (typeof a.grade !== "object" || a.grade === null) return "invalid grade";
+    for (const k of ["shadows", "mids", "highlights"] as const) {
+      const w = a.grade[k];
+      if (w !== undefined && (typeof w !== "object" || w === null || !isFiniteInRange(w.hue, 0, 360) || !isFiniteInRange(w.amount, 0, 1)))
+        return "invalid grade";
+    }
+  }
+  return null;
+}
+
 export function validateDoc(doc: unknown): string | null {
   if (!doc || typeof doc !== "object") return "doc is not an object";
   if ((doc as TimelineDoc).version !== 1) return "unsupported version";
@@ -828,6 +856,11 @@ export function validateDoc(doc: unknown): string | null {
   if (d.magnet !== undefined && typeof d.magnet !== "boolean") return "invalid magnet";
   if (d.background !== undefined && !HEX_COLOR.test(d.background)) return "invalid background";
   if (d.normalizeAudio !== undefined && typeof d.normalizeAudio !== "boolean") return "invalid normalizeAudio";
+  if (d.cleanVoice !== undefined) {
+    const cv = d.cleanVoice;
+    if (typeof cv !== "object" || cv === null || (cv.denoise !== "light" && cv.denoise !== "strong") || (cv.declip !== undefined && typeof cv.declip !== "boolean"))
+      return "invalid cleanVoice";
+  }
   if (d.exportRange !== undefined && typeof d.exportRange !== "boolean") return "invalid exportRange";
   if (d.exportSize !== undefined && !(d.exportSize in EXPORT_SIZES)) return "invalid exportSize";
   if (d.range !== undefined) {
@@ -916,19 +949,8 @@ export function validateDoc(doc: unknown): string | null {
     const videoOrientErr = validateOrientation(v);
     if (videoOrientErr) return `video clip ${videoOrientErr}`;
     if (v.adjust !== undefined) {
-      const a = v.adjust;
-      if (typeof a !== "object" || a === null || !isFiniteInRange(a.brightness, -0.3, 0.3) || !isFiniteInRange(a.contrast, 0.5, 1.5) || !isFiniteInRange(a.saturation, 0, 2) || !isFiniteInRange(a.warmth, -1, 1))
-        return "video clip invalid adjust";
-      if ((a.sharpen !== undefined && !isFiniteInRange(a.sharpen, 0, 1)) || (a.vignette !== undefined && !isFiniteInRange(a.vignette, 0, 1)))
-        return "video clip invalid adjust";
-      if (a.grade !== undefined) {
-        if (typeof a.grade !== "object" || a.grade === null) return "video clip invalid grade";
-        for (const k of ["shadows", "mids", "highlights"] as const) {
-          const w = a.grade[k];
-          if (w !== undefined && (typeof w !== "object" || w === null || !isFiniteInRange(w.hue, 0, 360) || !isFiniteInRange(w.amount, 0, 1)))
-            return "video clip invalid grade";
-        }
-      }
+      const adjustErr = validateAdjust(v.adjust);
+      if (adjustErr) return `video clip ${adjustErr}`;
     }
   }
   for (const t of d.tracks.text) {
@@ -1031,6 +1053,10 @@ export function validateDoc(doc: unknown): string | null {
     if (o.fadeOut !== undefined && (!isFiniteNonNeg(o.fadeOut) || o.fadeOut > MAX_FADE_SEC)) return "overlay clip invalid fadeOut";
     const overlayOrientErr = validateOrientation(o) ?? validatePlaceKeyframes(o.keyframes, o.duration);
     if (overlayOrientErr) return `overlay clip ${overlayOrientErr}`;
+    if (o.adjust !== undefined) {
+      const adjustErr = validateAdjust(o.adjust);
+      if (adjustErr) return `overlay clip ${adjustErr}`;
+    }
   }
   for (const c of d.tracks.caption) {
     if (typeof c.text !== "string") return "caption clip missing text";
