@@ -611,13 +611,13 @@ export function AutoEditFlow() {
                   </ul>
                 )}
               </div>
-              <label className={`flex items-center gap-2.5 text-sm ${tier === "pro" || tier === "studio" ? "text-fg" : "text-fg-subtle"}`}>
-                <input type="checkbox" disabled={!(tier === "pro" || tier === "studio")} checked={options.quality === "4k"} onChange={(e) => setOptions((o) => ({ ...o, quality: e.target.checked ? "4k" : "1080p" }))} className="h-4 w-4 accent-emerald-bright" />
-                Export in 4K <span className="text-fg-subtle">{tier === "pro" || tier === "studio" ? "(takes longer to render)" : "(Pro and Agency plans)"}</span>
+              <label className={`flex items-start gap-2.5 text-sm ${tier === "pro" || tier === "studio" ? "text-fg" : "text-fg-subtle"}`}>
+                <input type="checkbox" disabled={!(tier === "pro" || tier === "studio")} checked={options.quality === "4k"} onChange={(e) => setOptions((o) => ({ ...o, quality: e.target.checked ? "4k" : "1080p" }))} className="mt-0.5 h-4 w-4 shrink-0 accent-emerald-bright" />
+                <span>Export in 4K<span className="block text-xs text-fg-subtle">{tier === "pro" || tier === "studio" ? "Sharper on big screens; takes longer to render" : "On the Pro and Agency plans"}</span></span>
               </label>
-              <label className="flex items-center gap-2.5 text-sm text-fg">
-                <input type="checkbox" checked={options.fixLines} onChange={(e) => setOptions((o) => ({ ...o, fixLines: e.target.checked }))} className="h-4 w-4 accent-emerald-bright" />
-                Fix a slip in my voice <span className="text-fg-subtle">(re-says a clearly wrong word in your own voice; the voice copy is deleted right after)</span>
+              <label className="flex items-start gap-2.5 text-sm text-fg">
+                <input type="checkbox" checked={options.fixLines} onChange={(e) => setOptions((o) => ({ ...o, fixLines: e.target.checked }))} className="mt-0.5 h-4 w-4 shrink-0 accent-emerald-bright" />
+                <span>Fix a slip in my voice<span className="block text-xs text-fg-subtle">Re-says a clearly wrong word or number in your own voice. The voice copy is deleted right after.</span></span>
               </label>
               {brandKitName && (
                 <label className="flex items-center gap-2.5 text-sm text-fg">
