@@ -22,6 +22,7 @@ import {
   AUTO_EDIT_LAYERS,
   DEFAULT_AUTO_EDIT_OPTIONS,
   MAX_VIDEO_SHOTS,
+  MAX_OWN_BROLL,
   type AutoEditFormat,
   type AutoEditLayer,
   type AutoEditOptions,
@@ -57,6 +58,8 @@ interface Status {
   stage: string;
   failureReason: string | null;
   videoUrl: string | null;
+  /** The quick 540p draft while the full-quality render finishes. */
+  draftUrl?: string | null;
   sourceVideoUrl: string | null;
   source: { assetId: string; name: string; durationSec: number | null } | null;
   meta: { templateId: string; options: AutoEditOptions; live?: Live; inSec?: number; outSec?: number; tweaks?: number; tweakError?: string | null; rating?: "up" | "down" | null; postCopy?: { caption: string; hashtags: string[] } | null };
@@ -222,7 +225,9 @@ export function AutoEditFlow() {
   // Phase 4: templates proven on real posts, and the Agency bulk list.
   const [topReach, setTopReach] = useState<string[]>([]);
   const [bulk, setBulk] = useState<PickerAsset[]>([]);
-  const [pickerFor, setPickerFor] = useState<"source" | "bulk">("source");
+  const [pickerFor, setPickerFor] = useState<"source" | "bulk" | "broll">("source");
+  // The user's own B-roll clips (library videos or images), offered to the AI before generating any.
+  const [ownBroll, setOwnBroll] = useState<PickerAsset[]>([]);
   const batchId = search.get("batch");
 
   const auth = useMemo(() => (token ? { Authorization: `Bearer ${token}` } : undefined), [token]);
@@ -346,7 +351,7 @@ export function AutoEditFlow() {
   const layersOn = AUTO_EDIT_LAYERS.filter((l) => options.layers[l]).length;
   const minutes = minutesFor(source?.durationSec ?? null);
   const format: AutoEditFormat = formatChoice ?? (sourceLandscape ? "long" : "short");
-  const runOptions: AutoEditOptions = { ...options, format, brandKit: options.brandKit && !!brandKitName };
+  const runOptions: AutoEditOptions = { ...options, format, brandKit: options.brandKit && !!brandKitName, ownBroll: ownBroll.map((a) => a.id) };
   const tier = user?.tier ?? "free";
   // Bulk edit is the Agency (Studio) plan's; admins can try it before launch.
   const canBulk = canUse && (tier === "studio" || user?.role === "ADMIN");
@@ -589,6 +594,31 @@ export function AutoEditFlow() {
                     : `Generated video in place of B-roll images · ${includedShots ? `${includedShots} included, then ` : ""}${VIDEO_SHOT_CREDITS} credits each`}
                 </span>
               </div>
+              <div className="flex flex-col gap-2">
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="text-sm font-semibold text-fg-muted">Your own B-roll</span>
+                  <Button type="button" size="sm" variant="secondary" disabled={ownBroll.length >= MAX_OWN_BROLL} onClick={() => { setPickerFor("broll"); setPickerOpen(true); }}>Add clips</Button>
+                  <span className="text-xs text-fg-subtle">Extra shots you filmed; the AI cuts to them before generating any</span>
+                </div>
+                {ownBroll.length > 0 && (
+                  <ul className="flex flex-wrap gap-2">
+                    {ownBroll.map((b) => (
+                      <li key={b.id} className="inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-surface-3 py-1 pl-3 pr-1 text-sm text-fg">
+                        <span className="max-w-[180px] truncate">{b.name}</span>
+                        <button type="button" aria-label={`Remove ${b.name}`} onClick={() => setOwnBroll((x) => x.filter((y) => y.id !== b.id))} className="h-6 w-6 rounded-full text-fg-muted hover:text-fg outline-none focus-visible:ring-2 focus-visible:ring-emerald-bright">×</button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <label className={`flex items-start gap-2.5 text-sm ${tier === "pro" || tier === "studio" ? "text-fg" : "text-fg-subtle"}`}>
+                <input type="checkbox" disabled={!(tier === "pro" || tier === "studio")} checked={options.quality === "4k"} onChange={(e) => setOptions((o) => ({ ...o, quality: e.target.checked ? "4k" : "1080p" }))} className="mt-0.5 h-4 w-4 shrink-0 accent-emerald-bright" />
+                <span>Export in 4K<span className="block text-xs text-fg-subtle">{tier === "pro" || tier === "studio" ? "Sharper on big screens; takes longer to render" : "On the Pro and Agency plans"}</span></span>
+              </label>
+              <label className="flex items-start gap-2.5 text-sm text-fg">
+                <input type="checkbox" checked={options.fixLines} onChange={(e) => setOptions((o) => ({ ...o, fixLines: e.target.checked }))} className="mt-0.5 h-4 w-4 shrink-0 accent-emerald-bright" />
+                <span>Fix a slip in my voice<span className="block text-xs text-fg-subtle">Re-says a clearly wrong word or number in your own voice. The voice copy is deleted right after.</span></span>
+              </label>
               {brandKitName && (
                 <label className="flex items-center gap-2.5 text-sm text-fg">
                   <input type="checkbox" checked={options.brandKit} onChange={(e) => setOptions((o) => ({ ...o, brandKit: e.target.checked }))} className="h-4 w-4 accent-emerald-bright" />
@@ -810,10 +840,14 @@ export function AutoEditFlow() {
       <AssetPicker
         open={pickerOpen}
         onClose={() => setPickerOpen(false)}
-        accept={["video"]}
-        title="Pick a video to edit"
+        accept={pickerFor === "broll" ? ["video", "image"] : ["video"]}
+        title={pickerFor === "broll" ? "Add your own B-roll" : "Pick a video to edit"}
         onSelect={(asset) => {
           setPickerOpen(false);
+          if (pickerFor === "broll") {
+            if (asset.id !== source?.assetId) setOwnBroll((x) => (x.some((y) => y.id === asset.id) ? x : [...x, asset].slice(0, MAX_OWN_BROLL)));
+            return;
+          }
           if (pickerFor === "bulk") {
             if (asset.id !== source?.assetId) setBulk((x) => (x.some((y) => y.id === asset.id) ? x : [...x, asset].slice(0, BULK_MAX - 1)));
             return;
@@ -885,6 +919,17 @@ function ProgressView({ status }: { status: Status | null }) {
       </div>
 
       <div className="flex min-w-0 flex-[999_1_520px] flex-col gap-3" aria-live="polite">
+        {status?.draftUrl && (
+          <div className="flex flex-col gap-2 rounded-3xl border border-line bg-panel p-4">
+            <p className="text-sm font-semibold text-fg">Draft preview <span className="font-normal text-fg-subtle">· lower quality, the full video is finishing</span></p>
+            <video
+              src={status.draftUrl}
+              controls
+              playsInline
+              className={`mx-auto w-full rounded-2xl bg-surface-3 ${status.meta.options.format === "long" ? "aspect-video max-w-[520px]" : "aspect-[9/16] max-w-[260px]"}`}
+            />
+          </div>
+        )}
         <p className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">Live from the AI</p>
         {!live?.hook && !live?.cuts && (
           <div className="rounded-[18px] border border-line bg-panel p-4 text-sm text-fg-muted">Listening to your video. The AI&rsquo;s decisions will show up here.</div>

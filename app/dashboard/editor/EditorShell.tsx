@@ -35,6 +35,7 @@ const VersionHistory = dynamic(() => import("./components/VersionHistory"), { ss
 import { ExportSplitButton, TitleMenu } from "./components/header/HeaderMenus";
 import SaveConflictBanner from "./components/SaveConflictBanner";
 import { clientAuthToken } from "@/lib/client-session";
+import { AskAiEditor } from "./components/AskAiEditor";
 
 const SAVE_LABEL: Record<string, { text: string; dot: string }> = {
   saved: { text: "Saved", dot: "bg-emerald-500" },
@@ -145,6 +146,7 @@ export default function EditorShell() {
               <b className="font-semibold text-editor-text">{(user.credits ?? 0).toLocaleString()}</b> credits
             </span>
           )}
+          <AskAiEditor />
           <span aria-hidden="true" className="mx-1 hidden h-5 w-px bg-editor-border md:block" />
           <ExportSplitButton title="captions" />
           <ProfileChip />
