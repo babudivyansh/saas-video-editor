@@ -29,7 +29,8 @@ import {
 import { normalizeRanges, type TimeRange } from "@/lib/editor/ripple-cut";
 import type { ColorStats } from "@/lib/editor/color-match";
 import { isNeutral } from "@/lib/editor/video-look";
-import { combineAdjust, correctionAdjust, voicePlan, type TakeAnalysis } from "./analyze";
+import { combineAdjust, correctionAdjust, correctionStrength, voicePlan, type TakeAnalysis } from "./analyze";
+import { mainFaceX, shotAt } from "./vision";
 import { wordsToCaptionCues } from "@/lib/editor/caption-generation";
 import { NON_WORD_FILLERS, type AutoEditPlan } from "./plan";
 import { SFX_LIMITS, type SfxKind } from "./sfx";
@@ -260,14 +261,17 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
   doc.cleanVoice = voicePlan(input.analysis?.audio);
   // Colour correction runs under the template's look — unless colour is off for this edit.
   const colourOn = input.colour !== false;
-  const fix = colourOn ? correctionAdjust(input.analysis?.colour) : null;
+  const vision = input.analysis?.vision ?? null;
+  const fix = colourOn ? correctionAdjust(input.analysis?.colour, correctionStrength(vision)) : null;
+  // A landscape take cropped into 9:16 follows the speaker's face (the vision pass), not the centre.
+  const focusX = input.focusX ?? (format === "short" && !input.sourcePortrait ? mainFaceX(vision) : undefined);
 
   const look = {
     ...(t.look.filter !== "none" ? { filter: t.look.filter } : {}),
     ...(t.look.effect ? { effect: t.look.effect, ...(t.look.effectStrength !== undefined ? { effectStrength: t.look.effectStrength } : {}) } : {}),
     adjust: combineAdjust(fix, t.look.adjust),
     fit: format === "long" && input.sourcePortrait ? ("fit" as const) : ("fill" as const),
-    ...(input.focusX !== undefined ? { focusX: Math.min(1, Math.max(0, input.focusX)) } : {}),
+    ...(focusX !== undefined ? { focusX: Math.min(1, Math.max(0, focusX)) } : {}),
   };
 
   // Main lane: each segment, split at punch-in edges.
@@ -294,7 +298,8 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
         }
       }
       const mid = (a + b) / 2;
-      const zoomed = zooms.some((z) => mid >= z.start && mid < z.end);
+      // No punch-in on a screen recording: zooming crops the UI the viewer needs to read.
+      const zoomed = zooms.some((z) => mid >= z.start && mid < z.end) && shotAt(vision, mid)?.type !== "screen";
       const clip: VideoClip = {
         type: "video",
         id: input.newId(),

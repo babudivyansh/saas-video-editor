@@ -54,6 +54,7 @@ import { autoEditRefId, refundAutoEdit } from "./billing";
 import { patchAutoEditMeta, readAutoEditMeta, type AutoEditLive, type AutoEditRunCache } from "./meta";
 import { getCachedTake, setCachedTake, type CachedTake } from "./suggest";
 import { analyzeSource, measureClipColour } from "./analyze";
+import { speakerCount, startVision, visionSummary } from "./vision";
 import { applyBrandKit, loadBrandKit } from "./brand";
 
 export interface AutoEditPayload {
@@ -357,9 +358,11 @@ export async function transcribeTake(assetId: string, userId: string, tmp: strin
   const cached = await getCachedTake(assetId);
   if (cached && cached.words.length > 0) {
     if (cached.analysis) return cached;
-    // Transcribed by the pre-pay suggestion, never measured: measure now.
+    // Transcribed by the pre-pay suggestion, never measured: measure + watch now.
     const { src } = await downloadTake(assetId, userId, tmp);
-    const take = { ...cached, analysis: await analyzeSource(src, cached.durationSec) };
+    const vision = startVision(src, cached.durationSec, tmp);
+    const [measured, seen] = await Promise.all([analyzeSource(src, cached.durationSec), vision.ask(cached.words)]);
+    const take = { ...cached, analysis: { ...measured, vision: seen, speakers: speakerCount(cached.words) } };
     await setCachedTake(assetId, take);
     return take;
   }
@@ -385,8 +388,9 @@ async function understand(assetId: string, userId: string, tmp: string): Promise
   mark("downloaded");
   const durationSec = (await probeMediaDuration(src)).durationSec ?? assetDuration ?? 0;
   if (!(durationSec > 0)) throw new AutoEditFailure("We couldn't read this video. Try re-uploading it.");
-  // Audio + colour measurement runs alongside transcription (never fails the edit).
+  // Audio + colour measurement and the vision upload run alongside transcription (never fail the edit).
   const analysisP = analyzeSource(src, durationSec);
+  const vision = startVision(src, durationSec, tmp);
   const audio = path.join(tmp, "audio.mp3");
   await extractAudio(src, audio);
   mark("audio extracted");
@@ -404,9 +408,9 @@ async function understand(assetId: string, userId: string, tmp: string): Promise
   }
   mark(`transcribed, ${words.length} words`);
   if (words.length === 0) throw new AutoEditFailure("We couldn't hear any speech in this video. Auto Edit needs someone talking.");
-  const analysis = await analysisP;
-  mark("measured");
-  return { words, durationSec, analysis };
+  const [measured, seen] = await Promise.all([analysisP, vision.ask(words)]);
+  mark(`measured + watched (${seen ? `${seen.shots.length} shots` : "no vision"})`);
+  return { words, durationSec, analysis: { ...measured, vision: seen, speakers: speakerCount(words) } };
 }
 
 /** Measures each B-roll shot's colour once (kept in the run cache) for the shot-match. */
@@ -479,12 +483,12 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
     // ── 2. Plan ──
     await setProgress(projectId, AUTO_EDIT_PROGRESS.planning);
     const templateId = payload.templateId === "auto"
-      ? await chooseAutoEditTemplateId(words, AUTO_EDIT_TEMPLATES.map((t) => t.id), DEFAULT_AUTO_EDIT_TEMPLATE_ID)
+      ? await chooseAutoEditTemplateId(words, AUTO_EDIT_TEMPLATES.map((t) => t.id), DEFAULT_AUTO_EDIT_TEMPLATE_ID, visionSummary(analysis?.vision))
       : resolveAutoEditTemplate(payload.templateId).id;
     // The user's brand kit, unless this run switched it off. A lookup failure just leaves it out.
     const brand = options.brandKit ? await loadBrandKit(userId).catch(() => null) : null;
     const template = applyBrandKit(applyAutoEditOptions(resolveAutoEditTemplate(templateId), options), brand);
-    const { plan, usedModel } = await generateAutoEditPlan({ words, durationSec, template, instructions: payload.instructions });
+    const { plan, usedModel } = await generateAutoEditPlan({ words, durationSec, template, instructions: payload.instructions, scene: visionSummary(analysis?.vision) });
     if (!usedModel) logger.warn("auto-edit", `planner unavailable for ${projectId}; pauses + fillers only`);
     await pushLive({
       templateId,
