@@ -88,6 +88,18 @@ export function speakerTurns(words: WordTiming[], max = 12): string[] {
     .map((t) => `${t.speaker} ${(t.start / 1000).toFixed(1)}-${(t.end / 1000).toFixed(1)}s: ${t.text.join(" ")}…`);
 }
 
+/** The transcript as timed lines (~one per 8 words), so the model knows what is said when. */
+export function timedTranscript(words: WordTiming[], maxChars = 1800): string {
+  const lines: string[] = [];
+  for (let i = 0; i < words.length; i += 8) {
+    const chunk = words.slice(i, i + 8);
+    lines.push(`${(chunk[0]!.start / 1000).toFixed(1)}s: ${chunk.map((w) => w.word).join(" ")}`);
+  }
+  let out = "";
+  for (const l of lines) { if (out.length + l.length > maxChars) break; out += `${l}\n`; }
+  return out.trimEnd();
+}
+
 export function buildVisionPrompt(durationSec: number, words: WordTiming[]): string {
   const turns = speakerCount(words) > 1 ? speakerTurns(words) : [];
   return `This is a ${durationSec.toFixed(0)}-second video (1 frame per second) that will be edited into a social video.
@@ -101,7 +113,10 @@ ${turns.length ? `
 Several people talk. These are the diarized speaker turns:
 ${turns.join("\n")}
 Give "speaker_face": which face index (0 = leftmost) each speaker label is, judged by who is talking (mouth moving) during their turns.` : `Give "speaker_face": {}.`}
-Give "pointers": moments where the speaker refers to a specific thing ON SCREEN (a button, a field, part of a product), with the time "t" in seconds, its "box" and a 1-3 word "label". Empty when there are none.
+What is said, with times:
+${timedTranscript(words)}
+
+Give "pointers": moments where the speaker refers to a specific thing ON SCREEN ("click this button", "look at the menu on the left", "this part here"), with the time "t" in seconds when they say it, the "box" of that thing in the frame at that time, and a 1-3 word "label". Empty when there are none.
 
 Return JSON {"shots":[{"start":0,"end":7.5,"type":"talking_head","lighting":"ok","faces":[[...]]}],"speaker_face":{},"pointers":[]}.`;
 }

@@ -17,6 +17,7 @@ import type { WordTiming } from "@/utils/elevenlabs";
 import {
   DEFAULT_DOC,
   MIN_CLIP_DURATION,
+  MAX_CLIPS_PER_TRACK,
   type AudioClip,
   type CaptionClip,
   type ImageClip,
@@ -175,6 +176,10 @@ export interface AssembleInput {
   emojiAssets?: Record<string, string>;
   /** Drawn shapes in the template's accent: callout ring + arrow, lower-third bar. */
   shapeAssets?: { ring?: string | null; arrow?: string | null; lowerBar?: string | null };
+  /** Beat times (seconds into the music file) for beat-synced B-roll. */
+  musicBeats?: number[];
+  /** A soft light-leak overlay image (frame-sized), for templates that use them. */
+  leakAssetId?: string | null;
   /** Horizontal focus for a landscape take filled into 9:16 (0..1, default centre). */
   focusX?: number;
   /** Short (9:16, default) or long-form (16:9). */
@@ -283,14 +288,18 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
     ...(focusX !== undefined ? { focusX: Math.min(1, Math.max(0, focusX)) } : {}),
   };
 
-  // Main lane: each segment, split at punch-in edges.
+  // Main lane: each segment, split at punch-in edges (and speaker turns / the reveal where the style uses them).
   const zooms = plan.zooms;
+  const follow = t.speakerFollow && vision && Object.keys(vision.speakerFace).length > 0 ? speakerTurnPoints(input.words) : [];
+  const reveal = t.revealWipe ? plan.graphics?.reveal ?? null : null;
   for (const seg of segs) {
     const cutsAt = new Set<number>([seg.srcStart, seg.srcEnd]);
     for (const z of zooms) {
       if (z.start > seg.srcStart && z.start < seg.srcEnd) cutsAt.add(z.start);
       if (z.end > seg.srcStart && z.end < seg.srcEnd) cutsAt.add(z.end);
     }
+    for (const p of follow) if (p > seg.srcStart + MIN_SEGMENT_SEC && p < seg.srcEnd - MIN_SEGMENT_SEC) cutsAt.add(p);
+    if (reveal !== null && reveal > seg.srcStart + 0.6 && reveal < seg.srcEnd - 0.6) cutsAt.add(reveal);
     const points = [...cutsAt].sort((a, b) => a - b);
     let a = points[0]!;
     for (let i = 1; i < points.length; i++) {
@@ -322,6 +331,11 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
         ...structuredClone(look),
         ...(zoomed ? { scale: t.zoom.scale, ...(t.zoom.effect ? { effect: t.zoom.effect, effectStrength: 1 } : {}) } : {}),
       };
+      // Speaker follow: the crop centres on whoever talks most in this piece.
+      if (follow.length && vision && !input.sourcePortrait) {
+        const fx = speakerFaceX(input.words, vision, a, b);
+        if (fx !== null) clip.focusX = fx;
+      }
       doc.tracks.video.push(clip);
       a = b;
     }
@@ -390,6 +404,12 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
     }
     doc.tracks.overlay.push(overlay);
   }
+  // Style extras on the picture (each a no-op unless the template asks for it).
+  if (t.beatSync && input.musicBeats?.length && input.music) beatSyncBroll(doc, input.musicBeats, input.music.durationSec, total);
+  if (t.speedRamps) rampBroll(doc, input.newId);
+  if (t.revealWipe && reveal !== null) revealWipe(doc, segs, reveal);
+  if (t.splitScreen && vision && format === "short" && (input.sourceAspect ?? 0) > 1.2) addSplitScreen(doc, input, vision, input.sourceAspect!);
+  if (t.lightLeaks && input.leakAssetId) addLightLeaks(doc, input.leakAssetId, total, input.newId);
   doc.tracks.overlay.sort((a, b) => a.timelineStart - b.timelineStart);
 
   // Hook title over the opening seconds, wrapped to fit the 9:16 width. drawtext
@@ -536,6 +556,9 @@ function addGraphics(doc: TimelineDoc, input: AssembleInput, segs: Segment[], to
   const hookEnd = doc.tracks.text.reduce((m, c) => Math.max(m, c.timelineStart + c.duration), 0);
   const upper: TimeRange[] = hookEnd > 0 ? [{ start: 0, end: hookEnd }] : [];
   const stroke = { strokeColor: "#000000", strokeWidthPct: 0.004 };
+  // Outlined pops (keywords, counters, price) in the accent — unless it's too dark to read
+  // over footage (a navy brand kit vanished on a dark background in testing): then white.
+  const popInk = readableInk(g.accent);
   const text = (over: Partial<TextClip> & Pick<TextClip, "text" | "timelineStart" | "duration" | "fontSizePct" | "y">): TextClip => ({
     type: "text",
     id: input.newId(),
@@ -560,7 +583,7 @@ function addGraphics(doc: TimelineDoc, input: AssembleInput, segs: Segment[], to
       const py = r3(GRAPHIC_Y.cta - 0.1 * k);
       doc.tracks.text.push(text({
         name: "Price", text: plan.price, timelineStart: ctaStart, duration: dur, fontSizePct: 0.085 * k, y: py,
-        color: g.accent, ...stroke,
+        color: popInk, ...stroke,
         keyframes: popKeyframes(0.5, py, r3(dur)),
       }));
     }
@@ -646,7 +669,7 @@ function addGraphics(doc: TimelineDoc, input: AssembleInput, segs: Segment[], to
         const s = counterScale(i * COUNTER_STEP_SEC);
         doc.tracks.text.push(text({
           groupId, name: "Counter", text: f, timelineStart: start, duration: d, fontSizePct, y,
-          color: g.accent, ...stroke,
+          color: popInk, ...stroke,
           keyframes: last
             ? [{ t: 0, x: 0.5, y, scale: s, opacity: 1 }, { t: r3(Math.min(0.1, d / 2)), x: 0.5, y, scale: 1, opacity: 1 }, { t: r3(Math.max(0.12, d - 0.2)), x: 0.5, y, scale: 1, opacity: 1 }, { t: r3(d), x: 0.5, y, scale: 1, opacity: 0 }]
             : [{ t: 0, x: 0.5, y, scale: s, opacity: i === 0 ? 0.4 : 1 }],
@@ -662,7 +685,7 @@ function addGraphics(doc: TimelineDoc, input: AssembleInput, segs: Segment[], to
         ...(groupId ? { groupId } : {}),
         name: "Keyword",
         text: line, timelineStart: at, duration: dur, fontSizePct, y,
-        color: g.accent, ...stroke,
+        color: popInk, ...stroke,
         keyframes: popKeyframes(0.5, y, r3(dur)),
       }));
     });
@@ -738,6 +761,14 @@ function addGraphics(doc: TimelineDoc, input: AssembleInput, segs: Segment[], to
       opacity: 1,
     } satisfies ImageClip);
   }
+}
+
+/** An accent dark enough to vanish over footage reads as white instead (black-outlined text). */
+export function readableInk(hex: string): string {
+  const n = parseInt(hex.replace("#", ""), 16);
+  if (!Number.isFinite(n)) return "#ffffff";
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 90 ? "#ffffff" : hex;
 }
 
 /** The counter's size along the usual pop curve (it grows in while counting). */
@@ -827,9 +858,11 @@ function addExtras(
 
   // Name lower third: a dark bar with the accent edge, name over role, sliding in.
   if (g.lowerThird && plan.name) {
-    const at = sourceToTimeline(segs, plan.name.sec)?.tl;
+    // Said during the hook title (people introduce themselves first): it follows the title.
+    const said = sourceToTimeline(segs, plan.name.sec)?.tl;
+    const at = said === undefined ? undefined : Math.max(said, hookEnd > 0 ? hookEnd + 0.2 : 0.5);
     const dur = at === undefined ? 0 : Math.min(3.2, ctaStart - at);
-    if (at !== undefined && at >= Math.min(hookEnd, 2) && dur >= 1.5) {
+    if (at !== undefined && dur >= 1.5) {
       const barW = format === "long" ? 0.36 : 0.66;
       const barH = barW * (200 / 900) * FA;
       const x = format === "long" ? 0.05 + barW / 2 : 0.5;
@@ -939,4 +972,129 @@ function addExtras(
       made++;
     }
   }
+}
+
+// ── Template extras on the picture (PRD template gaps) ─────────────────────
+
+/** Source seconds where the talking passes from one diarized speaker to another. */
+export function speakerTurnPoints(words: WordTiming[]): number[] {
+  const out: number[] = [];
+  for (let i = 1; i < words.length; i++) {
+    const a = words[i - 1]!, b = words[i]!;
+    if (a.speaker && b.speaker && a.speaker !== b.speaker) out.push(r3((a.end + b.start) / 2000));
+  }
+  return out;
+}
+
+/** Horizontal centre of the face of whoever talks most between two source seconds (null = unknown). */
+export function speakerFaceX(words: WordTiming[], vision: TakeVision, from: number, to: number): number | null {
+  const talk = new Map<string, number>();
+  for (const w of words) {
+    if (!w.speaker) continue;
+    const ov = Math.min(to, w.end / 1000) - Math.max(from, w.start / 1000);
+    if (ov > 0) talk.set(w.speaker, (talk.get(w.speaker) ?? 0) + ov);
+  }
+  const top = [...talk.entries()].sort((x, y) => y[1] - x[1])[0]?.[0];
+  if (!top) return null;
+  const idx = vision.speakerFace[top];
+  const face = idx === undefined ? undefined : shotAt(vision, (from + to) / 2)?.faces[idx];
+  return face ? r3(face.x + face.w / 2) : null;
+}
+
+/** B-roll inserts move (at most 0.3 s) onto the nearest beat of the music bed. */
+function beatSyncBroll(doc: TimelineDoc, beats: number[], musicLen: number, total: number) {
+  const onTimeline: number[] = [];
+  for (let at = 0; at < total; at += musicLen) for (const b of beats) if (b < musicLen && at + b < total) onTimeline.push(at + b);
+  for (const o of doc.tracks.overlay) {
+    const near = onTimeline.reduce((best, b) => (Math.abs(b - o.timelineStart) < Math.abs(best - o.timelineStart) ? b : best), Infinity);
+    if (!Number.isFinite(near) || Math.abs(near - o.timelineStart) > 0.3) continue;
+    const start = r3(Math.max(0, near));
+    o.duration = r3(Math.min(o.duration, total - start));
+    o.timelineStart = start;
+  }
+}
+
+/** Each B-roll shot of 1.6 s or more: real time, then a slow-motion tail (0.5×). */
+function rampBroll(doc: TimelineDoc, newId: () => string) {
+  const out: OverlayClip[] = [];
+  for (const o of doc.tracks.overlay) {
+    if (o.duration < 1.6 || (o.speed ?? 1) !== 1) { out.push(o); continue; }
+    const d1 = r3(o.duration * 0.55);
+    const d2 = r3(o.duration - d1);
+    out.push({ ...o, duration: d1, fadeOut: 0 });
+    out.push({ ...structuredClone(o), id: newId(), timelineStart: r3(o.timelineStart + d1), duration: d2, srcIn: r3(o.srcIn + d1), speed: 0.5, fadeIn: 0 });
+  }
+  doc.tracks.overlay = out;
+}
+
+/** Before / After: the clip that ends on the reveal wipes into it. */
+function revealWipe(doc: TimelineDoc, segs: Segment[], reveal: number) {
+  const at = sourceToTimeline(segs, reveal)?.tl;
+  if (at === undefined) return;
+  const i = doc.tracks.video.findIndex((c) => Math.abs(c.timelineStart + c.duration - at) < 0.01);
+  const before = doc.tracks.video[i], after = doc.tracks.video[i + 1];
+  if (!before || !after || before.duration < 0.8 || after.duration < 0.8) return;
+  before.transitionOut = "wipe";
+  before.transitionDurationSec = 0.5;
+}
+
+/**
+ * Podcast split screen: while two people share the frame, one face fills each
+ * half of the 9:16 picture — two cropped copies of the same take over the
+ * main lane — with each speaker's name when the planner heard it.
+ */
+function addSplitScreen(doc: TimelineDoc, input: AssembleInput, vision: TakeVision, srcAspect: number) {
+  const halfAspect = 1080 / 960;
+  const cropW = Math.min(1, r3(halfAspect / srcAspect));
+  const names = input.plan.graphics?.speakers ?? {};
+  const faceName = new Map<number, string>();
+  for (const [spk, idx] of Object.entries(vision.speakerFace)) if (names[spk]) faceName.set(idx, names[spk]);
+  let lanesUsed = false;
+  const g = input.template.graphics;
+  for (const c of doc.tracks.video) {
+    const mid = c.srcIn + c.duration / 2;
+    const shot = shotAt(vision, mid);
+    if (!shot || shot.type !== "two_people" || shot.faces.length < 2) continue;
+    if (doc.tracks.overlay.length > MAX_CLIPS_PER_TRACK - 4) break;
+    const faces = [shot.faces[0]!, shot.faces[shot.faces.length - 1]!];
+    faces.forEach((f, half) => {
+      const cx = f.x + f.w / 2;
+      const x = r3(Math.min(1 - cropW, Math.max(0, cx - cropW / 2)));
+      doc.tracks.overlay.push({
+        type: "overlay", id: input.newId(), assetId: c.assetId, srcIn: c.srcIn, timelineStart: c.timelineStart, duration: c.duration,
+        volume: 0, muted: true, x: 0.5, y: half === 0 ? 0.25 : 0.75, scalePct: 1, lane: half,
+        crop: { x, y: 0, w: cropW, h: 1 },
+        ...(c.adjust ? { adjust: structuredClone(c.adjust) } : {}),
+      });
+      const name = faceName.get(half === 0 ? 0 : shot.faces.length - 1);
+      if (name) {
+        const y = half === 0 ? 0.455 : 0.955;
+        doc.tracks.text.push({
+          type: "text", id: input.newId(), name: "Speaker label", text: name, timelineStart: c.timelineStart, duration: c.duration,
+          fontFamily: g.fontFamily, fontSizePct: 0.026, color: g.onAccent, bgColor: g.accent, bold: true, align: "left", x: 0.04, y,
+        });
+      }
+    });
+    lanesUsed = true;
+  }
+  // Cutaways stay above the split halves.
+  if (lanesUsed) for (const o of doc.tracks.overlay) if (!o.crop) o.lane = 2;
+}
+
+/** Aesthetic: a warm light leak drifts through every ~6 s (and as B-roll comes in), at most 5. */
+function addLightLeaks(doc: TimelineDoc, assetId: string, total: number, newId: () => string) {
+  const moments = new Set<number>();
+  for (let t = 3; t < total - 2; t += 6) moments.add(r3(t));
+  for (const o of doc.tracks.overlay) if (o.timelineStart > 1 && o.timelineStart < total - 2) moments.add(r3(o.timelineStart - 0.3));
+  const picked = [...moments].sort((a, b) => a - b).filter((t, i, arr) => i === 0 || t - arr[i - 1]! >= 3).slice(0, 5);
+  picked.forEach((at, i) => {
+    const dur = Math.min(1.8, total - at);
+    if (dur < 1) return;
+    const x = i % 2 === 0 ? 0.5 : 0.5;
+    doc.tracks.image.push({
+      type: "image", id: newId(), name: "Light leak", assetId, timelineStart: at, duration: r3(dur), x, y: 0.5, scalePct: 1, opacity: 0,
+      ...(i % 2 === 1 ? { flipH: true } : {}),
+      keyframes: [placeKf(0, x, 0.5, 1, 0), placeKf(dur * 0.4, x, 0.5, 1, 0.55), placeKf(dur, x, 0.5, 1, 0)],
+    } satisfies ImageClip);
+  });
 }

@@ -55,7 +55,8 @@ import { patchAutoEditMeta, readAutoEditMeta, type AutoEditLive, type AutoEditRu
 import { getCachedTake, setCachedTake, type CachedTake } from "./suggest";
 import { analyzeSource, measureClipColour } from "./analyze";
 import { speakerCount, startVision, visionSummary } from "./vision";
-import { arrowSvg, lowerBarSvg, renderSvgPng, ringSvg } from "./shapes";
+import { arrowSvg, lightLeakSvg, lowerBarSvg, renderSvgPng, ringSvg } from "./shapes";
+import { detectMusicBeats } from "./beats";
 import { emojiAssetName } from "@clipiro/shared/caption-emoji";
 import { applyBrandKit, loadBrandKit } from "./brand";
 
@@ -231,7 +232,7 @@ async function refundUnmadeShots(userId: string, refIds: string[] | undefined, m
 }
 
 /** Copy the template's licensed music bed into the user's library. */
-async function addMusic(template: AutoEditTemplate, userId: string, seed: string, tmp: string) {
+async function addMusic(template: AutoEditTemplate, userId: string, seed: string, tmp: string): Promise<{ assetId: string; durationSec: number; beats?: number[] } | null> {
   const track = pickMusicTrack(template.music.mood, seed);
   if (!track) return null;
   try {
@@ -246,7 +247,10 @@ async function addMusic(template: AutoEditTemplate, userId: string, seed: string
       durationMs: Math.round(track.durationSec * 1000),
       meta: { from: "auto-edit", trackId: track.id, licence: track.licence },
     });
-    return saved.assetId ? { assetId: saved.assetId, durationSec: track.durationSec } : null;
+    if (!saved.assetId) return null;
+    // Beat-synced styles need the bed's beats (decoded from the local copy).
+    const beats = template.beatSync ? await detectMusicBeats(local) : undefined;
+    return { assetId: saved.assetId, durationSec: track.durationSec, ...(beats?.length ? { beats } : {}) };
   } catch (e) {
     logger.warn("auto-edit", `music bed skipped (${seed})`, e);
     return null;
@@ -375,6 +379,12 @@ async function addEmojiAssets(emoji: string[], userId: string, tmp: string): Pro
     if (id) out[e] = id;
   }
   return out;
+}
+
+/** Aesthetic's warm light leak, frame-sized for the format. */
+function addLightLeak(template: AutoEditTemplate, format: AutoEditFormat, userId: string, tmp: string): Promise<string | null> {
+  if (!template.lightLeaks) return Promise.resolve(null);
+  return libraryImage(userId, `Light leak ${format}`, (o) => renderSvgPng(lightLeakSvg(format === "long" ? "16:9" : "9:16"), o), tmp);
 }
 
 /** The template's drawn shapes, in its accent colour. */
@@ -572,6 +582,7 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
     const emojiAssets = await addEmojiAssets((plan.graphics.emoji ?? []).map((e) => e.emoji), userId, tmp);
     const shapeAssets = plan.graphics.name || analysis?.vision?.pointers.length ? await addShapeAssets(template, userId, tmp) : {};
     const aspect = await sourceAspect(assetId);
+    const leakAssetId = await addLightLeak(template, options.format, userId, tmp);
     await pushLive({ finishing: { music: Boolean(music), grade: options.layers.colour } });
 
     // ── 4. Assemble ──
@@ -580,7 +591,8 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
       assetId, sourceDurationSec: durationSec, words, plan, template, broll, music,
       analysis, colour: options.layers.colour,
       format: options.format, sourcePortrait: aspect !== null && aspect < 1,
-      ...(aspect ? { sourceAspect: aspect } : {}), emojiAssets, shapeAssets,
+      ...(aspect ? { sourceAspect: aspect } : {}), emojiAssets, shapeAssets, leakAssetId,
+      ...(music?.beats ? { musicBeats: music.beats } : {}),
       logoAssetId: brand?.logoAssetId ?? null,
       captionScale: options.captionScale, progressBarAssetId, letterboxAssetId, sfx, newId: newClipId,
     });
