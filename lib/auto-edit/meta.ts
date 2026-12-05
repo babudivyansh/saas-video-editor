@@ -12,6 +12,7 @@
 
 import type { ColorStats } from "@/lib/editor/color-match";
 import type { TakeAnalysis } from "./analyze";
+import type { LineFix } from "./line-fix-core";
 import { prisma } from "@/lib/prisma";
 import type { WordTiming } from "@/utils/elevenlabs";
 import { DEFAULT_AUTO_EDIT_OPTIONS, parseAutoEditOptions, type AutoEditOptions } from "./templates";
@@ -28,9 +29,11 @@ export interface AutoEditLive {
 export interface AutoEditRunCache {
   words: WordTiming[];
   durationSec: number;
-  broll: { startSec: number; endSec: number; assetId: string; prompt: string; colour?: ColorStats | null }[];
+  broll: { startSec: number; endSec: number; assetId: string; prompt: string; colour?: ColorStats | null; crop?: { x: number; y: number; w: number; h: number } }[];
   /** The take's audio + colour measurements, reused by tweaks. */
   analysis?: TakeAnalysis | null;
+  /** Opt-in line fixes already re-voiced (the voice clone is deleted, so tweaks reuse these). */
+  lineFixes?: LineFix[];
 }
 
 export interface AutoEditMeta {

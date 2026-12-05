@@ -58,6 +58,16 @@ export async function startAutoEdit(args: {
   const lengthRefusal = autoEditLengthRefusal(durationSec, tier);
   if (lengthRefusal) return NextResponse.json({ error: lengthRefusal, code: "length" }, { status: 400 });
 
+  // Own B-roll: only the caller's own, live video/image assets.
+  if (options.ownBroll.length) {
+    const own = await prisma.asset.findMany({
+      where: { id: { in: options.ownBroll }, userId, archivedAt: null, kind: { in: ["video", "image"] } },
+      select: { id: true },
+    });
+    const ok = new Set(own.map((a) => a.id));
+    options.ownBroll = options.ownBroll.filter((id) => ok.has(id) && id !== asset.id);
+  }
+
   // AI video shots: what this plan allows, and how many of them are paid.
   options.videoShots = autoEditShotsAllowed(tier, options.videoShots);
   const paidShots = autoEditPaidShots(tier, options.videoShots);

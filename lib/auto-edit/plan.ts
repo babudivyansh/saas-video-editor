@@ -57,6 +57,8 @@ const actionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("source"), word: wordIdx, text: z.string().min(2).max(48) }),
   z.object({ type: z.literal("price"), text: z.string().min(1).max(24) }),
   z.object({ type: z.literal("speaker"), speaker: z.string().max(20), name: z.string().min(2).max(30) }),
+  z.object({ type: z.literal("own_broll"), clip: z.number().int().min(0).max(9), fromWord: wordIdx, toWord: wordIdx }),
+  z.object({ type: z.literal("fix"), fromWord: wordIdx, toWord: wordIdx, text: z.string().min(1).max(80) }),
   // Post copy (Phase 4): what the result screen pre-fills when posting.
   z.object({ type: z.literal("post"), caption: z.string().min(2).max(400), hashtags: z.array(z.string().max(40)).max(12).optional() }),
 ]);
@@ -86,7 +88,8 @@ export interface AutoEditPlan {
   /** On-screen hook title, and the line to move to the front (null = keep order). */
   hook: { title: string | null; range: TimeRange | null; text: string | null };
   zooms: TimeRange[];
-  broll: { startSec: number; endSec: number; prompt: string; sentence: string }[];
+  /** B-roll windows; `assetId` = one of the user's own clips (nothing to generate). */
+  broll: { startSec: number; endSec: number; prompt: string; sentence: string; assetId?: string }[];
   /** Motion graphics: keywords and points at source seconds; the topic tag and CTA are placed by the assembler. */
   graphics: {
     keywords: { sec: number; text: string }[];
@@ -108,6 +111,8 @@ export interface AutoEditPlan {
     /** Podcast: diarized speaker label → the name they're called in the take. */
     speakers?: Record<string, string>;
   };
+  /** Opt-in line fixes: a fluffed word/line re-voiced in the speaker's cloned voice (source seconds). */
+  fixes?: { fromWord: number; toWord: number; startSec: number; endSec: number; text: string }[];
   /** What the cuts were, for the live feed ("14 pauses, 3 um/uh, 1 retake"). */
   stats: { pauses: number; fillers: number; retakes: number };
   /** Phase 4: a ready-to-post caption and hashtags, when the model wrote them. */
@@ -170,11 +175,27 @@ const inside = (t: number, ranges: TimeRange[]) => ranges.some((r) => t >= r.sta
  * Deterministic cuts + the model's actions → the plan, with the template's
  * limits enforced. Pure, so every rule is unit-tested.
  */
+/** One of the user's own B-roll clips, as described to the planner. */
+export interface OwnClip {
+  assetId: string;
+  description: string;
+}
+
+export interface PlanExtras {
+  ownClips?: OwnClip[];
+  /** The user opted in to re-voicing a fluffed line. */
+  fixLines?: boolean;
+}
+
+export const MAX_LINE_FIXES = 2;
+export const LINE_FIX_MAX_SEC = 4;
+
 export function resolveAutoEditPlan(
   actions: AutoEditAction[],
   words: WordTiming[],
   durationSec: number,
   template: AutoEditTemplate,
+  opts?: PlanExtras,
 ): AutoEditPlan {
   const n = words.length;
   const L = PLAN_LIMITS;
@@ -247,17 +268,24 @@ export function resolveAutoEditPlan(
 
   // B-roll windows, kept clear of the hook line and of each other.
   const broll: AutoEditPlan["broll"] = [];
-  const brollCandidates = actions
-    .filter((a): a is Extract<AutoEditAction, { type: "broll" }> => a.type === "broll" && a.fromWord < n)
-    .map((a) => {
-      const { from, to } = span(a.fromWord, a.toWord);
-      // Cut away just after the trigger word (same rule as AutoClip).
-      const start = wEnd(from) + 0.15;
-      const end = Math.min(start + L.brollMaxSec, Math.max(start + L.brollMinSec, wEnd(to)));
-      const sentence = words.slice(Math.max(0, from - 6), Math.min(n, to + 7)).map((w) => w.word).join(" ");
-      return { startSec: start, endSec: Math.min(end, durationSec), prompt: a.prompt.trim().slice(0, 200), sentence };
-    })
-    .sort((a, b) => a.startSec - b.startSec);
+  const own = opts?.ownClips ?? [];
+  const window = (fromWord: number, toWord: number) => {
+    const { from, to } = span(fromWord, toWord);
+    // Cut away just after the trigger word (same rule as AutoClip).
+    const start = wEnd(from) + 0.15;
+    const end = Math.min(start + L.brollMaxSec, Math.max(start + L.brollMinSec, wEnd(to)));
+    const sentence = words.slice(Math.max(0, from - 6), Math.min(n, to + 7)).map((w) => w.word).join(" ");
+    return { startSec: start, endSec: Math.min(end, durationSec), sentence };
+  };
+  // The user's own clips go first (they shot them for this), then generated ones.
+  const brollCandidates = [
+    ...actions
+      .filter((a): a is Extract<AutoEditAction, { type: "own_broll" }> => a.type === "own_broll" && a.fromWord < n && a.clip < own.length)
+      .map((a) => ({ ...window(a.fromWord, a.toWord), prompt: own[a.clip]!.description.slice(0, 200), assetId: own[a.clip]!.assetId })),
+    ...actions
+      .filter((a): a is Extract<AutoEditAction, { type: "broll" }> => a.type === "broll" && a.fromWord < n)
+      .map((a) => ({ ...window(a.fromWord, a.toWord), prompt: a.prompt.trim().slice(0, 200) })),
+  ].sort((a, b) => a.startSec - b.startSec);
   const firstSpoken = n > 0 ? wStart(0) : 0;
   for (const b of brollCandidates) {
     if (broll.length >= template.broll.max) break;
@@ -273,10 +301,27 @@ export function resolveAutoEditPlan(
     if (hookRange && b.startSec < hookRange.end && b.endSec > hookRange.start) continue;
     const prev = broll[broll.length - 1];
     if (prev && b.startSec - prev.startSec < template.broll.minSpacingSec) continue;
+    // Each own clip once.
+    if ("assetId" in b && broll.some((x) => x.assetId === b.assetId)) continue;
     broll.push(b);
   }
 
   const graphics = resolveGraphics(actions, words, durationSec, cuts, template);
+
+  // Line fixes (opt-in): short, inside kept speech, not overlapping each other.
+  const fixes: NonNullable<AutoEditPlan["fixes"]> = [];
+  if (opts?.fixLines) {
+    for (const a of actions) {
+      if (a.type !== "fix" || a.fromWord >= n || fixes.length >= MAX_LINE_FIXES) continue;
+      const { from, to } = span(a.fromWord, a.toWord);
+      const start = wStart(from), end = wEnd(to);
+      const text = a.text.replace(/\s+/g, " ").trim();
+      if (!text || end - start > LINE_FIX_MAX_SEC || end <= start) continue;
+      if (cuts.some((c) => c.start < end && c.end > start)) continue;
+      if (fixes.some((f) => f.startSec < end && f.endSec > start)) continue;
+      fixes.push({ fromWord: from, toWord: to, startSec: Math.round(start * 1000) / 1000, endSec: Math.round(end * 1000) / 1000, text });
+    }
+  }
 
   const r3 = (x: number) => Math.round(x * 1000) / 1000;
   const rr = (r: TimeRange) => ({ start: r3(r.start), end: r3(r.end) });
@@ -287,6 +332,7 @@ export function resolveAutoEditPlan(
     zooms: zooms.map(rr),
     broll: broll.map((b) => ({ ...b, startSec: r3(b.startSec), endSec: r3(b.endSec) })),
     graphics,
+    ...(fixes.length ? { fixes } : {}),
     stats: { pauses: pauses.length, fillers: fillers.length, retakes },
     post: resolvePostCopy(actions),
   };
@@ -470,7 +516,7 @@ export function buildAutoEditPrompt(args: {
   instructions?: string;
   /** The vision pass's per-shot summary ("0-8s talking head; 8-30s screen"). */
   scene?: string | null;
-}): string {
+} & PlanExtras): string {
   const t = args.template;
   const zoomCount = t.zoom.perMinute <= 0 ? 0 : Math.max(1, Math.round((t.zoom.perMinute * args.durationSec) / 60));
   const opening = t.graphics.chapters
@@ -486,12 +532,27 @@ Return JSON: {"actions":[...]} using ONLY these action types:
 - {"type":"punch_in","fromWord":<i>,"toWord":<i>} — a jump-cut zoom on a key claim, number, punchline or emotional peak. ${zoomCount > 0 ? `At most ${zoomCount}, spaced out.` : "This edit has zooms switched off: return none."}
 - {"type":"broll","fromWord":<i>,"toWord":<i>,"prompt":"<image prompt>"} — cut away to a generated vertical image illustrating that phrase. The prompt describes ONE concrete photographic shot ("close-up of a hand dropping coins into a glass jar, warm light"), never text, logos or real people. ${t.broll.max > 0 ? `At most ${t.broll.max}; never in the first few seconds.` : "This edit has B-roll switched off: return none."}
 
-${graphicsPrompt(t, args.durationSec)}${speakerPrompt(t, args.words)}- {"type":"post","caption":"<1-2 sentence caption for posting this video, in the speaker's language and voice, no hashtags inside>","hashtags":["<3-6 relevant hashtags>"]} — exactly one.
+${ownClipsPrompt(t, args.ownClips)}${fixPrompt(args.fixLines)}${graphicsPrompt(t, args.durationSec)}${speakerPrompt(t, args.words)}- {"type":"post","caption":"<1-2 sentence caption for posting this video, in the speaker's language and voice, no hashtags inside>","hashtags":["<3-6 relevant hashtags>"]} — exactly one.
 
 Fewer, better edits beat many.
 ${args.scene ? `\nWhat the camera shows (seconds of the raw take): ${args.scene}. Don't punch in during screen recordings, and don't cover a product demo with B-roll.\n` : ""}${args.instructions?.trim() ? `\nThe creator asked: ${args.instructions.trim().slice(0, 500)}\n` : ""}
 Transcript:
 ${formatIndexedTranscript(args.words)}`;
+}
+
+/** The user's own clips, offered before generated B-roll. */
+function ownClipsPrompt(t: AutoEditTemplate, own: OwnClip[] | undefined): string {
+  if (!own?.length || t.broll.max <= 0) return "";
+  return `- {"type":"own_broll","clip":<n>,"fromWord":<i>,"toWord":<i>} — cut away to one of the creator's OWN clips where it fits what is said (prefer these over generated B-roll; each at most once; same limits as B-roll). Their clips:
+${own.map((c, i) => `  ${i}: ${c.description}`).join("\n")}
+`;
+}
+
+/** Opt-in line fixes. */
+function fixPrompt(on: boolean | undefined): string {
+  if (!on) return "";
+  return `- {"type":"fix","fromWord":<i>,"toWord":<i>,"text":"<what they meant to say>"} — ONLY for a clear slip the speaker never corrects (a wrong word or number, a mangled phrase, at most 1-6 words). It is re-voiced in their own voice. At most ${MAX_LINE_FIXES}. Never change meaning or add claims.
+`;
 }
 
 /** Podcast: ask for each speaker's name, with their turns so the model can tell who is who. */
@@ -529,7 +590,7 @@ export async function generateAutoEditPlan(args: {
   template: AutoEditTemplate;
   instructions?: string;
   scene?: string | null;
-}): Promise<{ plan: AutoEditPlan; usedModel: boolean }> {
+} & PlanExtras): Promise<{ plan: AutoEditPlan; usedModel: boolean }> {
   if (args.words.length < 4) return { plan: fallbackAutoEditPlan(args.words, args.durationSec, args.template), usedModel: false };
   const answer = await geminiJson({
     label: "auto-edit-plan",
@@ -538,7 +599,7 @@ export async function generateAutoEditPlan(args: {
     timeoutMs: 30_000,
   });
   if (!answer) return { plan: fallbackAutoEditPlan(args.words, args.durationSec, args.template), usedModel: false };
-  return { plan: resolveAutoEditPlan(answer.actions, args.words, args.durationSec, args.template), usedModel: true };
+  return { plan: resolveAutoEditPlan(answer.actions, args.words, args.durationSec, args.template, { ownClips: args.ownClips, fixLines: args.fixLines }), usedModel: true };
 }
 
 // ── "Let AI choose" ─────────────────────────────────────────────────────────

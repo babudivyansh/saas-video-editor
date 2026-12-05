@@ -33,6 +33,11 @@ export function lightLeakSvg(aspect: "9:16" | "16:9" = "9:16"): string {
 <rect width="${w}" height="${h}" fill="url(#g)"/></svg>`;
 }
 
+/** Long-form intro: the opening frame dimmed under the big title (16:9, 55% black). */
+export function dimSvg(): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080"><rect width="1920" height="1080" fill="#000000" fill-opacity="0.55"/></svg>`;
+}
+
 export function lowerBarSvg(color: string): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="200" viewBox="0 0 900 200">
 <rect x="0" y="0" width="900" height="200" rx="28" fill="#0B0F0D" fill-opacity="0.82"/>

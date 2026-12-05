@@ -469,7 +469,13 @@ export interface AutoEditOptions {
   videoShots: number;
   /** Phase 3: apply the user's brand kit (caption style, accent colour, logo) when they have one. */
   brandKit: boolean;
+  /** The user's own clips (library asset ids) the AI may cut to as B-roll before generating any. */
+  ownBroll: string[];
+  /** Opt-in: re-voice a clearly fluffed word or line in the speaker's own (cloned, then deleted) voice. */
+  fixLines: boolean;
 }
+
+export const MAX_OWN_BROLL = 5;
 
 export type AutoEditFormat = "short" | "long";
 export const MAX_VIDEO_SHOTS = 4;
@@ -482,6 +488,8 @@ export const DEFAULT_AUTO_EDIT_OPTIONS: AutoEditOptions = {
   format: "short",
   videoShots: 0,
   brandKit: true,
+  ownBroll: [],
+  fixLines: false,
 };
 
 /** Untrusted JSON (the API body, a stored run) → valid options. Unknown keys are dropped. */
@@ -502,6 +510,10 @@ export function parseAutoEditOptions(raw: unknown): AutoEditOptions {
     format: o.format === "long" ? "long" : "short",
     videoShots: Number.isInteger(shots) && shots > 0 ? Math.min(shots, MAX_VIDEO_SHOTS) : 0,
     brandKit: o.brandKit !== false,
+    ownBroll: Array.isArray(o.ownBroll)
+      ? [...new Set(o.ownBroll.filter((x): x is string => typeof x === "string" && /^[\w-]{6,64}$/.test(x)))].slice(0, MAX_OWN_BROLL)
+      : [],
+    fixLines: o.fixLines === true,
   };
 }
 

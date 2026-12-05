@@ -55,8 +55,13 @@ import { patchAutoEditMeta, readAutoEditMeta, type AutoEditLive, type AutoEditRu
 import { getCachedTake, setCachedTake, type CachedTake } from "./suggest";
 import { analyzeSource, measureClipColour } from "./analyze";
 import { speakerCount, startVision, visionSummary } from "./vision";
-import { arrowSvg, lightLeakSvg, lowerBarSvg, renderSvgPng, ringSvg } from "./shapes";
+import { arrowSvg, dimSvg, lightLeakSvg, lowerBarSvg, renderSvgPng, ringSvg } from "./shapes";
 import { detectMusicBeats } from "./beats";
+import { keptIndexes, scoreBroll } from "./broll-score";
+import { describeOwnClips, fillCrop, loadOwnAssets, type OwnAsset } from "./own-broll";
+import { makeLineFixes, type LineFix } from "./line-fix";
+import { parseS3Url } from "@/lib/s3-url";
+import { stillMotionArgs } from "@/lib/autoclip-ai/broll-generate";
 import { emojiAssetName } from "@clipiro/shared/caption-emoji";
 import { applyBrandKit, loadBrandKit } from "./brand";
 
@@ -146,19 +151,35 @@ async function generateBroll(args: {
   projectId: string;
   tmp: string;
   onProgress: (done: boolean[]) => Promise<void>;
+  /** The user's own clips the plan may cut to. */
+  ownAssets?: OwnAsset[];
 }): Promise<{ broll: AutoEditRunCache["broll"]; videoShotsMade: number }> {
-  if (args.plan.broll.length === 0 || !falConfigured()) return { broll: [], videoShotsMade: 0 };
+  const out: AutoEditRunCache["broll"] = [];
+  const done = args.plan.broll.map(() => false);
+  // The user's own clips first: nothing to generate.
+  for (const [i, b] of args.plan.broll.entries()) {
+    if (!b.assetId) continue;
+    const a = args.ownAssets?.find((x) => x.id === b.assetId);
+    const placed = a ? await placeOwnClip(a, b, args.format, args.userId, args.projectId, args.tmp) : null;
+    if (placed) out.push(placed);
+    done[i] = true;
+  }
+  const generate = args.plan.broll.filter((b) => !b.assetId);
+  if (generate.length === 0 || !falConfigured()) {
+    out.sort((x, y) => x.startSec - y.startSec);
+    return { broll: out, videoShotsMade: 0 };
+  }
   const cfg = await getAutoClipAiConfig();
-  const shots = Math.min(args.videoShots, args.plan.broll.length);
+  const shots = Math.min(args.videoShots, generate.length);
   const budget = new AiBudget(cfg.unitCostUsd.falImage * Math.max(1, args.template.broll.max) + cfg.unitCostUsd.falVideo * shots + 1e-6);
   const aspect = args.format === "long" ? "16:9" : "9:16";
   // Videos take minutes: ask for them before drawing any image.
-  const pending = await Promise.all(args.plan.broll.slice(0, shots).map((b, i) =>
+  const pending = await Promise.all(generate.slice(0, shots).map((b, i) =>
     submitVideoBroll({ queries: [b.prompt], sentence: b.sentence, clip: 100 + i, cfg, budget })));
-  const out: AutoEditRunCache["broll"] = [];
-  const done = args.plan.broll.map(() => false);
+  const scored: { outIndex: number; s3Url: string; sentence: string }[] = [];
   for (let i = 0; i < args.plan.broll.length; i++) {
     const b = args.plan.broll[i]!;
+    if (b.assetId) continue;
     const durationSec = b.endSec - b.startSec;
     const s3Url = await generateImageBroll({
       queries: [b.prompt], sentence: b.sentence, aspect, durationSec,
@@ -174,17 +195,36 @@ async function generateBroll(args: {
         durationMs: Math.round((durationSec + 0.3) * 1000),
         meta: { from: "auto-edit", projectId: args.projectId },
       });
-      if (saved.assetId) out.push({ startSec: b.startSec, endSec: b.endSec, assetId: saved.assetId, prompt: b.prompt });
+      if (saved.assetId) {
+        scored.push({ outIndex: out.length, s3Url, sentence: b.sentence });
+        out.push({ startSec: b.startSec, endSec: b.endSec, assetId: saved.assetId, prompt: b.prompt });
+      }
     }
     done[i] = true;
     await args.onProgress([...done]);
+  }
+
+  // Each generated still is checked against its sentence; a poor match is dropped (the speaker plays instead).
+  if (scored.length) {
+    const inputs = await Promise.all(scored.map(async (s) => {
+      const key = parseS3Url(s.s3Url)?.key;
+      return { input: key ? await getAssetReadUrl(key, 600) : s.s3Url, sentence: s.sentence };
+    }));
+    const scores = await scoreBroll(inputs, args.tmp);
+    const keep = new Set(keptIndexes(scored.length, scores).map((k) => scored[k]!.outIndex));
+    const dropped = scored.filter((s) => !keep.has(s.outIndex)).length;
+    if (dropped) logger.info("auto-edit", `B-roll scoring dropped ${dropped} of ${scored.length} for ${args.projectId}`);
+    const generated = new Set(scored.map((s) => s.outIndex));
+    const kept = out.filter((_, i) => !generated.has(i) || keep.has(i));
+    out.length = 0;
+    out.push(...kept);
   }
 
   // Swap in each AI video shot that finished.
   let videoShotsMade = 0;
   for (let i = 0; i < pending.length; i++) {
     const req = pending[i];
-    const b = args.plan.broll[i]!;
+    const b = generate[i]!;
     if (!req) continue;
     const raw = path.join(args.tmp, `shot-${i}.raw.mp4`);
     if (!(await collectVideoBroll(req, raw))) continue;
@@ -219,6 +259,31 @@ async function generateBroll(args: {
   }
   out.sort((x, y) => x.startSec - y.startSec);
   return { broll: out, videoShotsMade };
+}
+
+/** One of the user's own clips as a cutaway: a video cropped to fill the frame, an image given a slow camera move. */
+async function placeOwnClip(a: OwnAsset, b: AutoEditPlan["broll"][number], format: AutoEditFormat, userId: string, projectId: string, tmp: string): Promise<AutoEditRunCache["broll"][number] | null> {
+  const frameAspect = format === "long" ? 16 / 9 : 9 / 16;
+  if (a.kind === "video") {
+    const crop = a.width && a.height ? fillCrop(a.width / a.height, frameAspect) : null;
+    return { startSec: b.startSec, endSec: b.endSec, assetId: a.id, prompt: b.prompt, ...(crop ? { crop } : {}) };
+  }
+  try {
+    const img = path.join(tmp, `own-${a.id}.img`);
+    const out = path.join(tmp, `own-${a.id}.mp4`);
+    await downloadFile(await getAssetReadUrl(a.s3Key, 600), img);
+    await runFFmpegArgs(stillMotionArgs(img, out, format === "long" ? "16:9" : "9:16", b.endSec - b.startSec + 0.3), 120_000);
+    const s3Url = await uploadFileToS3(out, `auto-edit-broll/${userId}/${projectId}-own-${a.id}-${Date.now()}.mp4`, "video/mp4");
+    const saved = await saveToolResult({
+      userId, toolSlug: "auto-edit", source: { s3Url }, mimeType: "video/mp4",
+      name: `Auto Edit B-roll · ${a.name.slice(0, 40)}.mp4`, durationMs: Math.round((b.endSec - b.startSec + 0.3) * 1000),
+      meta: { from: "auto-edit", projectId, ownAssetId: a.id },
+    });
+    return saved.assetId ? { startSec: b.startSec, endSec: b.endSec, assetId: saved.assetId, prompt: b.prompt } : null;
+  } catch (e) {
+    logger.warn("auto-edit", `own B-roll ${a.id} skipped`, e);
+    return null;
+  }
 }
 
 /** Paid AI video shots that weren't made are refunded, one refId each. */
@@ -387,6 +452,23 @@ function addLightLeak(template: AutoEditTemplate, format: AutoEditFormat, userId
   return libraryImage(userId, `Light leak ${format}`, (o) => renderSvgPng(lightLeakSvg(format === "long" ? "16:9" : "9:16"), o), tmp);
 }
 
+/** Re-voices the plan's fixes in the speaker's own (temporarily cloned) voice. */
+async function reVoiceFixes(plan: AutoEditPlan, assetId: string, userId: string, projectId: string, tmp: string): Promise<LineFix[]> {
+  let sample = path.join(tmp, "audio.mp3");
+  if (!fs.existsSync(sample)) {
+    const { src } = await downloadTake(assetId, userId, tmp);
+    sample = path.join(tmp, "voice-sample.mp3");
+    await extractAudio(src, sample).catch(() => {});
+  }
+  return makeLineFixes({
+    fixes: plan.fixes ?? [], voiceSample: sample, tmp, projectId,
+    save: async (file, name, durationSec) => (await saveToolResult({
+      userId, toolSlug: "auto-edit", source: { filePath: file }, mimeType: "audio/mpeg", name: `${name}.mp3`,
+      durationMs: Math.round(durationSec * 1000), meta: { from: "auto-edit", projectId, lineFix: true },
+    })).assetId ?? null,
+  });
+}
+
 /** The template's drawn shapes, in its accent colour. */
 async function addShapeAssets(template: AutoEditTemplate, userId: string, tmp: string) {
   const g = template.graphics;
@@ -548,7 +630,12 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
     // The user's brand kit, unless this run switched it off. A lookup failure just leaves it out.
     const brand = options.brandKit ? await loadBrandKit(userId).catch(() => null) : null;
     const template = applyBrandKit(applyAutoEditOptions(resolveAutoEditTemplate(templateId), options), brand);
-    const { plan, usedModel } = await generateAutoEditPlan({ words, durationSec, template, instructions: payload.instructions, scene: visionSummary(analysis?.vision) });
+    const ownAssets = template.broll.max > 0 ? await loadOwnAssets(userId, options.ownBroll) : [];
+    const ownClips = await describeOwnClips(ownAssets, tmp);
+    const { plan, usedModel } = await generateAutoEditPlan({
+      words, durationSec, template, instructions: payload.instructions, scene: visionSummary(analysis?.vision),
+      ownClips, fixLines: options.fixLines,
+    });
     if (!usedModel) logger.warn("auto-edit", `planner unavailable for ${projectId}; pauses + fillers only`);
     await pushLive({
       templateId,
@@ -568,7 +655,7 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
       // Tweaks never make new AI video shots: they were paid for once.
       const wantShots = tweak ? 0 : options.videoShots;
       const made = await generateBroll({
-        plan, template, format: options.format, videoShots: wantShots, userId, projectId, tmp,
+        plan, template, format: options.format, videoShots: wantShots, userId, projectId, tmp, ownAssets,
         onProgress: (done) => pushLive({ broll: plan.broll.map((b, i) => ({ prompt: b.prompt, ready: done[i] ?? false })) }),
       });
       broll = made.broll;
@@ -583,6 +670,11 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
     const shapeAssets = plan.graphics.name || analysis?.vision?.pointers.length ? await addShapeAssets(template, userId, tmp) : {};
     const aspect = await sourceAspect(assetId);
     const leakAssetId = await addLightLeak(template, options.format, userId, tmp);
+    // Line fixes: made once (a tweak reuses them — the voice clone is gone by then).
+    const lineFixes = cached?.lineFixes ?? (options.fixLines && plan.fixes?.length ? await reVoiceFixes(plan, assetId, userId, projectId, tmp) : []);
+    const dimAssetId = options.format === "long" && plan.hook.title && options.layers.hook
+      ? await libraryImage(userId, "Intro dim 16x9", (o) => renderSvgPng(dimSvg(), o), tmp)
+      : null;
     await pushLive({ finishing: { music: Boolean(music), grade: options.layers.colour } });
 
     // ── 4. Assemble ──
@@ -593,13 +685,14 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
       format: options.format, sourcePortrait: aspect !== null && aspect < 1,
       ...(aspect ? { sourceAspect: aspect } : {}), emojiAssets, shapeAssets, leakAssetId,
       ...(music?.beats ? { musicBeats: music.beats } : {}),
+      lineFixes, dimAssetId,
       logoAssetId: brand?.logoAssetId ?? null,
       captionScale: options.captionScale, progressBarAssetId, letterboxAssetId, sfx, newId: newClipId,
     });
     const docError = validateDoc(doc);
     if (docError) throw new Error(`Auto Edit doc failed validation: ${docError}`);
     if (doc.tracks.video.length === 0) throw new AutoEditFailure("There was nothing left to keep after removing the silences.");
-    const run: AutoEditRunCache = { words, durationSec, broll, analysis: analysis ?? null };
+    const run: AutoEditRunCache = { words, durationSec, broll, analysis: analysis ?? null, ...(lineFixes.length ? { lineFixes } : {}) };
     const resultMeta = { options, hookSec, inSec: Math.round(durationSec * 10) / 10, outSec, run, tweakError: null, brandKit: brand?.name ?? null, postCopy: plan.post ?? null };
     if (!tweak) {
       await prisma.project.update({
