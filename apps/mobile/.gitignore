@@ -33,6 +33,9 @@ yarn-error.*
 # local env files
 .env*.local
 
+# Firebase config: supplied to EAS builds as the GOOGLE_SERVICES_JSON secret file (app.config.js)
+google-services.json
+
 # typescript
 *.tsbuildinfo
 
@@ -43,3 +46,5 @@ yarn-error.*
 # Local Android bundle check (npm run export:android)
 dist-check/
 coverage/
+
+.env.local

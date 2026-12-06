@@ -3,6 +3,7 @@ import { renderHook } from "@testing-library/react-native";
 import { act, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
 import * as MediaLibrary from "expo-media-library";
 import * as Sharing from "expo-sharing";
+import { Platform } from "react-native";
 import { resetMockScenarios, setMockDelay, setMockScenario } from "@mocks/core";
 import { getProject, resetProjectMocks } from "@mocks/projects";
 import { installFakeApi } from "@/test/fakeApi";
@@ -153,7 +154,7 @@ describe("Clip views", () => {
     press("Select all");
     press("Download 2 clips");
     expect(await screen.findByText(/^Saved \d clips? to your gallery\.$/)).toBeOnTheScreen();
-    expect(MediaLibrary.Asset.create).toHaveBeenCalled();
+    expect(MediaLibrary.Asset.create).toHaveBeenCalledWith(expect.stringMatching(/clip-.*\.mp4$/));
   });
 
   it("deletes in one request and says which clips were still rendering", async () => {
@@ -261,19 +262,36 @@ describe("Project detail", () => {
     fireEvent.press(screen.getByRole("button", { name: /^The exact cold-email script/ }));
     await act(async () => press("Download"));
     expect(await screen.findByText("Saved to your gallery.")).toBeOnTheScreen();
-    expect(MediaLibrary.requestPermissionsAsync).toHaveBeenCalledWith(true, ["video"]);
+    // One plain insert (lands in DCIM/, the gallery's main timeline): no album
+    // (albums go under Pictures/ and hide), no read, no permission on Android 10+.
     expect(MediaLibrary.Asset.create).toHaveBeenCalledWith(expect.stringMatching(/clip-.*\.mp4$/));
-    expect(MediaLibrary.Album.create).toHaveBeenCalledWith("Clipiro", expect.any(Array), true);
+    expect(MediaLibrary.Album.create).not.toHaveBeenCalled();
+    expect(MediaLibrary.requestPermissionsAsync).not.toHaveBeenCalled();
     await act(async () => press("Share"));
     expect(Sharing.shareAsync).toHaveBeenCalledWith(expect.stringMatching(/\.mp4$/), expect.objectContaining({ mimeType: "video/mp4" }));
   });
 
-  it("explains a refused gallery permission", async () => {
+  it("says when the gallery refuses the file", async () => {
+    (MediaLibrary.Asset.create as jest.Mock).mockRejectedValueOnce(new Error("AssetCouldNotBeCreated"));
+    open("/projects/founders-pod-ep-42");
+    await screen.findByText("10 ready · 1 rendering · 1 failed");
+    fireEvent.press(screen.getByRole("button", { name: /^The exact cold-email script/ }));
+    await act(async () => press("Download"));
+    expect(screen.queryByText("Saved to your gallery.")).toBeNull();
+  });
+
+  it("explains a refused gallery permission (Android 9 and older)", async () => {
+    // jest-expo runs as iOS by default: pretend to be an Android 9 phone.
+    const os = jest.replaceProperty(Platform, "OS", "android");
+    const version = jest.spyOn(Platform, "Version", "get").mockReturnValue(28);
     (MediaLibrary.requestPermissionsAsync as jest.Mock).mockResolvedValueOnce({ status: "denied" });
     open("/projects/founders-pod-ep-42");
     await screen.findByText("10 ready · 1 rendering · 1 failed");
     await act(async () => press(/^Saving|^Download all ready/));
     expect(await screen.findByText(/Allow it under Photos and videos/)).toBeOnTheScreen();
+    expect(MediaLibrary.requestPermissionsAsync).toHaveBeenCalledWith(true);
+    version.mockRestore();
+    os.restore();
   });
 
   it("downloads every ready clip, counting as it goes", async () => {

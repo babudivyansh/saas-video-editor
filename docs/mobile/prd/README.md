@@ -11,5 +11,6 @@
 | 7 | [ANDROID_TESTING_AND_RELEASE.md](ANDROID_TESTING_AND_RELEASE.md) | QA strategy, acceptance tests, Play checklist, KPIs |
 | 8 | [ANDROID_IMPLEMENTATION_TASKS.md](ANDROID_IMPLEMENTATION_TASKS.md) | Backlog by epic with acceptance criteria |
 | 9 | [ANDROID_SPRINT_PLAN.md](ANDROID_SPRINT_PLAN.md) | Dated 2-week sprints S0–S10 (Dec 2026 – Apr 2027) |
+| 10 | [SPRINT_0_SETUP_GUIDE.md](SPRINT_0_SETUP_GUIDE.md) · [checklist](SPRINT_0_CHECKLIST.md) | Click-by-click setup: Play Console, Expo, Firebase, Sentry, Google Cloud, YouTube |
 
 The earlier mobile docs in `docs/mobile/` (ARCHITECTURE, BILLING, SCHEDULING, QA, RELEASE, ROUTES) are still the record of the decisions made during the build. These docs build on them.
