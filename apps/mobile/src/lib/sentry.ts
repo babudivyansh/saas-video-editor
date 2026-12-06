@@ -19,6 +19,11 @@ if (sentryOn) {
   });
 }
 
+/** Reports an error the app caught and handled itself (a toast alone never reaches Sentry). */
+export function reportHandledError(error: unknown, where: string): void {
+  if (sentryOn) Sentry.captureException(error, { tags: { where } });
+}
+
 /** The root layout, with Sentry's error boundary and touch breadcrumbs when it's on. */
 export function withSentry<P extends object>(Component: ComponentType<P>): ComponentType<P> {
   return sentryOn ? (Sentry.wrap(Component as ComponentType<Record<string, unknown>>) as unknown as ComponentType<P>) : Component;

@@ -1,13 +1,13 @@
 import { File, Paths } from "expo-file-system";
-import { Album, Asset, requestPermissionsAsync } from "expo-media-library";
+import { Asset, requestPermissionsAsync } from "expo-media-library";
 import * as Sharing from "expo-sharing";
+import { Platform } from "react-native";
 import { projects } from "@/lib/api";
+import { reportHandledError } from "@/lib/sentry";
 
 // A clip's MP4 on the phone: fetched from its signed link
 // (GET /clips/:id/download) into the cache, then saved to the gallery
-// (a "Clipiro" album) or handed to Android's share sheet.
-
-const ALBUM = "Clipiro";
+// (DCIM/, see saveOne) or handed to Android's share sheet.
 
 /** The gallery permission was refused; `message` says how to fix it. */
 export class GalleryDenied extends Error {
@@ -30,17 +30,40 @@ export async function fetchClipFile(clipId: string): Promise<string> {
   return fetchVideoFile(link.url, `clip-${clipId}.mp4`);
 }
 
-/** Saves downloaded videos (local uris) into the gallery's "Clipiro" album, then drops the cached copies. */
+/** Android 10 (API 29) and newer let an app add files to the gallery with no permission at all. */
+const needsWritePermission = () => Platform.OS === "android" && typeof Platform.Version === "number" && Platform.Version < 29;
+
+/**
+ * Puts one local video into the gallery, in DCIM/ next to camera videos.
+ *
+ * Found on the emulator, 2026-12-06: expo-media-library files any ALBUM under
+ * Pictures/ (MimeType.albumRootDirectory), so a "Clipiro" album lands in
+ * Pictures/Clipiro/. Google Photos and most phone galleries only put DCIM
+ * videos in their main timeline; other folders hide under "On this device", so
+ * the person saw "Saved" and found nothing. A plain Asset.create (no album)
+ * writes to DCIM/ (assetRootDirectory) in one MediaStore insert: no permission
+ * on Android 10+, nothing read, nothing moved.
+ */
+async function saveOne(uri: string): Promise<void> {
+  await Asset.create(uri);
+}
+
+/** Saves downloaded videos (local uris) into the gallery, then drops the cached copies. */
 async function addToGallery(next: () => Promise<string>, count: number, onEach?: (done: number) => void): Promise<void> {
-  const { status } = await requestPermissionsAsync(true, ["video"]);
-  if (status !== "granted") throw new GalleryDenied();
-  let album = await Album.get(ALBUM).catch(() => null);
+  if (needsWritePermission()) {
+    const { status } = await requestPermissionsAsync(true);
+    if (status !== "granted") throw new GalleryDenied();
+  }
   for (let i = 0; i < count; i++) {
     const uri = await next();
-    const asset = await Asset.create(uri);
-    if (album) await album.add(asset).catch(() => {});
-    else album = await Album.create(ALBUM, [asset], true).catch(() => null);
-    new File(uri).delete(); // the gallery has its own copy now
+    try {
+      await saveOne(uri);
+    } catch (e) {
+      reportHandledError(e, "gallery:save");
+      throw e;
+    } finally {
+      new File(uri).delete(); // the gallery has its own copy now (or the save failed)
+    }
     onEach?.(i + 1);
   }
 }

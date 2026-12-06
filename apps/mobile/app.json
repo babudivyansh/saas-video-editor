@@ -72,6 +72,14 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 120
         }
+      ],
+      [
+        "@sentry/react-native/expo",
+        {
+          "url": "https://sentry.io/",
+          "project": "clipiro-android",
+          "organization": "clipiro"
+        }
       ]
     ],
     "experiments": {
@@ -79,6 +87,13 @@
     },
     "runtimeVersion": {
       "policy": "fingerprint"
-    }
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "11e2feb3-e37f-449e-85ec-61926ee122e6"
+      }
+    },
+    "owner": "clipiro"
   }
 }
