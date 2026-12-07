@@ -5,7 +5,7 @@ import { AI_SOURCES, maxFileBytes, sortAssets, sortProjects, storageLimitBytes, 
 import { INVOICES, setCancelAtPeriodEnd, clonesAsVoices, cloneVoice, deactivateAccount, deleteVoice, getClonedVoices, renameVoice, getAccount, getActivity, getBrandKit, getNotifications, getSettings, markAllRead, markRead, saveBrandKit, saveSettings, sendContact, updateName } from "@mocks/account";
 import { addUpload, createFolder, deleteAsset, getAssets, getFolders, updateAsset } from "@mocks/assets";
 import { EDIT_ID, exportAsset, getEdit, getVoices, renderJob, startRender, runAiText, saveEdit, searchStock, stockAsset, transcribe } from "@mocks/editor";
-import { enhancePrompt, startToolJob, toolJob } from "@mocks/jobs";
+import { cancelToolJob, enhancePrompt, startToolJob, toolJob } from "@mocks/jobs";
 import { assistantReply, clearAssistant, getAssistantHistory, getHomeSummary, getTools } from "@mocks/home";
 import { captionIdeas, createPosts, deletePost, getPost, linkPost, listPosts, retryPost, updatePost } from "@mocks/social";
 import { deleteClips, deleteProjects, getClips, getProject, getProjects, renameProject, retryClip, setClipFavorite } from "@mocks/projects";
@@ -21,6 +21,10 @@ type Answer = [number, unknown];
 type Route = (url: URL, body: Record<string, unknown>) => Promise<Answer>;
 
 const ok = (v: unknown): Answer => [200, v];
+
+/** Dubs started in this test run, by clip (TOOL-T1). */
+export const mockDubs = new Map<string, { id: string; targetLang: string; status: "dubbing" | "processing" | "ready" | "failed"; videoUrl: string | null; createdAt: string }[]>();
+const DUB_LANGS = [{ code: "es", label: "Spanish" }, { code: "hi", label: "Hindi" }, { code: "ta", label: "Tamil" }];
 
 /** What POST /reports received, for tests (SEC-T3). */
 export const reportsSent: Record<string, unknown>[] = [];
@@ -62,6 +66,13 @@ export const MOCK_ROUTES: Record<string, Route> = {
   "POST /events": async () => ok({ ok: true }),
   "GET /assistant/messages": async () => ok(await getAssistantHistory()),
   "POST /reports": async (_url, body) => (reportsSent.push(body), ok({ ok: true })),
+  "GET /clips/:id/dubs": async (url) => ok({ dubs: mockDubs.get(idOf(url)) ?? [], languages: DUB_LANGS, creditCost: 20 }),
+  "POST /clips/:id/dubs": async (url, body) => {
+    if (scenarioOf("account") === "empty") return [403, { error: "Dubbing is on Pro and up.", code: "plan_required", requiredTier: "pro" }];
+    const dub = { id: `dub_${mockDubs.size + 1}`, targetLang: String(body.targetLang), status: "dubbing" as const, videoUrl: null, createdAt: "2026-12-08T10:00:00.000Z" };
+    mockDubs.set(idOf(url), [dub, ...(mockDubs.get(idOf(url)) ?? [])]);
+    return [201, dub];
+  },
   "DELETE /assistant/messages": async () => {
     await clearAssistant();
     return ok({ ok: true });
@@ -203,6 +214,7 @@ export const MOCK_ROUTES: Record<string, Route> = {
     if (body.type === "export") return [202, { jobId: await startRender(String(body.projectId)) }];
     return [202, { jobId: startToolJob(body) }];
   },
+  "POST /jobs/:id/cancel": async (url) => ok(await cancelToolJob(url.pathname.split("/")[5]!)),
   "GET /jobs/:id": async (url) => ok(idOf(url).startsWith("exp_") ? await renderJob(idOf(url)) : await toolJob(idOf(url))),
   "POST /tools/enhance-prompt": async (_url, body) => ok({ prompt: await enhancePrompt(String(body.prompt)) }),
   "GET /assets/:id": async (url) => {

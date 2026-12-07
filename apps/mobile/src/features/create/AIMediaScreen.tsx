@@ -205,7 +205,7 @@ function ImageTab() {
           </View>
         ) : null}
 
-        {job.progress != null ? <Working progress={job.progress} label={`Generating with ${model?.name ?? "the model"}…`} /> : null}
+        {job.progress != null ? <Working progress={job.progress} label={`Generating with ${model?.name ?? "the model"}…`} onCancel={job.cancel} cancelling={job.cancelling} /> : null}
         <Results kind="image" title="Latest results" />
       </ScrollView>
       <ActionBar cost={model ? `${model.credits} credits` : "—"} label="Generate image" onPress={() => void generate()} loading={job.busy} disabled={!model} />
@@ -294,7 +294,7 @@ function VoiceoverTab({ initialVoice }: { initialVoice?: string }) {
             </View>
           )}
         </View>
-        {job.progress != null ? <Working progress={job.progress} label={`Recording with ${voice?.name ?? "the voice"}…`} /> : null}
+        {job.progress != null ? <Working progress={job.progress} label={`Recording with ${voice?.name ?? "the voice"}…`} onCancel={job.cancel} cancelling={job.cancelling} /> : null}
         <Results kind="audio" title="Latest audio" />
       </ScrollView>
       <ActionBar cost={`${cost} credit${cost === 1 ? "" : "s"}`} label="Generate voiceover" onPress={() => void generate()} loading={job.busy} disabled={!!unavailable || !voice} />
@@ -342,7 +342,7 @@ function AudioTab({ tool }: { tool: AudioToolId }) {
       <ScrollView contentContainerStyle={styles.body}>
         <Text style={text.caption}>{tool === "enhance" ? "Removes background noise and room echo from a voice recording." : "Splits the vocals out of a song and keeps the music."}</Text>
         <FileCard input={input} spec={fileSpec} disabled={job.busy} />
-        {input.uploading != null ? <Working progress={Math.round(input.uploading * 100)} label="Uploading to Assets…" /> : job.progress != null ? <Working progress={job.progress} label={`${spec.name}…`} /> : null}
+        {input.uploading != null ? <Working progress={Math.round(input.uploading * 100)} label="Uploading to Assets…" /> : job.progress != null ? <Working progress={job.progress} label={`${spec.name}…`} onCancel={job.cancel} cancelling={job.cancelling} /> : null}
         <Text style={text.caption}>You get: {spec.output}</Text>
         <Results kind="audio" title="Latest audio" />
       </ScrollView>

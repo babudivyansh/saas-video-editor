@@ -10,8 +10,7 @@ import {
   bulkDeleteRequest,
   bulkDeleteResponse,
   type ClipListOptions,
-  type ProjectListOptions,
-} from "../schemas/projects";
+  type ProjectListOptions, clipDubSchema, clipDubsResponse, startDubRequest } from "../schemas/projects";
 import type { ApiClient } from "./client";
 
 const ok = z.object({ ok: z.literal(true) });
@@ -29,6 +28,11 @@ export function projectsApi(api: ApiClient) {
     list: (o: ProjectListOptions = {}) =>
       api.request(`/projects${qs({ q: o.q?.trim(), sort: o.sort, drafts: o.drafts && "1", cursor: o.cursor })}`, { schema: projectsPageSchema }),
     get: (id: string) => api.request(`/projects/${encodeURIComponent(id)}`, { schema: projectDetailSchema }),
+    /** A clip's dubs, the languages and this clip's price (TOOL-T1). */
+    dubs: (clipId: string) => api.request(`/clips/${encodeURIComponent(clipId)}/dubs`, { schema: clipDubsResponse }),
+    /** Starts a dub (Pro and up; charged per minute, refunded if it fails). */
+    dub: (clipId: string, targetLang: string) =>
+      api.request(`/clips/${encodeURIComponent(clipId)}/dubs`, { method: "POST", body: startDubRequest.parse({ targetLang }), schema: clipDubSchema }),
     rename: (id: string, b: z.input<typeof renameRequest>) =>
       api.request(`/projects/${encodeURIComponent(id)}`, { method: "PATCH", body: renameRequest.parse(b), schema: projectDetailSchema }),
     remove: (id: string) => api.request(`/projects/${encodeURIComponent(id)}`, { method: "DELETE", schema: ok }),

@@ -2,6 +2,8 @@ import type { NextRequest } from "next/server";
 import { mobileLinkProblem } from "@/lib/mobile/link-hosts";
 import { CLIP_LENGTHS, FACECAM_SPEAKER_MODES, startJobRequest } from "@clipiro/shared";
 import { POST as webEditorRender } from "@/app/api/editor/render/route";
+import { POST as webEditorDub } from "@/app/api/editor/ai/dub/route";
+import { POST as webEditorRemoveSubtitles } from "@/app/api/editor/ai/remove-subtitles/route";
 import { POST as webAutoClip } from "@/app/api/generate/auto-clip/route";
 import { DELETE as webProjectDelete, PATCH as webProjectPatch } from "@/app/api/projects/[id]/route";
 import { POST as webImportUrl } from "@/app/api/projects/[id]/import-url/route";
@@ -16,7 +18,7 @@ import { POST as webVoiceChanger } from "@/app/api/tools/voice-changer/route";
 import { POST as webVoiceover } from "@/app/api/tools/voiceover/route";
 import type { TokenPayload } from "@/lib/auth";
 import { callWeb, callWebForm, mobileError, mobileJson, parseBody, webError, withMobileAuth } from "@/lib/mobile/http";
-import { jobIdFor } from "@/lib/mobile/jobs";
+import { jobIdFor, webJobKey } from "@/lib/mobile/jobs";
 import { resolveVoiceRef } from "@/lib/mobile/voices";
 import { prisma } from "@/lib/prisma";
 import { redis } from "@/lib/redis";
@@ -36,12 +38,12 @@ type Result = { ok: true; jobId: string } | { ok: false; res: Response };
 const fail = (r: WebResult): Result => ({ ok: false, res: webError(r) });
 
 /** A started AI tool job: its durable id is the Generation the web route charged. */
-function toolJob(r: WebResult): Result {
+async function toolJob(r: WebResult): Promise<Result> {
   if (r.status >= 400) return fail(r);
   const gen = r.json.generationId;
-  return typeof gen === "string"
-    ? { ok: true, jobId: jobIdFor.generation(gen) }
-    : { ok: false, res: mobileError(500, "The job started but can't be tracked. Try again.") };
+  if (typeof gen !== "string") return { ok: false, res: mobileError(500, "The job started but can't be tracked. Try again.") };
+  if (typeof r.json.jobId === "string") await redis.set(webJobKey(gen), r.json.jobId, "EX", 24 * 60 * 60);
+  return { ok: true, jobId: jobIdFor.generation(gen) };
 }
 
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
@@ -244,7 +246,32 @@ async function startFileTool(req: NextRequest, auth: TokenPayload, b: FileTool):
   if (r.status === 403 && typeof r.json.requiredTier === "string") {
     return { ok: false, res: mobileError(403, String(r.json.error ?? "This tool needs a higher plan."), { code: "plan_required", requiredTier: r.json.requiredTier }) };
   }
-  return toolJob(r);
+  return await toolJob(r);
+}
+
+/** The editor's clip tools (EDIT-T2): the web editor's own AI routes, tracked as edt_<generation>. */
+async function startEditorAi(req: NextRequest, b: Input<"editor-ai">): Promise<Result> {
+  if (b.tool === "dub" && !b.targetLang) return { ok: false, res: mobileError(400, "Pick a language to dub into.") };
+  const route = b.tool === "dub" ? webEditorDub : webEditorRemoveSubtitles;
+  const r = await callWeb(route, req, {
+    assetId: b.assetId,
+    srcIn: b.srcIn,
+    duration: b.duration,
+    speed: b.speed,
+    ...(b.tool === "dub" ? { targetLang: b.targetLang } : {}),
+    idempotencyKey: b.idempotencyKey,
+  });
+  if (r.status === 402) {
+    const required = num(r.json.required);
+    return { ok: false, res: mobileError(402, required != null ? `This needs ${required} AI credits.` : "You don't have enough AI credits.", { code: "insufficient_credits", required }) };
+  }
+  if (r.status === 403 && typeof r.json.requiredTier === "string") {
+    return { ok: false, res: mobileError(403, String(r.json.error ?? "This tool needs a higher plan."), { code: "plan_required", requiredTier: r.json.requiredTier }) };
+  }
+  // A replayed key: the first job, which the app follows.
+  if (r.status === 409 && r.json.code === "duplicate_request" && typeof r.json.jobId === "string") return { ok: true, jobId: jobIdFor.editorAi(r.json.jobId) };
+  if (r.status >= 400) return fail(r);
+  return typeof r.json.jobId === "string" ? { ok: true, jobId: jobIdFor.editorAi(r.json.jobId) } : { ok: false, res: mobileError(500, "The job started but can't be tracked. Try again.") };
 }
 
 export const POST = withMobileAuth(async (req: NextRequest, auth) => {
@@ -269,7 +296,7 @@ export const POST = withMobileAuth(async (req: NextRequest, auth) => {
       break;
     }
     case "ai-image":
-      result = toolJob(await callWeb(webImage, req, { prompt: b.prompt, model: b.modelId, ratio: b.ratio, idempotencyKey: b.idempotencyKey }));
+      result = await toolJob(await callWeb(webImage, req, { prompt: b.prompt, model: b.modelId, ratio: b.ratio, idempotencyKey: b.idempotencyKey }));
       break;
     case "voiceover": {
       // A cloned voice ("clone:<id>") becomes the owner's ElevenLabs id here; the web route takes raw ids.
@@ -278,9 +305,12 @@ export const POST = withMobileAuth(async (req: NextRequest, auth) => {
         result = { ok: false, res: mobileError(404, "That voice isn’t yours to use.", { code: "voice_not_found" }) };
         break;
       }
-      result = toolJob(await callWeb(webVoiceover, req, { text: b.text, voiceId: voice, title: b.title, language: b.language, quality: b.quality, idempotencyKey: b.idempotencyKey }));
+      result = await toolJob(await callWeb(webVoiceover, req, { text: b.text, voiceId: voice, title: b.title, language: b.language, quality: b.quality, idempotencyKey: b.idempotencyKey }));
       break;
     }
+    case "editor-ai":
+      result = await startEditorAi(req, b);
+      break;
     case "enhance-speech":
     case "vocal-remover":
     case "voice-changer":

@@ -33,7 +33,6 @@ import { assets as assetsApi, editorTools } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/errors";
 import { useDebounced } from "@/lib/useDebounced";
 import { colors, radius, text, type } from "@/theme";
-import { COMING_SOON } from "../home/tools";
 import { caps, highlightColor } from "../create/AutoClipSheets";
 import { assetKeys, useAssetStorage, usePlanTier } from "../assets/queries";
 import { useUploadQueue } from "../assets/uploadQueue";
@@ -45,6 +44,7 @@ import { clock, durationOf, useEditor } from "./store";
 import { probeDuration, withDurations } from "@/lib/probe";
 import { placeWhenUploaded } from "./uploads";
 import { VoiceoverSheet } from "./voiceoverSheet";
+import { ClipToolSheet, useClipJobs, type ClipTool } from "./clipTools";
 
 const mmss = (s: number) => clock(s, false);
 
@@ -400,6 +400,7 @@ export function AudioPanel() {
   const edit = useEditor((s) => s.edit);
   const [sheet, setSheet] = useState(false);
   const [voiceover, setVoiceover] = useState(false);
+  const [audioTool, setAudioTool] = useState<ClipTool | null>(null);
   const library = useQuery({ queryKey: ["editor", "audio-assets"], queryFn: () => assetsApi.list({ kind: "audio" }), enabled: sheet });
   const original = Math.round((doc.tracks.video[0]?.volume ?? 1) * 100);
 
@@ -428,9 +429,10 @@ export function AudioPanel() {
         />
       ))}
       <View style={styles.row}>
-        <ToolTile icon="waveform" title="Enhance speech" detail="8 credits / min" onPress={() => toast(COMING_SOON, "info")} />
-        <ToolTile icon="music" title="Remove vocals" detail="1 credit / 30 s" onPress={() => toast(COMING_SOON, "info")} />
+        <ToolTile icon="waveform" title="Enhance speech" detail="8 credits / min" onPress={() => setAudioTool("enhance-speech")} />
+        <ToolTile icon="music" title="Remove vocals" detail="1 credit / 30 s" onPress={() => setAudioTool("vocal-remover")} />
       </View>
+      <ClipToolSheet tool={audioTool} onClose={() => setAudioTool(null)} />
       <View style={styles.row}>
         <Button label="Add music" icon="plus" iconPosition="start" variant="secondary" size="md" onPress={() => setSheet(true)} style={{ flex: 1 }} />
         <Button label="Voiceover" icon="mic" iconPosition="start" variant="secondary" size="md" onPress={() => setVoiceover(true)} style={{ flex: 1 }} />
@@ -655,10 +657,10 @@ const OP_ICONS: Record<string, IconName> = {
   fillerWords: "scissors",
 };
 
-const CLIP_TOOLS: { title: string; detail: string; icon: IconName; pro: boolean }[] = [
-  { title: "Dub into other languages", detail: "Keeps your voice", icon: "globe", pro: true },
-  { title: "Remove subtitles", detail: "Erase burned-in text", icon: "captions", pro: true },
-  { title: "Voice changer", detail: "Change the voice of a clip", icon: "mic", pro: false },
+const CLIP_TOOLS: { id: ClipTool; title: string; detail: string; icon: IconName; pro: boolean }[] = [
+  { id: "dub", title: "Dub into other languages", detail: "Keeps your voice · video clip", icon: "globe", pro: true },
+  { id: "remove-subtitles", title: "Remove subtitles", detail: "Erase burned-in text · video clip", icon: "captions", pro: true },
+  { id: "voice-changer", title: "Voice changer", detail: "Change the voice · audio clip", icon: "mic", pro: false },
 ];
 
 export function AiToolsPanel() {
@@ -667,6 +669,8 @@ export function AiToolsPanel() {
   const selected = useEditor((s) => s.selected);
   const [running, setRunning] = useState<string | null>(null);
   const [translating, setTranslating] = useState(false);
+  const [clipTool, setClipTool] = useState<ClipTool | null>(null);
+  const clipJobs = useClipJobs((s) => s.running);
   const target = textTarget(doc, selected);
   const empty = target.clips.length === 0;
 
@@ -707,11 +711,22 @@ export function AiToolsPanel() {
       <TranslateCaptionsSheet visible={translating} onClose={() => setTranslating(false)} target={target} />
       <View style={{ height: 8 }} />
       <Text style={text.label}>Clip tools</Text>
-      {CLIP_TOOLS.map((t) => (
-        <Row key={t.title} icon={t.icon} title={t.title} detail={t.detail} badge={t.pro ? "PRO" : undefined}>
-          <Button label="Soon" variant="ghost" size="md" onPress={() => toast(COMING_SOON, "info")} accessibilityHint="Coming soon" />
-        </Row>
-      ))}
+      {CLIP_TOOLS.map((t) => {
+        const job = clipJobs[t.id];
+        return (
+          <Row key={t.id} icon={t.icon} title={t.title} detail={t.detail} badge={t.pro ? "PRO" : undefined}>
+            <Button
+              label={job ? `${job.progress}%` : "Run"}
+              variant="secondary"
+              size="md"
+              loading={!!job && job.progress === 0}
+              accessibilityLabel={job ? `${t.title}, ${job.progress}% done` : t.title}
+              onPress={() => setClipTool(t.id)}
+            />
+          </Row>
+        );
+      })}
+      <ClipToolSheet tool={clipTool} onClose={() => setClipTool(null)} />
     </PanelShell>
   );
 }

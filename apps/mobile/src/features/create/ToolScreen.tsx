@@ -113,7 +113,7 @@ function ToolBody({ tool }: { tool: FileToolId }) {
         {tool === "voice-changer" ? (
           <VoiceOptions voiceId={voice?.id ?? null} onVoice={setVoiceId} removeNoise={removeNoise} onRemoveNoise={setRemoveNoise} speed={speed} onSpeed={setSpeed} />
         ) : null}
-        {uploading != null ? <Working progress={Math.round(uploading * 100)} label="Uploading to Assets…" /> : job.progress != null ? <Working progress={job.progress} label={`${spec.name}…`} /> : null}
+        {uploading != null ? <Working progress={Math.round(uploading * 100)} label="Uploading to Assets…" /> : job.progress != null ? <Working progress={job.progress} label={`${spec.name}…`} onCancel={job.cancel} cancelling={job.cancelling} /> : null}
         <Text style={text.caption}>You get: {spec.output}</Text>
         <Results kind={RESULT_KIND[tool]} source={tool} title="Latest results" empty={`What ${spec.name} makes shows up here, and in Assets.`} />
       </ScrollView>

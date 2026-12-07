@@ -6,7 +6,10 @@ import { addAiAsset } from "./assets";
 // running once, then done with the result saved in Assets — or failed and
 // refunded under scenario "tools" = "error".
 
-type Started = { type: string; body: Record<string, unknown>; polls: number; asset: Asset | null };
+type Started = { type: string; body: Record<string, unknown>; polls: number; asset: Asset | null; cancelled?: boolean };
+/** Keeps jobs running until cancelled (tests of Cancel). */
+let holding = false;
+export const holdToolJobs = (on: boolean) => void (holding = on);
 const started = new Map<string, Started>();
 let seq = 0;
 const VOICE_NAMES: Record<string, string> = { brian: "Brian", aria: "Aria" };
@@ -16,11 +19,21 @@ const planOf = () => (scenarioOf("account") === "empty" ? "free" : "studio");
 export function resetToolJobs() {
   started.clear();
   seq = 0;
+  holding = false;
+}
+
+/** POST /jobs/:id/cancel (JOB-T1). */
+export async function cancelToolJob(id: string): Promise<{ ok: true }> {
+  const j = started.get(id);
+  if (!j) throw new ApiError("Job not found", 404);
+  if (j.asset) throw Object.assign(new ApiError("This has already finished.", 409), { code: "finished" });
+  j.cancelled = true;
+  return { ok: true };
 }
 
 export function startToolJob(body: Record<string, unknown>): string {
   const type = String(body.type);
-  if (!["ai-image", "voiceover", "enhance-speech", "vocal-remover", "voice-changer", "background-remover", "face-swap", "subtitle-remover"].includes(type)) throw new ApiError("Unknown job type", 400);
+  if (!["ai-image", "voiceover", "enhance-speech", "vocal-remover", "voice-changer", "background-remover", "face-swap", "subtitle-remover", "editor-ai"].includes(type)) throw new ApiError("Unknown job type", 400);
   if ((type === "face-swap" || type === "subtitle-remover") && planOf() === "free") {
     throw Object.assign(new ApiError(`${type === "face-swap" ? "Face Swap" : "Subtitle Remover"} requires the pro plan or higher.`, 403), { code: "plan_required" });
   }
@@ -42,6 +55,8 @@ function result(j: Started, n: string): Asset {
     const voice = VOICE_NAMES[String(j.body.voiceId)] ?? "Brian";
     return addAiAsset({ id: `vc_${n}`, name: `voice-changed-${n}.mp3`, kind: "audio", source: "voice-changer", madeWith: voice, durationSec: 12, url: `https://cdn.test/vc_${n}.mp3` });
   }
+  if (j.type === "editor-ai" && j.body.tool === "dub") return addAiAsset({ id: `dub_${n}`, name: `dub-${String(j.body.targetLang)}-${n}.mp3`, kind: "audio", source: "voiceover", durationSec: Number(j.body.duration), url: `https://cdn.test/dub_${n}.mp3` });
+  if (j.type === "editor-ai") return addAiAsset({ id: `subs_${n}`, name: `subtitles-removed-${n}.mp4`, kind: "video", source: "subtitle-remover", durationSec: Number(j.body.duration), thumbnailUrl: "asset:keynote-stage", url: `https://cdn.test/subs_${n}.mp4` });
   if (j.type === "background-remover") return addAiAsset({ id: `bg_${n}`, name: `photo-no-bg-${n}.png`, kind: "image", source: "background-remover", thumbnailUrl: "asset:founder-portrait", url: `https://cdn.test/bg_${n}.png` });
   if (j.type === "face-swap") return addAiAsset({ id: `fs_${n}`, name: `face-swap-${n}.jpg`, kind: "image", source: "face-swap", thumbnailUrl: "asset:creator-smile", url: `https://cdn.test/fs_${n}.jpg` });
   if (j.type === "subtitle-remover") return addAiAsset({ id: `sr_${n}`, name: `subtitle-removed-${n}.mp4`, kind: "video", source: "subtitle-remover", durationSec: 41, thumbnailUrl: "asset:keynote-stage", url: `https://cdn.test/sr_${n}.mp4` });
@@ -54,10 +69,12 @@ export async function toolJob(id: string): Promise<Job> {
   const s = await respond("tools").catch(() => "error" as const);
   j.polls++;
   const base = { id, type: j.type as Job["type"], stage: null, createdAt: "2026-10-10T09:00:00.000Z" };
-  if (j.polls < 2) return { ...base, status: "running", progress: 50, error: null, result: null };
+  if (j.cancelled) return { ...base, status: "cancelled", progress: 50, error: "Cancelled. Your credits were refunded.", result: null };
+  if (j.polls < 2 || holding) return { ...base, status: "running", progress: 50, error: null, result: null };
   if (s === "error") return { ...base, status: "failed", progress: 50, error: "The model didn’t return an image. Your credits were refunded.", result: null };
   j.asset ??= result(j, id.split("_").at(-1)!);
-  return { ...base, status: "done", progress: 100, error: null, result: { assetId: j.asset.id, url: j.asset.url ?? null, projectId: null, clipCount: null } };
+  const editor = j.type === "editor-ai" ? { srcInOffset: j.body.tool === "remove-subtitles" ? Number(j.body.srcIn) : null, label: j.body.tool === "dub" ? "Hindi" : null } : {};
+  return { ...base, status: "done", progress: 100, error: null, result: { assetId: j.asset.id, url: j.asset.url ?? null, projectId: null, clipCount: null, ...editor } };
 }
 
 /** POST /tools/enhance-prompt */

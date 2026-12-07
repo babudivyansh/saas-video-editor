@@ -1,4 +1,4 @@
-import { ApiError, EDITOR_EXPORT_CREDITS, EXPORT_FPS, exportResolution, type Job } from "@clipiro/shared";
+import { ApiError, EDITOR_EXPORT_CREDITS, EXPORT_FPS, exportResolution, type Job, jobFinished } from "@clipiro/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
@@ -98,7 +98,7 @@ export function ExportScreen() {
       .then((job) => {
         if (!live) return;
         if (job.status === "running") void follow(projectId);
-        else if (fromLink && (job.status === "done" || job.status === "failed")) setRun(outcome(job));
+        else if (fromLink && jobFinished(job.status)) setRun(outcome(job));
       })
       .catch(() => {});
     return () => {

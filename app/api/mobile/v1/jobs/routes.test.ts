@@ -28,6 +28,10 @@ vi.mock("@/app/api/projects/[id]/route", () => ({ PATCH: web.patchProject, DELET
 vi.mock("@/app/api/projects/[id]/import-url/route", () => ({ POST: web.importUrl }));
 vi.mock("@/app/api/generate/auto-clip/route", () => ({ POST: web.autoClip }));
 vi.mock("@/app/api/editor/render/route", () => ({ POST: web.render }));
+const editorDub = vi.fn();
+const editorSubs = vi.fn();
+vi.mock("@/app/api/editor/ai/dub/route", () => ({ POST: editorDub }));
+vi.mock("@/app/api/editor/ai/remove-subtitles/route", () => ({ POST: editorSubs }));
 vi.mock("@/app/api/tools/image-generator/route", () => ({ POST: web.image }));
 vi.mock("@/app/api/tools/voiceover/route", () => ({ POST: web.voiceover }));
 vi.mock("@/app/api/tools/enhance-speech/route", () => ({ POST: web.enhance }));
@@ -172,6 +176,33 @@ describe("autoclip", () => {
       { error: "YouTube links aren't supported in the app yet. Upload the file instead.", code: "link_not_supported" },
     ]);
     expect(web.createProject).not.toHaveBeenCalled();
+  });
+});
+
+describe("editor clip tools (EDIT-T2)", () => {
+  const range = { assetId: "a9", srcIn: 4, duration: 12, speed: 1 };
+
+  it("dubs through the web editor's route and tracks it as edt_", async () => {
+    editorDub.mockResolvedValue(json({ jobId: "g77", creditsCharged: 20 }, 202));
+    const res = await POST(req({ type: "editor-ai", tool: "dub", targetLang: "hi", ...range, idempotencyKey: "m-dub-0001" }));
+    expect([res.status, await res.json()]).toEqual([202, { jobId: "edt_g77" }]);
+    expect(await sent(editorDub)).toEqual({ ...range, targetLang: "hi", idempotencyKey: "m-dub-0001" });
+  });
+
+  it("removes subtitles, and follows the first job on a replayed key", async () => {
+    editorSubs.mockResolvedValue(json({ error: "This was already requested.", code: "duplicate_request", jobId: "g78" }, 409));
+    const res = await POST(req({ type: "editor-ai", tool: "remove-subtitles", ...range, idempotencyKey: "m-subs-001" }));
+    expect([res.status, await res.json()]).toEqual([202, { jobId: "edt_g78" }]);
+    expect(await sent(editorSubs)).not.toHaveProperty("targetLang");
+  });
+
+  it("needs a language to dub, and passes the plan gate and credit shortfall on as codes", async () => {
+    expect((await POST(req({ type: "editor-ai", tool: "dub", ...range }))).status).toBe(400);
+    expect(editorDub).not.toHaveBeenCalled();
+    editorSubs.mockResolvedValueOnce(json({ error: "Subtitle removal requires the pro plan or higher.", requiredTier: "pro", upgradeUrl: "/pricing" }, 403));
+    expect(await (await POST(req({ type: "editor-ai", tool: "remove-subtitles", ...range }))).json()).toMatchObject({ code: "plan_required", requiredTier: "pro" });
+    editorSubs.mockResolvedValueOnce(json({ error: "Not enough credits (needs 9).", code: "insufficient_credits", required: 9 }, 402));
+    expect(await (await POST(req({ type: "editor-ai", tool: "remove-subtitles", ...range }))).json()).toEqual({ error: "This needs 9 AI credits.", code: "insufficient_credits", required: 9 });
   });
 });
 
