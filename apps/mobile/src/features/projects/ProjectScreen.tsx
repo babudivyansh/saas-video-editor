@@ -4,7 +4,9 @@ import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
-import { Button, EmptyState, FilterPills, Header, Icon, IconButton, ScoreBadge, ScoreRing, SkeletonCard, StatusBadge, StatusBarScrim, useToast } from "@/components";
+import { useQueryClient } from "@tanstack/react-query";
+import { BottomSheet, Button, EmptyState, FilterPills, Header, Icon, IconButton, ScoreBadge, ScoreRing, SkeletonCard, StatusBadge, StatusBarScrim, TextField, useToast } from "@/components";
+import { projects as projectsApi } from "@/lib/api";
 import { imageSource } from "@/lib/images";
 import { useScreenPadding } from "@/navigation/insets";
 import { colors, derived, radius, text, type } from "@/theme";
@@ -12,7 +14,7 @@ import { apiErrorMessage } from "@/lib/errors";
 import { saveClipsToGallery, shareClip } from "./clipFiles";
 import { ClipSheet, fileErrorMessage } from "./ClipSheet";
 import { mmss } from "./format";
-import { useProject } from "./queries";
+import { projectKeys, useProject } from "./queries";
 
 type Filter = "all" | "ready" | "rendering" | "starred";
 const FILTERS = [
@@ -37,6 +39,27 @@ export function ProjectScreen() {
   const back = () => (router.canGoBack() ? router.back() : router.replace("/projects"));
   const [saving, setSaving] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
+  const qc = useQueryClient();
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [renameBusy, setRenameBusy] = useState(false);
+  const [renameError, setRenameError] = useState<string>();
+
+  // PROJ-T1: the web's PATCH, so the new name shows there too.
+  const rename = async () => {
+    if (!projectId || renaming == null) return;
+    setRenameBusy(true);
+    try {
+      const updated = await projectsApi.rename(projectId, { title: renaming });
+      qc.setQueryData(projectKeys.detail(projectId), updated);
+      void qc.invalidateQueries({ queryKey: projectKeys.all });
+      setRenaming(null);
+      toast("Project renamed.", "success");
+    } catch (e) {
+      setRenameError(apiErrorMessage(e));
+    } finally {
+      setRenameBusy(false);
+    }
+  };
 
   const p = project.data;
   // Ranked: highest virality first, unscored after, then generation order.
@@ -76,7 +99,12 @@ export function ProjectScreen() {
   return (
     <View style={styles.root}>
       <ScrollView contentContainerStyle={[styles.content, pad]}>
-        <Header title={p?.title ?? "Project"} subtitle={p ? `${p.kind === "autoclip" ? "AutoClip" : "Editor"} project · ${created}` : undefined} onBack={back} />
+        <Header
+          title={p?.title ?? "Project"}
+          subtitle={p ? `${p.kind === "autoclip" ? "AutoClip" : "Editor"} project · ${created}` : undefined}
+          onBack={back}
+          actions={p ? <IconButton icon="pencil" accessibilityLabel="Rename project" onPress={() => (setRenameError(undefined), setRenaming(p.title))} /> : null}
+        />
         {project.isPending ? (
           <>
             <SkeletonCard lines={4} />
@@ -130,6 +158,19 @@ export function ProjectScreen() {
       </ScrollView>
       <StatusBarScrim />
       <ClipSheet clip={open} onClose={() => setOpenId(null)} />
+      <BottomSheet visible={renaming != null} onClose={() => setRenaming(null)} title="Rename project">
+        <TextField
+          label="Name"
+          value={renaming ?? ""}
+          onChangeText={(t) => (setRenaming(t), setRenameError(undefined))}
+          autoFocus
+          maxLength={200}
+          returnKeyType="done"
+          onSubmitEditing={() => void rename()}
+          error={renameError}
+        />
+        <Button label="Save" variant="secondary" size="sm" fullWidth loading={renameBusy} disabled={!renaming?.trim()} onPress={() => void rename()} />
+      </BottomSheet>
     </View>
   );
 }

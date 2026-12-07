@@ -2,6 +2,7 @@ import { ApiError, NetworkError, type Asset } from "@clipiro/shared";
 import { AppState } from "react-native";
 import { create } from "zustand";
 import { abandonUpload, beginUpload, sendParts, UploadRefused, type SavedUpload, type UploadFile, type UploadIO } from "../create/upload";
+import { probeDuration } from "@/lib/probe";
 import { deviceUploadIO } from "../create/uploadIo";
 
 // Files uploading into Assets, one after another (decision 2026-10-09 A: a
@@ -61,12 +62,18 @@ export const useUploadQueue = create<Queue>((set, get) => {
       for (;;) {
         const next = get().items.find((x) => x.status === "queued");
         if (!next) return;
-        const file = files.get(next.id)!;
+        let file = files.get(next.id)!;
         controller = new AbortController();
         patch(next.id, { status: "uploading", error: null });
         try {
           let state = states.get(next.id);
           if (!state) {
+            // Files has no length for a picked video or audio file; without one
+            // the server stores none and AutoClip's Assets picker hides it (PROJ-T2).
+            if (file.durationSec == null && /^(video|audio)\//.test(file.mimeType)) {
+              file = { ...file, durationSec: await probeDuration(file.uri) };
+              files.set(next.id, file);
+            }
             state = await beginUpload(io, file);
             states.set(next.id, state);
           }

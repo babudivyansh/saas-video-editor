@@ -168,6 +168,17 @@ After launch, JS-only fixes ship any day through EAS Update. A new AAB is needed
 
 **Exit:** **app live in production.** Announce it on the website.
 
+### Sprint 4 status (code part, built 2026-12-08)
+
+| Task | Status | Notes |
+|---|---|---|
+| QA-T5 IDOR | ✅ No findings | Every `/api/mobile/v1` route that takes an id either wraps the web route (its own owner check) or scopes its query to the caller (`userId`, or `project.userId` for clips): assets, folders, clips, projects, editor, export, jobs, invoices (+ PDF via the web), notifications, social accounts/posts/competitors/reports/share links, cloned voices, reports. Ids sent in bodies (composer clip/asset, AutoClip asset, tool inputs) are scoped too. `auth-coverage.test.ts` still proves every handler checks the caller |
+| QA-T5 replay | ✅ 1 medium fixed | The client never resends a POST (only after a 401, which the server rejects before acting). But every tap made a new idempotency key, so a retry after a lost answer could charge twice, and AutoClip had no key at all. Now `src/lib/startJob.ts` keeps the key until the server answers, for every paid start (AI tools, voiceover in the editor, AutoClip from the screen and after an upload). The server remembers AutoClip keys in Redis for an hour: the same key returns the first run, or 409 `already_starting`; a refused start frees it |
+| QA-T5 MobSF | ⏸ | Static scan of the APK: needs MobSF downloaded (your OK) |
+| PROJ-T1 | ✅ | Rename was in the Projects list already (the web's PATCH, so the web shows it); now also a pencil on the project's own screen |
+| PROJ-T2 | ✅ | Assets uploads read a video or audio file's length (hidden player) before sending, so they show in AutoClip's Assets picker. Files uploaded before this still have none |
+| Internal testing, review, staged rollout | ⏸ | Need the Play Console account, testers and a build on the internal track |
+
 ## Sprint 5: Share-in, dubbing, editor AI (8–19 Feb)
 
 | Task | Est. | Done when |

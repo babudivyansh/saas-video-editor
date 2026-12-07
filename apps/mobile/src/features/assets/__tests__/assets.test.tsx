@@ -3,6 +3,7 @@ import * as DocumentPicker from "expo-document-picker";
 import { resetAssetMocks } from "@mocks/assets";
 import { resetMockScenarios, setMockDelay, setMockScenario } from "@mocks/core";
 import { installMockServer, MOCK_ROUTES } from "@/test/mockServer";
+import * as api from "@/lib/api";
 import { makeWrapper } from "@/test/providers";
 import { useAutoClipDraft } from "../../create/draft";
 import { AiAssetsScreen } from "../AiAssetsScreen";
@@ -107,7 +108,7 @@ describe("Assets", () => {
     open("/projects/assets");
     await screen.findByText("Agency storage");
     press("Upload");
-    expect(await screen.findByRole("button", { name: /^clip\.mp4, video, processing/ })).toBeOnTheScreen();
+    expect(await screen.findByRole("button", { name: /^clip\.mp4, video, 0:12, processing/ })).toBeOnTheScreen();
   });
 
   it("guides an empty library and recovers from errors", async () => {
@@ -191,6 +192,19 @@ describe("Upload queue", () => {
     useUploadQueue.getState().add([file("a.mp4"), file("b.mp4")]);
     await settle();
     expect(useUploadQueue.getState().items.map((x) => x.status)).toEqual(["done", "done"]);
+  });
+
+  it("sends a video's length, so AutoClip's Assets picker can use it (PROJ-T2)", async () => {
+    jest.useRealTimers();
+    const complete = jest.spyOn(api.assets, "completeUpload");
+    setQueueIO(io(() => false));
+    useUploadQueue.getState().add([file("a.mp4"), { uri: "file:///cache/p.jpg", name: "p.jpg", mimeType: "image/jpeg", sizeBytes: MB }]);
+    await settle();
+    expect(complete.mock.calls.map(([b]) => [b.name, b.durationSec])).toEqual([
+      ["a.mp4", 12], // the hidden player's answer (jest.setup.js)
+      ["p.jpg", undefined],
+    ]);
+    complete.mockRestore();
   });
 
   it("pauses on a lost connection and carries on with Retry", async () => {
