@@ -13,12 +13,57 @@ env:
 ---
 - launchApp:
     clearState: true
-- tapOn: "Clipiro. Continue"
-- tapOn: "Skip"
+# Development build only (-e DEV_SERVER=http%3A%2F%2F10.0.2.2%3A8081): load the
+# JS from Metro and dismiss the dev-menu intro. Store/preview builds skip this.
+- runFlow:
+    when:
+      true: ${typeof DEV_SERVER !== "undefined" && DEV_SERVER != ""}
+    commands:
+      - evalScript: ${output.devBuild = true}
+      - openLink: exp+clipiro://expo-development-client/?url=${DEV_SERVER}
+      # If the link lands before the dev launcher is ready, it just lists the
+      # Metro server it found: open it from the list instead.
+      - tapOn:
+          text: "http://.*:8081"
+          optional: true
+      - extendedWaitUntil:
+          visible: "Continue"
+          timeout: 180000
+      - tapOn: "Continue"
+      # The dev menu stays open after its intro (it can still be sliding in):
+      # close it to reach the app.
+      - waitForAnimationToEnd
+      - repeat:
+          while:
+            visible: "Go home"
+          times: 3
+          commands:
+            - pressKey: Back
+            - waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "Clipiro. Continue"
+    timeout: 60000
+# Splash -> onboarding -> login. In a development build Expo's floating gear
+# sits where Skip is, so there the flow opens the login screen by link.
+- runFlow:
+    when:
+      true: ${output.devBuild == true}
+    commands:
+      - openLink: clipiro://login
+- runFlow:
+    when:
+      true: ${output.devBuild != true}
+    commands:
+      - tapOn: "Clipiro. Continue"
+      - tapOn: "Skip"
+# Pasted, not typed: phone keyboards can change typed letters.
 - tapOn: "Email"
-- inputText: ${TEST_EMAIL}
+- setClipboard: ${TEST_EMAIL}
+- pasteText
 - tapOn: "Password"
-- inputText: ${TEST_PASSWORD}
+- setClipboard: ${TEST_PASSWORD}
+- pasteText
+- hideKeyboard
 - tapOn: "Log in"
 - extendedWaitUntil:
     visible: "Start AutoClipping"
@@ -29,6 +74,8 @@ env:
 - tapOn:
     text: ".*Ready.*"
     index: 0
+# The project opens first; its top clip opens the clip sheet with Edit.
+- tapOn: "Top clip.*"
 - tapOn: "Edit"
 - extendedWaitUntil:
     visible: "Export"

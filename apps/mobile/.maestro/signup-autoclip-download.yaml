@@ -15,29 +15,87 @@ env:
 ---
 - launchApp:
     clearState: true
+# Development build only (-e DEV_SERVER=http%3A%2F%2F10.0.2.2%3A8081): load the
+# JS from Metro and dismiss the dev-menu intro. Store/preview builds skip this.
+- runFlow:
+    when:
+      true: ${typeof DEV_SERVER !== "undefined" && DEV_SERVER != ""}
+    commands:
+      - evalScript: ${output.devBuild = true}
+      - openLink: exp+clipiro://expo-development-client/?url=${DEV_SERVER}
+      # If the link lands before the dev launcher is ready, it just lists the
+      # Metro server it found: open it from the list instead.
+      - tapOn:
+          text: "http://.*:8081"
+          optional: true
+      - extendedWaitUntil:
+          visible: "Continue"
+          timeout: 180000
+      - tapOn: "Continue"
+      # The dev menu stays open after its intro (it can still be sliding in):
+      # close it to reach the app.
+      - waitForAnimationToEnd
+      - repeat:
+          while:
+            visible: "Go home"
+          times: 3
+          commands:
+            - pressKey: Back
+            - waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "Clipiro. Continue"
+    timeout: 60000
 - evalScript: ${output.email = "maestro-" + new Date().getTime() + "@example.com"}
 
-# Splash → onboarding → sign up
-- tapOn: "Clipiro. Continue"
-- tapOn: "Skip"
+# Splash -> onboarding -> login. In a development build Expo's floating gear
+# sits where Skip is, so there the flow opens the login screen by link.
+- runFlow:
+    when:
+      true: ${output.devBuild == true}
+    commands:
+      - openLink: clipiro://login
+- runFlow:
+    when:
+      true: ${output.devBuild != true}
+    commands:
+      - tapOn: "Clipiro. Continue"
+      - tapOn: "Skip"
+- extendedWaitUntil:
+    visible: "Create an account"
+    timeout: 30000
 - tapOn: "Create an account"
 - tapOn: "Full name"
 - inputText: "Maestro Test"
 - tapOn: "Email"
-- inputText: ${output.email}
+# Pasted, not typed: phone keyboards can change typed letters (on a Nothing
+# phone "maestro-" came out as "naestro-"), and the code lookup needs the
+# exact address.
+- setClipboard: ${output.email}
+- pasteText
 - tapOn: "Password"
 - inputText: "Maestro-test-2026!"
-- tapOn: "I agree to Clipiro’s Terms and Privacy Policy"
+# The box itself (its label holds the Terms and Privacy Policy links).
+- hideKeyboard
+- waitForAnimationToEnd
+- tapOn:
+    id: "terms-checkbox"
+- assertVisible:
+    id: "terms-checkbox"
+    checked: true
 - tapOn: "Create account"
 
 # The emailed code
-- assertVisible: "Verify"
+- extendedWaitUntil:
+    visible: "Verify your email"
+    timeout: 30000
 - runScript:
     file: scripts/signupCode.js
     env:
       EMAIL: ${output.email}
+# The real input is hidden behind the six boxes and already focused.
 - tapOn:
     id: "otp-input"
+    optional: true
 - inputText: ${output.code}
 - extendedWaitUntil:
     visible: "Start AutoClipping"

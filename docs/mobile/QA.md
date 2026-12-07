@@ -89,7 +89,24 @@ Skipped by decision to keep moving; it needs the dev build on an emulator or pho
 
 | Check | Status |
 |---|---|
-| Maestro flows run | Not run yet. Needs the build, and the Maestro CLI, whose download is 315 MB (cli-2.11.0) |
-| TalkBack walkthrough, focus order | Not run yet |
-| Large fonts at 1.3× and 2× on screen | Not run yet |
-| Cold start time, scrolling on Projects and Assets, memory while previewing a clip | Not run yet |
+| Maestro flows run | ✅ 2026-12-07 on a real phone (Nothing Phone (2a) Plus, USB), dev build + local no-email server, spending off: **signup-autoclip-download** (sign-up → emailed code → Home → AutoClip from a link → "Generate clips") and **edit-export** (log in → project → top clip → Edit → editor → "Export video") both pass. Four earlier tries on the Pixel 7 AVD failed inside Maestro's own driver while the host had 0.4 GB free. Run with `-e DEV_SERVER=http%3A%2F%2Flocalhost%3A8081` plus `adb reverse tcp:8081 tcp:8081` and `tcp:3200`, and start Metro with `EXPO_PUBLIC_API_URL=http://localhost:3200` (`.claude/launch.json` → `mobile-metro-usb`). Run it again in 2026 with `RUN_AUTOCLIP`/`RUN_EXPORT` against a test bucket |
+| TalkBack walkthrough, focus order | Not run yet (the CI a11y audit covers roles, labels and 44 pt targets) |
+| Large fonts at 1.3× and 2× on screen | ✅ 1.3× on Home, Create, AutoClip, You and Settings, 2026-12-06: nothing clipped, labels shrink to fit. 2× not run |
+| Cold start time, scrolling on Projects and Assets, memory while previewing a clip | Cold start on the emulator (Pixel 7 AVD, Android 15, x86 host): 4.05 s first launch, 0.78–0.86 s after. Not a real-device number. Scrolling and memory not measured |
+
+### Sprint 1 device run (2026-12-06)
+
+Preview build on the Pixel 7 emulator (Android 15) and the owner's phone, signed in to the owner's real account. Every tab and its sub-screens were opened: Home, Tools, Assistant, Projects, project detail, Assets, Create, AutoClip, AI Media, the editor, Social (Accounts, Calendar, Scheduled, Composer), You, Credits, Subscription, Notifications, Settings, Help, Legal, My Voices and Brand Kit. Then offline and back online.
+
+| # | Found | Severity | Fix |
+|---|---|---|---|
+| 1 | "Save" said "Saved" but nothing showed in the gallery: albums go to `Pictures/`, which galleries keep out of the main timeline | Critical | Save to `DCIM/` (PR #552, confirmed on the phone) |
+| 2 | Create → Editor left an empty "Untitled edit" project every time | Major | `discardIfEmpty` in `features/editor/open.ts`, called when the editor closes |
+| 3 | Assets: videos without a thumbnail showed an audio waveform, and videos without a stored duration were labelled "Image" | Major (misleading) | Film/photo icon for non-audio files; the chip says Video/Audio/Image by kind. Real video thumbnails need server-side generation (follow-up) |
+| 4 | Starter plan: "New post" opened a screen saying "Insights are on paid plans" | Major (wrong message, dead end) | "Social Studio is on paid plans", and New post is hidden when you can't post |
+| 5 | The app declared `READ_MEDIA_VIDEO` though it no longer reads the gallery | Release risk (Play photo/video policy) | Blocked in `app.json` along with `READ_MEDIA_VISUAL_USER_SELECTED`; `granularPermissions: []` |
+| — | Offline: Home and Projects show "No connection · Try again" and recover when back online | OK | — |
+| — | Push, Google sign-in, email login, share (owner's phone) | OK | — |
+| 6 | Sign-up terms checkbox: the whole row (box and the Terms/Privacy links) was one checkbox, so TalkBack couldn't reach the links and a tap on the row's middle opened the Terms page instead of ticking the box (found by Maestro on the phone) | Major (a11y) | `components/Checkbox.tsx`: with a rich label the box is the checkbox (44 pt via hitSlop) and the label sits beside it; plain-text labels unchanged |
+
+Minor, not fixed: My Voices lists 24 narrators while the web catalogue has 222 ("Browse all" opens the full list; check that the first page is the right one); content scrolls visibly behind the transparent status bar on Home.

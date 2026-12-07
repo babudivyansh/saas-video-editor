@@ -235,7 +235,7 @@ export function ComposerScreen() {
     return (
       <View style={[styles.root, { paddingTop: insets.top + 12, paddingHorizontal: 16, gap: 12 }]}>
         <Header title="New post" onBack={close} />
-        <SocialUpsell />
+        <SocialUpsell about="studio" />
       </View>
     );
   }

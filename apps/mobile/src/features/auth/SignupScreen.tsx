@@ -78,6 +78,7 @@ export function SignupScreen() {
           checked={agree}
           onChange={setAgree}
           accessibilityLabel="I agree to Clipiro’s Terms and Privacy Policy"
+          testID="terms-checkbox"
           label={
             <Text style={[type(14, "regular", { color: colors.fgMuted, lineHeight: 1.5 }), styles.terms]}>
               I agree to Clipiro’s{" "}

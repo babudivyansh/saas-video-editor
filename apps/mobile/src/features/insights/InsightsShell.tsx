@@ -91,8 +91,16 @@ export function InsightsShell({ tab, children, onRefresh }: { tab: Tab; children
 }
 
 /** Social Tracker is on paid plans, as on the web: what it gives (the app sells nothing, docs/mobile/BILLING.md). */
-export function SocialUpsell() {
-  return (
+export function SocialUpsell({ about = "insights" }: { about?: "insights" | "studio" }) {
+  // "studio" = accounts, posting and the calendar; "insights" = analytics.
+  // The composer used to say "Insights are on paid plans" (Sprint 1 device run).
+  return about === "studio" ? (
+    <EmptyState
+      icon="social"
+      title="Social Studio is on paid plans"
+      body="Connect YouTube, Instagram and Facebook, schedule posts and see them on a calendar."
+    />
+  ) : (
     <EmptyState
       icon="chart"
       title="Insights are on paid plans"
