@@ -76,6 +76,7 @@ export const PURGED_USER_MODELS = [
   "TwoFactorRecoveryCode",
   "DeviceToken",
   "AssistantMessage",
+  "ContentReport", // reports they sent on their own AI results
   "ClipCollection", // cascades its ClipCollectionItem rows
 ] as const;
 
@@ -214,6 +215,7 @@ function anonymiseOps(
     prisma.twoFactorRecoveryCode.deleteMany({ where }),
     prisma.deviceToken.deleteMany({ where }),
     prisma.assistantMessage.deleteMany({ where }),
+    prisma.contentReport.deleteMany({ where }),
     prisma.clipCollection.deleteMany({ where }),
     deleteEmailLogs(userId, email),
     // Kept rows, stripped of what identifies a person: the sign-up IP on the

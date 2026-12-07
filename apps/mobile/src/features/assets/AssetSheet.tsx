@@ -1,4 +1,4 @@
-import { ARCHIVE_RETENTION_DAYS, formatBytes, type Asset } from "@clipiro/shared";
+import { AI_SOURCES, ARCHIVE_RETENTION_DAYS, formatBytes, type Asset } from "@clipiro/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
@@ -8,11 +8,15 @@ import { assets as assetsApi } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/errors";
 import { colors, type } from "@/theme";
 import { useAutoClipDraft } from "../create/draft";
+import { openReport } from "../reports/ReportSheet";
 import { startEdit } from "../editor/open";
 import { mmss } from "../projects/format";
 import { assetKeys, patchAssetEverywhere, useFolders } from "./queries";
 
 type Mode = "menu" | "move" | "rename" | "delete";
+
+/** "AI image", "AI audio"… for the report sheet. */
+export const aiLabel = (a: Pick<Asset, "kind">) => `AI ${a.kind === "image" ? "image" : a.kind === "video" ? "video" : "audio"}`;
 
 /** Everything you can do with one file. Not drawn in the designs. */
 export function AssetSheet({ asset, onClose }: { asset: Asset | null; onClose: () => void }) {
@@ -125,6 +129,9 @@ export function AssetSheet({ asset, onClose }: { asset: Asset | null; onClose: (
               </>
             )}
             {asset.archivedAt ? <Button label="Delete for good" variant="danger" size="sm" fullWidth onPress={() => setMode("delete")} /> : null}
+            {AI_SOURCES.includes(asset.source) ? (
+              <Button label="Report this result" icon="flag" iconPosition="start" variant="ghost" size="sm" fullWidth onPress={() => (close(), openReport({ kind: "asset", id: asset.id, label: aiLabel(asset) }))} />
+            ) : null}
           </View>
         </>
       ) : mode === "move" ? (

@@ -16,6 +16,7 @@ import { GalleryDenied, saveClipsToGallery, shareClip } from "./clipFiles";
 import { startEdit } from "../editor/open";
 import { mmss } from "./format";
 import { projectKeys, useClip } from "./queries";
+import { openReport } from "@/features/reports/ReportSheet";
 
 /** A failed download/save/share, as a line to show. */
 export const fileErrorMessage = (e: unknown) => (e instanceof GalleryDenied ? e.message : apiErrorMessage(e));
@@ -144,7 +145,10 @@ export function ClipSheet({ clip, onClose }: { clip: Clip | null; onClose: () =>
           <Button label="Post" icon="send" iconPosition="start" variant="secondary" size="md" style={styles.cell} disabled={!ready} onPress={() => (onClose(), useComposerSeed.getState().seed({ clipId: clip.id }), router.push("/composer"))} />
           <Button label="Edit" icon="editor" iconPosition="start" variant="secondary" size="md" style={styles.cell} onPress={() => (onClose(), void startEdit({ from: "clip", clipId: clip.id }).then((err) => err && toast(err, "error")))} disabled={!ready} />
         </View>
-        <Button label="Delete clip" icon="trash" iconPosition="start" variant="danger" size="sm" fullWidth onPress={() => setConfirm(true)} />
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <Button label="Report" icon="flag" iconPosition="start" variant="secondary" size="sm" style={{ flex: 1 }} onPress={() => (onClose(), openReport({ kind: "clip", id: clip.id, label: "Clip" }))} />
+          <Button label="Delete clip" icon="trash" iconPosition="start" variant="danger" size="sm" style={{ flex: 1 }} onPress={() => setConfirm(true)} />
+        </View>
       </BottomSheet>
       <ConfirmSheet
         visible={confirm}

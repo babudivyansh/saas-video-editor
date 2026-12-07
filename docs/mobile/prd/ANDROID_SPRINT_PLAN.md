@@ -142,6 +142,18 @@ After launch, JS-only fixes ship any day through EAS Update. A new AAB is needed
 
 **Exit:** a release candidate on the internal track with ≥5 testers invited.
 
+### Sprint 3 status (code part, built 2026-12-08)
+
+| Task | Status | Notes |
+|---|---|---|
+| SEC-T3 | ✅ | New `ContentReport` table (migration `20261208090000_content_reports`, RLS on, purged with the account). `POST /api/mobile/v1/reports` takes only the caller's own asset, clip or Assistant reply (404 otherwise), 20 a day, and keeps a reply's text since "New chat" deletes it. One `ReportSheet` for the whole app (reasons from the UI/UX plan §4.5, optional note, toast on send). Entry points: tool results (one tap, flag button), AI Assets images and audio rows → menu → "Report this result", Assets menu for any AI file, clip sheet → Report, long-press (or TalkBack action) on an Assistant reply. Admin: Content review gets **Reported uploads / clips / replies** tabs with reasons and notes; approve or remove closes the reports (removing a reply deletes it from the user's chat) |
+| POL-T1 | ✅ (config) | The manifest removes every `READ_MEDIA_*` permission. Legacy `READ`/`WRITE_EXTERNAL_STORAGE` stay with `maxSdkVersion` 32, not 28: expo-media-library asks for them on Android 10–12 before saving. **Owed: save on an Android 10–12 phone** |
+| POL-T2 | ✅ (code) | App uploads go through the web's `upload/multipart/complete` → `adoptExistingS3Object`, which queues the moderation scan. Only editor exports skip it (made from already-scanned files, same as the web). **Owed: one live upload checked in Content review** |
+| NOTIF-T1 | ✅ | Launch only registers if already allowed (`ask: false`); the prompt shows when the first AutoClip run starts, and from the Run screen's button. New test pins it |
+| QA-T4 | ⏸ | Needs 20 real reframing runs (credits and provider spend): your go-ahead |
+| QA-T3 | ⏸ | Needs your phone |
+| REL-T5–T8 | ⏸ | Need the Play Console account |
+
 ## Sprint 4: Testing, review, launch (25 Jan – 5 Feb)
 
 **Goal:** live on Play.

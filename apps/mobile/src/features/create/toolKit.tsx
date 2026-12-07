@@ -19,6 +19,8 @@ import { mmss } from "../projects/format";
 import { createKeys, useCreateContext, useRecentResults } from "./queries";
 import { uploadToAssets } from "./toolUpload";
 import type { UploadFile } from "./upload";
+import { aiLabel } from "../assets/AssetSheet";
+import { openReport } from "../reports/ReportSheet";
 
 // The pieces every AI tool screen shares (AI Media's tabs, the file tools):
 // the cost bar, running a job with its progress and refusals, the file a tool
@@ -362,6 +364,7 @@ export function Results({ kind, title, source, empty }: { kind: AssetKind; title
             <View key={m.id} style={styles.imageCard} accessible accessibilityLabel={`Generated image: ${m.name}`}>
               {m.thumbnailUrl ?? m.url ? <Image source={imageSource((m.thumbnailUrl ?? m.url)!)} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
               <Star on={m.favorite} onPress={() => void toggle(m)} />
+              <ReportButton asset={m} />
             </View>
           ))}
         </View>
@@ -386,12 +389,27 @@ export function Results({ kind, title, source, empty }: { kind: AssetKind; title
                   <Text style={type(12, "regular", { color: colors.fgMuted })}>{[m.madeWith, m.durationSec ? mmss(m.durationSec) : null].filter(Boolean).join(" · ")}</Text>
                 ) : null}
               </View>
+              <ReportButton asset={m} inline />
               <Star on={m.favorite} onPress={() => void toggle(m)} inline />
             </View>
           ))}
         </View>
       )}
     </View>
+  );
+}
+
+/** One tap to the report sheet (Play's AI-generated content policy). */
+function ReportButton({ asset, inline = false }: { asset: Asset; inline?: boolean }) {
+  return (
+    <Pressable
+      onPress={() => openReport({ kind: "asset", id: asset.id, label: aiLabel(asset) })}
+      accessibilityRole="button"
+      accessibilityLabel={`Report ${asset.name}`}
+      style={inline ? [styles.star, styles.starInline] : [styles.star, styles.report]}
+    >
+      <Icon name="flag" size={16} color={colors.fgMuted} />
+    </Pressable>
   );
 }
 
@@ -405,6 +423,8 @@ function Star({ on, onPress, inline = false }: { on: boolean; onPress: () => voi
 
 const styles = StyleSheet.create({
   grid: { flexDirection: "row", gap: 10 },
+  /** Top-left on an image; in a row the inline style wins. */
+  report: { left: 6, top: 6, right: undefined, bottom: undefined },
   wrapGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   imageCard: { width: "48.5%", height: 200, borderRadius: radius.tile, overflow: "hidden", backgroundColor: colors.surface3 },
   star: {

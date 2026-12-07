@@ -3,13 +3,15 @@
 // Content review: every video/image users put on Clipiro, watchable here.
 // Flagged = the automated scan's hits (hidden from the owner until approved);
 // Uploads / Clips = everything not yet watched by an admin; Reviewed = done.
+// Reported = AI results people reported from the app (uploads, clips and
+// Assistant replies); acting on one closes its reports.
 // Open one to play it full screen, then Approve (A) or Remove; approving moves
 // straight on to the next item so the queue drains without extra clicks.
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronLeft, ChevronRight, Film, ImageIcon, ShieldAlert, Trash2 } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Film, Flag, ImageIcon, MessageSquare, ShieldAlert, Trash2 } from "lucide-react";
 import AdminShell from "../../AdminShell";
 import { ErrorCard } from "../../dashboard/ui";
 import { useAuth } from "@/app/components/AuthContext";
@@ -20,13 +22,21 @@ import { Modal } from "@/app/components/ui/Modal";
 import { StatusBadge } from "@/app/components/ui/StatusBadge";
 import { useToast } from "@/app/components/ui/Toast";
 
-type Kind = "asset" | "clip";
-type Filter = "flagged" | "pending" | "reviewed";
+type Kind = "asset" | "clip" | "reply";
+type Filter = "flagged" | "pending" | "reviewed" | "reported";
+
+const REASON_LABEL: Record<string, string> = {
+  sexual: "Sexual or nudity",
+  real_person: "Real person without consent",
+  hateful: "Hateful or violent",
+  copyright: "Copyright",
+  other: "Something else",
+};
 
 interface Item {
   id: string;
   kind: Kind;
-  mediaKind: "video" | "image";
+  mediaKind: "video" | "image" | "text";
   title: string;
   detail: string;
   thumbnailUrl: string | null;
@@ -37,16 +47,20 @@ interface Item {
   createdAt: string;
   reviewedAt: string | null;
   owner: { id: string; email: string };
+  reports?: { count: number; reasons: string[]; notes: string[]; lastAt: string };
 }
 
 interface Page {
   items: Item[];
   nextCursor: string | null;
-  counts: { flagged: number; pendingAssets: number; pendingClips: number };
+  counts: { flagged: number; pendingAssets: number; pendingClips: number; reportedAssets: number; reportedClips: number; reportedReplies: number };
 }
 
 const TABS: Array<{ id: string; label: string; kind: Kind; filter: Filter; count?: keyof Page["counts"] }> = [
   { id: "flagged", label: "Flagged by scan", kind: "asset", filter: "flagged", count: "flagged" },
+  { id: "reported-uploads", label: "Reported uploads", kind: "asset", filter: "reported", count: "reportedAssets" },
+  { id: "reported-clips", label: "Reported clips", kind: "clip", filter: "reported", count: "reportedClips" },
+  { id: "reported-replies", label: "Reported replies", kind: "reply", filter: "reported", count: "reportedReplies" },
   { id: "uploads", label: "Uploads to review", kind: "asset", filter: "pending", count: "pendingAssets" },
   { id: "clips", label: "Clips to review", kind: "clip", filter: "pending", count: "pendingClips" },
   { id: "reviewed-uploads", label: "Reviewed uploads", kind: "asset", filter: "reviewed" },
@@ -128,7 +142,8 @@ export default function AdminContentReviewPage() {
     <AdminShell title="Content review" wide>
       <p className="text-sm text-fg-muted mb-4 max-w-3xl">
         Every video and image users upload or create with AutoClip. Open one to watch it, then approve it or remove it.
-        Items the automatic scan flagged are hidden from their owner until you approve them; everything else stays live while it waits here.{" "}
+        Items the automatic scan flagged are hidden from their owner until you approve them; everything else stays live while it waits here.
+        Reported items were reported from the app; approving or removing one closes its reports.{" "}
         <Link href="/admin/content" className="text-brand hover:underline">Storage &amp; sweeps →</Link>
       </p>
 
@@ -178,13 +193,23 @@ export default function AdminContentReviewPage() {
                 className="group w-full text-left rounded-xl border border-line bg-surface-2 overflow-hidden hover:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               >
                 <div className="relative aspect-video bg-surface-3 flex items-center justify-center">
-                  {it.thumbnailUrl ? (
+                  {it.mediaKind === "text" ? (
+                    <span className="absolute inset-0 p-2 text-[11px] leading-snug text-fg-muted overflow-hidden text-left">
+                      <MessageSquare className="w-3.5 h-3.5 text-fg-subtle mb-1" aria-hidden />
+                      {it.title}
+                    </span>
+                  ) : it.thumbnailUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element -- presigned S3 URL, not a static asset
                     <img src={it.thumbnailUrl} alt="" className="absolute inset-0 w-full h-full object-cover" loading="lazy" />
                   ) : it.mediaKind === "image" ? (
                     <ImageIcon className="w-6 h-6 text-fg-subtle" aria-hidden />
                   ) : (
                     <Film className="w-6 h-6 text-fg-subtle" aria-hidden />
+                  )}
+                  {it.reports && (
+                    <span className="absolute top-1.5 right-1.5 inline-flex items-center gap-1 rounded-md bg-warning/90 px-1.5 py-0.5 text-[10px] font-bold text-black">
+                      <Flag className="w-3 h-3" aria-hidden /> {it.reports.count}
+                    </span>
                   )}
                   {it.moderationStatus === "flagged" && (
                     <span className="absolute top-1.5 left-1.5 inline-flex items-center gap-1 rounded-md bg-error/90 px-1.5 py-0.5 text-[10px] font-bold text-white">
@@ -229,8 +254,12 @@ export default function AdminContentReviewPage() {
 
       <ConfirmDialog
         open={!!removing}
-        title={removing?.kind === "clip" ? "Remove clip" : "Remove upload"}
-        message={`Delete “${removing?.title ?? ""}” and its stored file? ${removing?.owner.email ?? "The owner"} loses it permanently.`}
+        title={removing?.kind === "clip" ? "Remove clip" : removing?.kind === "reply" ? "Remove reply" : "Remove upload"}
+        message={
+          removing?.kind === "reply"
+            ? `Delete this Assistant reply from ${removing.owner.email}’s chat? The report keeps its text.`
+            : `Delete “${removing?.title ?? ""}” and its stored file? ${removing?.owner.email ?? "The owner"} loses it permanently.`
+        }
         confirmLabel="Remove"
         danger
         requireReason
@@ -264,7 +293,7 @@ function ReviewPlayer({
       if (!res.ok) throw new Error(d.error ?? "Couldn't load the media");
       return d as { url: string; mimeType: string };
     },
-    enabled: !!item,
+    enabled: !!item && item.mediaKind !== "text",
     staleTime: 30 * 60 * 1000,
     retry: false,
   });
@@ -285,11 +314,13 @@ function ReviewPlayer({
   }, [item, busy, canNext, canPrev, onNext, onPrev, onApprove]);
 
   return (
-    <Modal open={!!item} onClose={onClose} variant="fullscreen" title={item?.title ?? "Review"}>
+    <Modal open={!!item} onClose={onClose} variant="fullscreen" title={item?.kind === "reply" ? "Reported Assistant reply" : (item?.title ?? "Review")}>
       {item && (
         <div className="flex flex-col lg:flex-row gap-5 h-full min-h-0">
           <div className="flex-1 min-h-[50vh] rounded-xl bg-black flex items-center justify-center overflow-hidden">
-            {media.isLoading ? (
+            {item.mediaKind === "text" ? (
+              <p className="max-w-2xl max-h-[75vh] overflow-auto p-6 text-sm leading-relaxed text-fg whitespace-pre-wrap">{item.title}</p>
+            ) : media.isLoading ? (
               <p className="text-sm text-fg-subtle">Loading…</p>
             ) : media.isError ? (
               <p className="text-sm text-error">{(media.error as Error).message}</p>
@@ -325,6 +356,23 @@ function ReviewPlayer({
                 <dt className="text-[11px] font-semibold text-fg-subtle">Created</dt>
                 <dd className="text-fg-muted">{new Date(item.createdAt).toLocaleString("en-IN")}</dd>
               </div>
+              {item.reports && (
+                <div>
+                  <dt className="text-[11px] font-semibold text-fg-subtle">
+                    Reported {item.reports.count === 1 ? "once" : `${item.reports.count} times`} · last {new Date(item.reports.lastAt).toLocaleString("en-IN")}
+                  </dt>
+                  <dd className="flex flex-wrap gap-1.5 mt-0.5">
+                    {item.reports.reasons.map((r) => (
+                      <StatusBadge key={r} tone="warning">{REASON_LABEL[r] ?? r}</StatusBadge>
+                    ))}
+                  </dd>
+                  {item.reports.notes.length > 0 && (
+                    <ul className="mt-2 space-y-1 text-xs text-fg-muted">
+                      {item.reports.notes.map((n, i) => <li key={i}>“{n}”</li>)}
+                    </ul>
+                  )}
+                </div>
+              )}
               {item.kind === "asset" && (
                 <div>
                   <dt className="text-[11px] font-semibold text-fg-subtle">Automatic scan</dt>
@@ -353,7 +401,7 @@ function ReviewPlayer({
             <div className="flex flex-col gap-2 mt-auto">
               {!item.reviewedAt && (
                 <Button onClick={() => onApprove(item)} loading={busy} icon={<Check className="w-4 h-4" />}>
-                  {item.moderationStatus === "flagged" ? "Approve — return to owner" : "Approve"}
+                  {item.moderationStatus === "flagged" ? "Approve — return to owner" : item.reports ? "Approve — close the report" : "Approve"}
                   <kbd className="ml-2 text-[10px] opacity-70">A</kbd>
                 </Button>
               )}

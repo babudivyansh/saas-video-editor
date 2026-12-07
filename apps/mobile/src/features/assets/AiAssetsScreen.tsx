@@ -82,10 +82,10 @@ export function AiAssetsScreen() {
             )}
 
             <SectionHeader title="Voiceovers" action={{ label: "My voices", onPress: () => router.push("/you/my-voices") }} />
-            <List items={voiceovers} empty="No voiceovers yet." />
+            <List items={voiceovers} empty="No voiceovers yet." onMore={setOpenId} />
 
             <SectionHeader title="Audio cleanup" action={{ label: "Clean audio", onPress: () => router.push({ pathname: "/create/ai-media", params: { tab: "enhance" } }) }} />
-            <List items={cleanup} empty="No cleaned-up audio yet." />
+            <List items={cleanup} empty="No cleaned-up audio yet." onMore={setOpenId} />
           </>
         )}
       </ScrollView>
@@ -95,13 +95,13 @@ export function AiAssetsScreen() {
   );
 }
 
-function List({ items, empty }: { items: Asset[]; empty: string }) {
+function List({ items, empty, onMore }: { items: Asset[]; empty: string; onMore: (id: string) => void }) {
   if (!items.length) return <Text style={text.caption}>{empty}</Text>;
   return (
     <View style={styles.list}>
       {items.map((x, i) => (
         <Row key={x.id} first={i === 0}>
-          <AudioRow asset={x} variant="compact" />
+          <AudioRow asset={x} variant="compact" onMore={() => onMore(x.id)} />
         </Row>
       ))}
     </View>

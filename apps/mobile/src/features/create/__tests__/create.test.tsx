@@ -6,6 +6,7 @@ import { lastToolJob } from "@mocks/jobs";
 import { ApiError, resetMockScenarios, setMockDelay, setMockScenario } from "@mocks/core";
 import { installMockServer, MOCK_ROUTES } from "@/test/mockServer";
 import { accountFixture, installFakeApi, videoAssetFixture } from "@/test/fakeApi";
+import * as push from "@/lib/push";
 import { makeWrapper } from "@/test/providers";
 import { AIMediaScreen } from "../AIMediaScreen";
 import { AutoClipScreen } from "../AutoClipScreen";
@@ -105,6 +106,20 @@ describe("AutoClip", () => {
     await act(async () => press("Generate clips"));
     await waitFor(() => expect(r.getPathname()).toBe("/create/run/run_p1"));
     expect(server.to("POST", "/jobs")[0]!.body).toMatchObject({ type: "autoclip", source: { kind: "link", url: "https://vimeo.com/123456" }, allowCreditOverflow: false });
+  });
+
+  it("asks for notifications when the first run starts, not before (NOTIF-T1)", async () => {
+    const ask = jest.spyOn(push, "registerForPush").mockResolvedValue("granted");
+    open("/create/autoclip");
+    fireEvent.press(await screen.findByRole("button", { name: /^Paste link/ }));
+    expect(ask).not.toHaveBeenCalled();
+    fireEvent.changeText(screen.getByLabelText("Video link"), "https://vimeo.com/123456");
+    press("Use this link");
+    await screen.findByText("Length unknown · vimeo.com");
+    expect(ask).not.toHaveBeenCalled();
+    await act(async () => press("Generate clips"));
+    await waitFor(() => expect(ask).toHaveBeenCalledWith({ ask: true }));
+    ask.mockRestore();
   });
 
   it("follows the server's link hosts", async () => {
