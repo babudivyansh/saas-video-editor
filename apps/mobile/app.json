@@ -80,6 +80,16 @@
           "project": "clipiro-android",
           "organization": "clipiro"
         }
+      ],
+      [
+        "expo-share-intent",
+        {
+          "androidIntentFilters": [
+            "text/*",
+            "video/*"
+          ],
+          "disableIOS": true
+        }
       ]
     ],
     "experiments": {

@@ -13,6 +13,7 @@ import {
   formatHours,
   overflowCreditsFor,
   uploadProblem,
+  appLinkProblem,
   type AspectRatio,
   type AutoClipSource,
 } from "@clipiro/shared";
@@ -36,6 +37,7 @@ import { useAutoClipDraft } from "./draft";
 import { autoClipKeys, useAutoClipContext } from "./queries";
 import { useAutoClipUpload, type AutoClipRefusal, type UploadState } from "./uploadStore";
 import { startJob } from "@/lib/startJob";
+import { useSharedInput } from "../share/shareIntent";
 
 type Sheet = "pick" | "link" | "assets" | "length" | "ratio" | "captions" | "advanced" | null;
 type Mime = (typeof AUTOCLIP_FILE_TYPES)[number];
@@ -80,6 +82,22 @@ export function AutoClipScreen() {
     if (problem) return;
     setSource({ kind: "upload", fileName: f.name, sizeBytes: f.sizeBytes, mimeType: f.mimeType as Mime, durationSec: f.durationSec, uri: f.uri, width: f.width, height: f.height });
   };
+
+  // Shared from another app (AUTO-T3): checked like a pick made here, once the plan is known.
+  const shared = useSharedInput((x) => x.pending);
+  const takeShared = useEffectEvent(() => {
+    const input = useSharedInput.getState().take();
+    if (!input) return;
+    if (input.kind === "unsupported") return toast(input.message, "error");
+    if (input.kind === "file") return choose({ ...input, mimeType: mimeOf(input.name, input.mimeType) });
+    const problem = appLinkProblem(input.url, ctx.data?.linkHosts);
+    if (problem) return toast(problem, "error");
+    setFileError(null);
+    setSource({ kind: "link", url: input.url.trim(), title: input.title, durationSec: null });
+  });
+  useEffect(() => {
+    if (shared && ctx.data) takeShared();
+  }, [shared, ctx.data]);
 
   // Gallery: Android's photo picker (no permission needed) knows the length.
   const pickGallery = async () => {
