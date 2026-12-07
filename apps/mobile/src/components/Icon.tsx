@@ -76,6 +76,8 @@ const GLYPHS = {
   logout: <><Path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><Path d="M16 17l5-5-5-5" /><Path d="M21 12H9" /></>,
   card: <><Rect x="2" y="5" width="20" height="14" rx="2" /><Path d="M2 10h20" /></>,
   shield: <Path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />,
+  /** Report an AI result. */
+  flag: <><Path d="M5 21V4" /><Path d="M5 4h12l-2 4 2 4H5" /></>,
   help: <><Circle cx="12" cy="12" r="9" /><Path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3" /><Path d="M12 17h.01" /></>,
   code: <><Path d="M16 18l6-6-6-6" /><Path d="M8 6l-6 6 6 6" /></>,
   chat: <Path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12z" />,

@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const prismaMock = vi.hoisted(() => ({
   asset: { findMany: vi.fn(), findUnique: vi.fn(), update: vi.fn(), count: vi.fn() },
   clip: { findMany: vi.fn(), findUnique: vi.fn(), update: vi.fn(), count: vi.fn() },
+  contentReport: { findMany: vi.fn(), findFirst: vi.fn(), groupBy: vi.fn(), updateMany: vi.fn() },
+  assistantMessage: { findMany: vi.fn(), deleteMany: vi.fn() },
+  user: { findMany: vi.fn() },
 }));
 const deleteContent = vi.hoisted(() => vi.fn());
 const clipDeleteBlocker = vi.hoisted(() => vi.fn());
@@ -119,5 +122,67 @@ describe("applyReview", () => {
   it("404s a missing item", async () => {
     prismaMock.clip.findUnique.mockResolvedValue(null);
     await expect(applyReview("clip", "nope", "approve", "admin1")).resolves.toMatchObject({ ok: false, status: 404 });
+  });
+});
+
+describe("reported (SEC-T3)", () => {
+  const report = (targetId: string, over: Record<string, unknown> = {}) => ({
+    targetId, reason: "sexual", note: null, excerpt: null, userId: "u1", createdAt: new Date(0), ...over,
+  });
+
+  it("lists reported uploads with what was said, and closes reports on ones that are gone", async () => {
+    prismaMock.contentReport.findMany.mockResolvedValue([
+      report("a1"),
+      report("a1", { reason: "copyright", note: "my song", userId: "u1", createdAt: new Date(1000) }),
+      report("gone"),
+    ]);
+    prismaMock.asset.findMany.mockResolvedValue([
+      {
+        id: "a1", name: "ai.png", kind: "image", mimeType: "image/png", size: BigInt(5), duration: null, sourceFeature: "image-generator",
+        thumbnailS3Key: null, moderationStatus: "clean", moderationLabels: null, createdAt: new Date(0), adminReviewedAt: new Date(0),
+        user: { id: "u1", email: "u@x.com" },
+      },
+    ]);
+    const { items, nextCursor } = await listReviewQueue({ kind: "asset", filter: "reported" });
+    expect(prismaMock.contentReport.findMany.mock.calls[0][0].where).toEqual({ targetKind: "asset", resolvedAt: null });
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ id: "a1", reviewedAt: null, reports: { count: 2, reasons: ["sexual", "copyright"], notes: ["my song"] } });
+    expect(nextCursor).toBeNull();
+    expect(prismaMock.contentReport.updateMany).toHaveBeenCalledWith({
+      where: { targetKind: "asset", targetId: { in: ["gone"] }, resolvedAt: null },
+      data: { resolvedAt: expect.any(Date) },
+    });
+  });
+
+  it("shows a reported Assistant reply as text, from the report", async () => {
+    prismaMock.contentReport.findMany.mockResolvedValue([report("m1", { reason: "hateful", excerpt: "Here is a reply" })]);
+    prismaMock.user.findMany.mockResolvedValue([{ id: "u1", email: "u@x.com" }]);
+    prismaMock.assistantMessage.findMany.mockResolvedValue([]);
+    const { items } = await listReviewQueue({ kind: "reply", filter: "reported" });
+    expect(items[0]).toMatchObject({ kind: "reply", mediaKind: "text", title: "Here is a reply", detail: expect.stringMatching(/deleted/), owner: { email: "u@x.com" } });
+    expect(await reviewMedia("reply", "m1")).toBeNull();
+  });
+
+  it("removing a reported reply deletes it from the reporter's chat and closes the reports", async () => {
+    prismaMock.contentReport.findFirst.mockResolvedValue({ userId: "u1", excerpt: "bad" });
+    const r = await applyReview("reply", "m1", "remove", "admin1");
+    expect(r.ok).toBe(true);
+    expect(prismaMock.assistantMessage.deleteMany).toHaveBeenCalledWith({ where: { id: "m1", userId: "u1" } });
+    expect(prismaMock.contentReport.updateMany).toHaveBeenCalledWith({
+      where: { targetKind: "reply", targetId: "m1", resolvedAt: null },
+      data: { resolvedAt: expect.any(Date), resolvedById: "admin1" },
+    });
+  });
+
+  it("approving an upload closes its reports too", async () => {
+    prismaMock.asset.findUnique.mockResolvedValue({ userId: "u1", name: "x", moderationStatus: "clean" });
+    await applyReview("asset", "a1", "approve", "admin1");
+    expect(prismaMock.contentReport.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { targetKind: "asset", targetId: "a1", resolvedAt: null } }));
+  });
+
+  it("doesn't close reports when the action fails", async () => {
+    prismaMock.asset.findUnique.mockResolvedValue(null);
+    expect((await applyReview("asset", "nope", "approve", "admin1")).ok).toBe(false);
+    expect(prismaMock.contentReport.updateMany).not.toHaveBeenCalled();
   });
 });

@@ -16,6 +16,7 @@ import { useEffect, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ToastProvider } from "@/components";
+import { ReportSheetHost } from "@/features/reports/ReportSheet";
 import { useAutoClipUpload } from "@/features/create/uploadStore";
 import { configurePushPresentation, openTappedPushes, registerForPush, usePush } from "@/lib/push";
 import { trackAppOpen } from "@/lib/analytics";
@@ -103,6 +104,7 @@ function RootLayout() {
               </Stack.Protected>
               <Stack.Screen name="dev/components" />
             </Stack>
+            {signedIn ? <ReportSheetHost /> : null}
           </ToastProvider>
         </QueryClientProvider>
       </SafeAreaProvider>

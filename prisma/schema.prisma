@@ -215,6 +215,7 @@ model User {
   // Posts to social accounts (Social Studio, mobile Phase 11.3).
   socialPosts         ClipPublish[]
   assistantMessages   AssistantMessage[]
+  contentReports      ContentReport[]
   clipCollections     ClipCollection[]
   clonedVoices        ClonedVoice[]
   assetFolders        AssetFolder[]
@@ -2269,6 +2270,30 @@ model AssistantMessage {
   createdAt DateTime @default(now())
 
   @@index([userId, createdAt])
+}
+
+// A report on an AI result, sent from the app (SEC-T3, Play's AI-generated
+// content policy). The target is the reporter's own asset, clip or Assistant
+// reply; admins see open reports under Content review → "Reported", and
+// approving or removing the item resolves them. One row per reporter and
+// target: reporting again updates it.
+model ContentReport {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  targetKind   String // asset | clip | reply
+  targetId     String
+  reason       String // sexual | real_person | hateful | copyright | other
+  note         String?
+  /// An Assistant reply's text when it was reported (the reply can be deleted by "New chat").
+  excerpt      String?
+  client       String    @default("android")
+  createdAt    DateTime  @default(now())
+  resolvedAt   DateTime?
+  resolvedById String?
+
+  @@unique([userId, targetKind, targetId])
+  @@index([targetKind, resolvedAt, createdAt])
 }
 
 // A named set of clips the user groups by hand, across projects (the

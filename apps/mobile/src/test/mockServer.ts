@@ -22,6 +22,9 @@ type Route = (url: URL, body: Record<string, unknown>) => Promise<Answer>;
 
 const ok = (v: unknown): Answer => [200, v];
 
+/** What POST /reports received, for tests (SEC-T3). */
+export const reportsSent: Record<string, unknown>[] = [];
+
 /** One page of `list` from the cursor (an item id), 30 at a time, as the API pages. */
 function page<T extends { id: string }>(list: T[], url: URL, key: string, size = PAGE) {
   const cursor = url.searchParams.get("cursor");
@@ -58,6 +61,7 @@ export const MOCK_ROUTES: Record<string, Route> = {
     }),
   "POST /events": async () => ok({ ok: true }),
   "GET /assistant/messages": async () => ok(await getAssistantHistory()),
+  "POST /reports": async (_url, body) => (reportsSent.push(body), ok({ ok: true })),
   "DELETE /assistant/messages": async () => {
     await clearAssistant();
     return ok({ ok: true });

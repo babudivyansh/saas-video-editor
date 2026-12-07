@@ -16,6 +16,7 @@ import { useAutoClipDraft } from "../create/draft";
 import { startEdit } from "../editor/open";
 import { useComposerSeed } from "../social/queries";
 import { homeKeys, useAssistantHistory } from "./queries";
+import { openReport } from "@/features/reports/ReportSheet";
 
 /** Starting points, matching what Clipiro AI can do (lib/assistant/tools.ts). */
 export const ASSISTANT_SUGGESTIONS = ["Find the best hooks in my latest project", "Write a caption for my top clip", "Best time to post on YouTube?"];
@@ -127,7 +128,7 @@ export function AssistantScreen() {
         ) : (
           <>
             {messages[0] ? <Text style={[type(11, "regular", { color: colors.fgSubtle }), styles.center]}>{dayLabel(messages[0].createdAt)}</Text> : null}
-            {messages.map((m) => (m.role === "user" ? <UserBubble key={m.id} m={m} onRetry={() => send(m.text, m.id)} /> : <AssistantTurn key={m.id} text={m.text} cards={m.cards ?? []} />))}
+            {messages.map((m) => (m.role === "user" ? <UserBubble key={m.id} m={m} onRetry={() => send(m.text, m.id)} /> : <AssistantTurn key={m.id} id={m.id.startsWith("err_") ? undefined : m.id} text={m.text} cards={m.cards ?? []} />))}
           </>
         )}
         {live ? (
@@ -233,12 +234,27 @@ function Rich({ text }: { text: string }) {
   );
 }
 
-function AssistantTurn({ text, cards, status }: { text: string; cards: AssistantCard[]; status?: string | null }) {
+/** `id` is set once the reply is saved: then a long-press (or TalkBack's actions menu) reports it. */
+function AssistantTurn({ id, text, cards, status }: { id?: string; text: string; cards: AssistantCard[]; status?: string | null }) {
+  const report = id ? () => openReport({ kind: "reply", id, label: "Reply" }) : undefined;
   return (
     <View style={styles.aiRow}>
       <AiAvatar />
       <View style={styles.aiBody}>
-        {text ? <Rich text={text} /> : null}
+        {/* Only the text is the long-press target: the cards keep their own buttons for TalkBack. */}
+        {text ? (
+          <Pressable
+            onLongPress={report}
+            disabled={!report}
+            accessibilityRole="text"
+            accessibilityLabel={text}
+            accessibilityHint={report ? "Long-press to report this reply" : undefined}
+            accessibilityActions={report ? [{ name: "report", label: "Report this reply" }] : undefined}
+            onAccessibilityAction={(e) => e.nativeEvent.actionName === "report" && report?.()}
+          >
+            <Rich text={text} />
+          </Pressable>
+        ) : null}
         {cards.map((c, i) => (
           <CardView key={i} card={c} />
         ))}

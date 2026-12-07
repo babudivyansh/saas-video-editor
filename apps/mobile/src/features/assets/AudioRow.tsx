@@ -96,6 +96,11 @@ export function AudioRow({ asset, onMore, variant = "full" }: { asset: Asset; on
           ))}
         </View>
         {playBtn}
+        {onMore ? (
+          <Pressable onPress={onMore} accessibilityRole="button" accessibilityLabel={`More for ${asset.name}`} style={styles.more}>
+            <Icon name="more" size={20} color={colors.fgMuted} strokeWidth={2.4} />
+          </Pressable>
+        ) : null}
       </View>
     );
 
