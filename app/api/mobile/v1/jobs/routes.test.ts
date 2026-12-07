@@ -103,9 +103,9 @@ describe("autoclip", () => {
 
   it("imports a link, and removes the project if the run is refused", async () => {
     web.autoClip.mockResolvedValue(json({ error: "Not enough Clip Minutes (need 45, have 30)" }, 402));
-    const res = await POST(req({ type: "autoclip", source: { kind: "link", url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" }, settings }));
+    const res = await POST(req({ type: "autoclip", source: { kind: "link", url: "https://vimeo.com/76979871" }, settings }));
     expect([res.status, (await res.json()).error]).toEqual([402, "Not enough Clip Minutes (need 45, have 30)"]);
-    expect(await sent(web.importUrl)).toEqual({ url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" });
+    expect(await sent(web.importUrl)).toEqual({ url: "https://vimeo.com/76979871" });
     expect(web.deleteProject).toHaveBeenCalledOnce();
   });
 
@@ -128,6 +128,15 @@ describe("autoclip", () => {
 
   it("refuses links the app doesn't accept", async () => {
     expect((await POST(req({ type: "autoclip", source: { kind: "link", url: "https://evil.example/v.mp4" }, settings }))).status).toBe(400);
+  });
+
+  it("refuses YouTube links from the app before creating anything (D3)", async () => {
+    const res = await POST(req({ type: "autoclip", source: { kind: "link", url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" }, settings }));
+    expect([res.status, await res.json()]).toEqual([
+      422,
+      { error: "YouTube links aren't supported in the app yet. Upload the file instead.", code: "link_not_supported" },
+    ]);
+    expect(web.createProject).not.toHaveBeenCalled();
   });
 });
 

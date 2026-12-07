@@ -88,19 +88,32 @@ describe("AutoClip", () => {
     expect(generate).toBeDisabled();
   });
 
-  it("rejects unsupported links and starts from a YouTube one", async () => {
+  it("rejects unsupported links and YouTube (D3), and starts from a Vimeo one", async () => {
     const r = open("/create/autoclip");
     fireEvent.press(await screen.findByRole("button", { name: /^Paste link/ }));
+    expect(screen.getByText(/^Twitch, Vimeo, Loom, Google Drive or Dropbox\./)).toBeOnTheScreen();
     fireEvent.changeText(screen.getByLabelText("Video link"), "https://tiktok.com/@a/video/1");
     press("Use this link");
-    expect(await screen.findByText(/Use a YouTube, Twitch, Vimeo, Loom/)).toBeOnTheScreen();
+    expect(await screen.findByText(/Use a Twitch, Vimeo, Loom/)).toBeOnTheScreen();
     fireEvent.changeText(screen.getByLabelText("Video link"), "https://youtu.be/abc123");
     press("Use this link");
+    expect(await screen.findByText("YouTube links aren't supported in the app yet. Upload the file instead.")).toBeOnTheScreen();
+    fireEvent.changeText(screen.getByLabelText("Video link"), "https://vimeo.com/123456");
+    press("Use this link");
     // The server measures a link when the run starts.
-    expect(await screen.findByText("Length unknown · youtu.be")).toBeOnTheScreen();
+    expect(await screen.findByText("Length unknown · vimeo.com")).toBeOnTheScreen();
     await act(async () => press("Generate clips"));
     await waitFor(() => expect(r.getPathname()).toBe("/create/run/run_p1"));
-    expect(server.to("POST", "/jobs")[0]!.body).toMatchObject({ type: "autoclip", source: { kind: "link", url: "https://youtu.be/abc123" }, allowCreditOverflow: false });
+    expect(server.to("POST", "/jobs")[0]!.body).toMatchObject({ type: "autoclip", source: { kind: "link", url: "https://vimeo.com/123456" }, allowCreditOverflow: false });
+  });
+
+  it("follows the server's link hosts", async () => {
+    serve(accountFixture({ linkHosts: ["youtu.be"] }));
+    open("/create/autoclip");
+    fireEvent.press(await screen.findByRole("button", { name: /^Paste link/ }));
+    fireEvent.changeText(screen.getByLabelText("Video link"), "https://youtu.be/abc123");
+    press("Use this link");
+    expect(await screen.findByText("Length unknown · youtu.be")).toBeOnTheScreen();
   });
 
   it("starts a run from Assets and opens the project", async () => {
@@ -181,7 +194,7 @@ describe("AutoClip", () => {
 
   it("shows the server's refusal for a link it measured, and can go get minutes", async () => {
     jobAnswer = () => [402, { error: "This video needs 45 Clip Minutes and you have 30.", code: "insufficient_minutes", required: 45, balance: 30, overflowCredits: 5 }];
-    useAutoClipDraft.getState().setSource({ kind: "link", url: "https://youtu.be/x", title: null, durationSec: null });
+    useAutoClipDraft.getState().setSource({ kind: "link", url: "https://vimeo.com/1", title: null, durationSec: null });
     const r = open("/create/autoclip");
     await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Generate clips" })));
     expect(await screen.findByText("This video needs 45 Clip Minutes and you have 30.")).toBeOnTheScreen();

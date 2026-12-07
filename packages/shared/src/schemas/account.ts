@@ -91,6 +91,12 @@ export const accountSchema = z.object({
   /** Signed-in devices (the web's Sessions page). */
   activeSessions: z.number().int().min(0),
   referralPercent: z.number(),
+  /**
+   * Hosts the app may import a video link from (decision D3: no YouTube in
+   * the Play build). Optional: older servers don't send it, and the app then
+   * uses APP_SOURCE_HOSTS.
+   */
+  linkHosts: z.array(z.string()).optional(),
 });
 export type Account = z.infer<typeof accountSchema>;
 

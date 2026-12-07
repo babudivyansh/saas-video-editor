@@ -6,7 +6,9 @@ import {
   CLIP_LENGTHS,
   FACECAM_SPEAKER_MODES,
   MAX_INSTRUCTIONS_CHARS,
-  sourceLinkSchema,
+  APP_SOURCE_HOSTS,
+  APP_SOURCE_HOSTS_LABEL,
+  appLinkProblem,
   formatHours,
   type AspectRatio,
   type AutoClipSettings,
@@ -48,17 +50,28 @@ function SheetBody({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function LinkSheet({ visible, onClose, onPick }: { visible: boolean; onClose: () => void; onPick: (s: AutoClipSource) => void }) {
+export function LinkSheet({
+  visible,
+  hosts = APP_SOURCE_HOSTS,
+  onClose,
+  onPick,
+}: {
+  visible: boolean;
+  /** The server's list of link hosts (no YouTube in the app, decision D3). */
+  hosts?: readonly string[];
+  onClose: () => void;
+  onPick: (s: AutoClipSource) => void;
+}) {
   const [url, setUrl] = useState("");
   const [error, setError] = useState<string>();
 
   // The server reads the title and length when the run starts (and checks
   // minutes then), so the phone only validates the link.
   const submit = () => {
-    const parsed = sourceLinkSchema.safeParse(url);
-    if (!parsed.success) return setError(parsed.error.issues[0]?.message);
+    const problem = appLinkProblem(url, hosts);
+    if (problem) return setError(problem);
     setError(undefined);
-    onPick({ kind: "link", url: parsed.data, title: null, durationSec: null });
+    onPick({ kind: "link", url: url.trim(), title: null, durationSec: null });
     setUrl("");
   };
 
@@ -78,7 +91,7 @@ export function LinkSheet({ visible, onClose, onPick }: { visible: boolean; onCl
           setUrl(t);
           setError(undefined);
         }}
-        placeholder="https://youtube.com/watch?v=…"
+        placeholder="https://vimeo.com/…"
         keyboardType="url"
         autoCapitalize="none"
         autoCorrect={false}
@@ -86,7 +99,7 @@ export function LinkSheet({ visible, onClose, onPick }: { visible: boolean; onCl
         returnKeyType="go"
         onSubmitEditing={submit}
         error={error}
-        helper="YouTube, Twitch, Vimeo, Loom, Google Drive or Dropbox. Live streams can't be clipped."
+        helper={`${APP_SOURCE_HOSTS_LABEL}. Live streams can't be clipped.`}
       />
       <Button label="Use this link" variant="secondary" size="sm" fullWidth onPress={submit} />
     </BottomSheet>

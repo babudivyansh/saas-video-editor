@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { mobileLinkProblem } from "@/lib/mobile/link-hosts";
 import { CLIP_LENGTHS, FACECAM_SPEAKER_MODES, startJobRequest } from "@clipiro/shared";
 import { POST as webEditorRender } from "@/app/api/editor/render/route";
 import { POST as webAutoClip } from "@/app/api/generate/auto-clip/route";
@@ -83,6 +84,11 @@ function exportRefusal(r: WebResult): Response {
 
 /** The web's three AutoClip steps: create the project, attach the source, start the run. */
 async function startAutoClip(req: NextRequest, auth: TokenPayload, b: Input<"autoclip">): Promise<Result> {
+  // Decision D3: the app can't import YouTube links (the web still can).
+  if (b.source.kind === "link") {
+    const problem = mobileLinkProblem(b.source.url);
+    if (problem) return { ok: false, res: mobileError(422, problem, { code: "link_not_supported" }) };
+  }
   let asset: { name: string; url: string } | null = null;
   if (b.source.kind === "asset") {
     asset = await prisma.asset.findFirst({

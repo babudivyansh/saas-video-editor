@@ -24,7 +24,17 @@ export const AUTOCLIP_LIMITS: Record<PlanTier, { maxBytes: number; maxSourceSec:
 export const AUTOCLIP_FILE_TYPES = ["video/mp4", "video/quicktime", "video/webm"] as const;
 
 // ── Sources ───────────────────────────────────────────────────────────────
-export { SOURCE_HOSTS, SOURCE_HOSTS_LABEL, isAllowedSourceUrl } from "../sources";
+export {
+  SOURCE_HOSTS,
+  SOURCE_HOSTS_LABEL,
+  isAllowedSourceUrl,
+  YOUTUBE_HOSTS,
+  APP_SOURCE_HOSTS,
+  APP_SOURCE_HOSTS_LABEL,
+  YOUTUBE_NOT_IN_APP_MESSAGE,
+  isYouTubeUrl,
+  appLinkProblem,
+} from "../sources";
 import { SOURCE_HOSTS_LABEL, isAllowedSourceUrl } from "../sources";
 
 export const sourceLinkSchema = z

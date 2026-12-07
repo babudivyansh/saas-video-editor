@@ -1,4 +1,4 @@
-import { CAPTION_TEMPLATE_CATALOG, IMAGE_MODEL_CATALOG, type Account, type AssetKind, type PlanTier } from "@clipiro/shared";
+import { APP_SOURCE_HOSTS, CAPTION_TEMPLATE_CATALOG, IMAGE_MODEL_CATALOG, type Account, type AssetKind, type PlanTier } from "@clipiro/shared";
 import { useQuery } from "@tanstack/react-query";
 import { assets, editorTools, me } from "@/lib/api";
 
@@ -29,6 +29,8 @@ export type CreateContext = {
   clipMinutes: number;
   aiCredits: number;
   videoAssets: { id: string; title: string; durationSec: number; thumbnailUrl: string | null }[];
+  /** Hosts a pasted link may come from: the server's list (no YouTube, decision D3). */
+  linkHosts: readonly string[];
 };
 
 async function getAutoClipContext(): Promise<CreateContext> {
@@ -37,6 +39,7 @@ async function getAutoClipContext(): Promise<CreateContext> {
     plan: account.plan.tier,
     clipMinutes: account.clipMinutes.remaining,
     aiCredits: account.aiCredits.remaining,
+    linkHosts: account.linkHosts ?? APP_SOURCE_HOSTS,
     // Only ready videos with a known length can be priced and run.
     videoAssets: videos.assets
       .filter((a) => a.status === "ready" && a.durationSec)
