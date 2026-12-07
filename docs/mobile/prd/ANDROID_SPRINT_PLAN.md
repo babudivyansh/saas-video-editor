@@ -114,6 +114,17 @@ After launch, JS-only fixes ship any day through EAS Update. A new AAB is needed
 
 **Exit:** parity matrix P0 rows ✅.
 
+### Sprint 2 status (built 2026-12-07, ahead of its dates)
+
+| Task | Status | Notes |
+|---|---|---|
+| AUTO-T1 | ✅ Code + tests | 4:5 everywhere a ratio is picked or shown (AutoClip, Settings → Defaults, clip previews). Zoom style is **Jump cut / Smooth push**: the server has only those two, not the design's four. Animated captions are **always on**, like the web panel: no toggle. AI video B-roll is shown only on Agency (`studio`), like the web. Contract test: the app's request parses through the web's own `autoClipCreateSchema` |
+| AUTO-T2 | ✅ Code + tests | `/create/facecam` (BN-FacecamPicker): drag, corner resize, corner presets, nudge buttons, Auto-detect. Shown only for the two gaming layouts at 9:16, like the web. The frame is the picked file's first frame or the Assets thumbnail (no playable link for Assets videos; none for pasted links). **Owed: same clip rendered from phone and web, compared on a device** |
+| AUTO-T4 | ✅ | **D3 decided 2026-12-07: hide YouTube in the app.** `/me` now sends `linkHosts` (every source host but YouTube, from `lib/mobile/link-hosts.ts`); the link sheet checks against it and shows "YouTube links aren't supported in the app yet. Upload the file instead." The mobile jobs route refuses YouTube links too (422 `link_not_supported`), so an old app can't get round it. To bring YouTube back, return `SOURCE_HOSTS` from `mobileLinkHosts()`: no app release needed. The web is unchanged. Copy that named YouTube (link tile, placeholder, onboarding) now doesn't |
+| EDIT-T1 | ✅ Tests | The web and the app already share one timeline module, and the save schema passes documents through untouched. New `roundTrip.test.ts` runs every phone edit on three web-shaped documents (Smart reframe + word captions + markers; graded multi-clip with PiP, sticker keyframes, track switches; animated grouped text) plus unknown future fields, and the server test checks the save route forwards them unchanged. One fix: a start trim now re-bases the Smart reframe camera path. **Owed: a save from the phone on 3 real web projects** |
+| COPY-T1 | ✅ | Subscription → "What's included" reads the live `/plans` (minutes, credits, storage, upload length). `PLANS` stays only for plan names. `AUTOCLIP_LIMITS` (upload size/length checks before upload) is still a copy of the server's limits; the server re-checks |
+| DEP-T1 | ⚠ Partly | `npm audit fix` (patch bumps only): 1 critical + 2 high gone (cross-spawn, ws, node-forge, terser). Left: **3 high, one chain**: `expo-router` 57 → `query-string` 7 → `decode-uri-component` 0.2 (a crafted link could freeze the app). The patched `decode-uri-component` is ES-module only and `query-string` 7 `require`s it, so an override would break URL parsing; fixed by `expo-router` 58 (SDK 58 upgrade, DEP-T2). The 27 moderate are Jest/Babel test tooling and Metro's dev server, not shipped |
+
 ## Sprint 3: Compliance + release candidate (11–22 Jan)
 
 **Goal:** a Play-ready build on the internal track.

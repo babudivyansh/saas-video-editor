@@ -1,4 +1,4 @@
-import { PLANS, ROLLOVER_MULTIPLIER, type Activity, type Invoice } from "@clipiro/shared";
+import { ROLLOVER_MULTIPLIER, type Activity, type Invoice } from "@clipiro/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
@@ -10,7 +10,7 @@ import { apiErrorMessage as errorMessage } from "@/lib/errors";
 import { colors, radius, text, type } from "@/theme";
 import { IconChip, Label, Page, ReferralSheet } from "./bits";
 import { planName, termName } from "./ProfileScreen";
-import { dayLabel, longDate, useAccount, useActivity, youKeys } from "./queries";
+import { dayLabel, longDate, useAccount, useActivity, usePlans, youKeys } from "./queries";
 
 // Read-only billing (docs/mobile/BILLING.md, B1–B3 A): balances, usage, the
 // plan bought on the web, cancel / resume and invoices. Google Play's policy
@@ -175,7 +175,9 @@ export function SubscriptionScreen() {
 
   const paid = !!a && a.plan.tier !== "free";
   const ends = a?.plan.renewsAt ? longDate(a.plan.renewsAt) : null;
-  const plan = PLANS.find((p) => p.tier === a?.plan.tier);
+  // From the server's live /plans, never a copy in the app (COPY-T1).
+  const plans = usePlans();
+  const plan = plans.data?.plans.find((p) => p.tier === a?.plan.tier);
   const storage = plan ? (plan.storageGb < 1 ? `${plan.storageGb * 1000} MB` : `${plan.storageGb} GB`) : null;
   const includes = plan
     ? [

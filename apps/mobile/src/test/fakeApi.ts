@@ -38,7 +38,7 @@ export function installFakeApi(routes: Record<string, Handler>) {
   };
 }
 
-export function accountFixture(over: { tier?: Account["plan"]["tier"]; minutes?: number; credits?: number } = {}): Account {
+export function accountFixture(over: { tier?: Account["plan"]["tier"]; minutes?: number; credits?: number; linkHosts?: string[] } = {}): Account {
   return {
     user: { id: "usr_maya", name: "Maya Okafor", email: "maya@creatorlab.co", avatarUrl: null, hasPassword: true },
     plan: { tier: over.tier ?? "studio", term: "monthly", renewsAt: null, cancelAtPeriodEnd: false },
@@ -48,6 +48,7 @@ export function accountFixture(over: { tier?: Account["plan"]["tier"]; minutes?:
     unreadNotifications: 0,
     activeSessions: 1,
     referralPercent: 20,
+    ...(over.linkHosts ? { linkHosts: over.linkHosts } : {}),
   };
 }
 

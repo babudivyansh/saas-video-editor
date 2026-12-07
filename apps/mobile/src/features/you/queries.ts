@@ -18,6 +18,9 @@ export const youKeys = {
 
 export const useAccount = () => useQuery({ queryKey: youKeys.account, queryFn: me.account });
 
+/** Live plans (prices, allowances, storage and upload limits): admins change them on the web. */
+export const usePlans = () => useQuery({ queryKey: [...youKeys.account, "plans"], queryFn: me.plans, staleTime: 10 * 60_000 });
+
 /** Credits and minutes in and out, newest first, a page at a time. */
 export const useActivity = () =>
   useInfiniteQuery({

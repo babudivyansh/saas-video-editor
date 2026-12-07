@@ -44,6 +44,18 @@ export const MOCK_ROUTES: Record<string, Route> = {
   "GET /home": async () => ok(await getHomeSummary()),
   "GET /tools": async () => ok({ tools: await getTools() }),
   "GET /me": async () => ok(await getAccount()),
+  // Live plans: deliberately not the numbers in the shared PLANS table, so a
+  // screen that still reads the static copy fails its test (COPY-T1).
+  "GET /plans": async () =>
+    ok({
+      plans: [
+        { tier: "free", name: "Starter", tagline: "Try every tool, no card", monthly: { usdCents: 0, inrPaise: 0 }, yearly: { usdCents: 0, inrPaise: 0 }, minutes: 15, credits: 10, storageGb: 1.5, uploadHours: 0.5, perks: ["Watermarked Auto Clips"] },
+        { tier: "studio", name: "Agency", tagline: "High volume, fastest queue", monthly: { usdCents: 5900, inrPaise: 499900 }, yearly: { usdCents: 53100, inrPaise: 4499100 }, minutes: 1200, credits: 320, storageGb: 20, uploadHours: 6, perks: ["Nano Banana Pro", "Fastest rendering"] },
+      ],
+      creditPacks: [],
+      minutePacks: [],
+      yearlyDiscountPct: 25,
+    }),
   "POST /events": async () => ok({ ok: true }),
   "GET /assistant/messages": async () => ok(await getAssistantHistory()),
   "DELETE /assistant/messages": async () => {

@@ -13,6 +13,7 @@ import {
   formatHours,
   overflowCreditsFor,
   uploadProblem,
+  type AspectRatio,
   type AutoClipSource,
 } from "@clipiro/shared";
 import { useQueryClient } from "@tanstack/react-query";
@@ -247,7 +248,7 @@ export function AutoClipScreen() {
                   </Text>
                 </Pressable>
                 <View style={styles.col}>
-                  <SourceTile icon="link" title="Paste link" body="YouTube, Twitch, Vimeo…" onPress={() => setSheet("link")} />
+                  <SourceTile icon="link" title="Paste link" body="Twitch, Vimeo, Drive…" onPress={() => setSheet("link")} />
                   <SourceTile
                     icon="folder"
                     title="From Assets"
@@ -360,6 +361,7 @@ export function AutoClipScreen() {
       <ShortfallSheet shortfall={shortfall} busy={busy} onClose={() => setShortfall(null)} />
       <LinkSheet
         visible={sheet === "link"}
+        hosts={ctx.data?.linkHosts}
         onClose={() => setSheet(null)}
         onPick={(s) => {
           setSource(s);
@@ -384,7 +386,7 @@ export function AutoClipScreen() {
         onClose={() => setSheet(null)}
         onChange={(captionTemplateId) => update({ captionTemplateId })}
       />
-      <AdvancedSheet visible={sheet === "advanced"} onClose={() => setSheet(null)} />
+      <AdvancedSheet visible={sheet === "advanced"} plan={plan} onClose={() => setSheet(null)} />
     </View>
   );
 }
@@ -510,8 +512,10 @@ function ShortfallSheet({ shortfall, busy, onClose }: { shortfall: Shortfall | n
   );
 }
 
-function RatioGlyph({ ratio }: { ratio: "9:16" | "16:9" | "1:1" }) {
-  const [w, h] = ratio === "9:16" ? [18, 32] : ratio === "16:9" ? [32, 18] : [26, 26];
+const GLYPH: Record<AspectRatio, [number, number]> = { "9:16": [18, 32], "4:5": [24, 30], "1:1": [26, 26], "16:9": [32, 18] };
+
+function RatioGlyph({ ratio }: { ratio: AspectRatio }) {
+  const [w, h] = GLYPH[ratio];
   return <View style={{ width: w, height: h, borderRadius: 4, borderWidth: 2, borderColor: colors.emeraldBright }} />;
 }
 

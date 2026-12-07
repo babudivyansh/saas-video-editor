@@ -81,6 +81,8 @@ describe("account", () => {
     expect(a.creator).toEqual({ level: "Pro Creator", xp: 1550, nextLevelXp: 2600 });
     expect(a.aiCredits).toEqual({ remaining: 1171, allowance: 400 });
     expect([a.unreadNotifications, a.activeSessions, a.referralPercent]).toEqual([3, 2, 20]);
+    expect(a.linkHosts).toContain("vimeo.com");
+    expect(a.linkHosts?.some((h) => h.includes("youtu"))).toBe(false);
   });
 
   it("treats a lapsed subscription as Free, with the free allowances", async () => {

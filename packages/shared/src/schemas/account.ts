@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { planTierSchema } from "./create";
+import { aspectRatioSchema, planTierSchema } from "./create";
 
 // The You tab: profile, balances, plans and packs, voices, brand kit,
 // notifications and settings. Values the web enforces are copied here and
@@ -91,6 +91,12 @@ export const accountSchema = z.object({
   /** Signed-in devices (the web's Sessions page). */
   activeSessions: z.number().int().min(0),
   referralPercent: z.number(),
+  /**
+   * Hosts the app may import a video link from (decision D3: no YouTube in
+   * the Play build). Optional: older servers don't send it, and the app then
+   * uses APP_SOURCE_HOSTS.
+   */
+  linkHosts: z.array(z.string()).optional(),
 });
 export type Account = z.infer<typeof accountSchema>;
 
@@ -245,7 +251,7 @@ export type PushPrefs = z.infer<typeof pushPrefsSchema>;
 
 export const settingsSchema = z.object({
   language: z.enum(languageCodes),
-  aspectRatio: z.enum(["9:16", "16:9", "1:1"]),
+  aspectRatio: aspectRatioSchema,
   captionTemplateId: z.string(),
   /** Phone-only preferences. */
   autoplay: z.boolean(),

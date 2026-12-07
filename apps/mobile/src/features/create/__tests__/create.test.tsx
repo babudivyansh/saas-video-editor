@@ -10,6 +10,7 @@ import { makeWrapper } from "@/test/providers";
 import { AIMediaScreen } from "../AIMediaScreen";
 import { AutoClipScreen } from "../AutoClipScreen";
 import { CreateHubScreen } from "../CreateHubScreen";
+import { FacecamScreen } from "../FacecamScreen";
 import { ToolScreen } from "../ToolScreen";
 import { useAutoClipDraft } from "../draft";
 import { setToolUploadIO } from "../toolUpload";
@@ -24,6 +25,7 @@ const picked = (name: string, size: number, mimeType: string) => ({ canceled: fa
 const routes = {
   "create/index": CreateHubScreen,
   "create/autoclip": AutoClipScreen,
+  "create/facecam": FacecamScreen,
   "create/ai-media": AIMediaScreen,
   "create/tool/[tool]": ToolScreen,
   "you/credits": () => null,
@@ -86,19 +88,32 @@ describe("AutoClip", () => {
     expect(generate).toBeDisabled();
   });
 
-  it("rejects unsupported links and starts from a YouTube one", async () => {
+  it("rejects unsupported links and YouTube (D3), and starts from a Vimeo one", async () => {
     const r = open("/create/autoclip");
     fireEvent.press(await screen.findByRole("button", { name: /^Paste link/ }));
+    expect(screen.getByText(/^Twitch, Vimeo, Loom, Google Drive or Dropbox\./)).toBeOnTheScreen();
     fireEvent.changeText(screen.getByLabelText("Video link"), "https://tiktok.com/@a/video/1");
     press("Use this link");
-    expect(await screen.findByText(/Use a YouTube, Twitch, Vimeo, Loom/)).toBeOnTheScreen();
+    expect(await screen.findByText(/Use a Twitch, Vimeo, Loom/)).toBeOnTheScreen();
     fireEvent.changeText(screen.getByLabelText("Video link"), "https://youtu.be/abc123");
     press("Use this link");
+    expect(await screen.findByText("YouTube links aren't supported in the app yet. Upload the file instead.")).toBeOnTheScreen();
+    fireEvent.changeText(screen.getByLabelText("Video link"), "https://vimeo.com/123456");
+    press("Use this link");
     // The server measures a link when the run starts.
-    expect(await screen.findByText("Length unknown · youtu.be")).toBeOnTheScreen();
+    expect(await screen.findByText("Length unknown · vimeo.com")).toBeOnTheScreen();
     await act(async () => press("Generate clips"));
     await waitFor(() => expect(r.getPathname()).toBe("/create/run/run_p1"));
-    expect(server.to("POST", "/jobs")[0]!.body).toMatchObject({ type: "autoclip", source: { kind: "link", url: "https://youtu.be/abc123" }, allowCreditOverflow: false });
+    expect(server.to("POST", "/jobs")[0]!.body).toMatchObject({ type: "autoclip", source: { kind: "link", url: "https://vimeo.com/123456" }, allowCreditOverflow: false });
+  });
+
+  it("follows the server's link hosts", async () => {
+    serve(accountFixture({ linkHosts: ["youtu.be"] }));
+    open("/create/autoclip");
+    fireEvent.press(await screen.findByRole("button", { name: /^Paste link/ }));
+    fireEvent.changeText(screen.getByLabelText("Video link"), "https://youtu.be/abc123");
+    press("Use this link");
+    expect(await screen.findByText("Length unknown · youtu.be")).toBeOnTheScreen();
   });
 
   it("starts a run from Assets and opens the project", async () => {
@@ -110,6 +125,57 @@ describe("AutoClip", () => {
     await waitFor(() => expect(r.getPathname()).toBe("/create/run/run_p1"));
     expect(server.to("POST", "/jobs")[0]!.body).toMatchObject({ source: { kind: "asset", assetId: "ast_1" }, settings: { clipCount: 8, aspectRatio: "9:16" } });
     expect(useAutoClipDraft.getState().source).toBeNull();
+  });
+
+  it("sends 4:5, the zoom style and AI B-roll (Agency) with the run", async () => {
+    const r = open("/create/autoclip");
+    fireEvent.press(await screen.findByRole("button", { name: "From Assets. 1 video" }));
+    fireEvent.press(screen.getByRole("button", { name: /^Founders Pod · Ep. 42/ }));
+    press("Ratio, 9:16. Tap to change");
+    fireEvent.press(screen.getByRole("radio", { name: /^4:5, Feed posts/ }));
+    press("Advanced. Reframe, zoom, speaker mode, silences");
+    fireEvent.press(screen.getByRole("tab", { name: "Smooth push" }));
+    fireEvent(screen.getByLabelText("AI video B-roll"), "valueChange", true);
+    await act(async () => press("Generate clips"));
+    await waitFor(() => expect(r.getPathname()).toBe("/create/run/run_p1"));
+    expect(server.to("POST", "/jobs")[0]!.body).toMatchObject({ settings: { aspectRatio: "4:5", zoomStyle: "smooth", aiVideoBroll: true, facecamBox: null } });
+  });
+
+  it("hides AI video B-roll below Agency", async () => {
+    server.restore();
+    serve(accountFixture({ tier: "pro" }));
+    open("/create/autoclip");
+    fireEvent.press(await screen.findByRole("button", { name: /^Advanced/ }));
+    expect(screen.getByRole("tab", { name: "Jump cut" })).toBeOnTheScreen();
+    expect(screen.queryByLabelText("AI video B-roll")).toBeNull();
+  });
+
+  it("places the facecam box for a gaming layout and sends it", async () => {
+    useAutoClipDraft.getState().setSource({ kind: "asset", assetId: "ast_1", title: "Stream", durationSec: 600 });
+    useAutoClipDraft.getState().update({ speakerMode: "gaming" });
+    const r = open("/create/autoclip");
+    fireEvent.press(await screen.findByRole("button", { name: /^Advanced/ }));
+    press("Facecam position, Found automatically. Tap to adjust");
+    await waitFor(() => expect(r.getPathname()).toBe("/create/facecam"));
+    press("Top left");
+    press("Move right");
+    press("Bigger");
+    press("Use this position");
+    expect(useAutoClipDraft.getState().settings.facecamBox).toEqual({ x: 0.04, y: 0.02, w: 0.26, h: 0.32 });
+    await waitFor(() => expect(r.getPathname()).toBe("/create/autoclip"));
+    await act(async () => press("Generate clips"));
+    await waitFor(() => expect(r.getPathname()).toBe("/create/run/run_p1"));
+    expect(server.to("POST", "/jobs")[0]!.body).toMatchObject({ settings: { speakerMode: "gaming", facecamBox: { x: 0.04, y: 0.02, w: 0.26, h: 0.32 } } });
+  });
+
+  it("Auto-detect clears the facecam box", async () => {
+    useAutoClipDraft.getState().update({ speakerMode: "gaming_pip", facecamBox: { x: 0.7, y: 0.7, w: 0.2, h: 0.2 } });
+    open("/create/facecam");
+    expect(await screen.findByText(/webcam floats in a corner/)).toBeOnTheScreen();
+    press("Auto-detect");
+    expect(screen.getByText("We’ll find your webcam automatically")).toBeOnTheScreen();
+    press("Use this position");
+    expect(useAutoClipDraft.getState().settings.facecamBox).toBeNull();
   });
 
   it("offers to pay a known minutes shortfall in AI credits before sending anything", async () => {
@@ -128,7 +194,7 @@ describe("AutoClip", () => {
 
   it("shows the server's refusal for a link it measured, and can go get minutes", async () => {
     jobAnswer = () => [402, { error: "This video needs 45 Clip Minutes and you have 30.", code: "insufficient_minutes", required: 45, balance: 30, overflowCredits: 5 }];
-    useAutoClipDraft.getState().setSource({ kind: "link", url: "https://youtu.be/x", title: null, durationSec: null });
+    useAutoClipDraft.getState().setSource({ kind: "link", url: "https://vimeo.com/1", title: null, durationSec: null });
     const r = open("/create/autoclip");
     await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Generate clips" })));
     expect(await screen.findByText("This video needs 45 Clip Minutes and you have 30.")).toBeOnTheScreen();

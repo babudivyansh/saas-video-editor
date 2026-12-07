@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest, NextResponse } from "next/server";
+import { autoClipCreateSchema } from "@/lib/autoclip-create-input";
 
 // POST /jobs runs the web's own routes; those are stand-ins here. What's
 // tested: the AutoClip three-step hand-off and its clean-up, the settings
@@ -82,11 +83,29 @@ describe("autoclip", () => {
     expect(assetFindFirst.mock.calls[0]![0].where).toMatchObject({ id: "a1", userId: "u1", kind: "video", archivedAt: null });
   });
 
+  it("sends a body the web's own AutoClip schema accepts, with the Sprint 2 options", async () => {
+    assetFindFirst.mockResolvedValue({ name: "Stream.mp4", url: "https://b.s3.amazonaws.com/uploads/u1/s.mp4" });
+    const box = { x: 0.7, y: 0.05, w: 0.25, h: 0.25 };
+    const full = { ...settings, aspectRatio: "4:5", zoomStyle: "smooth", aiVideoBroll: true, speakerMode: "gaming", facecamBox: box };
+    expect((await POST(req({ type: "autoclip", source: { kind: "asset", assetId: "a1" }, settings: full }))).status).toBe(202);
+    const body = await sent(web.autoClip);
+    const parsed = autoClipCreateSchema.parse(body);
+    expect(parsed).toMatchObject({ aspectRatio: "4:5", zoomStyle: "smooth", aiVideoBroll: true, animatedCaptions: true });
+    expect(body).toMatchObject({ speakerMode: "gaming", facecamBox: box });
+  });
+
+  it("drops the facecam box when the layout doesn't use one", async () => {
+    assetFindFirst.mockResolvedValue({ name: "Talk.mp4", url: "https://b.s3.amazonaws.com/uploads/u1/t.mp4" });
+    const full = { ...settings, speakerMode: "single", facecamBox: { x: 0, y: 0, w: 0.5, h: 0.5 } };
+    await POST(req({ type: "autoclip", source: { kind: "asset", assetId: "a1" }, settings: full }));
+    expect(await sent(web.autoClip)).toMatchObject({ facecamBox: null, zoomStyle: "jump", aiVideoBroll: false });
+  });
+
   it("imports a link, and removes the project if the run is refused", async () => {
     web.autoClip.mockResolvedValue(json({ error: "Not enough Clip Minutes (need 45, have 30)" }, 402));
-    const res = await POST(req({ type: "autoclip", source: { kind: "link", url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" }, settings }));
+    const res = await POST(req({ type: "autoclip", source: { kind: "link", url: "https://vimeo.com/76979871" }, settings }));
     expect([res.status, (await res.json()).error]).toEqual([402, "Not enough Clip Minutes (need 45, have 30)"]);
-    expect(await sent(web.importUrl)).toEqual({ url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" });
+    expect(await sent(web.importUrl)).toEqual({ url: "https://vimeo.com/76979871" });
     expect(web.deleteProject).toHaveBeenCalledOnce();
   });
 
@@ -109,6 +128,15 @@ describe("autoclip", () => {
 
   it("refuses links the app doesn't accept", async () => {
     expect((await POST(req({ type: "autoclip", source: { kind: "link", url: "https://evil.example/v.mp4" }, settings }))).status).toBe(400);
+  });
+
+  it("refuses YouTube links from the app before creating anything (D3)", async () => {
+    const res = await POST(req({ type: "autoclip", source: { kind: "link", url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" }, settings }));
+    expect([res.status, await res.json()]).toEqual([
+      422,
+      { error: "YouTube links aren't supported in the app yet. Upload the file instead.", code: "link_not_supported" },
+    ]);
+    expect(web.createProject).not.toHaveBeenCalled();
   });
 });
 

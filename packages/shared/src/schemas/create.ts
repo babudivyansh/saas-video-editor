@@ -24,7 +24,17 @@ export const AUTOCLIP_LIMITS: Record<PlanTier, { maxBytes: number; maxSourceSec:
 export const AUTOCLIP_FILE_TYPES = ["video/mp4", "video/quicktime", "video/webm"] as const;
 
 // ── Sources ───────────────────────────────────────────────────────────────
-export { SOURCE_HOSTS, SOURCE_HOSTS_LABEL, isAllowedSourceUrl } from "../sources";
+export {
+  SOURCE_HOSTS,
+  SOURCE_HOSTS_LABEL,
+  isAllowedSourceUrl,
+  YOUTUBE_HOSTS,
+  APP_SOURCE_HOSTS,
+  APP_SOURCE_HOSTS_LABEL,
+  YOUTUBE_NOT_IN_APP_MESSAGE,
+  isYouTubeUrl,
+  appLinkProblem,
+} from "../sources";
 import { SOURCE_HOSTS_LABEL, isAllowedSourceUrl } from "../sources";
 
 export const sourceLinkSchema = z
@@ -78,10 +88,21 @@ export const CLIP_LENGTHS = [
   { id: "long", label: "60s+", min: 60, max: 120 },
 ] as const;
 export const clipLengthSchema = z.enum(["short", "standard", "long"]);
-export const aspectRatioSchema = z.enum(["9:16", "16:9", "1:1"]);
+// Mirrors AUTOCLIP_ASPECTS in lib/autoclip-create-input.ts (4:5 = 1080×1350, Instagram/Facebook feeds).
+export const aspectRatioSchema = z.enum(["9:16", "16:9", "1:1", "4:5"]);
 export type AspectRatio = z.infer<typeof aspectRatioSchema>;
 export const MAX_CLIPS_PER_RUN = 20;
 export const MAX_INSTRUCTIONS_CHARS = 500;
+
+export const ZOOM_STYLES = ["jump", "smooth"] as const;
+export type ZoomStyle = (typeof ZOOM_STYLES)[number];
+/** Speaker modes that need the webcam's position (lib/speaker-modes.ts usesFacecam). */
+export const FACECAM_SPEAKER_MODES = ["gaming", "gaming_pip"] as const;
+/** Same bounds as sanitizeFacecamBox: at least 3% of the frame, inside it. */
+export const facecamBoxSchema = z
+  .object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1), w: z.number().min(0.03).max(1), h: z.number().min(0.03).max(1) })
+  .refine((b) => b.x + b.w <= 1.0001 && b.y + b.h <= 1.0001, { message: "The box must stay inside the frame" });
+export type FacecamBox = z.infer<typeof facecamBoxSchema>;
 
 export const autoClipSettingsSchema = z.object({
   clipLength: clipLengthSchema.default("standard"),
@@ -101,6 +122,15 @@ export const autoClipSettingsSchema = z.object({
   silenceThresholdMs: z.number().int().min(200).max(1000).default(400),
   removeFillers: z.boolean().default(false),
   instructions: z.string().max(MAX_INSTRUCTIONS_CHARS).default(""),
+  // Mirrors ZOOM_STYLES in lib/zoom-style.ts: "jump" cut-zooms (the web's default
+  // since 2026-11-21) or the energy-reactive "smooth" push-ins.
+  zoomStyle: z.enum(ZOOM_STYLES).default("jump"),
+  // AI video B-roll. The web offers it on the Agency plan only and the server
+  // re-checks the plan and its autoclip_ai switches (lib/autoclip-ai).
+  aiVideoBroll: z.boolean().default(false),
+  // Where the webcam sits in a gaming video, as fractions of the frame
+  // (lib/speaker-modes.ts FacecamBox). Only sent for the gaming layouts.
+  facecamBox: facecamBoxSchema.nullable().default(null),
 });
 export type AutoClipSettings = z.infer<typeof autoClipSettingsSchema>;
 export const DEFAULT_AUTOCLIP_SETTINGS: AutoClipSettings = autoClipSettingsSchema.parse({});

@@ -15,6 +15,7 @@ import {
   type Tool,
 } from "@clipiro/shared";
 import { listSessions } from "@/lib/auth";
+import { mobileLinkHosts } from "@/lib/mobile/link-hosts";
 import { cheapestImageCost } from "@/lib/plans/display";
 import { effectivePlan } from "@/lib/plans/effective-plan";
 import { getPublicPlans } from "@/lib/plans/public";
@@ -86,6 +87,7 @@ export async function buildAccount(userId: string): Promise<Account | null> {
     unreadNotifications: unread,
     activeSessions: sessions.length,
     referralPercent: referral,
+    linkHosts: mobileLinkHosts(),
   };
 }
 
