@@ -85,7 +85,9 @@ describe("Accounts", () => {
   it("asks a Free account to upgrade", async () => {
     setMockScenario("subscription", "empty");
     open("/social");
-    expect(await screen.findByText("Insights are on paid plans")).toBeOnTheScreen();
+    expect(await screen.findByText("Social Studio is on paid plans")).toBeOnTheScreen();
+    // No "New post" on a plan that can't post (it only led to the upsell).
+    expect(screen.queryByRole("button", { name: "New post" })).toBeNull();
   });
 
   it("opens the composer from New post", async () => {
@@ -108,7 +110,9 @@ describe("Calendar", () => {
   it("asks a Free account to upgrade", async () => {
     setMockScenario("subscription", "empty");
     open("/social/content-calendar");
-    expect(await screen.findByText("Insights are on paid plans")).toBeOnTheScreen();
+    expect(await screen.findByText("Social Studio is on paid plans")).toBeOnTheScreen();
+    // No "New post" on a plan that can't post (it only led to the upsell).
+    expect(screen.queryByRole("button", { name: "New post" })).toBeNull();
   });
 });
 
@@ -165,7 +169,9 @@ describe("Scheduled", () => {
   it("asks a Free account to upgrade", async () => {
     setMockScenario("subscription", "empty");
     open("/social/scheduled-posts");
-    expect(await screen.findByText("Insights are on paid plans")).toBeOnTheScreen();
+    expect(await screen.findByText("Social Studio is on paid plans")).toBeOnTheScreen();
+    // No "New post" on a plan that can't post (it only led to the upsell).
+    expect(screen.queryByRole("button", { name: "New post" })).toBeNull();
   });
 });
 
@@ -245,7 +251,7 @@ describe("Composer", () => {
   it("asks a Free account to upgrade", async () => {
     setMockScenario("subscription", "empty");
     open("/composer");
-    expect(await screen.findByText("Insights are on paid plans")).toBeOnTheScreen();
+    expect(await screen.findByText("Social Studio is on paid plans")).toBeOnTheScreen();
   });
 
   it("says when AI captions fail", async () => {

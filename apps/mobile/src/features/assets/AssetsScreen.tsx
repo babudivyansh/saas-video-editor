@@ -44,6 +44,7 @@ import { assetKeys, useAssetList, useAssetStorage, useFolders, usePlanTier } fro
 import { onQueueUploaded, useUploadQueue, type QueueItem } from "./uploadQueue";
 
 const KIND_ICON: Record<Asset["kind"], IconName> = { video: "projects", audio: "music", image: "image" };
+const KIND_LABEL: Record<Asset["kind"], string> = { video: "Video", audio: "Audio", image: "Image" };
 
 // design/screens/BN-Assets.html — All / Videos / Images, folders and storage.
 // The list is paged from the server, which also filters, searches and sorts.
@@ -299,6 +300,12 @@ function AssetTile({ x, size, onPress }: { x: Asset; size: number; onPress: () =
     >
       {x.thumbnailUrl ? (
         <Image source={imageSource(x.thumbnailUrl)} style={StyleSheet.absoluteFill} contentFit="cover" />
+      ) : x.kind !== "audio" ? (
+        // Videos uploaded from the phone have no thumbnail yet: a waveform
+        // made them look like audio files (Sprint 1 device run).
+        <View style={styles.noThumb}>
+          <Icon name={KIND_ICON[x.kind]} size={28} color={colors.fgMuted} />
+        </View>
       ) : (
         <View style={styles.wave}>
           {[40, 70, 50, 90, 60, 80, 45, 65].map((h, i) => (
@@ -318,7 +325,8 @@ function AssetTile({ x, size, onPress }: { x: Asset; size: number; onPress: () =
       ) : null}
       <View style={styles.chip}>
         <Icon name={KIND_ICON[x.kind]} size={11} color={colors.fg} />
-        <Text style={type(11, "regular", { mono: x.durationSec != null })}>{x.durationSec != null ? mmss(x.durationSec) : "Image"}</Text>
+        {/* Videos uploaded from the phone can lack a duration: they said "Image" (Sprint 1 device run). */}
+        <Text style={type(11, "regular", { mono: x.durationSec != null })}>{x.durationSec != null ? mmss(x.durationSec) : KIND_LABEL[x.kind]}</Text>
       </View>
     </Pressable>
   );
@@ -370,6 +378,7 @@ const styles = StyleSheet.create({
   tile: { borderRadius: radius.tile, overflow: "hidden", backgroundColor: colors.surface3 },
   wave: { ...StyleSheet.absoluteFill, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, paddingHorizontal: 14, backgroundColor: colors.surface2 },
   bar: { width: 6, borderRadius: 2, backgroundColor: colors.emeraldBright },
+  noThumb: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface2 },
   processing: { ...StyleSheet.absoluteFill, backgroundColor: derived.overlay, alignItems: "center", justifyContent: "center" },
   star: { position: "absolute", right: 6, top: 6 },
   chip: { position: "absolute", left: 6, bottom: 6, flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: derived.overlay },

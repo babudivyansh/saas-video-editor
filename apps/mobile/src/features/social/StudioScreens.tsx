@@ -32,7 +32,7 @@ export function newPost(date: Date | null = null) {
 }
 
 // Frame of design/screens/BN-Accounts, BN-Calendar, BN-Scheduled.
-function Shell({ tab, children, onRefresh }: { tab: Tab; children: ReactNode; onRefresh: () => Promise<unknown> }) {
+function Shell({ tab, children, onRefresh, locked = false }: { tab: Tab; children: ReactNode; onRefresh: () => Promise<unknown>; locked?: boolean }) {
   const pad = useScreenPadding();
   const insets = useSafeAreaInsets();
   const [refreshing, setRefreshing] = useState(false);
@@ -59,6 +59,8 @@ function Shell({ tab, children, onRefresh }: { tab: Tab; children: ReactNode; on
         {children}
       </ScrollView>
       <StatusBarScrim />
+      {/* No "New post" on a plan that can't post: it only led to the upsell (Sprint 1 device run). */}
+      {locked ? null : (
       <Pressable
         onPress={() => newPost()}
         accessibilityRole="button"
@@ -68,6 +70,7 @@ function Shell({ tab, children, onRefresh }: { tab: Tab; children: ReactNode; on
         <Icon name="plus" size={18} color={colors.onPrimary} strokeWidth={2.4} />
         <Text style={type(15, "semibold", { color: colors.onPrimary })}>New post</Text>
       </Pressable>
+      )}
     </View>
   );
 }
@@ -152,7 +155,7 @@ export function AccountsScreen() {
   const available = (p: Provider) => !connectable || connectable.includes(p);
 
   return (
-    <Shell tab="accounts" onRefresh={() => accounts.refetch()}>
+    <Shell tab="accounts" onRefresh={() => accounts.refetch()} locked={accounts.isError && isUpsell(accounts.error)}>
       {accounts.isPending ? (
         <>
           <SkeletonCard lines={3} />
@@ -160,7 +163,7 @@ export function AccountsScreen() {
         </>
       ) : accounts.isError ? (
         isUpsell(accounts.error) ? (
-          <SocialUpsell />
+          <SocialUpsell about="studio" />
         ) : (
           <EmptyState tone="error" title="Couldn’t load your accounts" body={apiErrorMessage(accounts.error)} action={{ label: "Try again", onPress: () => accounts.refetch() }} />
         )
@@ -284,8 +287,8 @@ export function CalendarScreen() {
 
   if (isUpsell(posts.error)) {
     return (
-      <Shell tab="calendar" onRefresh={() => posts.refetch()}>
-        <SocialUpsell />
+      <Shell tab="calendar" onRefresh={() => posts.refetch()} locked>
+        <SocialUpsell about="studio" />
       </Shell>
     );
   }
@@ -402,8 +405,8 @@ export function ScheduledScreen() {
 
   if (isUpsell(posts.error)) {
     return (
-      <Shell tab="scheduled" onRefresh={() => posts.refetch()}>
-        <SocialUpsell />
+      <Shell tab="scheduled" onRefresh={() => posts.refetch()} locked>
+        <SocialUpsell about="studio" />
       </Shell>
     );
   }
