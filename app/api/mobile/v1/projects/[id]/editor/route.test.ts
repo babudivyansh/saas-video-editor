@@ -34,6 +34,24 @@ describe("editor routes", () => {
     expect(await (webPatch.mock.calls[0]![0] as NextRequest).json()).toEqual({ editorDoc: doc, expectedVersion: 7 });
   });
 
+  it("forwards web-only fields untouched (EDIT-008): grades, keyframes, PiP, track switches, unknown fields", async () => {
+    webPatch.mockResolvedValue(NextResponse.json({ project: { editorVersion: 8 } }));
+    const rich = {
+      ...doc,
+      normalizeAudio: true,
+      trackState: { audio: { muted: true } },
+      markers: [{ id: "mk1", t: 1, label: "Hook" }],
+      addedLater: { nested: [1, 2] },
+      tracks: {
+        ...doc.tracks,
+        video: [{ ...clip, adjust: { brightness: 0, contrast: 1.1, saturation: 1, warmth: 0, grade: { shadows: { hue: 200, amount: 0.2 } } }, focusKeyframes: [{ t: 0, x: 0.4, y: 0.5 }], addedLater: true }],
+        overlay: [{ id: "ov1", type: "overlay", assetId: "cam", timelineStart: 0, duration: 2, srcIn: 0, volume: 0, muted: true, x: 0.8, y: 0.8, scalePct: 0.3, lane: 0, keyframes: [{ t: 0, x: 0.8, y: 0.8, scale: 1, opacity: 1, rotation: 0 }] }],
+      },
+    };
+    expect((await PUT(req("PUT", { doc: rich, expectedVersion: 7 }), ctx)).status).toBe(200);
+    expect(await (webPatch.mock.calls[0]![0] as NextRequest).json()).toEqual({ editorDoc: rich, expectedVersion: 7 });
+  });
+
   it("refuses a doc the renderer would refuse, before saving", async () => {
     const overlapping = { ...doc, tracks: { ...doc.tracks, video: [clip, { ...clip, id: "v2", timelineStart: 5 }] } };
     const res = await PUT(req("PUT", { doc: overlapping, expectedVersion: 7 }), ctx);

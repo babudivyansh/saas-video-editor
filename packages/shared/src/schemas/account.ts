@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { planTierSchema } from "./create";
+import { aspectRatioSchema, planTierSchema } from "./create";
 
 // The You tab: profile, balances, plans and packs, voices, brand kit,
 // notifications and settings. Values the web enforces are copied here and
@@ -245,7 +245,7 @@ export type PushPrefs = z.infer<typeof pushPrefsSchema>;
 
 export const settingsSchema = z.object({
   language: z.enum(languageCodes),
-  aspectRatio: z.enum(["9:16", "16:9", "1:1"]),
+  aspectRatio: aspectRatioSchema,
   captionTemplateId: z.string(),
   /** Phone-only preferences. */
   autoplay: z.boolean(),

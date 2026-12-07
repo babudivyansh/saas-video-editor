@@ -24,6 +24,9 @@ const ADVANCED_KEYS = [
   "silenceThresholdMs",
   "removeFillers",
   "instructions",
+  "zoomStyle",
+  "aiVideoBroll",
+  "facecamBox",
 ] as const;
 
 /** A new run starts from Settings → Defaults (ratio and caption style). */

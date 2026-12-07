@@ -8,7 +8,7 @@ export const projectKindSchema = z.enum(["autoclip", "editor"]);
 export const projectStatusSchema = z.enum(["draft", "processing", "rendering", "completed", "failed"]);
 /** Clip.status on the web. */
 export const clipStatusSchema = z.enum(["queued", "rendering", "ready", "failed"]);
-export const clipAspectSchema = z.enum(["9:16", "16:9", "1:1"]);
+export const clipAspectSchema = z.enum(["9:16", "16:9", "1:1", "4:5"]);
 export type ClipAspect = z.infer<typeof clipAspectSchema>;
 
 /**

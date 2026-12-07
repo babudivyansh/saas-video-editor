@@ -193,6 +193,9 @@ describe("Credits and Subscription", () => {
   it("shows the plan with no price list, and cancels at the end of the period", async () => {
     open("/you/subscription");
     expect(await screen.findByText("What’s included")).toBeOnTheScreen();
+    // The server's live numbers, not the app's copy (COPY-T1).
+    expect(screen.getByText("1,200 Clip Minutes and 320 AI credits a month")).toBeOnTheScreen();
+    expect(screen.getByText("20 GB storage · 6-hour uploads")).toBeOnTheScreen();
     expect(screen.queryByText(/\/mo|Most popular/)).toBeNull();
     press("Cancel subscription");
     fireEvent.press(screen.getAllByRole("button", { name: "Cancel subscription" }).at(-1)!);

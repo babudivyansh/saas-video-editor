@@ -1,6 +1,7 @@
 import {
   MIN_CLIP_DURATION,
   docDuration,
+  focusKeyframesWindow,
   splitCaptionClip,
   splitVideoClip,
   type AnyClip,
@@ -104,7 +105,12 @@ export function trimVideo(doc: TimelineDoc, id: string, edge: "start" | "end", d
     if (edge === "start") {
       // Can't trim before the source's first frame, nor below the minimum.
       const d = Math.min(Math.max(delta, -c.srcIn / speed), c.duration - MIN_CLIP_DURATION * 4);
-      return { ...c, srcIn: round(c.srcIn + d * speed), duration: round(c.duration - d) };
+      const trimmed = { ...c, srcIn: round(c.srcIn + d * speed), duration: round(c.duration - d) };
+      // A Smart reframe path is clip-local: re-base it so the camera keeps
+      // following the same moment (shared focusKeyframesWindow, as split does).
+      // Lengthening (d < 0) keeps the path as it is.
+      if (d > 0 && c.focusKeyframes?.length) trimmed.focusKeyframes = focusKeyframesWindow(c, d, c.duration);
+      return trimmed;
     }
     const room = sourceLength == null ? Infinity : (sourceLength - c.srcIn) / speed - c.duration;
     const d = Math.max(Math.min(delta, c.duration - MIN_CLIP_DURATION * 4), -room);

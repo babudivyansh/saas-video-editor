@@ -4,6 +4,7 @@ import {
   PLAN_LABEL,
   planAtLeast,
   CLIP_LENGTHS,
+  FACECAM_SPEAKER_MODES,
   MAX_INSTRUCTIONS_CHARS,
   sourceLinkSchema,
   formatHours,
@@ -14,6 +15,7 @@ import {
   type PlanTier,
 } from "@clipiro/shared";
 import { Image } from "expo-image";
+import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { BottomSheet, Button, FilterPills, Icon, OptionList, SegmentedControl, Stepper, TextField, Toggle } from "@/components";
@@ -166,6 +168,7 @@ export function ClipLengthSheet({
 
 const RATIOS: { value: AspectRatio; label: string; detail: string }[] = [
   { value: "9:16", label: "9:16", detail: "Vertical, for Shorts and Reels" },
+  { value: "4:5", label: "4:5", detail: "Feed posts, 1080 × 1350: the tallest Instagram and Facebook feeds show in full" },
   { value: "1:1", label: "1:1", detail: "Square, for feeds" },
   { value: "16:9", label: "16:9", detail: "Widescreen, for YouTube" },
 ];
@@ -285,6 +288,11 @@ const ZOOM = [
   { value: "medium", label: "Medium" },
   { value: "high", label: "High" },
 ] as const;
+// lib/zoom-style.ts: the server knows these two.
+const ZOOM_STYLE = [
+  { value: "jump", label: "Jump cut" },
+  { value: "smooth", label: "Smooth push" },
+] as const;
 const SPEAKER = [
   { value: "auto", label: "Auto" },
   { value: "single", label: "Single" },
@@ -295,8 +303,21 @@ const SPEAKER = [
   { value: "fit", label: "Full frame" },
 ] as const;
 
-export function AdvancedSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+/** Where the facecam box is, in words: a corner, or "custom". */
+export function facecamSummary(b: AutoClipSettings["facecamBox"]): string {
+  if (!b) return "Found automatically";
+  const cx = b.x + b.w / 2;
+  const cy = b.y + b.h / 2;
+  const edge = (v: number, lo: string, hi: string) => (v < 0.34 ? lo : v > 0.66 ? hi : "");
+  const where = [edge(cy, "Top", "Bottom"), edge(cx, "left", "right")].filter(Boolean).join("-");
+  return where.includes("-") ? where : "Custom position";
+}
+
+export function AdvancedSheet({ visible, plan, onClose }: { visible: boolean; plan: PlanTier; onClose: () => void }) {
   const { settings: s, update, resetAdvanced } = useAutoClipDraft();
+  // Same as the web panel: the box only applies to the gaming layouts at 9:16.
+  const usesFacecam = (FACECAM_SPEAKER_MODES as readonly string[]).includes(s.speakerMode);
+  const canPickFacecam = usesFacecam && s.aspectRatio === "9:16";
   return (
     <BottomSheet visible={visible} onClose={onClose} title="Advanced">
       <SheetBody>
@@ -308,9 +329,32 @@ export function AdvancedSheet({ visible, onClose }: { visible: boolean; onClose:
           <Field label="Zoom strength">
             <SegmentedControl accessibilityLabel="Zoom strength" options={ZOOM} value={s.zoomStrength} onChange={(zoomStrength) => update({ zoomStrength })} />
           </Field>
+          <Field label="Zoom style">
+            <SegmentedControl accessibilityLabel="Zoom style" options={ZOOM_STYLE} value={s.zoomStyle} onChange={(zoomStyle) => update({ zoomStyle })} />
+            <Text style={text.caption}>Jump cut snaps closer on key lines. Smooth push eases in.</Text>
+          </Field>
           <Field label="Speaker mode">
             <FilterPills accessibilityLabel="Speaker mode" options={SPEAKER} value={s.speakerMode} onChange={(speakerMode) => update({ speakerMode })} />
           </Field>
+          {canPickFacecam ? (
+            <Pressable
+              onPress={() => {
+                onClose();
+                router.push("/create/facecam");
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={`Facecam position, ${facecamSummary(s.facecamBox)}. Tap to adjust`}
+              style={({ pressed }) => [styles.linkRow, pressed && { opacity: 0.8 }]}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={type(15, "medium")}>Facecam position</Text>
+                <Text style={type(12, "regular", { color: colors.fgMuted })}>{facecamSummary(s.facecamBox)} · tap to adjust</Text>
+              </View>
+              <Icon name="chevronRight" size={18} color={colors.fgMuted} />
+            </Pressable>
+          ) : usesFacecam ? (
+            <Text style={text.caption}>Gaming layouts are made for 9:16. At {s.aspectRatio} the clip shows the full frame.</Text>
+          ) : null}
           <Field label="Smoothness">
             <Stepper size="md" label="Smoothness" value={s.smoothness} min={0} max={100} step={5} onChange={(smoothness) => update({ smoothness })} />
           </Field>
@@ -336,6 +380,16 @@ export function AdvancedSheet({ visible, onClose }: { visible: boolean; onClose:
           ) : null}
           <ToggleRow label="Remove filler words" detail="“um”, “uh”, “like”…" value={s.removeFillers} onChange={(removeFillers) => update({ removeFillers })} />
         </Group>
+        {plan === "studio" ? (
+          <Group title="Extras">
+            <ToggleRow
+              label="AI video B-roll"
+              detail="Short AI video cutaways instead of AI images (can add a few minutes)"
+              value={s.aiVideoBroll}
+              onChange={(aiVideoBroll) => update({ aiVideoBroll })}
+            />
+          </Group>
+        ) : null}
         <Group title="Instructions">
           <View style={styles.textareaWrap}>
             <TextInput
@@ -396,6 +450,7 @@ function ToggleRow({ label, detail, value, onChange }: { label: string; detail?:
 const styles = StyleSheet.create({
   assetRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, padding: 8, borderRadius: radius.tile, backgroundColor: colors.surface1 },
   assetThumb: { width: 48, height: 48, borderRadius: 10 },
+  linkRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.tile, backgroundColor: colors.surface1 },
   toggleRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 },
   styleRow: { flexDirection: "row", gap: 10 },
   styleCard: { flex: 1, borderRadius: radius.tile, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.line, overflow: "hidden" },

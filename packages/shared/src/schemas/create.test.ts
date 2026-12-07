@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_AUTOCLIP_SETTINGS,
   autoClipSettingsSchema,
+  facecamBoxSchema,
   formatBytes,
   formatHours,
   imageGenerateRequest,
@@ -26,6 +27,9 @@ describe("create schemas", () => {
       speakerMode: "auto",
       removeSilence: false,
       silenceThresholdMs: 400,
+      zoomStyle: "jump",
+      aiVideoBroll: false,
+      facecamBox: null,
     });
   });
 
@@ -33,7 +37,17 @@ describe("create schemas", () => {
     expect(autoClipSettingsSchema.safeParse({ clipCount: 0 }).success).toBe(false);
     expect(autoClipSettingsSchema.safeParse({ clipCount: 21 }).success).toBe(false);
     expect(autoClipSettingsSchema.safeParse({ instructions: "x".repeat(501) }).success).toBe(false);
-    expect(autoClipSettingsSchema.safeParse({ aspectRatio: "4:5" }).success).toBe(false);
+    expect(autoClipSettingsSchema.safeParse({ aspectRatio: "4:5" }).success).toBe(true);
+    expect(autoClipSettingsSchema.safeParse({ aspectRatio: "3:4" }).success).toBe(false);
+    expect(autoClipSettingsSchema.safeParse({ zoomStyle: "bounce" }).success).toBe(false);
+  });
+
+  it("keeps the facecam box inside the frame, like sanitizeFacecamBox", () => {
+    const ok = { x: 0.7, y: 0.7, w: 0.3, h: 0.3 };
+    expect(facecamBoxSchema.safeParse(ok).success).toBe(true);
+    expect(facecamBoxSchema.safeParse({ ...ok, x: 0.8 }).success).toBe(false);
+    expect(facecamBoxSchema.safeParse({ ...ok, w: 0.02 }).success).toBe(false);
+    expect(autoClipSettingsSchema.parse({}).facecamBox).toBeNull();
   });
 
   it("explains unsupported links", () => {

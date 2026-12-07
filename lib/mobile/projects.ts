@@ -13,7 +13,7 @@ import { collectProjectMediaKeys, deleteUnreferencedKeys } from "@/lib/storage-c
 // no userId; it's owned through its project), never a post-filter.
 
 const PAGE = 30;
-const ASPECTS: readonly ClipAspect[] = ["9:16", "16:9", "1:1"];
+const ASPECTS: readonly ClipAspect[] = ["9:16", "16:9", "1:1", "4:5"];
 const aspectOf = (v: unknown): ClipAspect => (ASPECTS.includes(v as ClipAspect) ? (v as ClipAspect) : "9:16");
 
 /** Web Project.status → the app's five. */
