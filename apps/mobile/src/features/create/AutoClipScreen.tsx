@@ -26,7 +26,6 @@ import { useEffect, useEffectEvent, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomSheet, Button, CreditsPill, EmptyState, Header, Icon, IconButton, OptionList, ProgressBar, SkeletonCard, StatusBarScrim, Stepper, useToast } from "@/components";
-import { jobs } from "@/lib/api";
 import { track } from "@/lib/analytics";
 import { apiErrorMessage } from "@/lib/errors";
 import { registerForPush } from "@/lib/push";
@@ -36,6 +35,7 @@ import { AdvancedSheet, AssetSheet, CaptionSheet, ClipLengthSheet, LinkSheet, Ra
 import { useAutoClipDraft } from "./draft";
 import { autoClipKeys, useAutoClipContext } from "./queries";
 import { useAutoClipUpload, type AutoClipRefusal, type UploadState } from "./uploadStore";
+import { startJob } from "@/lib/startJob";
 
 type Sheet = "pick" | "link" | "assets" | "length" | "ratio" | "captions" | "advanced" | null;
 type Mime = (typeof AUTOCLIP_FILE_TYPES)[number];
@@ -125,7 +125,7 @@ export function AutoClipScreen() {
   const startRun = async (s: Exclude<AutoClipSource, { kind: "upload" }>, allowCreditOverflow: boolean): Promise<void> => {
     setStarting(true);
     try {
-      const { jobId } = await jobs.start({
+      const { jobId } = await startJob({
         type: "autoclip",
         source: s.kind === "asset" ? { kind: "asset", assetId: s.assetId } : { kind: "link", url: s.url },
         settings,

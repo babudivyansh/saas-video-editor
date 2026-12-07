@@ -27,7 +27,7 @@ import { openReport } from "../reports/ReportSheet";
 // works on (from the phone or from Assets), and what the tools made lately.
 
 /** One per press: the server won't charge twice for a retried request. */
-export const newKey = () => `m-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+export { newKey, startJob } from "@/lib/startJob";
 export const lengthLabel = (sec: number) => (sec % 60 === 0 ? `${sec / 60} min` : `${sec} s`);
 
 export function ActionBar({ cost, label, onPress, loading, disabled }: { cost: string; label: string; onPress: () => void; loading?: boolean; disabled?: boolean }) {

@@ -26,6 +26,8 @@ export const startJobRequest = z.discriminatedUnion("type", [
     settings: autoClipSettingsSchema,
     /** Pay a Clip Minutes shortfall in AI credits (3 minutes = 1 credit), as the web offers. */
     allowCreditOverflow: z.boolean().default(false),
+    /** The same key again within an hour answers with the first run instead of starting (and charging) a second. */
+    idempotencyKey,
   }),
   z.object({ type: z.literal("export"), projectId: z.string().min(1) }),
   imageGenerateRequest.extend({ type: z.literal("ai-image"), idempotencyKey }),

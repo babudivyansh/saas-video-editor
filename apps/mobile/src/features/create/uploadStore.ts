@@ -1,10 +1,10 @@
 import { ApiError, DEFAULT_AUTOCLIP_SETTINGS, NetworkError, type Asset } from "@clipiro/shared";
 import { AppState } from "react-native";
 import { create } from "zustand";
-import { jobs } from "@/lib/api";
 import { track } from "@/lib/analytics";
 import { abandonUpload, beginUpload, partCount, sendParts, UploadRefused, type PendingRun, type SavedUpload, type UploadFile, type UploadIO } from "./upload";
 import { deviceUploadIO } from "./uploadIo";
+import { startJob } from "@/lib/startJob";
 
 // The AutoClip upload in progress, and the run it starts when it finishes.
 // One at a time. It lives outside the screen so it keeps going while the user
@@ -93,7 +93,7 @@ export const useAutoClipUpload = create<UploadState>((set, get) => {
     }
     set({ status: "starting", asset: result.asset, saved: null, progress: 1 });
     try {
-      const { jobId } = await jobs.start({ type: "autoclip", source: { kind: "asset", assetId: result.asset.id }, settings: result.run.settings, allowCreditOverflow: result.run.allowCreditOverflow ?? false });
+      const { jobId } = await startJob({ type: "autoclip", source: { kind: "asset", assetId: result.asset.id }, settings: result.run.settings, allowCreditOverflow: result.run.allowCreditOverflow ?? false });
       track("autoclip_started");
       set({ status: "started", jobId });
     } catch (e) {

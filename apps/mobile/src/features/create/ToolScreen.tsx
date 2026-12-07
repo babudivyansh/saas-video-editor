@@ -4,11 +4,10 @@ import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomSheet, CreditsPill, EmptyState, Header, Icon, OptionList, Slider, StatusBarScrim, Toggle, useToast } from "@/components";
-import { jobs } from "@/lib/api";
 import { colors, radius, text, type } from "@/theme";
 import { usePlayer } from "../assets/AudioRow";
 import { useCreateContext, useVoices } from "./queries";
-import { ActionBar, FileCard, newKey, PlanGate, Results, useFileInput, useToolJob, Working } from "./toolKit";
+import { ActionBar, FileCard, PlanGate, Results, startJob, useFileInput, useToolJob, Working } from "./toolKit";
 
 // The web's file-in, file-out AI tools (decision 2026-10-10 A): Voice
 // changer, Background remover, Face swap, Subtitle remover. Each takes files
@@ -74,15 +73,14 @@ function ToolBody({ tool }: { tool: FileToolId }) {
   const voice = voiceList.find((v) => v.id === voiceId) ?? voiceList.find((v) => !v.id.startsWith("clone:")) ?? voiceList[0];
 
   const start = async () => {
-    const key = newKey();
     switch (tool) {
       case "voice-changer":
         if (!voice) throw new Error("Choose a voice first.");
-        return jobs.start({ type: "voice-changer", assetId: await input.assetId(), voiceId: voice.id, removeNoise, speed: speed / 100, idempotencyKey: key });
+        return startJob({ type: "voice-changer", assetId: await input.assetId(), voiceId: voice.id, removeNoise, speed: speed / 100 });
       case "face-swap":
-        return jobs.start({ type: "face-swap", faceAssetId: await input.assetId(), targetAssetId: await target.assetId(), consent: true, idempotencyKey: key });
+        return startJob({ type: "face-swap", faceAssetId: await input.assetId(), targetAssetId: await target.assetId(), consent: true });
       default:
-        return jobs.start({ type: tool, assetId: await input.assetId(), idempotencyKey: key });
+        return startJob({ type: tool, assetId: await input.assetId() });
     }
   };
 

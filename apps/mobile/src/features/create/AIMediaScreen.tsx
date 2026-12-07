@@ -18,13 +18,13 @@ import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomSheet, Button, Chip, CreditsPill, Header, Icon, OptionList, Skeleton, StatusBarScrim, UnderlineTabs, useToast } from "@/components";
-import { createTools, jobs } from "@/lib/api";
+import { createTools } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/errors";
 import { colors, radius, text, type } from "@/theme";
 import { usePlayer } from "../assets/AudioRow";
 import { useCreateContext, useImageModels, useVoices } from "./queries";
 import { VoiceLanguageChips, voiceLanguages, voicesFor } from "./voiceLanguages";
-import { ActionBar, FileCard, newKey, Results, useFileInput, useToolJob, Working } from "./toolKit";
+import { ActionBar, FileCard, Results, startJob, useFileInput, useToolJob, Working } from "./toolKit";
 
 type Tab = "image" | "voiceover" | "enhance" | "vocal";
 const TABS = [
@@ -152,7 +152,7 @@ function ImageTab() {
     const parsed = imageGenerateRequest.safeParse({ prompt, modelId, ratio: shownRatio });
     if (!parsed.success) return toast(parsed.error.issues[0]?.message ?? "Check the prompt", "info");
     if (model && !planAtLeast(plan, model.minPlan)) return toast(`${model.name} needs the ${PLAN_LABEL[model.minPlan]} plan.`, "info");
-    const done = await job.run(() => jobs.start({ type: "ai-image", ...parsed.data, idempotencyKey: newKey() }));
+    const done = await job.run(() => startJob({ type: "ai-image", ...parsed.data }));
     if (done) toast("Image ready. Saved to Assets.", "success");
   };
 
@@ -250,7 +250,7 @@ function VoiceoverTab({ initialVoice }: { initialVoice?: string }) {
   const generate = async () => {
     const parsed = voiceoverRequest.safeParse({ text: script, voiceId: voice?.id ?? "" });
     if (!parsed.success || !voice) return toast(parsed.success ? "Choose a voice" : (parsed.error.issues[0]?.message ?? "Check the script"), "info");
-    const done = await job.run(() => jobs.start({ type: "voiceover", text: parsed.data.text, voiceId: voice.id, title: `Voiceover · ${voice.name}`, language: language ?? voice.language ?? undefined, idempotencyKey: newKey() }));
+    const done = await job.run(() => startJob({ type: "voiceover", text: parsed.data.text, voiceId: voice.id, title: `Voiceover · ${voice.name}`, language: language ?? voice.language ?? undefined }));
     if (done) {
       toast("Voiceover ready. Saved to Assets.", "success");
       setScript("");
@@ -330,7 +330,7 @@ function AudioTab({ tool }: { tool: AudioToolId }) {
   const job = useToolJob(cost);
 
   const run = async () => {
-    const done = await job.run(async () => jobs.start({ type: tool === "enhance" ? "enhance-speech" : "vocal-remover", assetId: await input.assetId(), idempotencyKey: newKey() }));
+    const done = await job.run(async () => startJob({ type: tool === "enhance" ? "enhance-speech" : "vocal-remover", assetId: await input.assetId() }));
     if (done) {
       toast(`${tool === "enhance" ? "Clean audio" : "Instrumental"} ready. Saved to Assets.`, "success");
       input.clear();

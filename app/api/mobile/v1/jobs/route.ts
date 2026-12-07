@@ -19,6 +19,7 @@ import { callWeb, callWebForm, mobileError, mobileJson, parseBody, webError, wit
 import { jobIdFor } from "@/lib/mobile/jobs";
 import { resolveVoiceRef } from "@/lib/mobile/voices";
 import { prisma } from "@/lib/prisma";
+import { redis } from "@/lib/redis";
 import { getPresignedUrl } from "@/utils/s3-upload";
 import { FETCH_TIMEOUT } from "@/lib/fetch-timeout";
 import { MOBILE_JOB_FEATURE } from "@/lib/feature-maintenance-registry";
@@ -80,6 +81,32 @@ function exportRefusal(r: WebResult): Response {
   }
   if (r.status === 409) return mobileError(409, "This video is already exporting.", { code: "already_rendering" });
   return webError(r);
+}
+
+/**
+ * QA-T5 replay: an AutoClip start carries the app's idempotency key. The
+ * first request with a key claims it; the same key again within the hour
+ * answers with that run (or 409 while it's still starting) instead of
+ * creating and charging a second one. A refused start frees the key.
+ */
+const AUTOCLIP_KEY_TTL_SEC = 60 * 60;
+const autoClipKey = (userId: string, key: string) => `mobile:autoclip:idem:${userId}:${key}`;
+
+async function startAutoClipOnce(req: NextRequest, auth: TokenPayload, b: Input<"autoclip">): Promise<Result> {
+  if (!b.idempotencyKey) return startAutoClip(req, auth, b);
+  const key = autoClipKey(auth.userId, b.idempotencyKey);
+  if (!(await redis.setNx(key, "pending", AUTOCLIP_KEY_TTL_SEC))) {
+    const jobId = await redis.get(key);
+    if (jobId && jobId !== "pending") return { ok: true, jobId };
+    return { ok: false, res: mobileError(409, "This AutoClip is already starting.", { code: "already_starting" }) };
+  }
+  const result = await startAutoClip(req, auth, b).catch(async (e: unknown) => {
+    await redis.del(key);
+    throw e;
+  });
+  if (result.ok) await redis.set(key, result.jobId, "EX", AUTOCLIP_KEY_TTL_SEC);
+  else await redis.del(key);
+  return result;
 }
 
 /** The web's three AutoClip steps: create the project, attach the source, start the run. */
@@ -234,7 +261,7 @@ export const POST = withMobileAuth(async (req: NextRequest, auth) => {
   let result: Result;
   switch (b.type) {
     case "autoclip":
-      result = await startAutoClip(req, auth, b);
+      result = await startAutoClipOnce(req, auth, b);
       break;
     case "export": {
       const r = await callWeb(webEditorRender, req, { projectId: b.projectId });

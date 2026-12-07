@@ -216,9 +216,21 @@ describe("Project detail", () => {
       "PATCH /clips/:id": (b, url) => [200, { ...clipOf(url)!, ...b, projectTitle: "", startSec: 0, endSec: 1, videoUrl: null, breakdown: null, reasoning: null, hookExplanation: null }],
       "POST /clips/:id/retry": (_b, url) => [200, { ...clipOf(url)!, status: "rendering", failureReason: null, projectTitle: "", startSec: 0, endSec: 1, videoUrl: null, breakdown: null, reasoning: null, hookExplanation: null }],
       "GET /clips/:id/download": (_b, url) => [200, { url: `https://cdn.test/${url.pathname.split("/")[2]}.mp4`, fileName: "clip.mp4", expiresAt: "2026-10-09T10:00:00.000Z" }],
+      "PATCH /projects/:id": (b) => (String(b.title).trim() ? ((detail = { ...detail, title: String(b.title).trim() }), [200, detail]) : [400, { error: "Name the project" }]),
     });
   });
   afterEach(() => server.restore());
+
+  it("renames the project from its own screen (PROJ-T1)", async () => {
+    open("/projects/founders-pod-ep-42");
+    await screen.findByText("10 ready · 1 rendering · 1 failed");
+    press("Rename project");
+    fireEvent.changeText(screen.getByLabelText("Name"), "Founders Pod · Ep. 42 (cut)");
+    await act(async () => press("Save"));
+    expect(server.to("PATCH", "/projects/founders-pod-ep-42")[0]!.body).toEqual({ title: "Founders Pod · Ep. 42 (cut)" });
+    expect(await screen.findByText("Project renamed.")).toBeOnTheScreen();
+    expect(screen.getAllByText("Founders Pod · Ep. 42 (cut)").length).toBeGreaterThan(0);
+  });
 
   it("shows the top clip, counts and score spread, ranked by score", async () => {
     open("/projects/founders-pod-ep-42");

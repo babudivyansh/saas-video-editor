@@ -41,6 +41,15 @@ const assetFindFirst = vi.fn();
 const cloneFindFirst = vi.fn();
 vi.mock("@/lib/prisma", () => ({ prisma: { asset: { findFirst: assetFindFirst }, clonedVoice: { findFirst: cloneFindFirst } } }));
 vi.mock("@/utils/s3-upload", () => ({ getPresignedUrl: vi.fn(async () => "https://s3/signed") }));
+const store = new Map<string, string>();
+vi.mock("@/lib/redis", () => ({
+  redis: {
+    setNx: vi.fn(async (k: string, v: string) => (store.has(k) ? false : (store.set(k, v), true))),
+    get: vi.fn(async (k: string) => store.get(k) ?? null),
+    set: vi.fn(async (k: string, v: string) => void store.set(k, v)),
+    del: vi.fn(async (k: string) => void store.delete(k)),
+  },
+}));
 vi.mock("@/lib/signed-media", () => ({ resignMediaUrl: vi.fn() }));
 // Per-feature maintenance: the features listed here are switched off.
 const inMaintenance = new Set<string>();
@@ -66,6 +75,7 @@ const settings = { clipLength: "short", clipCount: 6, aspectRatio: "9:16", capti
 beforeEach(() => {
   vi.clearAllMocks();
   inMaintenance.clear();
+  store.clear();
   web.createProject.mockResolvedValue(json({ project: { id: "p1" } }, 201));
   web.patchProject.mockResolvedValue(json({ project: {} }));
   web.importUrl.mockResolvedValue(json({ ok: true }));
@@ -124,6 +134,31 @@ describe("autoclip", () => {
     assetFindFirst.mockResolvedValue(null);
     expect((await POST(req({ type: "autoclip", source: { kind: "asset", assetId: "theirs" }, settings }))).status).toBe(404);
     expect(web.createProject).not.toHaveBeenCalled();
+  });
+
+  it("answers a replayed key with the first run instead of charging again (QA-T5)", async () => {
+    assetFindFirst.mockResolvedValue({ name: "Ep42.mp4", url: "https://b.s3.amazonaws.com/uploads/u1/ep42.mp4" });
+    const body = { type: "autoclip", source: { kind: "asset", assetId: "a1" }, settings, idempotencyKey: "m-replay-1" };
+    const first = await POST(req(body));
+    const again = await POST(req(body));
+    expect([first.status, await first.json()]).toEqual([202, { jobId: "run_p1" }]);
+    expect([again.status, await again.json()]).toEqual([202, { jobId: "run_p1" }]);
+    expect(web.createProject).toHaveBeenCalledOnce();
+    expect(web.autoClip).toHaveBeenCalledOnce();
+    expect(await sent(web.autoClip)).not.toHaveProperty("idempotencyKey");
+  });
+
+  it("says a replay is still starting, and frees the key when the run is refused", async () => {
+    store.set("mobile:autoclip:idem:u1:m-busy-001", "pending");
+    const busy = await POST(req({ type: "autoclip", source: { kind: "asset", assetId: "a1" }, settings, idempotencyKey: "m-busy-001" }));
+    expect([busy.status, (await busy.json()).code]).toEqual([409, "already_starting"]);
+    expect(web.createProject).not.toHaveBeenCalled();
+
+    assetFindFirst.mockResolvedValue({ name: "Ep42.mp4", url: "https://b.s3.amazonaws.com/uploads/u1/ep42.mp4" });
+    web.autoClip.mockResolvedValueOnce(json({ error: "Not enough Clip Minutes (need 45, have 30)" }, 402));
+    const refused = await POST(req({ type: "autoclip", source: { kind: "asset", assetId: "a1" }, settings, idempotencyKey: "m-retry-01" }));
+    expect(refused.status).toBe(402);
+    expect(store.has("mobile:autoclip:idem:u1:m-retry-01")).toBe(false);
   });
 
   it("refuses links the app doesn't accept", async () => {
