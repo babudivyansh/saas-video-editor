@@ -64,7 +64,7 @@ async function handlePOST(req: NextRequest) {
   const options = parseAutoEditOptions(body.options);
 
   if (!(await getToolConfig("auto-edit")).enabled) {
-    return NextResponse.json({ error: "Auto Edit is temporarily unavailable." }, { status: 503 });
+    return NextResponse.json({ error: "Autopilot is temporarily unavailable." }, { status: 503 });
   }
   // Network-free config check, before any charge (same gate as the editor's captions).
   if (!getTranscriptionRuntimeHealth().ok) {

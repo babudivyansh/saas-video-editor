@@ -52,7 +52,7 @@ export async function startAutoEdit(args: {
     select: { id: true, name: true, kind: true, duration: true, url: true },
   });
   if (!asset) return NextResponse.json({ error: "Video not found in your library" }, { status: 404 });
-  if (asset.kind !== "video") return NextResponse.json({ error: "Auto Edit needs a video file" }, { status: 400 });
+  if (asset.kind !== "video") return NextResponse.json({ error: "Autopilot needs a video file" }, { status: 400 });
 
   const tier = await getUserTier(userId);
   const durationSec = asset.duration ?? 0;
@@ -84,7 +84,7 @@ export async function startAutoEdit(args: {
     const used = recent.filter((r) => isAutoEditProject(r.subtitlesStyle)).length;
     if (used >= AUTO_EDIT_FREE_PER_MONTH) {
       return NextResponse.json(
-        { error: `The Free plan includes ${AUTO_EDIT_FREE_PER_MONTH} Auto Edits a month. Upgrade for more.`, code: "free_limit" },
+        { error: `The Free plan includes ${AUTO_EDIT_FREE_PER_MONTH} Autopilot edits a month. Upgrade for more.`, code: "free_limit" },
         { status: 403 },
       );
     }
@@ -93,7 +93,7 @@ export async function startAutoEdit(args: {
   const project = await prisma.project.create({
     data: {
       userId: userId,
-      title: asset.name.replace(/\.[a-z0-9]{2,4}$/i, "").slice(0, 120) || "Auto Edit",
+      title: asset.name.replace(/\.[a-z0-9]{2,4}$/i, "").slice(0, 120) || "Autopilot edit",
       // An editor project (Home, Continue and the editor all route it as one);
       // subtitlesStyle.autoEdit is what marks it as an Auto Edit.
       productType: "editor",
@@ -124,7 +124,7 @@ export async function startAutoEdit(args: {
     await refundAutoEdit(userId, refId, "no-credits");
     await discard();
     return NextResponse.json(
-      { error: `Not enough AI credits — Auto Edit needs ${AUTO_EDIT_CREDITS}.`, code: "insufficient_credits", required: AUTO_EDIT_CREDITS, balance: creditSpend.balances.total },
+      { error: `Not enough AI credits — Autopilot needs ${AUTO_EDIT_CREDITS}.`, code: "insufficient_credits", required: AUTO_EDIT_CREDITS, balance: creditSpend.balances.total },
       { status: 402 },
     );
   }
@@ -159,7 +159,7 @@ export async function startAutoEdit(args: {
     await refundShots();
     await refundAutoEdit(userId, refId, "enqueue-failed");
     await discard();
-    return NextResponse.json({ error: "Couldn't start Auto Edit right now. You weren't charged — please try again." }, { status: 503 });
+    return NextResponse.json({ error: "Couldn't start Autopilot right now. You weren't charged — please try again." }, { status: 503 });
   }
 
   return NextResponse.json(

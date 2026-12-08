@@ -38,8 +38,8 @@ export function autoEditLengthRefusal(durationSec: number, tier: TierId): string
   const max = tier === "free" ? AUTO_EDIT_FREE_MAX_SEC : AUTO_EDIT_MAX_SEC;
   if (durationSec > max + LENGTH_SLACK_SEC) {
     return tier === "free"
-      ? "On the Free plan Auto Edit takes videos up to 1 minute. Upgrade for up to 3 minutes, or trim your video."
-      : "Auto Edit takes videos up to 3 minutes. For longer videos, use AutoClip to cut them into shorts.";
+      ? "On the Free plan Autopilot takes videos up to 1 minute. Upgrade for up to 3 minutes, or trim your video."
+      : "Autopilot takes videos up to 3 minutes. For longer videos, use AutoClip to cut them into shorts.";
   }
   return null;
 }

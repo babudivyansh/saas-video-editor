@@ -27,7 +27,7 @@ export async function ensurePostAsset(userId: string, projectId: string): Promis
     select: { title: true, status: true, videoUrl: true, subtitlesStyle: true },
   });
   const meta = p ? readAutoEditMeta(p.subtitlesStyle) : null;
-  if (!p || !meta) throw new PostAssetError(404, "This Auto Edit wasn't found.");
+  if (!p || !meta) throw new PostAssetError(404, "This Autopilot edit wasn't found.");
   if (p.status !== "completed" || !p.videoUrl) throw new PostAssetError(409, "Wait for the edit to finish first.");
 
   if (meta.postAssetId && meta.postAssetUrl === p.videoUrl) {
@@ -47,7 +47,7 @@ export async function ensurePostAsset(userId: string, projectId: string): Promis
     toolSlug: "auto-edit",
     source: { s3Url: s3KeyToPublicUrl(key) },
     mimeType: "video/mp4",
-    name: `${(p.title || "Auto Edit").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 100) || "Auto Edit"}.mp4`,
+    name: `${(p.title || "Autopilot edit").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 100) || "Autopilot edit"}.mp4`,
     durationMs: Math.round((meta.outSec ?? 0) * 1000) || undefined,
     meta: { from: "auto-edit", projectId },
   });

@@ -136,7 +136,7 @@
     "tryItNow": "Try it now",
     "home": {
       "tabClip": "Clip long video",
-      "tabAutoEdit": "Auto-edit footage",
+      "tabAutoEdit": "Autopilot edit",
       "tabOpenEditor": "Open editor",
       "tabsLabel": "What to make",
       "autoEdit": {
@@ -151,8 +151,8 @@
           "headline": "Headline"
         },
         "clipInstead": "Clip a long video meanwhile",
-        "soonTitle": "Auto Edit is coming soon",
-        "soonBody": "You’re early! Auto Edit will turn a raw take (up to 3 minutes) into a finished, captioned Reel in one click. We’ll let you know the moment it’s ready.",
+        "soonTitle": "Autopilot is coming soon",
+        "soonBody": "You’re early! Autopilot will turn a raw take (up to 3 minutes) into a finished, captioned Reel in one click. We’ll let you know the moment it’s ready.",
         "gotIt": "Got it"
       },
       "urlLabel": "Video link",
@@ -216,11 +216,11 @@
     "hub": {
       "comingSoon": {
         "badge": "Coming soon",
-        "title": "Auto Edit",
+        "title": "Autopilot",
         "desc": "Raw footage in, finished Reel out: AI cuts pauses and retakes, then adds captions, B-roll, zooms and a headline.",
         "cta": "See what's coming",
         "newBadge": "New",
-        "tryCta": "Try Auto Edit"
+        "tryCta": "Try Autopilot"
       },
       "title": "AI Tools",
       "subtitle": "Voice, image and video tools for everything around your clips.",

@@ -297,7 +297,7 @@ export function AutoEditFlow() {
   const load = useCallback(async () => {
     if (!projectId || !auth) return;
     const r = await fetch(`/api/auto-edit?projectId=${encodeURIComponent(projectId)}`, { headers: auth, cache: "no-store" });
-    if (!r.ok) { setLoadError(r.status === 404 ? "This Auto Edit wasn't found." : "Couldn't load this edit. Retrying…"); return; }
+    if (!r.ok) { setLoadError(r.status === 404 ? "This Autopilot edit wasn't found." : "Couldn't load this edit. Retrying…"); return; }
     setLoadError(null);
     const s = (await r.json()) as Status;
     setStatus(s);
@@ -399,7 +399,7 @@ export function AutoEditFlow() {
     .slice(0, 3);
 
   async function start() {
-    if (!token) { openAuthModal("login", "Auto Edit"); return; }
+    if (!token) { openAuthModal("login", "Autopilot"); return; }
     if (!canUse) { setSoonOpen(true); return; }
     if (!source?.assetId || source.state !== "ready") return;
     setStarting(true); setStartError(null);
@@ -422,7 +422,7 @@ export function AutoEditFlow() {
       });
       const b = await r.json().catch(() => ({}));
       if (!r.ok) {
-        setStartError({ message: typeof b.error === "string" ? b.error : "Couldn't start Auto Edit.", upgrade: r.status === 402 || b.code === "free_limit" || b.code === "length" });
+        setStartError({ message: typeof b.error === "string" ? b.error : "Couldn't start Autopilot.", upgrade: r.status === 402 || b.code === "free_limit" || b.code === "length" });
         return;
       }
       setProjectId(b.projectId);
@@ -501,7 +501,7 @@ export function AutoEditFlow() {
     <main className="w-full px-(--page-gutter) py-7">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-emerald-bright">Auto Edit</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-emerald-bright">Autopilot</p>
           <h1 className="mt-1.5 text-2xl font-bold text-fg sm:text-[28px]">{heading}</h1>
         </div>
         {!batchId && <Stepper step={step} />}
@@ -705,8 +705,8 @@ export function AutoEditFlow() {
             {tooLong && (
               <p role="alert" className="text-sm text-warning">
                 {maxSec === FREE_MAX_SEC
-                  ? "On the Free plan Auto Edit takes videos up to 1 minute. Upgrade for up to 3 minutes, or pick a shorter video."
-                  : "Auto Edit takes videos up to 3 minutes. For longer videos, use AutoClip."}{" "}
+                  ? "On the Free plan Autopilot takes videos up to 1 minute. Upgrade for up to 3 minutes, or pick a shorter video."
+                  : "Autopilot takes videos up to 3 minutes. For longer videos, use AutoClip."}{" "}
                 {maxSec === FREE_MAX_SEC && <button type="button" onClick={openPlans} className="font-semibold text-emerald-bright underline-offset-2 hover:underline">See plans</button>}
               </p>
             )}

@@ -37,7 +37,7 @@ vi.mock("@/lib/auto-edit/ranking", () => ({
 }));
 vi.mock("@/lib/auto-edit/launch", () => ({
   get AUTO_EDIT_LIVE() { return launch.live; },
-  AUTO_EDIT_COMING_SOON_MESSAGE: "Auto Edit is coming soon.",
+  AUTO_EDIT_COMING_SOON_MESSAGE: "Autopilot is coming soon.",
 }));
 vi.mock("@/lib/with-rate-limit", () => ({ withRateLimit: (h: unknown) => h }));
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));

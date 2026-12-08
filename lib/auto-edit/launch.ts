@@ -13,4 +13,4 @@ export function autoEditOpenTo(role: string | null | undefined): boolean {
   return AUTO_EDIT_LIVE || role === "ADMIN";
 }
 
-export const AUTO_EDIT_COMING_SOON_MESSAGE = "Auto Edit is coming soon. We'll let you know when it's ready.";
+export const AUTO_EDIT_COMING_SOON_MESSAGE = "Autopilot is coming soon. We'll let you know when it's ready.";

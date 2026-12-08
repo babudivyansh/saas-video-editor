@@ -23,7 +23,7 @@ export function AutoEditTemplatesCard({ headers }: { headers: () => Record<strin
     queryKey: ["admin-auto-edit-templates"],
     queryFn: async () => {
       const res = await fetch("/api/admin/auto-edit-templates", { headers: headers() });
-      if (!res.ok) throw new Error("Failed to load Auto Edit templates");
+      if (!res.ok) throw new Error("Failed to load Autopilot templates");
       return (await res.json()) as { overrides: TemplateOverrides; defaults: Defaults };
     },
   });
@@ -54,7 +54,7 @@ export function AutoEditTemplatesCard({ headers }: { headers: () => Record<strin
   return (
     <Card className="flex flex-col gap-4 p-5">
       <div>
-        <h2 className="text-lg font-semibold text-fg">Auto Edit templates</h2>
+        <h2 className="text-lg font-semibold text-fg">Autopilot templates</h2>
         <p className="text-sm text-fg-muted">Tune a style without a deploy. Empty fields use the built-in value (shown faded).</p>
       </div>
       <label className="flex flex-col gap-1 text-sm text-fg-muted">

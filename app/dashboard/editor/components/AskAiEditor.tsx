@@ -68,7 +68,7 @@ export function AskAiEditor() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        title="Ask the AI editor to change this Auto Edit"
+        title="Ask the AI editor to change this Autopilot edit"
         className="editor-focus hidden h-8 items-center gap-1.5 rounded-editor-sm px-2.5 text-[13px] font-semibold text-editor-text-muted transition-colors hover:bg-white/5 hover:text-editor-text md:inline-flex"
       >
         <Sparkles className="h-4 w-4 text-editor-accent" aria-hidden="true" />
