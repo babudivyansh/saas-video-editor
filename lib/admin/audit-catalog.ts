@@ -91,7 +91,7 @@ const EXACT: Record<string, Row> = {
   "currency.updated": ["Changed currency settings", "config", "money", "none", "Exchange rate or USD price book changed."],
   "autoclip_pricing.updated": ["Changed AutoClip pricing", "config", "money", "none", "The per-minute AutoClip price changed."],
   "autoclip_ai.updated": ["Changed AutoClip AI settings", "config", "change", "none", "Which AI B-roll, reframing and keyframing features run, for which plans, and their spend limits."],
-  "auto_edit_templates.updated": ["Tuned an Auto Edit template", "config", "change", "none", "Punch-ins, B-roll, pops and volumes one Auto Edit style uses for every new edit."],
+  "auto_edit_templates.updated": ["Tuned an Autopilot template", "config", "change", "none", "Punch-ins, B-roll, pops and volumes one Autopilot style uses for every new edit."],
 
   // ── Affiliates ──
   "affiliate.updated": ["Edited affiliate", "affiliates", "change", "affiliate", "Status or commission rate changed."],

@@ -196,7 +196,7 @@ async function generateBroll(args: {
         toolSlug: "auto-edit",
         source: { s3Url },
         mimeType: "video/mp4",
-        name: `Auto Edit B-roll · ${b.prompt.slice(0, 40).replace(/[^\w\s-]/g, "").trim() || "cutaway"}.mp4`,
+        name: `Autopilot B-roll · ${b.prompt.slice(0, 40).replace(/[^\w\s-]/g, "").trim() || "cutaway"}.mp4`,
         durationMs: Math.round((durationSec + 0.3) * 1000),
         meta: { from: "auto-edit", projectId: args.projectId },
       });
@@ -248,7 +248,7 @@ async function generateBroll(args: {
         toolSlug: "auto-edit",
         source: { s3Url },
         mimeType: "video/mp4",
-        name: `Auto Edit AI shot · ${b.prompt.slice(0, 40).replace(/[^\w\s-]/g, "").trim() || "shot"}.mp4`,
+        name: `Autopilot AI shot · ${b.prompt.slice(0, 40).replace(/[^\w\s-]/g, "").trim() || "shot"}.mp4`,
         durationMs: Math.round((b.endSec - b.startSec + 0.3) * 1000),
         meta: { from: "auto-edit", projectId: args.projectId, aiVideo: true },
       });
@@ -281,7 +281,7 @@ async function placeOwnClip(a: OwnAsset, b: AutoEditPlan["broll"][number], forma
     const s3Url = await uploadFileToS3(out, `auto-edit-broll/${userId}/${projectId}-own-${a.id}-${Date.now()}.mp4`, "video/mp4");
     const saved = await saveToolResult({
       userId, toolSlug: "auto-edit", source: { s3Url }, mimeType: "video/mp4",
-      name: `Auto Edit B-roll · ${a.name.slice(0, 40)}.mp4`, durationMs: Math.round((b.endSec - b.startSec + 0.3) * 1000),
+      name: `Autopilot B-roll · ${a.name.slice(0, 40)}.mp4`, durationMs: Math.round((b.endSec - b.startSec + 0.3) * 1000),
       meta: { from: "auto-edit", projectId, ownAssetId: a.id },
     });
     return saved.assetId ? { startSec: b.startSec, endSec: b.endSec, assetId: saved.assetId, prompt: b.prompt } : null;
@@ -554,7 +554,7 @@ async function understand(assetId: string, userId: string, tmp: string): Promise
     );
   }
   mark(`transcribed, ${words.length} words`);
-  if (words.length === 0) throw new AutoEditFailure("We couldn't hear any speech in this video. Auto Edit needs someone talking.");
+  if (words.length === 0) throw new AutoEditFailure("We couldn't hear any speech in this video. Autopilot needs someone talking.");
   const [measured, seen] = await Promise.all([analysisP, vision.ask(words)]);
   mark(`measured + watched (${seen ? `${seen.shots.length} shots` : "no vision"})`);
   return { words, durationSec, analysis: { ...measured, vision: seen, speakers: speakerCount(words) } };
@@ -768,7 +768,7 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
     if (!tweak) {
       await notify({
         userId, type: "editor_export_complete", title: "Your edit is ready 🎬",
-        body: "Auto Edit finished your video.", href: `/dashboard/auto-edit?project=${projectId}`,
+        body: "Autopilot finished your video.", href: `/dashboard/auto-edit?project=${projectId}`,
       }).catch(() => {});
     }
   }

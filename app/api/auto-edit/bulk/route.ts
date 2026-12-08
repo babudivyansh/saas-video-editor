@@ -28,7 +28,7 @@ async function handlePOST(req: NextRequest) {
     return NextResponse.json({ error: AUTO_EDIT_COMING_SOON_MESSAGE, code: "coming_soon" }, { status: 403 });
   }
   if (!admin && !bulkAllowed(await getUserTier(auth.userId))) {
-    return NextResponse.json({ error: "Bulk Auto Edit is part of the Agency plan.", code: "plan" }, { status: 403 });
+    return NextResponse.json({ error: "Bulk Autopilot is part of the Agency plan.", code: "plan" }, { status: 403 });
   }
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   const assetIds = Array.isArray(body?.assetIds) ? [...new Set(body.assetIds.filter((x): x is string => typeof x === "string" && x.length > 0))] : [];

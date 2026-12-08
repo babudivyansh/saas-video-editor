@@ -46,7 +46,7 @@ export async function makeLineFixes(args: {
         logger.info("auto-edit", `line fix ${i} dropped: ${durationSec.toFixed(2)}s for a ${(f.endSec - f.startSec).toFixed(2)}s slip`);
         continue;
       }
-      const assetId = await args.save(file, `Auto Edit line fix · ${f.text.slice(0, 40)}`, durationSec);
+      const assetId = await args.save(file, `Autopilot line fix · ${f.text.slice(0, 40)}`, durationSec);
       if (assetId) out.push({ ...f, assetId, durationSec });
     }
     return out;

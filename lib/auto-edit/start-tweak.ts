@@ -27,7 +27,7 @@ export async function loadTweakable(userId: string, projectId: string): Promise<
   if (!p || !meta) return { ok: false, res: NextResponse.json({ error: "Not found" }, { status: 404 }) };
   if (p.status !== "completed") return { ok: false, res: NextResponse.json({ error: "Wait for the edit to finish first." }, { status: 409 }) };
   if (!meta.run?.words?.length || !p.sourceAssetId) {
-    return { ok: false, res: NextResponse.json({ error: "This edit can't be tweaked. Start a new Auto Edit instead." }, { status: 409 }) };
+    return { ok: false, res: NextResponse.json({ error: "This edit can't be tweaked. Start a new Autopilot edit instead." }, { status: 409 }) };
   }
   const n = (meta.tweaks ?? 0) + 1;
   if (n > AUTO_EDIT_MAX_TWEAKS) {

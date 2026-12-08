@@ -45,7 +45,7 @@ export const SOURCE_LABELS: Record<string, string> = {
   "video-bg-remover": "Editor · Remove background",
   "editor-broll": "Editor · AI B-roll",
   "editor-dub": "Editor · Dub",
-  "auto-edit": "Auto Edit",
+  "auto-edit": "Autopilot",
 };
 
 function Meta({ label, value }: { label: string; value: string }) {
