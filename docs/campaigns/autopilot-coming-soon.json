@@ -1,0 +1,24 @@
+{
+  "name": "Autopilot: coming soon",
+  "subject": "{{name}}, your next video is about to edit itself",
+  "preheader": "Meet Clipiro Autopilot: drop in one raw take, get back a finished Reel with cuts, captions, B-roll and music. Coming soon.",
+  "audience": { "plan": "all" },
+  "blocks": [
+    { "kind": "image", "src": "https://clipiro.com/email/autopilot-hero.png", "alt": "Clipiro Autopilot: a 2:41 raw take with its pauses cut becomes a finished 0:48 vertical edit with captions, zooms, B-roll, music and colour.", "href": "/dashboard/auto-edit" },
+    { "kind": "heading", "text": "Hi {{name}}, meet Clipiro Autopilot" },
+    { "kind": "paragraph", "text": "Most of the time spent editing a short isn't creative. It's cutting the pauses, re-timing captions, hunting for B-roll and finding music that fits.\n\nAutopilot does that part for you. Drop in one raw take, look over the plan it makes, approve it, and get back a finished video, ready to post." },
+    { "kind": "heading", "text": "What Autopilot does" },
+    { "kind": "list", "items": [
+      "Cuts silences, ums and flubbed lines, and opens on your strongest line",
+      "Adds captions, zooms, motion graphics and sound effects in 15 ready styles",
+      "Brings in AI B-roll, royalty-free music, colour correction and a cleaner voice",
+      "Makes a vertical Reel or Short, or a 16:9 YouTube video, from the same take",
+      "Changes it when you ask in plain words: \"more zooms\", \"cut the part about pricing\""
+    ] },
+    { "kind": "callout", "tone": "brand", "title": "Three steps, a couple of minutes", "body": "Drop in your take (up to 3 minutes), approve the plan or let the AI pick the style, then download the video, open it in the editor, or post it straight to your channels." },
+    { "kind": "button", "label": "Take a first look", "href": "/dashboard/auto-edit" },
+    { "kind": "divider" },
+    { "kind": "paragraph", "text": "Autopilot is coming to every Clipiro plan, Free included. We'll email you the day it opens." },
+    { "kind": "paragraph", "text": "Is there something you'd want it to do? Just reply to this email. A real person reads every one." }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "name": "Autopilot: launch",
+  "subject": "{{name}}, Clipiro Autopilot is live: your raw take, edited for you",
+  "preheader": "Drop in one take, approve the plan, get a finished Reel or YouTube video. Live now on every plan.",
+  "audience": { "plan": "all" },
+  "blocks": [
+    { "kind": "image", "src": "https://clipiro.com/email/autopilot-hero.png", "alt": "Clipiro Autopilot: a 2:41 raw take with its pauses cut becomes a finished 0:48 vertical edit with captions, zooms, B-roll, music and colour.", "href": "/dashboard/auto-edit" },
+    { "kind": "heading", "text": "Autopilot is live, {{name}}" },
+    { "kind": "paragraph", "text": "Starting today, you can hand Clipiro a raw take and get back a finished, ready-to-post video. Autopilot shows you its plan first, so you stay in charge, then does the editing in a couple of minutes." },
+    { "kind": "list", "items": [
+      "Silences, ums and retakes cut, and the strongest line moved to the start",
+      "Captions, zooms, motion graphics and sound effects in 15 styles",
+      "AI B-roll, royalty-free music, colour correction and a cleaner voice",
+      "Vertical for Reels, Shorts and TikTok, or 16:9 for YouTube",
+      "Not quite right? Ask for changes in plain words"
+    ] },
+    { "kind": "button", "label": "Edit my first video", "href": "/dashboard/auto-edit" },
+    { "kind": "callout", "tone": "success", "title": "On every plan, Free included", "body": "Pick a style, or let the AI choose one after it has listened to your video. Every edit opens in the editor too, so you can change anything by hand." },
+    { "kind": "divider" },
+    { "kind": "paragraph", "text": "Tell us how your first Autopilot edit turned out. Just reply to this email. A real person reads every one." }
+  ]
+}

@@ -1,0 +1,32 @@
+// Clipiro Autopilot (the product name for Auto Edit, chosen 2026-12-08) —
+// the pre-launch "Coming soon" promotion: the landing page card
+// (components/landing/AutopilotTeaser.tsx) and the site-wide ticker
+// (components/campaign/SiteLaunchTicker.tsx). Both flip from "Coming soon"
+// to "New" on their own when Auto Edit's launch switch is turned on
+// (lib/auto-edit/launch.ts), so launching needs no copy change here.
+// The matching emails live in docs/campaigns/autopilot-*.json.
+
+import { AUTO_EDIT_LIVE } from "@/lib/auto-edit/launch";
+
+export const AUTOPILOT = {
+  name: "Autopilot",
+  fullName: "Clipiro Autopilot",
+  live: AUTO_EDIT_LIVE,
+  /** Where the promo sends people: the card's anchor before launch, the tool after. */
+  href: AUTO_EDIT_LIVE ? "/dashboard/auto-edit" : "/#autopilot",
+  badge: AUTO_EDIT_LIVE ? "New" : "Coming soon",
+  headline: "Put your video on Autopilot",
+  subhead:
+    "Drop in one raw take. Autopilot cuts the pauses and retakes, adds captions, zooms, B-roll, music and colour, and hands you a finished Reel or YouTube video. You approve the plan; it does the editing.",
+  bullets: [
+    "Cuts silences, ums and flubbed lines, and opens on your strongest line",
+    "Captions, zooms, motion graphics and sound effects in 15 ready styles",
+    "AI B-roll, royalty-free music, colour correction and clean voice",
+    "Ask for changes in plain words: “more zooms”, “cut the pricing part”",
+  ],
+  steps: ["Drop your take", "Approve the plan", "Post the edit"],
+  ticker: AUTO_EDIT_LIVE
+    ? ["New: Clipiro Autopilot", "Your raw take, edited for you", "Finished Reels and YouTube videos in minutes"]
+    : ["Coming soon: Clipiro Autopilot", "Your raw take, edited for you", "Cuts, captions, B-roll and music, done in minutes"],
+  cta: AUTO_EDIT_LIVE ? "Try Autopilot" : "Get early access",
+} as const;

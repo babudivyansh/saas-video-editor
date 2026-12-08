@@ -4,6 +4,7 @@ import SiteFooter from "@/app/components/SiteFooter";
 import Hero from "@/app/components/landing/Hero";
 import LaunchHeroBanner from "@/app/components/campaign/LaunchHeroBanner";
 import SocialProof from "@/app/components/landing/SocialProof";
+import AutopilotTeaser from "@/app/components/landing/AutopilotTeaser";
 import Features from "@/app/components/landing/Features";
 import HowItWorks from "@/app/components/landing/HowItWorks";
 import FounderSection from "@/app/components/landing/FounderSection";
@@ -100,6 +101,8 @@ export default async function HomePage() {
           <LaunchHeroBanner />
           <Hero reviewSummary={reviewSummary} />
           <SocialProof />
+          {/* Clipiro Autopilot (Auto Edit): "Coming soon" until launch, then "New". */}
+          <AutopilotTeaser />
           {testimonials.length > 0 && <TestimonialWall summary={reviewSummary} reviews={testimonials} />}
           <Features />
           <HowItWorks />
