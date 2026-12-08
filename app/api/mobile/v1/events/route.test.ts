@@ -30,6 +30,14 @@ describe("POST /events", () => {
     expect(upsert).not.toHaveBeenCalled();
   });
 
+  it("counts events that carry a value, one count per value (ANL-T2)", async () => {
+    expect((await POST(req({ event: "tool_run.photo-edit", appVersion: "1.3.0" }))).status).toBe(200);
+    expect((await POST(req({ event: "push_opened.credits_low", appVersion: "1.3.0" }))).status).toBe(200);
+    expect(upsert.mock.calls.map((c) => (c[0] as { create: { event: string } }).create.event)).toEqual(["tool_run.photo-edit", "push_opened.credits_low"]);
+    expect((await POST(req({ event: "tool_run.Bad Value!", appVersion: "1.3.0" }))).status).toBe(400);
+    expect((await POST(req({ event: "other.thing", appVersion: "1.3.0" }))).status).toBe(400);
+  });
+
   it("never fails because counting did", async () => {
     upsert.mockRejectedValueOnce(new Error("db down"));
     expect((await POST(req({ event: "app_open", appVersion: "1.0.0" }))).status).toBe(200);

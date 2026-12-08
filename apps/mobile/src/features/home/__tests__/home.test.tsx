@@ -75,7 +75,7 @@ describe("Home", () => {
 
   it("shows the coming-soon toast for a tool without a screen", async () => {
     open("/home/recommended-tools");
-    fireEvent.press((await screen.findAllByRole("button", { name: /^AI Brainstormer./ }))[0]!);
+    fireEvent.press((await screen.findAllByRole("button", { name: /^Video Compressor./ }))[0]!);
     expect(await screen.findByText(/Coming to the app soon/)).toBeOnTheScreen();
   });
 });

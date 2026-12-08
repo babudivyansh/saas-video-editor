@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { appEventRequest } from "@clipiro/shared";
+import { appEventRequest, type AppEvent } from "@clipiro/shared";
 import { recordAppEvent } from "@/lib/mobile/app-events";
 import { mobileJson, parseBody, withMobileAuth } from "@/lib/mobile/http";
 import { withRateLimit } from "@/lib/with-rate-limit";
@@ -11,7 +11,7 @@ export const POST = withRateLimit(
   withMobileAuth(async (req: NextRequest) => {
     const body = await parseBody(req, appEventRequest);
     if (!body.ok) return body.res;
-    await recordAppEvent(body.data.event, body.data.appVersion);
+    await recordAppEvent(body.data.event as AppEvent, body.data.appVersion);
     return mobileJson({ ok: true });
   }),
   { limit: 60, windowSec: 60, keyBy: "user", name: "mobile:events" },

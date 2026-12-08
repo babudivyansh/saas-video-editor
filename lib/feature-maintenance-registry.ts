@@ -83,6 +83,7 @@ export const MOBILE_JOB_FEATURE: Record<string, string> = {
   "subtitle-remover": "subtitle-remover",
   // The editor's clip tools (EDIT-T2) are part of the editor.
   "editor-ai": "video-editor",
+  "photo-edit": "ai-photo-editor",
 };
 
 function groupFor(tool: FeatureLink): MaintenanceGroup {

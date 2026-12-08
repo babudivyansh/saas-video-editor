@@ -10,6 +10,7 @@ export * from "./schemas/social";
 export * from "./schemas/account";
 export * from "./schemas/reports";
 export * from "./schemas/autoEdit";
+export * from "./schemas/brainstorm";
 export * from "./api/client";
 export * from "./api/auth";
 export * from "./api/me";

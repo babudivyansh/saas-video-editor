@@ -6,7 +6,7 @@ import { autoClipSettingsSchema, imageGenerateRequest, sourceLinkSchema, voiceov
 // runs and exports from their Project, AI tools from their Generation), so a
 // job survives a server restart and the app can poll it from anywhere.
 
-export const JOB_TYPES = ["autoclip", "export", "ai-image", "voiceover", "enhance-speech", "vocal-remover", "voice-changer", "background-remover", "face-swap", "subtitle-remover", "editor-ai"] as const;
+export const JOB_TYPES = ["autoclip", "export", "ai-image", "voiceover", "enhance-speech", "vocal-remover", "voice-changer", "background-remover", "face-swap", "subtitle-remover", "editor-ai", "photo-edit"] as const;
 export const jobTypeSchema = z.enum(JOB_TYPES);
 export type JobType = z.infer<typeof jobTypeSchema>;
 
@@ -19,6 +19,18 @@ export const autoClipJobSource = z.discriminatedUnion("kind", [
 const idempotencyKey = z.string().min(8).max(100).optional();
 
 export const EDITOR_AI_TOOLS = ["dub", "remove-subtitles"] as const;
+
+/** The Photo Editor actions the app offers; "erase" (paint a mask) is web-only for now. */
+export const PHOTO_EDIT_APP_ACTIONS = ["edit", "expand", "upscale", "remove-bg"] as const;
+export type PhotoEditAppAction = (typeof PHOTO_EDIT_APP_ACTIONS)[number];
+export const PHOTO_EXPAND_RATIOS = ["1:1", "9:16", "16:9", "4:5", "3:4", "4:3"] as const;
+/**
+ * Credits per result (lib/models/editModels.ts, pinned by
+ * lib/mobile-create-schema.test.ts): Auto edit, expand, upscale 2x / 4x, remove background.
+ */
+export const PHOTO_EDIT_CREDITS = { edit: 2, expand: 2, upscale2: 1, upscale4: 3, "remove-bg": 1 } as const;
+export const photoEditCredits = (action: PhotoEditAppAction, upscaleFactor: 2 | 4 = 2) =>
+  action === "upscale" ? (upscaleFactor === 4 ? PHOTO_EDIT_CREDITS.upscale4 : PHOTO_EDIT_CREDITS.upscale2) : PHOTO_EDIT_CREDITS[action];
 export type EditorAiTool = (typeof EDITOR_AI_TOOLS)[number];
 
 export const startJobRequest = z.discriminatedUnion("type", [
@@ -51,6 +63,20 @@ export const startJobRequest = z.discriminatedUnion("type", [
   // consent: the person confirmed they have the right to use both faces.
   z.object({ type: z.literal("face-swap"), faceAssetId: z.string().min(1), targetAssetId: z.string().min(1), consent: z.literal(true), idempotencyKey }),
   z.object({ type: z.literal("subtitle-remover"), assetId: z.string().min(1), idempotencyKey }),
+  /**
+   * AI Photo Editor (TOOL-T2), the web's photo-edit tool: change a photo by
+   * describing it ("edit", the Auto model), grow it to a shape ("expand"),
+   * sharpen it ("upscale", Creator and up) or cut it out ("remove-bg").
+   */
+  z.object({
+    type: z.literal("photo-edit"),
+    action: z.enum(PHOTO_EDIT_APP_ACTIONS),
+    assetId: z.string().min(1),
+    prompt: z.string().trim().max(2000).optional(),
+    ratio: z.enum(PHOTO_EXPAND_RATIOS).optional(),
+    upscaleFactor: z.union([z.literal(2), z.literal(4)]).optional(),
+    idempotencyKey,
+  }),
   /**
    * The editor's clip tools (EDIT-T2), on the part of a clip that's on the
    * timeline: dub it (Pro; the dubbed voice comes back as audio) or remove

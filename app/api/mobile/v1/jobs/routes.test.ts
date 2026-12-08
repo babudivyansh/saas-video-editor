@@ -22,6 +22,7 @@ const web = {
   bgRemover: vi.fn(),
   faceSwap: vi.fn(),
   subtitles: vi.fn(),
+  photoEdit: vi.fn(),
 };
 vi.mock("@/app/api/projects/route", () => ({ POST: web.createProject }));
 vi.mock("@/app/api/projects/[id]/route", () => ({ PATCH: web.patchProject, DELETE: web.deleteProject }));
@@ -33,6 +34,7 @@ const editorSubs = vi.fn();
 vi.mock("@/app/api/editor/ai/dub/route", () => ({ POST: editorDub }));
 vi.mock("@/app/api/editor/ai/remove-subtitles/route", () => ({ POST: editorSubs }));
 vi.mock("@/app/api/tools/image-generator/route", () => ({ POST: web.image }));
+vi.mock("@/app/api/tools/photo-edit/route", () => ({ POST: web.photoEdit }));
 vi.mock("@/app/api/tools/voiceover/route", () => ({ POST: web.voiceover }));
 vi.mock("@/app/api/tools/enhance-speech/route", () => ({ POST: web.enhance }));
 vi.mock("@/app/api/tools/vocal-remover/route", () => ({ POST: web.vocal }));
@@ -203,6 +205,28 @@ describe("editor clip tools (EDIT-T2)", () => {
     expect(await (await POST(req({ type: "editor-ai", tool: "remove-subtitles", ...range }))).json()).toMatchObject({ code: "plan_required", requiredTier: "pro" });
     editorSubs.mockResolvedValueOnce(json({ error: "Not enough credits (needs 9).", code: "insufficient_credits", required: 9 }, 402));
     expect(await (await POST(req({ type: "editor-ai", tool: "remove-subtitles", ...range }))).json()).toEqual({ error: "This needs 9 AI credits.", code: "insufficient_credits", required: 9 });
+  });
+});
+
+describe("photo edit (TOOL-T2)", () => {
+  it("edits with the Auto model and one result, tracked by its Generation", async () => {
+    web.photoEdit.mockResolvedValue(json({ jobId: "pe1", generationId: "g31", chainId: "c1", model: "edit-gemini-flash", credits: 2 }, 202));
+    const res = await POST(req({ type: "photo-edit", action: "edit", assetId: "a3", prompt: "Make the sky golden", idempotencyKey: "m-photo-001" }));
+    expect([res.status, await res.json()]).toEqual([202, { jobId: "gen_g31" }]);
+    expect(await sent(web.photoEdit)).toEqual({ action: "edit", assetId: "a3", prompt: "Make the sky golden", model: "auto", variations: 1, idempotencyKey: "m-photo-001" });
+  });
+
+  it("sends only what each action needs, and needs a prompt to edit", async () => {
+    web.photoEdit.mockImplementation(async () => json({ jobId: "pe2", generationId: "g32" }, 202));
+    await POST(req({ type: "photo-edit", action: "upscale", assetId: "a3", upscaleFactor: 4, prompt: "ignored" }));
+    expect(await sent(web.photoEdit)).toEqual({ action: "upscale", assetId: "a3", upscaleFactor: 4, variations: 1 });
+    expect((await POST(req({ type: "photo-edit", action: "edit", assetId: "a3" }))).status).toBe(400);
+    expect((await POST(req({ type: "photo-edit", action: "erase", assetId: "a3" }))).status).toBe(400);
+  });
+
+  it("passes the plan gate on as a code", async () => {
+    web.photoEdit.mockResolvedValue(json({ error: "This needs the creator plan or higher.", requiredTier: "creator", upgradeUrl: "/pricing" }, 403));
+    expect(await (await POST(req({ type: "photo-edit", action: "upscale", assetId: "a3" }))).json()).toMatchObject({ code: "plan_required", requiredTier: "creator" });
   });
 });
 

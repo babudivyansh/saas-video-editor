@@ -26,6 +26,9 @@ const AI_TOOLS: { id: string; label: string; detail: string; icon: IconName }[] 
   { id: "vocal-remover", label: "Vocal remover", detail: "1 credit / 30 s", icon: "music" },
   { id: "face-swap", label: "Face swap", detail: "Pro", icon: "person" },
   { id: "subtitle-remover", label: "Subtitle remover", detail: "Pro", icon: "captions" },
+  { id: "photo-edit", label: "Photo editor", detail: "From 1 credit", icon: "wand" },
+  { id: "brainstormer", label: "Brainstormer", detail: "Free", icon: "bulb" },
+  { id: "background-remover", label: "Background remover", detail: "1 credit", icon: "magic" },
 ];
 
 export function CreateHubScreen() {
@@ -104,7 +107,7 @@ export function CreateHubScreen() {
         <View style={{ gap: 2 }}>
           <SectionHeader title="AI tools" action={{ label: "All tools →", accessibilityLabel: "All tools", onPress: () => router.push("/home/recommended-tools") }} />
           <View style={styles.grid}>
-            {[AI_TOOLS.slice(0, 3), AI_TOOLS.slice(3, 6)].map((row, r) => (
+            {[AI_TOOLS.slice(0, 3), AI_TOOLS.slice(3, 6), AI_TOOLS.slice(6, 9)].map((row, r) => (
               <View key={r} style={styles.row}>
                 {row.map((t) => (
                   <Pressable

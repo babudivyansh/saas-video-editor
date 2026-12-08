@@ -73,9 +73,9 @@ export async function saveVideoToGallery(url: string, name: string): Promise<voi
   await addToGallery(() => fetchVideoFile(url, name), 1);
 }
 
-/** Opens Android's share sheet with a video from a signed link. */
-export async function shareVideo(url: string, name: string, title: string): Promise<void> {
-  await Sharing.shareAsync(await fetchVideoFile(url, name), { mimeType: "video/mp4", dialogTitle: title });
+/** Opens Android's share sheet with a file from a signed link (a video unless `mimeType` says otherwise). */
+export async function shareVideo(url: string, name: string, title: string, mimeType = "video/mp4"): Promise<void> {
+  await Sharing.shareAsync(await fetchVideoFile(url, name), { mimeType, dialogTitle: title });
 }
 
 /** Saves clips to the gallery, one at a time; `onEach` reports how many are done. */

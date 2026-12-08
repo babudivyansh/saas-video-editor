@@ -18,6 +18,7 @@ import { mmss } from "./format";
 import { projectKeys, useClip } from "./queries";
 import { openReport } from "@/features/reports/ReportSheet";
 import { DubList, DubSheet, useClipDubs } from "./DubSheet";
+import { track } from "@/lib/analytics";
 
 /** A failed download/save/share, as a line to show. */
 export const fileErrorMessage = (e: unknown) => (e instanceof GalleryDenied ? e.message : apiErrorMessage(e));
@@ -132,7 +133,7 @@ export function ClipSheet({ clip, onClose }: { clip: Clip | null; onClose: () =>
             style={styles.cell}
             disabled={!ready}
             loading={busy === "download"}
-            onPress={() => act("download", () => saveClipsToGallery([clip.id]), "Saved to your gallery.")}
+            onPress={() => act("download", () => saveClipsToGallery([clip.id]).then(() => track("clip_saved")), "Saved to your gallery.")}
           />
           <Button
             label="Share"
@@ -143,9 +144,9 @@ export function ClipSheet({ clip, onClose }: { clip: Clip | null; onClose: () =>
             style={styles.cell}
             disabled={!ready}
             loading={busy === "share"}
-            onPress={() => act("share", () => shareClip(clip.id, clip.title))}
+            onPress={() => act("share", () => shareClip(clip.id, clip.title).then(() => track("clip_shared")))}
           />
-          <Button label="Post" icon="send" iconPosition="start" variant="secondary" size="md" style={styles.cell} disabled={!ready} onPress={() => (onClose(), useComposerSeed.getState().seed({ clipId: clip.id }), router.push("/composer"))} />
+          <Button label="Post" icon="send" iconPosition="start" variant="secondary" size="md" style={styles.cell} disabled={!ready} onPress={() => (track("clip_posted"), onClose(), useComposerSeed.getState().seed({ clipId: clip.id }), router.push("/composer"))} />
           <Button label="Edit" icon="editor" iconPosition="start" variant="secondary" size="md" style={styles.cell} onPress={() => (onClose(), void startEdit({ from: "clip", clipId: clip.id }).then((err) => err && toast(err, "error")))} disabled={!ready} />
           <Button label="Dub" icon="globe" iconPosition="start" variant="secondary" size="md" style={styles.cell} disabled={!ready} onPress={() => setDubbing(true)} accessibilityHint="Dub this clip into another language" />
         </View>

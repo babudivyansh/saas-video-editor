@@ -18,6 +18,7 @@ export const TOOL_ICONS: Record<string, IconName> = {
   "image-generator": "image",
   voiceover: "volume",
   brainstormer: "bulb",
+  "photo-edit": "wand",
   "video-compressor": "projects",
   "audio-balancer": "waveform",
   "mp3-converter": "music",
@@ -56,6 +57,8 @@ const ROUTES: Record<string, Href> = {
   "background-remover": fileTool("background-remover"),
   "face-swap": fileTool("face-swap"),
   "subtitle-remover": fileTool("subtitle-remover"),
+  "photo-edit": "/create/photo-editor",
+  brainstormer: "/create/brainstorm",
 };
 
 export const hasScreen = (id: string) => id in ROUTES;

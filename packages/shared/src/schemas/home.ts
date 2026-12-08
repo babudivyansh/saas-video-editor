@@ -152,6 +152,7 @@ export const TOOL_CATALOG: readonly (Omit<Tool, "cost" | "requiredTier"> & { per
   { id: "background-remover", name: "Background Remover", shortName: "Background Remover", description: "Cut out the subject of a photo", category: "image", recommended: false },
   { id: "image-generator", name: "AI Image Generator", shortName: "Image Generator", description: "Generate images in seconds", category: "image", recommended: true, from: true },
   { id: "voiceover", name: "AI Voiceover", shortName: "Voiceover", description: "Natural narration from your script", category: "audio", recommended: true, per: "250 chars" },
+  { id: "photo-edit", name: "AI Photo Editor", shortName: "Photo Editor", description: "Change a photo by describing it", category: "image", recommended: false, from: true },
   { id: "brainstormer", name: "AI Brainstormer", shortName: "Brainstormer", description: "Viral ideas for your niche", category: "video", recommended: true },
   { id: "youtube-downloader", name: "YouTube Downloader", shortName: "YouTube Downloader", description: "Save a YouTube video", category: "video", recommended: false },
   { id: "instagram-downloader", name: "Instagram Downloader", shortName: "Instagram Downloader", description: "Save an Instagram Reel", category: "video", recommended: false },

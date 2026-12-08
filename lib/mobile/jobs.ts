@@ -19,6 +19,7 @@ const TOOL_TYPES: Record<string, JobType> = {
   "background-remover": "background-remover",
   "face-swap": "face-swap",
   "subtitle-remover": "subtitle-remover",
+  "photo-edit": "photo-edit",
 };
 
 /** Where the web route keeps a tool job (its in-memory id), so POST /jobs/:id/cancel can reach it. */

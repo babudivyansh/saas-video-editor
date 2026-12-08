@@ -20,6 +20,9 @@ import { TOOL_COSTS } from "./tool-costs";
 import { DUB_LANGUAGES as WEB_DUB_LANGUAGES } from "./languages";
 import { DUB_LANGUAGES as APP_DUB_LANGUAGES, dubCredits } from "@clipiro/shared";
 import { computeDubCost } from "./autoclip-dub";
+import { PHOTO_EDIT_CREDITS, PHOTO_EXPAND_RATIOS } from "@clipiro/shared";
+import { quote } from "./photo-edit/pricing";
+import { EXPAND_RATIOS } from "./photo-edit/ratios";
 import { FEATURE_TECHNICAL_MAX_BYTES } from "./upload-policy";
 import { isAllowedSourceUrl as webIsAllowedSourceUrl } from "./url-import";
 
@@ -104,5 +107,20 @@ describe("dubbing (TOOL-T1, EDIT-T2)", () => {
   });
   it("prices a dub as the server does at the default rate", () => {
     for (const sec of [4, 59, 60, 61, 300]) expect(dubCredits(sec)).toBe(computeDubCost(sec, 20));
+  });
+});
+
+describe("photo edit (TOOL-T2)", () => {
+  it("prices each action as the server does", () => {
+    expect(PHOTO_EDIT_CREDITS).toEqual({
+      edit: quote({ action: "edit", model: "auto" })!.credits,
+      expand: quote({ action: "expand" })!.credits,
+      upscale2: quote({ action: "upscale", upscaleFactor: 2 })!.credits,
+      upscale4: quote({ action: "upscale", upscaleFactor: 4 })!.credits,
+      "remove-bg": quote({ action: "remove-bg" })!.credits,
+    });
+  });
+  it("offers the server's expand shapes", () => {
+    expect([...PHOTO_EXPAND_RATIOS]).toEqual([...EXPAND_RATIOS]);
   });
 });

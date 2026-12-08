@@ -29,6 +29,12 @@ const DUB_LANGS = [{ code: "es", label: "Spanish" }, { code: "hi", label: "Hindi
 /** Auto Edit (TOOL-T4): what was started, and whether it's open (the web's launch switch). */
 export const mockAutoEdit = { live: true, started: [] as Record<string, unknown>[], polls: 0 };
 
+/** App events counted (ANL-T2). */
+export const eventsSent: string[] = [];
+
+/** Brainstorm requests, and whether the day's cap is used (TOOL-T3). */
+export const mockBrainstorm = { asked: [] as Record<string, unknown>[], capped: false };
+
 /** What POST /reports received, for tests (SEC-T3). */
 export const reportsSent: Record<string, unknown>[] = [];
 
@@ -66,7 +72,7 @@ export const MOCK_ROUTES: Record<string, Route> = {
       minutePacks: [],
       yearlyDiscountPct: 25,
     }),
-  "POST /events": async () => ok({ ok: true }),
+  "POST /events": async (_url, body) => (eventsSent.push(String(body.event)), ok({ ok: true })),
   "GET /assistant/messages": async () => ok(await getAssistantHistory()),
   "POST /reports": async (_url, body) => (reportsSent.push(body), ok({ ok: true })),
   "GET /auto-edit": async () =>
@@ -245,6 +251,16 @@ export const MOCK_ROUTES: Record<string, Route> = {
   },
   "POST /jobs/:id/cancel": async (url) => ok(await cancelToolJob(url.pathname.split("/")[5]!)),
   "GET /jobs/:id": async (url) => ok(idOf(url).startsWith("exp_") ? await renderJob(idOf(url)) : await toolJob(idOf(url))),
+  "POST /tools/brainstorm": async (_url, body) => {
+    if (mockBrainstorm.capped) return [429, { error: "That's today's brainstorms. Come back tomorrow.", code: "fair_use" }];
+    mockBrainstorm.asked.push(body);
+    return ok({
+      ideas: [
+        { title: "The 4-minute desk workout nobody will notice", description: "Open on the boss walking past; show each move in 20 seconds." },
+        { title: "Stairs vs gym: a month of both", description: "Track both for 30 days and reveal the winner at the end." },
+      ],
+    });
+  },
   "POST /tools/enhance-prompt": async (_url, body) => ok({ prompt: await enhancePrompt(String(body.prompt)) }),
   "GET /assets/:id": async (url) => {
     const id = idOf(url);

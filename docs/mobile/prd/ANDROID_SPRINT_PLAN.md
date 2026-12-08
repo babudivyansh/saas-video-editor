@@ -229,6 +229,17 @@ After launch, JS-only fixes ship any day through EAS Update. A new AAB is needed
 
 **Release:** v1.3.
 
+### Sprint 7 status (built 2026-12-08)
+
+| Task | Status | Notes |
+|---|---|---|
+| TOOL-T2 | ✅ | Create → **Photo editor**: describe the change (Auto model, 2 credits) or a quick preset (Remove background 1, Studio lighting / Thumbnail style 2, Upscale 2× 1 on Creator+, Expand to 9:16 2), before and after, Save / Share / Report; results in AI Assets (new asset source `photo-edit`). New `photo-edit` job type over the web's tool (its plan gates, Free daily cap, prompt policy, cancel). Prices pinned to the web's in `lib/mobile-create-schema.test.ts`. Not in the app: Erase ("Remove object"), which needs a painted mask |
+| TOOL-T3 | ✅ | Create → **Brainstormer**: topic, format, audience, tone → 5 ideas (the server's number) with Copy and Use in Composer (fills the caption). Free within the web's daily fair-use cap; the cap's message shows when used up. No score or separate hook line (the server doesn't make them) |
+| ANL-T1 | ⏸ | Needs a migration: your OK |
+| ANL-T2 | ✅ | New app events, counted per day: `signup_started`, `autoclip_source_upload/assets/link/share`, `autoclip_generate_tapped`, `clip_saved/shared/posted`, `report_sent`, plus `tool_run.<job type>` and `push_opened.<notification type>` (a value is part of the name, since `AppEventDaily` has no property column; no migration) |
+| ANL-T3 | ⏸ | Needs `expo-store-review` installed (native): your OK |
+| D1 billing review | ⏸ | Your decision |
+
 ## Sprint 8: Play Billing **or** reframe/4K (22 Mar – 2 Apr)
 
 **Path A (D1 = build billing):**

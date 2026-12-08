@@ -7,6 +7,7 @@ import * as SecureStore from "expo-secure-store";
 import { Linking } from "react-native";
 import { create } from "zustand";
 import { api } from "@/lib/api";
+import { track } from "@/lib/analytics";
 
 // Push notifications: the phone's switches (Settings → Notifications), the
 // Android channels, registering this phone's Expo push token with the server
@@ -112,13 +113,22 @@ function hrefOf(response: Notifications.NotificationResponse | null): string | n
  * Opens the screen a tapped push points at: the one that launched the app,
  * and any tapped later. Returns the unsubscribe.
  */
+/** Counts a tapped push by its type (ANL-T2: push_opened.<type>). */
+function trackOpened(r: Notifications.NotificationResponse | null) {
+  const t = r?.notification.request.content.data?.type;
+  if (typeof t === "string" && /^[a-z0-9_-]{1,40}$/.test(t)) track(`push_opened.${t}`);
+}
+
 export function openTappedPushes(): () => void {
-  const first = hrefOf(Notifications.getLastNotificationResponse());
+  const last = Notifications.getLastNotificationResponse();
+  const first = hrefOf(last);
   if (first) {
+    trackOpened(last);
     Notifications.clearLastNotificationResponse();
     router.push(first as Href);
   }
   const sub = Notifications.addNotificationResponseReceivedListener((r) => {
+    trackOpened(r);
     const href = hrefOf(r);
     if (href) router.push(href as Href);
   });

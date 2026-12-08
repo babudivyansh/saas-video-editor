@@ -12,6 +12,7 @@ import { create } from "zustand";
 import { BottomSheet, Button, OptionList, TextField, useToast } from "@/components";
 import { reports } from "@/lib/api";
 import { text } from "@/theme";
+import { track } from "@/lib/analytics";
 
 export type ReportTarget = { kind: ReportTargetKind; id: string; /** What it is, for TalkBack ("AI image", "Clip"…). */ label: string };
 
@@ -45,6 +46,7 @@ function ReportSheet({ target, onClose }: { target: ReportTarget | null; onClose
     try {
       await reports.send({ targetKind: target.kind, targetId: target.id, reason, note: note.trim() || undefined });
       onClose();
+      track("report_sent");
       toast("Report sent. Thanks, we’ll take a look.", "success");
     } catch (e) {
       setError(

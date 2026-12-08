@@ -4,6 +4,7 @@ import { DELETE as webBackgroundRemover } from "@/app/api/tools/background-remov
 import { DELETE as webEnhanceSpeech } from "@/app/api/tools/enhance-speech/route";
 import { DELETE as webFaceSwap } from "@/app/api/tools/face-swap/route";
 import { DELETE as webImage } from "@/app/api/tools/image-generator/route";
+import { DELETE as webPhotoEdit } from "@/app/api/tools/photo-edit/route";
 import { DELETE as webSubtitleRemover } from "@/app/api/tools/subtitle-remover/route";
 import { DELETE as webVocalRemover } from "@/app/api/tools/vocal-remover/route";
 import { DELETE as webVoiceChanger } from "@/app/api/tools/voice-changer/route";
@@ -24,6 +25,7 @@ const CANCEL: Partial<Record<JobType, WebCancel>> = {
   "background-remover": webBackgroundRemover,
   "face-swap": webFaceSwap,
   "subtitle-remover": webSubtitleRemover,
+  "photo-edit": webPhotoEdit,
 };
 
 // POST /api/mobile/v1/jobs/:id/cancel → { ok } (JOB-T1). Stops an AI tool job
