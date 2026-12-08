@@ -16,6 +16,11 @@ import { logger } from "@/lib/logger";
 import { sendLowCreditsEmail, sendZeroCreditsEmail } from "@/lib/email";
 import { shouldSendCategory } from "@/lib/notifications";
 import { greetingName } from "@/lib/display-name";
+import { notify } from "@/lib/notify";
+
+/** The in-app notice (and phone push, NOTIF-T2) beside the low-credits email; same once-a-cycle claim. */
+const notifyLowCredits = (userId: string, balance: number) =>
+  notify({ userId, type: "credits_low", title: "You’re low on AI credits", body: `${balance} credit${balance === 1 ? "" : "s"} left. Top up or wait for your plan to refill.`, href: "/dashboard?billing=1&tab=topup", metadata: { balance } });
 
 /**
  * Call this after a successful credit-spending action (render, voiceover, etc.)
@@ -58,6 +63,7 @@ export function firePostCreditSpendEmails(userId: string, newBalance: number): v
         if (!alreadySent && newBalance <= threshold20pct && newBalance > 0) {
           const estimatedVideos = Math.floor(newBalance / 2); // assume avg 2 credits/video
           await prisma.user.update({ where: { id: userId }, data: { lowCreditEmailSentAt: now } });
+          await notifyLowCredits(userId, newBalance);
           if (await shouldSendCategory(userId, "usageAlerts")) {
             sendLowCreditsEmail(user.email, displayName, newBalance, estimatedVideos)
               .catch((e) => logger.error("credit-events", "low-credits email error", e));
@@ -68,6 +74,7 @@ export function firePostCreditSpendEmails(userId: string, newBalance: number): v
         if (newBalance <= 2 && newBalance > 0 && !user.lowCreditEmailSentAt) {
           const estimatedVideos = newBalance;
           await prisma.user.update({ where: { id: userId }, data: { lowCreditEmailSentAt: now } });
+          await notifyLowCredits(userId, newBalance);
           if (await shouldSendCategory(userId, "usageAlerts")) {
             sendLowCreditsEmail(user.email, displayName, newBalance, estimatedVideos)
               .catch((e) => logger.error("credit-events", "low-credits email error (free user)", e));

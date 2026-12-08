@@ -40,6 +40,10 @@ function glyph(t: string): { name: IconName; color: string } {
   )
     return { name: "alert", color: colors.error };
   if (t === "social_reconnect") return { name: "alert", color: colors.warning };
+  if (t === "credits_low" || t === "minutes_low") return { name: "bolt", color: colors.warning };
+  if (t === "subscription_expired") return { name: "alert", color: colors.warning };
+  if (t === "subscription_renewing") return { name: "card", color: colors.emeraldBright };
+  if (t === "upload_complete") return { name: "cloudUpload", color: colors.emeraldBright };
   if (t === "social_post_published") return { name: "send", color: colors.info };
   if (t === "social_weekly_summary") return { name: "chart", color: colors.emeraldBright };
   if (t === "referral_reward") return { name: "gift", color: colors.emeraldBright };

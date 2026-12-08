@@ -154,10 +154,28 @@ export function SettingsScreen() {
               true
             )}
             {toggle(
+              "Uploads finished",
+              push.prefs.uploads,
+              (v) => void push.setPrefs({ uploads: v }),
+              "Push · when a big upload completes"
+            )}
+            {toggle(
               "Posts",
               push.prefs.postPublished,
               (v) => void push.setPrefs({ postPublished: v }),
               "Push · posted, failed, or your turn to post"
+            )}
+            {toggle(
+              "Low balance",
+              push.prefs.lowBalance,
+              (v) => void push.setPrefs({ lowBalance: v }),
+              "Push · Clip Minutes or AI credits running low"
+            )}
+            {toggle(
+              "Plan renewing or ending",
+              push.prefs.planReminders,
+              (v) => void push.setPrefs({ planReminders: v }),
+              "Push · 3 days before, and when it ends"
             )}
             {toggle(
               "Weekly summary",

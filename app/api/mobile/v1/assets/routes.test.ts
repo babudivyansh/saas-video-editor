@@ -17,6 +17,8 @@ vi.mock("@/app/api/upload/multipart/complete/route", () => ({ POST: webComplete 
 vi.mock("@/lib/auth", () => ({ getAuthUser: vi.fn(async () => ({ userId: "u1", email: "m@x.co", sessionId: "s1" })), convertToMobileSession: vi.fn(), verifyToken: vi.fn() }));
 vi.mock("@/lib/with-rate-limit", () => ({ withRateLimit: (h: unknown) => h }));
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
+const notify = vi.fn(async () => {});
+vi.mock("@/lib/notify", () => ({ notify }));
 const getAsset = vi.fn();
 const COUNTS = { video: 4, audio: 1, image: 2, archived: 3 };
 vi.mock("@/lib/mobile/assets", () => ({ getAsset, assetCounts: vi.fn(async () => COUNTS), UPLOAD_PART_BYTES: 10 * 1024 * 1024 }));
@@ -106,5 +108,16 @@ describe("uploads", () => {
     const res = await complete(req("POST", { key: "k", uploadId: "u", name: "ep42.mp4", mimeType: "video/mp4", durationSec: 61.5, parts: [{ partNumber: 2, etag: "e2" }, { partNumber: 1, etag: "e1" }] }));
     expect(res.status).toBe(201);
     expect(await sentBody(webComplete)).toEqual({ key: "k", uploadId: "u", name: "ep42.mp4", mimeType: "video/mp4", duration: 61.5, parts: [{ PartNumber: 1, ETag: "e1" }, { PartNumber: 2, ETag: "e2" }] });
+  });
+
+  it("says a big upload finished, not a small one (NOTIF-T2)", async () => {
+    const body = { key: "k", uploadId: "u", name: "keynote.mp4", mimeType: "video/mp4", parts: [{ partNumber: 1, etag: "e1" }] };
+    webComplete.mockImplementation(async () => NextResponse.json({ asset: { id: "a9" } }));
+    getAsset.mockResolvedValue({ id: "a9", name: "small.mp4", sizeBytes: 20 * 1024 * 1024 });
+    await complete(req("POST", body));
+    expect(notify).not.toHaveBeenCalled();
+    getAsset.mockResolvedValue({ id: "a9", name: "keynote.mp4", sizeBytes: 800 * 1024 * 1024 });
+    await complete(req("POST", body));
+    expect(notify).toHaveBeenCalledWith({ userId: "u1", type: "upload_complete", title: "Upload finished", body: "keynote.mp4 is in Assets.", href: "/dashboard/assets", metadata: { assetId: "a9" } });
   });
 });

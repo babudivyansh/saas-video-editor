@@ -96,6 +96,9 @@ export function CreateHubScreen() {
             <BigCard title="Editor" body="Start from scratch" icon="editor" photo="keynote-stage" onPress={() => void startEdit({ from: "blank" }).then((err) => err && toast(err, "error"))} />
             <BigCard title="AI Media" body="Images, voiceovers, cleanup" icon="sparkle" photo="creator-golden" href="/create/ai-media" />
           </View>
+          <View style={styles.row}>
+            <BigCard title="Auto Edit" body="Raw take in, finished edit out" icon="magic" photo="founder-portrait" href="/create/auto-edit" />
+          </View>
         </View>
 
         <View style={{ gap: 2 }}>

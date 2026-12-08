@@ -27,6 +27,8 @@ const sendZeroCreditsEmail = vi.fn(async () => {});
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 vi.mock("@/lib/notifications", () => ({ shouldSendCategory: vi.fn(async () => categoryAllowed) }));
 vi.mock("@/lib/email", () => ({ sendFirstVideoSuccessEmail, sendLowCreditsEmail, sendZeroCreditsEmail }));
+const notify = vi.fn(async () => {});
+vi.mock("@/lib/notify", () => ({ notify }));
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
@@ -67,6 +69,27 @@ describe("firePostCreditSpendEmails", () => {
     await flush();
     expect(sendFirstVideoSuccessEmail).not.toHaveBeenCalled();
     expect(user.firstVideoAt).toBeNull();
+  });
+});
+
+describe("low-credits notice (NOTIF-T2)", () => {
+  it("tells the app once a cycle, beside the email, even with the email opted out", async () => {
+    user.monthlyCredits = 100;
+    categoryAllowed = false;
+    firePostCreditSpendEmails("u1", 15);
+    await flush();
+    firePostCreditSpendEmails("u1", 10);
+    await flush();
+    expect(notify).toHaveBeenCalledOnce();
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ userId: "u1", type: "credits_low", title: "You’re low on AI credits" }));
+    expect(sendLowCreditsEmail).not.toHaveBeenCalled();
+  });
+
+  it("stays quiet above 20% of the month", async () => {
+    user.monthlyCredits = 100;
+    firePostCreditSpendEmails("u1", 40);
+    await flush();
+    expect(notify).not.toHaveBeenCalled();
   });
 });
 

@@ -15,6 +15,7 @@ import { redis } from "@/lib/redis";
 import { logger } from "@/lib/logger";
 import { FREE_TIER_MONTHLY_BONUS_MINUTES, isLowMinutes } from "@/lib/plans/tiers";
 import { greetingName } from "@/lib/display-name";
+import { notify } from "@/lib/notify";
 
 const GUARD_TTL_SEC = 25 * 24 * 60 * 60;
 
@@ -39,6 +40,15 @@ export function fireLowMinutesEmail(userId: string, newBalance: number): void {
       const claims = await redis.incrWithExpire(`low-minutes-email:${userId}`, GUARD_TTL_SEC).catch(() => 0);
       if (claims !== 1) return;
 
+      // The in-app notice and phone push (NOTIF-T2), under the same claim.
+      await notify({
+        userId,
+        type: "minutes_low",
+        title: "You’re low on Clip Minutes",
+        body: `${newBalance} minute${newBalance === 1 ? "" : "s"} left. Top up or wait for your plan to refill.`,
+        href: "/dashboard?billing=1&tab=topup",
+        metadata: { balance: newBalance },
+      });
       const { sendLowMinutesEmail } = await import("@/lib/email");
       await sendLowMinutesEmail(user.email, greetingName(user.name), newBalance, tier);
     } catch (e) {

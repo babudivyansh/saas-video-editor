@@ -239,14 +239,24 @@ export type NotificationCategory = "renders" | "social" | "account";
 
 /** Which tab a notification type belongs to. Unknown types are Account. */
 export function notificationCategory(type: string): NotificationCategory {
-  if (type.startsWith("autoclip_") || type.startsWith("render_")) return "renders";
+  if (type.startsWith("autoclip_") || type.startsWith("render_") || type.startsWith("editor_export_") || type === "upload_complete") return "renders";
   if (type.startsWith("social_")) return "social";
   return "account";
 }
 
 // ── Settings ───────────────────────────────────────────────────────────────
 /** Which pushes this phone wants. The server checks them before sending. */
-export const pushPrefsSchema = z.object({ renderFinished: z.boolean(), postPublished: z.boolean() });
+export const pushPrefsSchema = z.object({
+  renderFinished: z.boolean(),
+  postPublished: z.boolean(),
+  // NOTIF-T2. Default on, so a phone that has never sent them (older apps) gets them.
+  /** Clip Minutes or AI credits running low. */
+  lowBalance: z.boolean().default(true),
+  /** The plan renews in 3 days, or has ended. */
+  planReminders: z.boolean().default(true),
+  /** A big upload finished. */
+  uploads: z.boolean().default(true),
+});
 export type PushPrefs = z.infer<typeof pushPrefsSchema>;
 
 export const settingsSchema = z.object({

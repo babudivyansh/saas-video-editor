@@ -26,6 +26,9 @@ const ok = (v: unknown): Answer => [200, v];
 export const mockDubs = new Map<string, { id: string; targetLang: string; status: "dubbing" | "processing" | "ready" | "failed"; videoUrl: string | null; createdAt: string }[]>();
 const DUB_LANGS = [{ code: "es", label: "Spanish" }, { code: "hi", label: "Hindi" }, { code: "ta", label: "Tamil" }];
 
+/** Auto Edit (TOOL-T4): what was started, and whether it's open (the web's launch switch). */
+export const mockAutoEdit = { live: true, started: [] as Record<string, unknown>[], polls: 0 };
+
 /** What POST /reports received, for tests (SEC-T3). */
 export const reportsSent: Record<string, unknown>[] = [];
 
@@ -66,6 +69,32 @@ export const MOCK_ROUTES: Record<string, Route> = {
   "POST /events": async () => ok({ ok: true }),
   "GET /assistant/messages": async () => ok(await getAssistantHistory()),
   "POST /reports": async (_url, body) => (reportsSent.push(body), ok({ ok: true })),
+  "GET /auto-edit": async () =>
+    ok({
+      live: mockAutoEdit.live,
+      templates: [
+        { id: "bold-talker", label: "Bold Talker", description: "Fast cuts, hard punch-ins and big word-by-word captions." },
+        { id: "story-time", label: "Story Time", description: "Keeps pauses for tension, warm film look." },
+      ],
+      defaultTemplateId: "bold-talker",
+      credits: 5,
+      maxSec: 180,
+      freeMaxSec: 60,
+    }),
+  "POST /auto-edit": async (_url, body) => (mockAutoEdit.started.push(body), [202, { projectId: `ae_${mockAutoEdit.started.length}` }]),
+  "GET /auto-edit/:id": async (url) => {
+    const done = ++mockAutoEdit.polls > 1;
+    return ok({
+      projectId: idOf(url),
+      title: "Summit take",
+      status: done ? "completed" : "processing",
+      progress: done ? 100 : 62,
+      stage: done ? "done" : "rendering",
+      failureReason: null,
+      videoUrl: done ? "https://cdn.test/ae.mp4" : null,
+      draftUrl: done ? null : "https://cdn.test/ae-draft.mp4",
+    });
+  },
   "GET /clips/:id/dubs": async (url) => ok({ dubs: mockDubs.get(idOf(url)) ?? [], languages: DUB_LANGS, creditCost: 20 }),
   "POST /clips/:id/dubs": async (url, body) => {
     if (scenarioOf("account") === "empty") return [403, { error: "Dubbing is on Pro and up.", code: "plan_required", requiredTier: "pro" }];

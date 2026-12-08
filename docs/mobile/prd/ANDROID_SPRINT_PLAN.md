@@ -209,6 +209,14 @@ After launch, JS-only fixes ship any day through EAS Update. A new AAB is needed
 
 **Release:** v1.2 (EAS Update, unless native code changed).
 
+### Sprint 6 status (built 2026-12-08)
+
+| Task | Status | Notes |
+|---|---|---|
+| TOOL-T4 | ✅ | Create → **Auto Edit**: step 1 picks one take (phone or Assets; up to 3 min, 1 on Free), step 2 the style (the web's templates or "Let the AI pick", Short 9:16 / Long 16:9, pace, layer switches, notes), then a progress screen (stage, quick draft) and the finished edit with Save, Share, Open in editor. Wraps the web's `/api/auto-edit` (same charge: Clip Minutes for the take + 5 credits, refunds, Free-plan limits); a replayed start returns the first edit (Redis, 1 h). **Follows the web's launch switch: until `AUTO_EDIT_LIVE`, only admins can start one, everyone else sees "Coming soon"** — no app release needed to open it. Differences from the design, because the server decides them: one take per edit (no joining several clips), no 30/60/90 s or ratio list |
+| NOTIF-T2 | ✅ | New in-app notices + pushes, each with its own phone switch (default on, so older apps get them too): **Low balance** (rides the existing once-a-cycle low-credits / low-minutes email claims, so the thresholds match the emails: credits ≤20% of the month, minutes by `isLowMinutes`; the design's 10% would disagree with the emails), **Plan renewing or ending** (3 days before, from the subscription-reminder cron's once-per-term marker, and when it has ended), **Uploads finished** (app uploads of 100 MB or more). Each deep-links (top-up, subscription, Assets). Not built: "New features" (P2, NOTIF-005) |
+| Launch-feedback bugs | ⏸ | Needs the launch |
+
 ## Sprint 7: Photo Editor, Brainstormer, analytics (8–19 Mar)
 
 | Task | Est. | Done when |
