@@ -4,7 +4,7 @@ import { ApiError, NetworkError, resetMockScenarios, setMockDelay, setMockScenar
 import { EDIT_ID, bumpEditElsewhere, renderJob, resetEditMock, resetExportMock, startRender } from "@mocks/editor";
 import * as MediaLibrary from "expo-media-library";
 import * as Sharing from "expo-sharing";
-import { installMockServer, MOCK_ROUTES } from "@/test/mockServer";
+import { exportsStarted, installMockServer, MOCK_ROUTES } from "@/test/mockServer";
 import { lastToolJob } from "@mocks/jobs";
 import { makeWrapper } from "@/test/providers";
 import * as DocumentPicker from "expo-document-picker";
@@ -365,11 +365,34 @@ describe("Export", () => {
     expect(screen.getByText("30 fps")).toBeOnTheScreen();
   });
 
+  it("offers 4K on Pro and up: bigger frame, 3 credits, sent with the export (EDIT-T3)", async () => {
+    exportsStarted.length = 0;
+    open("/editor/export");
+    await screen.findByText("No watermark on your plan");
+    expect(screen.getByText("1 credit")).toBeOnTheScreen();
+    await waitFor(() => {
+      fireEvent.press(screen.getByRole("tab", { name: "4K" })); // once the plan has loaded
+      expect(screen.getByText("2160×3840")).toBeOnTheScreen();
+    });
+    expect(screen.getByText("3 credits")).toBeOnTheScreen();
+    press("Export video");
+    expect(await screen.findByText("Your video is ready")).toBeOnTheScreen();
+    expect(exportsStarted[0]).toMatchObject({ type: "export", quality: "4k" });
+  });
+
   it("Free plans get 720p with a watermark", async () => {
     setMockScenario("account", "empty"); // a Free account
     open("/editor/export");
     expect(await screen.findByText("Starter plan: 720p with a Clipiro watermark")).toBeOnTheScreen();
     expect(screen.getByText("720×1280")).toBeOnTheScreen();
+    expect(screen.queryByRole("tab", { name: "4K" })).toBeNull();
+  });
+
+  it("shows a plan gate, with no buy button, below Pro", async () => {
+    setMockScenario("account", "empty");
+    open("/editor/export");
+    await screen.findByText("Starter plan: 720p with a Clipiro watermark");
+    expect(screen.queryByText(/Upgrade|Buy/)).toBeNull();
   });
 
   it("saves the latest edit first, renders on the server, then saves to the gallery", async () => {

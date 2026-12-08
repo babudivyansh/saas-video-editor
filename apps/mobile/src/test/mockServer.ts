@@ -29,6 +29,11 @@ const DUB_LANGS = [{ code: "es", label: "Spanish" }, { code: "hi", label: "Hindi
 /** Auto Edit (TOOL-T4): what was started, and whether it's open (the web's launch switch). */
 export const mockAutoEdit = { live: true, started: [] as Record<string, unknown>[], polls: 0 };
 
+/** Export requests (EDIT-T3 checks the quality sent). */
+export const exportsStarted: Record<string, unknown>[] = [];
+/** Layout re-renders asked for (AUTO-T5). */
+export const layoutsAsked: Record<string, unknown>[] = [];
+
 /** App events counted (ANL-T2). */
 export const eventsSent: string[] = [];
 
@@ -100,6 +105,10 @@ export const MOCK_ROUTES: Record<string, Route> = {
       videoUrl: done ? "https://cdn.test/ae.mp4" : null,
       draftUrl: done ? null : "https://cdn.test/ae-draft.mp4",
     });
+  },
+  "POST /clips/:id/layout": async (url, body) => {
+    layoutsAsked.push({ clipId: idOf(url), ...body });
+    return ok({ ...clipDetail(await findClip(idOf(url))), status: "queued" });
   },
   "GET /clips/:id/dubs": async (url) => ok({ dubs: mockDubs.get(idOf(url)) ?? [], languages: DUB_LANGS, creditCost: 20 }),
   "POST /clips/:id/dubs": async (url, body) => {
@@ -246,7 +255,7 @@ export const MOCK_ROUTES: Record<string, Route> = {
   },
   // AI tool jobs finish at once; a voiceover is saved into Assets.
   "POST /jobs": async (_url, body) => {
-    if (body.type === "export") return [202, { jobId: await startRender(String(body.projectId)) }];
+    if (body.type === "export") return (exportsStarted.push(body), [202, { jobId: await startRender(String(body.projectId)) }]);
     return [202, { jobId: startToolJob(body) }];
   },
   "POST /jobs/:id/cancel": async (url) => ok(await cancelToolJob(url.pathname.split("/")[5]!)),

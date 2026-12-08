@@ -1,6 +1,6 @@
 import { act, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
 import { resetMockScenarios, setMockDelay, setMockScenario } from "@mocks/core";
-import { mockDubs } from "@/test/mockServer";
+import { layoutsAsked, mockDubs } from "@/test/mockServer";
 import { makeWrapper } from "@/test/providers";
 import { ProjectScreen } from "../ProjectScreen";
 
@@ -54,5 +54,18 @@ describe("Dub a clip", () => {
     press("Dub");
     expect(await screen.findByText("Dubbing is on Pro and up")).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: /^Dub into/ })).toBeNull();
+  });
+});
+
+describe("Clip layout (AUTO-T5)", () => {
+  it("re-renders a clip in another layout", async () => {
+    layoutsAsked.length = 0;
+    await openClip();
+    press("Layout");
+    expect(await screen.findByText(/Free, up to 10 times a clip a day/)).toBeOnTheScreen();
+    jest.useRealTimers(); // the clip fixture waits on a real timer
+    await act(async () => fireEvent.press(screen.getByRole("radio", { name: /^Split/ })));
+    expect(await screen.findByText("Re-rendering as “Split”.")).toBeOnTheScreen();
+    expect(layoutsAsked[0]).toMatchObject({ layout: "split" });
   });
 });

@@ -208,6 +208,24 @@ describe("editor clip tools (EDIT-T2)", () => {
   });
 });
 
+describe("4K export (EDIT-T3)", () => {
+  it("passes the quality on, and turns the web's 4K refusals into codes", async () => {
+    web.render.mockResolvedValueOnce(json({ ok: true }, 202));
+    expect((await POST(req({ type: "export", projectId: "p1", quality: "4k" }))).status).toBe(202);
+    expect(await sent(web.render)).toEqual({ projectId: "p1", quality: "4k" });
+    web.render.mockResolvedValueOnce(json({ error: "quality_locked", message: "4K export is on the Pro and Agency plans.", requiredTier: "pro" }, 403));
+    expect(await (await POST(req({ type: "export", projectId: "p1", quality: "4k" }))).json()).toEqual({ error: "4K export is on the Pro and Agency plans.", code: "plan_required", requiredTier: "pro" });
+    web.render.mockResolvedValueOnce(json({ error: "quality_too_long", message: "4K export takes videos up to 5 minutes." }, 400));
+    expect(await (await POST(req({ type: "export", projectId: "p1", quality: "4k" }))).json()).toMatchObject({ code: "quality_too_long" });
+  });
+
+  it("sends no quality for a plain export (older apps)", async () => {
+    web.render.mockResolvedValueOnce(json({ ok: true }, 202));
+    await POST(req({ type: "export", projectId: "p1" }));
+    expect(await sent(web.render)).toEqual({ projectId: "p1" });
+  });
+});
+
 describe("photo edit (TOOL-T2)", () => {
   it("edits with the Auto model and one result, tracked by its Generation", async () => {
     web.photoEdit.mockResolvedValue(json({ jobId: "pe1", generationId: "g31", chainId: "c1", model: "edit-gemini-flash", credits: 2 }, 202));

@@ -238,7 +238,7 @@ After launch, JS-only fixes ship any day through EAS Update. A new AAB is needed
 | ANL-T1 | ✅ | Migration `20261209090000_client_dimension` (OK'd 2026-12-08): `client` (`web` default, or `android`) on `LoginEvent`, `UserEvent`, `Project`, `Generation`; a constant default, so no table rewrite. `withMobileAuth` runs app requests inside `runAsClient("android")` (lib/request-client.ts), and the create sites stamp `currentClient()`; sign-ins read the app's `Clipiro/` user agent. Admin dashboard → Acquisition gets a **Web vs Android app** card (sign-ins, projects, AI jobs, activity events over the range). Rows from before the migration count as web. **Not yet opened in a browser** |
 | ANL-T2 | ✅ | New app events, counted per day: `signup_started`, `autoclip_source_upload/assets/link/share`, `autoclip_generate_tapped`, `clip_saved/shared/posted`, `report_sent`, plus `tool_run.<job type>` and `push_opened.<notification type>` (a value is part of the name, since `AppEventDaily` has no property column; no migration) |
 | ANL-T3 | ✅ (code) | `expo-store-review` (OK'd 2026-12-08). After the 3rd clip saved to the gallery, ask for a Play review, then at most once every 90 days (`src/lib/storeReview.ts`; Play decides whether the sheet shows). Native: ships with the next app build |
-| D1 billing review | ⏸ | Your decision |
+| D1 billing review | ✅ Decided 2026-12-08 | **D1 = Path B, stay read-only** (no app purchases; plans stay on clipiro.com). Revisit with real launch data. **D7 = voice cloning stays off** |
 
 ## Sprint 8: Play Billing **or** reframe/4K (22 Mar – 2 Apr)
 
@@ -259,6 +259,14 @@ After launch, JS-only fixes ship any day through EAS Update. A new AAB is needed
 | TOOL-T5 voice cloning, if D7 allows | 1 d |
 
 **Release:** v1.4.
+
+### Sprint 8 status (Path B, built 2026-12-08)
+
+| Task | Status | Notes |
+|---|---|---|
+| AUTO-T5 | ✅ | Clip sheet → **Layout**: Auto, Single, Split, Active, Facecam + game, Game + cam, Full frame. `POST /clips/:id/layout` re-renders through the web's re-render (transcript and tracking reused, no new AI work): free, up to 10 times a clip a day; a clip still rendering re-renders right after. Facecam layouts find the webcam themselves (the hand-placed box stays an AutoClip option). Layout list pinned to the server's speaker modes |
+| EDIT-T3 | ✅ | Export → **1080p / 4K** on paid plans. 4K: Pro and up (the note says so below Pro, no buy button), videos up to 5 minutes, 3 credits, every side doubled (2160×3840 for 9:16). The web's 4K refusals come through as `plan_required` / `quality_too_long`. Rules pinned to the web's |
+| TOOL-T5 | ⏭ | D7 = voice cloning off |
 
 ## Sprint 9: Billing finish **or** Caption Studio/utilities (5–16 Apr)
 

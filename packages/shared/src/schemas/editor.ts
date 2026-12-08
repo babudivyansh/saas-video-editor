@@ -110,12 +110,23 @@ export const AI_TEXT_OPERATIONS: { id: string; label: string; instant: boolean }
 export const EDITOR_EXPORT_CREDITS = 1;
 /** Output: the aspect's 1080 frame at 30 fps; Free renders cap at 720p with a watermark. */
 export const EXPORT_FPS = 30;
-export function exportResolution(aspect: TimelineDoc["aspect"], free: boolean, frame?: { w: number; h: number }): string {
-  const long = free ? 1280 : 1920;
-  const short = free ? 720 : 1080;
+/**
+ * 4K export (EDIT-T3; lib/editor/export-quality.ts and lib/render-pricing.ts,
+ * pinned by lib/mobile-create-schema.test.ts): Pro and up, up to 5 minutes,
+ * 3 AI credits, every side of the frame doubled.
+ */
+export const EXPORT_QUALITIES = ["1080p", "4k"] as const;
+export type ExportQuality = (typeof EXPORT_QUALITIES)[number];
+export const EXPORT_4K_MIN_PLAN = "pro" as const;
+export const EXPORT_4K_MAX_SEC = 5 * 60;
+export const EXPORT_4K_CREDITS = 3;
+export function exportResolution(aspect: TimelineDoc["aspect"], free: boolean, frame?: { w: number; h: number }, quality: ExportQuality = "1080p"): string {
+  const k = !free && quality === "4k" ? 2 : 1;
+  const long = free ? 1280 : 1920 * k;
+  const short = free ? 720 : 1080 * k;
   const even = (n: number) => Math.round(n / 2) * 2;
   if (aspect === "original" && frame) {
-    const s = free ? 1280 / Math.max(frame.w, frame.h) : 1;
+    const s = free ? 1280 / Math.max(frame.w, frame.h) : k;
     return `${even(frame.w * s)}×${even(frame.h * s)}`;
   }
   if (aspect === "4:5") return `${short}×${even((short * 5) / 4)}`;

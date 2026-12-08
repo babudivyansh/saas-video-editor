@@ -1,4 +1,4 @@
-import type { Clip, ProjectDetail } from "@clipiro/shared";
+import { CLIP_LAYOUTS, type Clip, type ProjectDetail } from "@clipiro/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { router } from "expo-router";
@@ -7,7 +7,7 @@ import { useComposerSeed } from "../social/queries";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { BottomSheet, Button, ConfirmSheet, useToast } from "@/components";
+import { BottomSheet, Button, ConfirmSheet, OptionList, useToast } from "@/components";
 import { projects } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/errors";
 import { imageSource } from "@/lib/images";
@@ -33,6 +33,7 @@ export function ClipSheet({ clip, onClose }: { clip: Clip | null; onClose: () =>
   const detail = useClip(clip?.id ?? null);
   const [confirm, setConfirm] = useState(false);
   const [dubbing, setDubbing] = useState(false);
+  const [layingOut, setLayingOut] = useState(false);
   const [busy, setBusy] = useState<"retry" | "delete" | "download" | "share" | null>(null);
   const ready = clip?.status === "ready";
   const dubs = useClipDubs(ready ? clip!.id : null);
@@ -74,7 +75,7 @@ export function ClipSheet({ clip, onClose }: { clip: Clip | null; onClose: () =>
   const videoUrl = ready ? (detail.data?.videoUrl ?? null) : null;
   return (
     <>
-      <BottomSheet visible={!confirm && !dubbing} onClose={onClose} title={`#${clip.rank} · ${clip.title}`}>
+      <BottomSheet visible={!confirm && !dubbing && !layingOut} onClose={onClose} title={`#${clip.rank} · ${clip.title}`}>
         {videoUrl ? (
           <ClipPreview uri={videoUrl} aspect={clip.aspect} title={clip.title} />
         ) : (
@@ -149,6 +150,7 @@ export function ClipSheet({ clip, onClose }: { clip: Clip | null; onClose: () =>
           <Button label="Post" icon="send" iconPosition="start" variant="secondary" size="md" style={styles.cell} disabled={!ready} onPress={() => (track("clip_posted"), onClose(), useComposerSeed.getState().seed({ clipId: clip.id }), router.push("/composer"))} />
           <Button label="Edit" icon="editor" iconPosition="start" variant="secondary" size="md" style={styles.cell} onPress={() => (onClose(), void startEdit({ from: "clip", clipId: clip.id }).then((err) => err && toast(err, "error")))} disabled={!ready} />
           <Button label="Dub" icon="globe" iconPosition="start" variant="secondary" size="md" style={styles.cell} disabled={!ready} onPress={() => setDubbing(true)} accessibilityHint="Dub this clip into another language" />
+          <Button label="Layout" icon="crop" iconPosition="start" variant="secondary" size="md" style={styles.cell} disabled={clip.status === "queued" || clip.status === "rendering"} onPress={() => setLayingOut(true)} accessibilityHint="Re-render this clip in another layout" />
         </View>
         {/* The clip's dubs live under it (TOOL-T1). */}
         <DubList dubs={dubs.data?.dubs ?? []} label={(code) => dubs.data?.languages.find((l) => l.code === code)?.label ?? code} />
@@ -158,6 +160,23 @@ export function ClipSheet({ clip, onClose }: { clip: Clip | null; onClose: () =>
         </View>
       </BottomSheet>
       <DubSheet clip={clip} visible={dubbing} onClose={() => setDubbing(false)} />
+      <BottomSheet visible={layingOut} onClose={() => setLayingOut(false)} title="Change the layout">
+        <Text style={type(13, "regular", { color: colors.fgMuted, lineHeight: 1.45 })}>
+          The clip re-renders in the new layout, keeping its captions and cut. Free, up to 10 times a clip a day.
+        </Text>
+        <OptionList
+          accessibilityLabel="Layout"
+          value={null}
+          options={CLIP_LAYOUTS}
+          onChange={(layout) =>
+            act("retry", async () => {
+              const next = await projects.setLayout(clip.id, layout);
+              patchClip({ status: next.status, failureReason: next.failureReason });
+              setLayingOut(false);
+            }, `Re-rendering as “${CLIP_LAYOUTS.find((l) => l.value === layout)!.label}”.`, true)
+          }
+        />
+      </BottomSheet>
       <ConfirmSheet
         visible={confirm}
         title="Delete this clip?"
