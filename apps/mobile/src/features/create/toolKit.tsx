@@ -58,6 +58,8 @@ export function useToolJob(cost: number) {
   const ctx = useCreateContext();
   const [progress, setProgress] = useState<number | null>(null);
   const [shortfall, setShortfall] = useState<Shortfall | null>(null);
+  const [jobId, setJobId] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState(false);
 
   const run = async (start: () => Promise<{ jobId: string }>): Promise<Job | null> => {
     if (ctx.data && ctx.data.aiCredits < cost) {
@@ -67,8 +69,13 @@ export function useToolJob(cost: number) {
     setProgress(0);
     try {
       const { jobId } = await start();
+      setJobId(jobId);
       const job = await jobs.waitFor(jobId, { intervalMs: pollMs.tool, onProgress: (j) => setProgress(j.progress) });
-      if (job.status === "failed") {
+      if (job.status === "cancelled") {
+        toast(job.error ?? "Cancelled. Your credits were refunded.", "info");
+        return null;
+      }
+      if (job.status !== "done") {
         toast(job.error ?? "That didn’t work. Your credits were refunded.", "error");
         return null;
       }
@@ -79,13 +86,26 @@ export function useToolJob(cost: number) {
       return null;
     } finally {
       setProgress(null);
+      setJobId(null);
+      setCancelling(false);
       // Balances moved (charged, or refunded), and AI Assets has something new.
       void qc.invalidateQueries({ queryKey: createKeys.context });
       void qc.invalidateQueries({ queryKey: ["assets"] });
     }
   };
+  /** Stops the running job (JOB-T1); the poll then sees "cancelled" and the credits come back. */
+  const cancel = async () => {
+    if (!jobId) return;
+    setCancelling(true);
+    try {
+      await jobs.cancel(jobId);
+    } catch (e) {
+      setCancelling(false);
+      toast(apiErrorMessage(e), "info");
+    }
+  };
   const sheet = <ShortfallSheet shortfall={shortfall} onClose={() => setShortfall(null)} />;
-  return { run, progress, busy: progress != null, sheet };
+  return { run, progress, busy: progress != null, sheet, cancel: jobId ? cancel : undefined, cancelling };
 }
 
 function ShortfallSheet({ shortfall, onClose }: { shortfall: Shortfall | null; onClose: () => void }) {
@@ -103,12 +123,13 @@ function ShortfallSheet({ shortfall, onClose }: { shortfall: Shortfall | null; o
   );
 }
 
-export function Working({ progress, label }: { progress: number; label: string }) {
+export function Working({ progress, label, onCancel, cancelling = false }: { progress: number; label: string; onCancel?: () => void; cancelling?: boolean }) {
   return (
     <View style={styles.working} accessibilityLiveRegion="polite">
       <Text style={type(14, "semibold")}>{label}</Text>
       <ProgressBar value={progress} label={`${label} progress`} />
       <Text style={text.caption}>It’s saved to Assets when it’s done, so you can leave this screen.</Text>
+      {onCancel ? <Button label="Cancel" variant="ghost" size="sm" loading={cancelling} onPress={onCancel} accessibilityHint="Stops it and refunds your credits" /> : null}
     </View>
   );
 }

@@ -81,6 +81,8 @@ export const MOBILE_JOB_FEATURE: Record<string, string> = {
   "background-remover": "background-remover",
   "face-swap": "ai-face-swap",
   "subtitle-remover": "subtitle-remover",
+  // The editor's clip tools (EDIT-T2) are part of the editor.
+  "editor-ai": "video-editor",
 };
 
 function groupFor(tool: FeatureLink): MaintenanceGroup {

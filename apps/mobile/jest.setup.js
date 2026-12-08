@@ -120,3 +120,14 @@ jest.mock("expo-audio", () => {
   const player = { source: null, playing: false, listeners: [], replace: jest.fn((s) => (player.source = s)), play: jest.fn(() => (player.playing = true)), pause: jest.fn(() => (player.playing = false)), addListener: jest.fn((_e, fn) => player.listeners.push(fn)) };
   return { __player: player, createAudioPlayer: jest.fn(() => player) };
 });
+
+// expo-share-intent (native). Tests set what was shared with global.__shareIntent.
+jest.mock("expo-share-intent", () => {
+  const empty = { files: null, text: null, webUrl: null, type: null };
+  return {
+    useShareIntent: () => {
+      const s = global.__shareIntent ?? null;
+      return { isReady: true, hasShareIntent: !!s, shareIntent: s ?? empty, resetShareIntent: () => void (global.__shareIntent = null), error: null };
+    },
+  };
+});

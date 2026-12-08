@@ -2,7 +2,7 @@ import { act, fireEvent, renderRouter, screen, waitFor } from "expo-router/testi
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import { getAssets, resetAssetMocks } from "@mocks/assets";
-import { lastToolJob } from "@mocks/jobs";
+import { holdToolJobs, lastToolJob } from "@mocks/jobs";
 import { ApiError, resetMockScenarios, setMockDelay, setMockScenario } from "@mocks/core";
 import { installMockServer, MOCK_ROUTES } from "@/test/mockServer";
 import { accountFixture, installFakeApi, videoAssetFixture } from "@/test/fakeApi";
@@ -318,6 +318,18 @@ describe("AI Media", () => {
     fireEvent.changeText(await screen.findByLabelText("Prompt"), "A lighthouse");
     press("Prompt generator");
     await waitFor(() => expect(screen.getByLabelText("Prompt").props.value).toBe("A lighthouse, golden hour light, shallow depth of field, rich colour"));
+  });
+
+  it("cancels a running job and says the credits came back (JOB-T1)", async () => {
+    holdToolJobs(true);
+    open("/create/ai-media");
+    fireEvent.changeText(await screen.findByLabelText("Prompt"), "A lighthouse in a storm");
+    press("Generate image");
+    expect(await screen.findByText(/^Generating with/)).toBeOnTheScreen();
+    await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Cancel" })));
+    expect(await screen.findByText("Cancelled. Your credits were refunded.")).toBeOnTheScreen();
+    expect(screen.queryByText(/^Generating with/)).toBeNull();
+    expect(screen.queryByText("Image ready. Saved to Assets.")).toBeNull();
   });
 
   it("generates an image into the results and Assets, and stars it", async () => {

@@ -5,6 +5,7 @@ import { EDIT_ID, bumpEditElsewhere, renderJob, resetEditMock, resetExportMock, 
 import * as MediaLibrary from "expo-media-library";
 import * as Sharing from "expo-sharing";
 import { installMockServer, MOCK_ROUTES } from "@/test/mockServer";
+import { lastToolJob } from "@mocks/jobs";
 import { makeWrapper } from "@/test/providers";
 import * as DocumentPicker from "expo-document-picker";
 import { setQueueIO } from "../../assets/uploadQueue";
@@ -292,8 +293,47 @@ describe("Panels", () => {
     });
     fireEvent.press(screen.getByRole("button", { name: "Remove filler words the selected text" }));
     await waitFor(() => expect(doc().tracks.text[0]!.text).toBe("watch this"));
-    fireEvent.press(screen.getAllByRole("button", { name: "Soon" })[0]!);
-    expect(await screen.findByText(/Coming to the app soon/)).toBeOnTheScreen();
+  });
+
+  describe("clip tools (EDIT-T2)", () => {
+    const select = (track: "video" | "audio", i = 0) => act(() => useEditor.setState({ selected: { track, id: doc().tracks[track][i]!.id } }));
+
+    it("says which clip a tool needs", async () => {
+      act(() => useEditor.setState({ selected: null }));
+      open("/editor/ai-tools");
+      press("Remove subtitles");
+      expect(await screen.findByText("Select a video clip first.")).toBeOnTheScreen();
+    });
+
+    it("removes subtitles: the clip points at the cleaned file, from the same moment", async () => {
+      select("video");
+      const before = doc().tracks.video[0]!;
+      open("/editor/ai-tools");
+      press("Remove subtitles");
+      await act(async () => fireEvent.press(await screen.findByRole("button", { name: /^Run · \d+ credits?$/ })));
+      await waitFor(() => expect(doc().tracks.video[0]!.assetId).toMatch(/^subs_/), { timeout: 15000 });
+      expect(doc().tracks.video[0]!.srcIn).toBe(0); // the new file starts where the clip did
+      expect(doc().tracks.video[0]!.duration).toBe(before.duration);
+      expect(await screen.findByText("Subtitles removed from the clip.")).toBeOnTheScreen();
+      expect(lastToolJob()).toMatchObject({ type: "editor-ai", tool: "remove-subtitles", assetId: before.assetId, srcIn: before.srcIn, duration: before.duration });
+      act(() => useEditor.getState().undo());
+      expect(doc().tracks.video[0]!.assetId).toBe(before.assetId);
+    }, 30000);
+
+    it("dubs: the voice goes under the clip and the clip's sound goes off, in one step", async () => {
+      select("video");
+      const clip = doc().tracks.video[0]!;
+      const audioBefore = doc().tracks.audio.length;
+      open("/editor/ai-tools");
+      press("Dub into other languages");
+      fireEvent.press(await screen.findByRole("radio", { name: /^Hindi/ }));
+      await act(async () => fireEvent.press(screen.getByRole("button", { name: /^Run · 20 credits$/ })));
+      await waitFor(() => expect(doc().tracks.audio.length).toBe(audioBefore + 1), { timeout: 15000 });
+      expect(doc().tracks.audio.at(-1)).toMatchObject({ timelineStart: clip.timelineStart, duration: clip.duration, name: "Dub · Hindi" });
+      expect(doc().tracks.video[0]!.muted).toBe(true);
+      act(() => useEditor.getState().undo());
+      expect([doc().tracks.audio.length, doc().tracks.video[0]!.muted]).toEqual([audioBefore, false]);
+    }, 30000);
   });
 
   it("audio: a voiceover is read, saved to Assets and laid at the playhead", async () => {

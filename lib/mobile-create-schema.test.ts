@@ -17,6 +17,9 @@ import { DEFAULT_IMAGE_MODEL_ID as WEB_DEFAULT_MODEL, IMAGE_MODELS } from "./mod
 import { MAX_UPLOAD_BYTES_BY_TIER, TIER_MAX_AUTOCLIP_SOURCE_SECONDS } from "./plans/tiers";
 import { subtitleRemoverCredits } from "./subtitle-remover-pricing";
 import { TOOL_COSTS } from "./tool-costs";
+import { DUB_LANGUAGES as WEB_DUB_LANGUAGES } from "./languages";
+import { DUB_LANGUAGES as APP_DUB_LANGUAGES, dubCredits } from "@clipiro/shared";
+import { computeDubCost } from "./autoclip-dub";
 import { FEATURE_TECHNICAL_MAX_BYTES } from "./upload-policy";
 import { isAllowedSourceUrl as webIsAllowedSourceUrl } from "./url-import";
 
@@ -92,5 +95,14 @@ describe("mobile Create rules match the web", () => {
     }));
     expect(MOBILE_MODELS).toEqual(web);
     expect(DEFAULT_IMAGE_MODEL_ID).toBe(WEB_DEFAULT_MODEL);
+  });
+});
+
+describe("dubbing (TOOL-T1, EDIT-T2)", () => {
+  it("offers the server's languages", () => {
+    expect(APP_DUB_LANGUAGES).toEqual(WEB_DUB_LANGUAGES);
+  });
+  it("prices a dub as the server does at the default rate", () => {
+    for (const sec of [4, 59, 60, 61, 300]) expect(dubCredits(sec)).toBe(computeDubCost(sec, 20));
   });
 });

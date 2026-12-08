@@ -158,3 +158,46 @@ export const clipPatchRequest = z
 /** GET /clips/:id/download — a signed link to save the MP4. */
 export const downloadLinkSchema = z.object({ url: z.string(), fileName: z.string(), expiresAt: z.string() });
 export type DownloadLink = z.infer<typeof downloadLinkSchema>;
+
+// ── Clip dubbing (TOOL-T1) ─────────────────────────────────────────────────
+
+/** A dub of a clip into another language (ElevenLabs Dubbing, Pro and up). */
+export const clipDubSchema = z.object({
+  id: z.string(),
+  targetLang: z.string(),
+  /** dubbing and processing are in flight; ready has a video; failed was refunded. */
+  status: z.enum(["dubbing", "processing", "ready", "failed"]),
+  /** Signed link to the dubbed clip once it's ready. */
+  videoUrl: z.string().nullable(),
+  createdAt: z.string(),
+});
+export type ClipDub = z.infer<typeof clipDubSchema>;
+
+export const clipDubsResponse = z.object({
+  dubs: z.array(clipDubSchema),
+  /** The languages the server can dub into (29). */
+  languages: z.array(z.object({ code: z.string(), label: z.string() })),
+  /** AI credits this clip's dub costs (per started minute). */
+  creditCost: z.number().int().nonnegative(),
+});
+export type ClipDubsResponse = z.infer<typeof clipDubsResponse>;
+
+export const startDubRequest = z.object({ targetLang: z.string().min(2).max(10) });
+
+/** The languages the server dubs into (lib/languages.ts DUB_LANGUAGES, pinned by lib/mobile-create-schema.test.ts). */
+export const DUB_LANGUAGES: readonly { code: string; label: string }[] = [
+  { code: "es", label: "Spanish" }, { code: "fr", label: "French" }, { code: "de", label: "German" },
+  { code: "hi", label: "Hindi" }, { code: "pt", label: "Portuguese" }, { code: "it", label: "Italian" },
+  { code: "ja", label: "Japanese" }, { code: "ko", label: "Korean" }, { code: "zh", label: "Chinese" },
+  { code: "ar", label: "Arabic" }, { code: "ru", label: "Russian" }, { code: "id", label: "Indonesian" },
+  { code: "nl", label: "Dutch" }, { code: "tr", label: "Turkish" }, { code: "pl", label: "Polish" },
+  { code: "en", label: "English" },
+  { code: "fil", label: "Filipino" }, { code: "sv", label: "Swedish" }, { code: "bg", label: "Bulgarian" },
+  { code: "ro", label: "Romanian" }, { code: "cs", label: "Czech" }, { code: "el", label: "Greek" },
+  { code: "fi", label: "Finnish" }, { code: "hr", label: "Croatian" }, { code: "ms", label: "Malay" },
+  { code: "sk", label: "Slovak" }, { code: "da", label: "Danish" }, { code: "ta", label: "Tamil" },
+  { code: "uk", label: "Ukrainian" },
+];
+/** AI credits per started minute of source (AutoClip pricing's dubPerMinute default). */
+export const DUB_CREDITS_PER_MINUTE = 20;
+export const dubCredits = (sec: number) => Math.max(1, Math.ceil(Math.max(sec, 0) / 60) * DUB_CREDITS_PER_MINUTE);

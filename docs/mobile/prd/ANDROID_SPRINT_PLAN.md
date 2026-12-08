@@ -190,6 +190,15 @@ After launch, JS-only fixes ship any day through EAS Update. A new AAB is needed
 
 **Release:** v1.1 (new AAB, because the share intent is native).
 
+### Sprint 5 status (built 2026-12-08)
+
+| Task | Status | Notes |
+|---|---|---|
+| JOB-T1 | ✅ | `POST /jobs/:id/cancel` cancels an unfinished AI tool job through the web route's own cancel (instant refund); the web's job id is kept in Redis when the job starts. AutoClip runs and exports: 409 `not_cancellable` (the web can't cancel them either). New statuses `cancelled` (stopped by the user) and `expired` (pending past the restart cutoff, or failed by the restart reconciler); sent only to apps that ask (`GET /jobs/:id?v=2`), older apps still see `failed`. App: a Cancel button on every running tool job |
+| TOOL-T1 | ✅ | Clip sheet → **Dub**: the server's 29 languages, this clip's price (20 AI credits a minute), Pro gate (no buy button). Wraps the web's clip dub route (`/clips/:id/dubs`), so the charge, one-dub-per-language and refund-on-failure are the web's. Dubs show under the clip with Save and Share once ready; in-flight dubs are polled |
+| EDIT-T2 | ✅ | No "Soon" left in the editor. New `editor-ai` job type runs the web editor's own routes: **Dub** (voice under the clip, the clip's sound off, one undo step) and **Remove subtitles** (the clip points at the cleaned file, same moment). **Voice changer**, **Enhance speech** and **Remove vocals** work on the selected audio clip (the AI tools, on the clip's whole file). Jobs keep going when the panel closes. Dub languages are a copy of the web's, pinned by `lib/mobile-create-schema.test.ts` |
+| AUTO-T3 | ✅ (code) | `expo-share-intent@8.0.1` (the SDK 57 line; v9 is SDK 58), Android only (`text/*` and `video/*`, `singleTask`). One `ShareIntentHandler` in the root layout keeps what was shared until someone is signed in, then opens AutoClip; AutoClip checks it like its own picks (file type and plan limits, or the app's link hosts: a shared YouTube link gets the D3 message). A link inside shared text is found; images and plain text get a clear message. **Needs the v1.1 native build; owed on a phone: sharing from Gallery, Files and Drive, cold and warm start, signed out** |
+
 ## Sprint 6: Auto Edit + pushes (22 Feb – 5 Mar)
 
 | Task | Est. | Done when |

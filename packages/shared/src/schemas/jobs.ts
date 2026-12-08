@@ -6,7 +6,7 @@ import { autoClipSettingsSchema, imageGenerateRequest, sourceLinkSchema, voiceov
 // runs and exports from their Project, AI tools from their Generation), so a
 // job survives a server restart and the app can poll it from anywhere.
 
-export const JOB_TYPES = ["autoclip", "export", "ai-image", "voiceover", "enhance-speech", "vocal-remover", "voice-changer", "background-remover", "face-swap", "subtitle-remover"] as const;
+export const JOB_TYPES = ["autoclip", "export", "ai-image", "voiceover", "enhance-speech", "vocal-remover", "voice-changer", "background-remover", "face-swap", "subtitle-remover", "editor-ai"] as const;
 export const jobTypeSchema = z.enum(JOB_TYPES);
 export type JobType = z.infer<typeof jobTypeSchema>;
 
@@ -17,6 +17,9 @@ export const autoClipJobSource = z.discriminatedUnion("kind", [
 ]);
 
 const idempotencyKey = z.string().min(8).max(100).optional();
+
+export const EDITOR_AI_TOOLS = ["dub", "remove-subtitles"] as const;
+export type EditorAiTool = (typeof EDITOR_AI_TOOLS)[number];
 
 export const startJobRequest = z.discriminatedUnion("type", [
   z.object({
@@ -48,12 +51,37 @@ export const startJobRequest = z.discriminatedUnion("type", [
   // consent: the person confirmed they have the right to use both faces.
   z.object({ type: z.literal("face-swap"), faceAssetId: z.string().min(1), targetAssetId: z.string().min(1), consent: z.literal(true), idempotencyKey }),
   z.object({ type: z.literal("subtitle-remover"), assetId: z.string().min(1), idempotencyKey }),
+  /**
+   * The editor's clip tools (EDIT-T2), on the part of a clip that's on the
+   * timeline: dub it (Pro; the dubbed voice comes back as audio) or remove
+   * burned-in subtitles (Pro; a new video file for the clip).
+   */
+  z.object({
+    type: z.literal("editor-ai"),
+    tool: z.enum(EDITOR_AI_TOOLS),
+    assetId: z.string().min(1),
+    srcIn: z.number().min(0),
+    duration: z.number().positive(),
+    speed: z.number().min(0.25).max(4).default(1),
+    /** Dub only: a language code from the dub languages. */
+    targetLang: z.string().min(2).max(10).optional(),
+    idempotencyKey,
+  }),
 ]);
 export type StartJobRequest = z.input<typeof startJobRequest>;
 
 export const startJobResponse = z.object({ jobId: z.string() });
 
-export const jobStatusSchema = z.enum(["queued", "running", "done", "failed"]);
+/**
+ * cancelled: stopped by the user, credits refunded. expired: stopped before it
+ * finished (a server restart) and refunded. Both are sent only to apps that ask
+ * for them (GET /jobs/:id?v=2); older apps see "failed" (JOB-T1).
+ */
+export const jobStatusSchema = z.enum(["queued", "running", "done", "failed", "cancelled", "expired"]);
+export type JobStatus = z.infer<typeof jobStatusSchema>;
+/** True once a job won't change again. */
+export const jobFinished = (s: JobStatus) => s === "done" || s === "failed" || s === "cancelled" || s === "expired";
+export const cancelJobResponse = z.object({ ok: z.literal(true) });
 
 export const jobSchema = z.object({
   id: z.string(),
@@ -77,6 +105,10 @@ export const jobSchema = z.object({
       projectId: z.string().nullable(),
       /** AutoClip: clips made. */
       clipCount: z.number().int().nonnegative().nullable(),
+      /** Editor clip tools: where the new file starts in the old one (subtitle removal works on just the clip's part). */
+      srcInOffset: z.number().nullable().optional(),
+      /** Editor dub: the language, in words ("Hindi"). */
+      label: z.string().nullable().optional(),
     })
     .nullable(),
 });

@@ -1,4 +1,4 @@
-import { ApiError, type Job } from "@clipiro/shared";
+import { ApiError, type Job, jobFinished } from "@clipiro/shared";
 import { useQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
@@ -29,7 +29,7 @@ export function RunScreen() {
   const job = useQuery({
     queryKey: runKeys.job(jobId),
     queryFn: () => jobs.get(jobId),
-    refetchInterval: (q) => (q.state.data && (q.state.data.status === "done" || q.state.data.status === "failed") ? false : POLL_MS),
+    refetchInterval: (q) => (q.state.data && jobFinished(q.state.data.status) ? false : POLL_MS),
     // A missing run won't appear by asking again.
     retry: (n, e) => !(e instanceof ApiError && e.status === 404) && n < 2,
   });
