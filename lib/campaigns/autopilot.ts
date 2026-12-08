@@ -13,7 +13,9 @@ export const AUTOPILOT = {
   fullName: "Clipiro Autopilot",
   live: AUTO_EDIT_LIVE,
   /** Where the promo sends people: the card's anchor before launch, the tool after. */
-  href: AUTO_EDIT_LIVE ? "/dashboard/auto-edit" : "/#autopilot",
+  href: AUTO_EDIT_LIVE ? "/dashboard/auto-edit" : "/tools/autopilot",
+  /** The product page: what it does, the styles, pricing and FAQs. */
+  page: "/tools/autopilot",
   badge: AUTO_EDIT_LIVE ? "New" : "Coming soon",
   headline: "Put your video on Autopilot",
   subhead:
@@ -29,4 +31,10 @@ export const AUTOPILOT = {
     ? ["New: Clipiro Autopilot", "Your raw take, edited for you", "Finished Reels and YouTube videos in minutes"]
     : ["Coming soon: Clipiro Autopilot", "Your raw take, edited for you", "Cuts, captions, B-roll and music, done in minutes"],
   cta: AUTO_EDIT_LIVE ? "Try Autopilot" : "Get early access",
+  /** The closing banner on the product page. */
+  banner: {
+    eyebrow: AUTO_EDIT_LIVE ? "On every plan, Free included" : "Coming soon · Free plan included",
+    title: "Film it once. Let Autopilot do the edit.",
+    body: "Talk to the camera the way you normally would. Autopilot cuts the dead air, adds captions, B-roll and music, and hands back a finished Reel, ready to post.",
+  },
 } as const;

@@ -22,16 +22,17 @@ describe("tool registry", () => {
     expect(unpriced).toEqual([]);
   });
 
-  it("keeps AutoClip and the Editor off the AI Tools hub", () => {
+  it("keeps AutoClip, Autopilot and the Editor off the AI Tools hub", () => {
     const slugs = HUB_TOOLS.map((tool) => tool.slug);
     expect(slugs).not.toContain("auto-clip");
+    expect(slugs).not.toContain("autopilot");
     expect(slugs).not.toContain("video-editor");
   });
 
   it("puts every other tool in a known hub section", () => {
     const groups = new Set(APP_TOOL_GROUPS);
     const orphans = ALL_TOOLS.filter(
-      (tool) => tool.slug !== "auto-clip" && tool.slug !== "video-editor" && !(tool.appGroup && groups.has(tool.appGroup)),
+      (tool) => !["auto-clip", "autopilot", "video-editor"].includes(tool.slug) && !(tool.appGroup && groups.has(tool.appGroup)),
     ).map((tool) => tool.slug);
     expect(orphans).toEqual([]);
   });

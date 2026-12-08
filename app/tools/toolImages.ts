@@ -24,6 +24,26 @@ export interface ToolImageSet {
 }
 
 export const TOOL_IMAGES: Record<string, ToolImageSet> = {
+  // Built from the homepage demo creator's real footage (same art as the
+  // Autopilot email hero, without its baked-in headline).
+  autopilot: {
+    primary: {
+      src: "/tools/autopilot-hero.webp",
+      alt: "A creator's raw landscape take, its long pause, um and retake marked as cut, turning into a finished vertical Reel with a zoom, bold captions, an AI B-roll cutaway and music.",
+      width: 1200,
+      height: 840,
+      blurDataURL:
+        "data:image/webp;base64,UklGRlwAAABXRUJQVlA4IFAAAADwAQCdASoQAAsABABoJYwC7AEKanKSygAA/vQlIMCL3mcI+9jYoJqZY6s5z2Ygw5/RB/Qet+IfF3aUWjMH9SXJdLMaW5NzNgFk3stQAnEAAA==",
+    },
+    secondary: {
+      src: "/tools/autopilot-styles.webp",
+      alt: "The same take in five Autopilot styles: Bold Talker, Clean Minimal, Story Time, Hype and Cinematic Vlog, each with its own captions and colour.",
+      width: 2320,
+      height: 924,
+      blurDataURL:
+        "data:image/webp;base64,UklGRlwAAABXRUJQVlA4IFAAAADwAQCdASoQAAYABABoJZQC7AYtzbK+QzQA/uyben/vy4wPrp4L+8nBXfxBdPYgDl2dX40N3Mis4FNr/ZcYD8QRJ/EhKrbf1E8s4KAgS0AAAA==",
+    },
+  },
   "auto-clip": {
     primary: {
       src: "/tools/auto-clip-hero.webp",

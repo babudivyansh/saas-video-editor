@@ -49,6 +49,7 @@ const API_PATHS: Record<string, string[]> = {
     "/api/mobile/v1/projects/*/export",
   ],
   "auto-clip": ["/api/generate/auto-clip", "/api/v1/clips"],
+  autopilot: ["/api/auto-edit"],
   "cut-and-crop": ["/api/tools/cut-and-crop"],
   "caption-studio": ["/api/captions"],
   "ai-image-generator": ["/api/tools/image-generator"],
@@ -88,7 +89,7 @@ export const MOBILE_JOB_FEATURE: Record<string, string> = {
 
 function groupFor(tool: FeatureLink): MaintenanceGroup {
   if (tool.category === "free" || tool.appGroup === "free") return "free";
-  if (tool.category === "video" && !tool.appGroup) return "create"; // Editor, AutoClip
+  if (tool.category === "video" && !tool.appGroup) return "create"; // Editor, AutoClip, Autopilot
   if (tool.slug === "caption-studio" || tool.slug === "cut-and-crop") return "create";
   return "ai";
 }
