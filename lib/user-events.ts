@@ -12,6 +12,7 @@ import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { type UpgradePlacement } from "@/lib/conversion";
 import { ATTRIBUTION_COOKIE, parseAttributionCookie, type UtmTuple } from "@/lib/marketing-attribution";
+import { currentClient } from "@/lib/request-client";
 
 /**
  * signup / download: what the user did. upgrade_prompt, plans_viewed and
@@ -80,7 +81,7 @@ export async function recordUserEvent<T extends UserEventType>(
 ): Promise<void> {
   try {
     await prisma.userEvent.create({
-      data: { userId, type, meta: meta as unknown as Prisma.InputJsonValue, dedupeKey: dedupeKey ?? null },
+      data: { userId, type, meta: meta as unknown as Prisma.InputJsonValue, dedupeKey: dedupeKey ?? null, client: currentClient() },
     });
   } catch (e) {
     // A repeat of a once-only event is expected, not a failure.

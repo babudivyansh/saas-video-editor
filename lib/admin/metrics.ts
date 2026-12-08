@@ -1058,6 +1058,27 @@ export async function pipelineSection(rangeDays: number) {
 }
 
 // ── Acquisition, messaging, platform ─────────────────────────────────────────
+/**
+ * Web vs the Android app over a range (ANL-T1): sign-ins, projects, AI jobs and
+ * activity events, by the `client` each row was stamped with (lib/request-client.ts).
+ * Rows from before the column existed count as web.
+ */
+export async function clientSplit(rangeStart: Date): Promise<Array<{ name: string; web: number; android: number }>> {
+  const where = { createdAt: { gte: rangeStart } };
+  const [logins, projects, generations, events] = await Promise.all([
+    prisma.loginEvent.groupBy({ by: ["client"], where, _count: { _all: true } }),
+    prisma.project.groupBy({ by: ["client"], where, _count: { _all: true } }),
+    prisma.generation.groupBy({ by: ["client"], where, _count: { _all: true } }),
+    prisma.userEvent.groupBy({ by: ["client"], where, _count: { _all: true } }),
+  ]);
+  const split = (name: string, rows: Array<{ client: string; _count: { _all: number } }>) => ({
+    name,
+    web: rows.filter((r) => r.client !== "android").reduce((s, r) => s + r._count._all, 0),
+    android: rows.find((r) => r.client === "android")?._count._all ?? 0,
+  });
+  return [split("Sign-ins", logins), split("Projects", projects), split("AI jobs", generations), split("Activity events", events)];
+}
+
 export async function acquisitionSection(rangeDays: number) {
   const rangeStart = new Date(Date.now() - rangeDays * DAY_MS);
   const dateKeys = denseDays(rangeDays);
@@ -1171,6 +1192,7 @@ export async function acquisitionSection(rangeDays: number) {
     }),
     storage,
     storageNowGb: storage[storage.length - 1]?.gb ?? 0,
+    clients: await clientSplit(rangeStart),
   };
 }
 

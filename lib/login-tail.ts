@@ -18,6 +18,7 @@ import { greetingName } from "@/lib/display-name";
 import { logger } from "@/lib/logger";
 import { env } from "@/lib/env";
 import { auditEvent } from "@/lib/admin/audit";
+import { clientOfRequest } from "@/lib/request-client";
 
 export interface LoginTailUser {
   id: string;
@@ -27,6 +28,7 @@ export interface LoginTailUser {
 
 export async function finishLogin(req: NextRequest, user: LoginTailUser, ip: string): Promise<string> {
   const { token, sessionId, device } = await completeLogin(req, user);
+  const client = clientOfRequest(req);
 
   const now = new Date();
   prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: now } }).catch(() => { /* non-fatal */ });
@@ -66,7 +68,7 @@ export async function finishLogin(req: NextRequest, user: LoginTailUser, ip: str
         }
       }
       await prisma.loginEvent
-        .create({ data: { userId: user.id, ip: ip === "unknown" ? null : ip, device, country } })
+        .create({ data: { userId: user.id, ip: ip === "unknown" ? null : ip, device, country, client } })
         .catch((e) => logger.warn("login-tail", "login event write failed", { reason: (e as Error).message }));
       if (country) await updateSessionCountry(user.id, sessionId, country).catch(() => {});
       await sendNewLoginAlertEmail(user.email, greetingName(user.name), timeStr, location, device);

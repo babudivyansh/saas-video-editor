@@ -76,10 +76,11 @@ export function AutoClipScreen() {
     void useAutoClipUpload.getState().hydrate();
   }, []);
 
-  const choose = (f: PickedFile) => {
+  const choose = (f: PickedFile, via: "upload" | "share" = "upload") => {
     const problem = uploadProblem(f, plan);
     setFileError(problem);
     if (problem) return;
+    track(via === "share" ? "autoclip_source_share" : "autoclip_source_upload");
     setSource({ kind: "upload", fileName: f.name, sizeBytes: f.sizeBytes, mimeType: f.mimeType as Mime, durationSec: f.durationSec, uri: f.uri, width: f.width, height: f.height });
   };
 
@@ -89,10 +90,11 @@ export function AutoClipScreen() {
     const input = useSharedInput.getState().take();
     if (!input) return;
     if (input.kind === "unsupported") return toast(input.message, "error");
-    if (input.kind === "file") return choose({ ...input, mimeType: mimeOf(input.name, input.mimeType) });
+    if (input.kind === "file") return choose({ ...input, mimeType: mimeOf(input.name, input.mimeType) }, "share");
     const problem = appLinkProblem(input.url, ctx.data?.linkHosts);
     if (problem) return toast(problem, "error");
     setFileError(null);
+    track("autoclip_source_share");
     setSource({ kind: "link", url: input.url.trim(), title: input.title, durationSec: null });
   });
   useEffect(() => {
@@ -170,6 +172,7 @@ export function AutoClipScreen() {
 
   const generate = async (allowCreditOverflow = false): Promise<void> => {
     if (!source || !ctx.data) return;
+    if (!allowCreditOverflow) track("autoclip_generate_tapped");
     // Known to be short before anything is sent: say so now, not after an upload.
     if (short && !allowCreditOverflow) {
       return setShortfall({
@@ -383,6 +386,7 @@ export function AutoClipScreen() {
         hosts={ctx.data?.linkHosts}
         onClose={() => setSheet(null)}
         onPick={(s) => {
+          track("autoclip_source_link");
           setSource(s);
           setSheet(null);
         }}
@@ -392,6 +396,7 @@ export function AutoClipScreen() {
         assets={ctx.data?.videoAssets ?? []}
         onClose={() => setSheet(null)}
         onPick={(a) => {
+          track("autoclip_source_assets");
           setSource({ kind: "asset", assetId: a.id, title: a.title, durationSec: a.durationSec });
           setSheet(null);
         }}

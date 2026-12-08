@@ -6,6 +6,7 @@ import { holdToolJobs, lastToolJob } from "@mocks/jobs";
 import { ApiError, resetMockScenarios, setMockDelay, setMockScenario } from "@mocks/core";
 import { installMockServer, MOCK_ROUTES } from "@/test/mockServer";
 import { accountFixture, installFakeApi, videoAssetFixture } from "@/test/fakeApi";
+import * as analytics from "@/lib/analytics";
 import * as push from "@/lib/push";
 import { makeWrapper } from "@/test/providers";
 import { AIMediaScreen } from "../AIMediaScreen";
@@ -132,6 +133,7 @@ describe("AutoClip", () => {
   });
 
   it("starts a run from Assets and opens the project", async () => {
+    const tracked = jest.spyOn(analytics, "track");
     const r = open("/create/autoclip");
     fireEvent.press(await screen.findByRole("button", { name: "From Assets. 1 video" }));
     fireEvent.press(screen.getByRole("button", { name: /^Founders Pod · Ep. 42/ }));
@@ -140,6 +142,9 @@ describe("AutoClip", () => {
     await waitFor(() => expect(r.getPathname()).toBe("/create/run/run_p1"));
     expect(server.to("POST", "/jobs")[0]!.body).toMatchObject({ source: { kind: "asset", assetId: "ast_1" }, settings: { clipCount: 8, aspectRatio: "9:16" } });
     expect(useAutoClipDraft.getState().source).toBeNull();
+    // ANL-T2: where the video came from, the tap, and the start.
+    expect(tracked.mock.calls.map(([e]) => e)).toEqual(["autoclip_source_assets", "autoclip_generate_tapped", "autoclip_started"]);
+    tracked.mockRestore();
   });
 
   it("sends 4:5, the zoom style and AI B-roll (Agency) with the run", async () => {

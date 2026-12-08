@@ -8,6 +8,7 @@ import { validateDoc } from "@/lib/editor/types";
 import { buildStudioDoc, STUDIO_ASPECTS, STUDIO_PRODUCT_TYPE } from "@/lib/captions/studio";
 import { resolveTemplateId } from "@clipiro/shared/caption-templates";
 import type { CaptionStyleOverride } from "@clipiro/shared/caption-style";
+import { currentClient } from "@/lib/request-client";
 
 const ASPECTS = STUDIO_ASPECTS.map((a) => a.value) as [string, ...string[]];
 
@@ -58,6 +59,7 @@ export const POST = withRateLimit(
     const project = await prisma.project.create({
       data: {
         userId: auth.userId,
+        client: currentClient(),
         title: asset.name.replace(/\.[a-z0-9]+$/i, "") || "Untitled captions",
         productType: STUDIO_PRODUCT_TYPE,
         status: "draft",

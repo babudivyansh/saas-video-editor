@@ -116,6 +116,7 @@ interface Acquisition {
   webVitals: Array<{ metric: string; good: number; needsImprovement: number; poor: number; goodPct: number | null }>;
   storage: Array<{ date: string; gb: number }>;
   storageNowGb: number;
+  clients: Array<{ name: string; web: number; android: number }>;
 }
 interface Top {
   topCreditUsers: Array<{ userId: string; label: string; credits: number; generations: number }>;
@@ -621,6 +622,27 @@ export default function AdminDashboardPage() {
                           { key: "failed", name: "Failed", color: PALETTE[3] },
                         ]}
                       />
+                    </ChartContainer>
+                  </div>
+                  <div className={SPAN[12]}>
+                    <ChartContainer title="Web vs Android app" subtitle={`What each client made · last ${range} days`}>
+                      <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        {acquisition.data.clients.map((c) => {
+                          const total = c.web + c.android;
+                          const pct = total ? Math.round((c.android / total) * 100) : 0;
+                          return (
+                            <li key={c.name} className="space-y-1.5">
+                              <p className="text-xs font-semibold text-fg">{c.name}</p>
+                              <div className="h-2 rounded-full bg-surface-3 overflow-hidden" role="img" aria-label={`${pct}% from the Android app`}>
+                                <div className="h-full bg-emerald-bright" style={{ width: `${pct}%` }} />
+                              </div>
+                              <p className="text-[11px] text-fg-muted">
+                                Android <span className="font-semibold text-fg">{compact(c.android)}</span> ({pct}%) · Web {compact(c.web)}
+                              </p>
+                            </li>
+                          );
+                        })}
+                      </ul>
                     </ChartContainer>
                   </div>
                 </>

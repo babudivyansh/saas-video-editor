@@ -21,6 +21,7 @@ import { uploadToAssets } from "./toolUpload";
 import type { UploadFile } from "./upload";
 import { aiLabel } from "../assets/AssetSheet";
 import { openReport } from "../reports/ReportSheet";
+import { track } from "@/lib/analytics";
 
 // The pieces every AI tool screen shares (AI Media's tabs, the file tools):
 // the cost bar, running a job with its progress and refusals, the file a tool
@@ -79,6 +80,7 @@ export function useToolJob(cost: number) {
         toast(job.error ?? "That didn’t work. Your credits were refunded.", "error");
         return null;
       }
+      track(`tool_run.${job.type}`);
       return job;
     } catch (e) {
       if (e instanceof ApiError && e.status === 402) setShortfall({ cost, balance: ctx.data?.aiCredits ?? null });

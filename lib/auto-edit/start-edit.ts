@@ -29,6 +29,7 @@ import {
 } from "./billing";
 import { getAutoEditQueue } from "./queue";
 import type { AutoEditOptions } from "./templates";
+import { currentClient } from "@/lib/request-client";
 
 function startOfMonthUtc(now = new Date()): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
@@ -93,6 +94,7 @@ export async function startAutoEdit(args: {
   const project = await prisma.project.create({
     data: {
       userId: userId,
+      client: currentClient(),
       title: asset.name.replace(/\.[a-z0-9]{2,4}$/i, "").slice(0, 120) || "Autopilot edit",
       // An editor project (Home, Continue and the editor all route it as one);
       // subtitlesStyle.autoEdit is what marks it as an Auto Edit.

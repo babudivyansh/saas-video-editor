@@ -131,3 +131,10 @@ jest.mock("expo-share-intent", () => {
     },
   };
 });
+
+// expo-store-review (native): available, and asking does nothing.
+jest.mock("expo-store-review", () => ({
+  isAvailableAsync: jest.fn(async () => true),
+  hasAction: jest.fn(async () => true),
+  requestReview: jest.fn(async () => {}),
+}));

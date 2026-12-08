@@ -8,6 +8,7 @@ import { colors, type } from "@/theme";
 import { AuthScaffold, FooterLink } from "./AuthScaffold";
 import { continueWithGoogle } from "./finish";
 import { useSubmit } from "./useSubmit";
+import { track } from "@/lib/analytics";
 
 const SITE = "https://clipiro.com";
 
@@ -31,6 +32,7 @@ export function SignupScreen() {
     if (!agree) errs.agree = "Accept the Terms and Privacy Policy to continue";
     setErrors(errs);
     if (!parsed.success || !agree) return;
+    track("signup_started");
     run(async () => {
       const res = await auth.signup(parsed.data);
       router.push({ pathname: "/otp", params: { email: res.email, signupToken: res.signupToken, mode: "signup" } });

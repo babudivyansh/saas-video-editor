@@ -12,6 +12,7 @@ import { POST as webBackgroundRemover } from "@/app/api/tools/background-remover
 import { POST as webEnhanceSpeech } from "@/app/api/tools/enhance-speech/route";
 import { POST as webFaceSwap } from "@/app/api/tools/face-swap/route";
 import { POST as webImage } from "@/app/api/tools/image-generator/route";
+import { POST as webPhotoEdit } from "@/app/api/tools/photo-edit/route";
 import { POST as webSubtitleRemover } from "@/app/api/tools/subtitle-remover/route";
 import { POST as webVocalRemover } from "@/app/api/tools/vocal-remover/route";
 import { POST as webVoiceChanger } from "@/app/api/tools/voice-changer/route";
@@ -311,6 +312,26 @@ export const POST = withMobileAuth(async (req: NextRequest, auth) => {
     case "editor-ai":
       result = await startEditorAi(req, b);
       break;
+    case "photo-edit": {
+      // The web's own checks: plan per action, the Free daily cap, the prompt policy.
+      if (b.action === "edit" && !b.prompt) {
+        result = { ok: false, res: mobileError(400, "Describe the change you want.") };
+        break;
+      }
+      const r = await callWeb(webPhotoEdit, req, {
+        action: b.action,
+        assetId: b.assetId,
+        ...(b.action === "edit" ? { prompt: b.prompt, model: "auto" } : {}),
+        ...(b.action === "expand" ? { ratio: b.ratio ?? "1:1" } : {}),
+        ...(b.action === "upscale" ? { upscaleFactor: b.upscaleFactor ?? 2 } : {}),
+        variations: 1,
+        idempotencyKey: b.idempotencyKey,
+      });
+      if (r.status === 403 && typeof r.json.requiredTier === "string") {
+        result = { ok: false, res: mobileError(403, String(r.json.error ?? "This needs a higher plan."), { code: "plan_required", requiredTier: r.json.requiredTier }) };
+      } else result = await toolJob(r);
+      break;
+    }
     case "enhance-speech":
     case "vocal-remover":
     case "voice-changer":

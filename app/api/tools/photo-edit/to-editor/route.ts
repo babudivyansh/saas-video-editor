@@ -6,6 +6,7 @@ import { withRateLimit } from "@/lib/with-rate-limit";
 import { serializeOneAsset } from "@/lib/asset-serialize";
 import type { TimelineDoc } from "@/lib/editor/types";
 import { aspectForImage } from "@/lib/photo-edit/ratios";
+import { currentClient } from "@/lib/request-client";
 
 // POST /api/tools/photo-edit/to-editor { assetId }
 // "Send to video editor": a new editor project with the photo on the image
@@ -44,6 +45,7 @@ async function handlePOST(req: NextRequest) {
   const project = await prisma.project.create({
     data: {
       userId: auth.userId,
+      client: currentClient(),
       title: asset.name.replace(/\.[^.]+$/, "").slice(0, 100) || "Edited photo",
       productType: "editor",
       editorDoc: doc as unknown as object,

@@ -7,6 +7,7 @@ import { resignOwnedMediaUrl, sourceUrlError } from "@/lib/source-url";
 import { getAssetReadUrl } from "@/utils/s3-upload";
 import { withRateLimit } from "@/lib/with-rate-limit";
 import { withRunProgress } from "@/lib/run-progress";
+import { currentClient } from "@/lib/request-client";
 
 // Stored media URLs are permanent and unsigned; re-sign before handing one out.
 // Server-written URLs only (clip thumbnails) — see resignOwnedMediaUrl below.
@@ -113,6 +114,7 @@ async function handlePOST(req: NextRequest) {
   const project = await prisma.project.create({
     data: {
       userId: auth.userId,
+      client: currentClient(),
       title,
       script: body.script ?? "",
       voiceId: body.voiceId ?? "",

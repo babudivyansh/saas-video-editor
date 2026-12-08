@@ -24,9 +24,10 @@ export const assetSourceSchema = z.enum([
   "face-swap",
   "subtitle-remover",
   "cut-and-crop",
+  "photo-edit",
 ]);
 export type AssetSource = z.infer<typeof assetSourceSchema>;
-export const AI_SOURCES: readonly AssetSource[] = ["image-generator", "voiceover", "enhance-speech", "vocal-remover", "voice-changer", "background-remover", "face-swap", "subtitle-remover"];
+export const AI_SOURCES: readonly AssetSource[] = ["image-generator", "voiceover", "enhance-speech", "vocal-remover", "voice-changer", "background-remover", "face-swap", "subtitle-remover", "photo-edit"];
 
 export const assetSchema = z.object({
   id: z.string(),

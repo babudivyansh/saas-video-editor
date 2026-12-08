@@ -33,7 +33,7 @@ export async function cancelToolJob(id: string): Promise<{ ok: true }> {
 
 export function startToolJob(body: Record<string, unknown>): string {
   const type = String(body.type);
-  if (!["ai-image", "voiceover", "enhance-speech", "vocal-remover", "voice-changer", "background-remover", "face-swap", "subtitle-remover", "editor-ai"].includes(type)) throw new ApiError("Unknown job type", 400);
+  if (!["ai-image", "voiceover", "enhance-speech", "vocal-remover", "voice-changer", "background-remover", "face-swap", "subtitle-remover", "editor-ai", "photo-edit"].includes(type)) throw new ApiError("Unknown job type", 400);
   if ((type === "face-swap" || type === "subtitle-remover") && planOf() === "free") {
     throw Object.assign(new ApiError(`${type === "face-swap" ? "Face Swap" : "Subtitle Remover"} requires the pro plan or higher.`, 403), { code: "plan_required" });
   }
@@ -55,6 +55,7 @@ function result(j: Started, n: string): Asset {
     const voice = VOICE_NAMES[String(j.body.voiceId)] ?? "Brian";
     return addAiAsset({ id: `vc_${n}`, name: `voice-changed-${n}.mp3`, kind: "audio", source: "voice-changer", madeWith: voice, durationSec: 12, url: `https://cdn.test/vc_${n}.mp3` });
   }
+  if (j.type === "photo-edit") return addAiAsset({ id: `pe_${n}`, name: `edited-${n}.png`, kind: "image", source: "photo-edit", madeWith: "Gemini 2.5 Flash Image", thumbnailUrl: "asset:creator-smile", url: `https://cdn.test/pe_${n}.png` });
   if (j.type === "editor-ai" && j.body.tool === "dub") return addAiAsset({ id: `dub_${n}`, name: `dub-${String(j.body.targetLang)}-${n}.mp3`, kind: "audio", source: "voiceover", durationSec: Number(j.body.duration), url: `https://cdn.test/dub_${n}.mp3` });
   if (j.type === "editor-ai") return addAiAsset({ id: `subs_${n}`, name: `subtitles-removed-${n}.mp4`, kind: "video", source: "subtitle-remover", durationSec: Number(j.body.duration), thumbnailUrl: "asset:keynote-stage", url: `https://cdn.test/subs_${n}.mp4` });
   if (j.type === "background-remover") return addAiAsset({ id: `bg_${n}`, name: `photo-no-bg-${n}.png`, kind: "image", source: "background-remover", thumbnailUrl: "asset:founder-portrait", url: `https://cdn.test/bg_${n}.png` });

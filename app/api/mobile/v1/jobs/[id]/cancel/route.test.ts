@@ -13,6 +13,7 @@ vi.mock("@/app/api/tools/subtitle-remover/route", () => ({ DELETE: vi.fn() }));
 vi.mock("@/app/api/tools/vocal-remover/route", () => ({ DELETE: vi.fn() }));
 vi.mock("@/app/api/tools/voice-changer/route", () => ({ DELETE: vi.fn() }));
 vi.mock("@/app/api/tools/voiceover/route", () => ({ DELETE: vi.fn() }));
+vi.mock("@/app/api/tools/photo-edit/route", () => ({ DELETE: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ getAuthUser: vi.fn(async () => ({ userId: "u1", email: "m@x.co", sessionId: "s1" })), convertToMobileSession: vi.fn(), verifyToken: vi.fn() }));
 const readJob = vi.fn();
 // Not the real module: it pulls in the render queue, whose worker heartbeat would start here.

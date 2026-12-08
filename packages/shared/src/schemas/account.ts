@@ -195,10 +195,31 @@ export const subscriptionChangeResponse = z.object({ cancelAtPeriodEnd: z.boolea
 
 // ── Analytics (POST /events, mobile Phase 15 R2 A) ─────────────────────────
 // First-party daily counts per event and app version; nothing about who.
-export const APP_EVENTS = ["app_open", "signup_completed", "autoclip_started", "export_started", "post_created"] as const;
-export type AppEvent = (typeof APP_EVENTS)[number];
+export const APP_EVENTS = [
+  "app_open",
+  "signup_started",
+  "signup_completed",
+  "autoclip_started",
+  "autoclip_generate_tapped",
+  "autoclip_source_upload",
+  "autoclip_source_assets",
+  "autoclip_source_link",
+  "autoclip_source_share",
+  "export_started",
+  "post_created",
+  "clip_saved",
+  "clip_shared",
+  "clip_posted",
+  "report_sent",
+] as const;
+/**
+ * Events that carry a value are one count per value (AppEventDaily has no
+ * property column): "tool_run.<job type>", "push_opened.<notification type>".
+ */
+export const APP_EVENT_WITH_VALUE = /^(tool_run|push_opened)\.[a-z0-9_-]{1,40}$/;
+export type AppEvent = (typeof APP_EVENTS)[number] | `tool_run.${string}` | `push_opened.${string}`;
 export const appEventRequest = z.object({
-  event: z.enum(APP_EVENTS),
+  event: z.union([z.enum(APP_EVENTS), z.string().regex(APP_EVENT_WITH_VALUE)]),
   /** "1.0.0": the app's version, a short boring token. */
   appVersion: z.string().regex(/^\d{1,3}\.\d{1,3}\.\d{1,3}$/),
 });
