@@ -4,7 +4,7 @@
   "preheader": "Drop in one take, approve the plan, get a finished Reel or YouTube video. Live now on every plan.",
   "audience": { "plan": "all" },
   "blocks": [
-    { "kind": "image", "src": "https://clipiro.com/email/autopilot-hero.png", "alt": "Clipiro Autopilot: a 2:41 raw take with its pauses cut becomes a finished 0:48 vertical edit with captions, zooms, B-roll, music and colour.", "href": "/dashboard/auto-edit" },
+    { "kind": "image", "src": "https://clipiro.com/email/autopilot-hero-v2.jpg", "alt": "Clipiro Autopilot: a raw 2:41 take with its pauses, ums and retake cut becomes a finished vertical Reel with a zoom, bold captions, AI B-roll and music.", "href": "/dashboard/auto-edit" },
     { "kind": "heading", "text": "Autopilot is live, {{name}}" },
     { "kind": "paragraph", "text": "Starting today, you can hand Clipiro a raw take and get back a finished, ready-to-post video. Autopilot shows you its plan first, so you stay in charge, then does the editing in a couple of minutes." },
     { "kind": "list", "items": [
