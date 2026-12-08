@@ -13,7 +13,9 @@ export const AUTOPILOT = {
   fullName: "Clipiro Autopilot",
   live: AUTO_EDIT_LIVE,
   /** Where the promo sends people: the card's anchor before launch, the tool after. */
-  href: AUTO_EDIT_LIVE ? "/dashboard/auto-edit" : "/#autopilot",
+  href: AUTO_EDIT_LIVE ? "/dashboard/auto-edit" : "/tools/autopilot",
+  /** The product page: what it does, the styles, pricing and FAQs. */
+  page: "/tools/autopilot",
   badge: AUTO_EDIT_LIVE ? "New" : "Coming soon",
   headline: "Put your video on Autopilot",
   subhead:

@@ -18,6 +18,7 @@ import CTABanner from "@/app/components/landing/CTABanner";
 import { isFreeTool } from "@/lib/free-tools";
 import { getToolContent } from "../content";
 import { getToolImages } from "../toolImages";
+import { AUTOPILOT } from "@/lib/campaigns/autopilot";
 
 const SITE_URL = "https://clipiro.com";
 
@@ -116,7 +117,7 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
       <PageHero
         // Both claims are already made on /pricing, so neither is a new
         // assertion we would have to stand behind.
-        badge={isFree ? "Free — no card required" : "3-day money-back guarantee"}
+        badge={slug === "autopilot" ? AUTOPILOT.badge : isFree ? "Free — no card required" : "3-day money-back guarantee"}
         eyebrow={categoryLabel}
         title={content.h1}
         // The definition goes first: it is the sentence an answer engine can
@@ -144,7 +145,7 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
       >
         <div className="flex flex-wrap items-center gap-3">
           <Button href={tool.href} size="lg">
-            {isFree ? `Use ${tool.title} free` : `Try ${tool.title}`}
+            {slug === "autopilot" ? AUTOPILOT.cta : isFree ? `Use ${tool.title} free` : `Try ${tool.title}`}
           </Button>
           <Button href="/pricing" variant="secondary" size="lg">
             See pricing

@@ -104,3 +104,15 @@ describe("tool artwork", () => {
     }
   });
 });
+
+describe("Autopilot page numbers", () => {
+  it("quotes the limits and prices lib/auto-edit/billing.ts enforces", async () => {
+    const b = await import("@/lib/auto-edit/billing");
+    const text = JSON.stringify(TOOL_CONTENT.autopilot);
+    expect(text).toContain(`up to ${b.AUTO_EDIT_MAX_SEC / 60} minutes`);
+    expect(text).toContain(`${b.AUTO_EDIT_FREE_MAX_SEC / 60} minute on the free plan`);
+    expect(text).toContain(`plus ${b.AUTO_EDIT_CREDITS} AI credits`);
+    expect(text).toContain(`costs ${b.AUTO_EDIT_TWEAK_CREDITS} credits`);
+    expect(text).toContain(`includes ${b.AUTO_EDIT_FREE_PER_MONTH} Autopilot edits a month`);
+  });
+});

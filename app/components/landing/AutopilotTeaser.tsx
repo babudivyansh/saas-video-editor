@@ -1,21 +1,18 @@
 // Landing page card for Clipiro Autopilot (Auto Edit) — a "Coming soon"
 // promotion until the launch switch flips (lib/auto-edit/launch.ts), then
 // the same card says "New" and links to the tool. Copy: lib/campaigns/autopilot.ts.
-// The visual is drawn in CSS (a raw take with its pauses → the finished
-// vertical edit), so it needs no image and stays sharp at any size.
+// The picture is real footage (public/tools/autopilot-hero.webp), shared with
+// the email and the /tools/autopilot page.
 
+import Image from "next/image";
 import Link from "next/link";
 import Reveal from "@/app/components/Reveal";
 import ShowcaseGlow from "@/app/components/marketing/ShowcaseGlow";
 import { CheckIcon, ArrowRightIcon } from "@/app/components/landing/icons";
 import { AUTOPILOT } from "@/lib/campaigns/autopilot";
+import { TOOL_IMAGES } from "@/app/tools/toolImages";
 
-/** Kept / cut pieces of the raw take (widths in %), for the timeline strip. */
-const TAKE: { w: number; cut?: boolean }[] = [
-  { w: 9 }, { w: 4, cut: true }, { w: 14 }, { w: 6, cut: true }, { w: 11 }, { w: 3, cut: true },
-  { w: 16 }, { w: 7, cut: true }, { w: 12 }, { w: 4, cut: true }, { w: 14 },
-];
-const LAYERS = ["Cuts", "Captions", "Zooms", "B-roll", "Music", "Colour"];
+const HERO = TOOL_IMAGES.autopilot.primary;
 
 function Badge() {
   return (
@@ -26,58 +23,6 @@ function Badge() {
       </span>
       {AUTOPILOT.badge}
     </span>
-  );
-}
-
-function Visual() {
-  return (
-    <div aria-hidden="true" className="relative flex flex-col gap-6 self-center rounded-[18px] border border-card-border bg-surface-1 p-5 sm:p-7">
-      {/* The raw take: kept pieces and the pauses/retakes Autopilot removes. */}
-      <div>
-        <div className="flex items-center justify-between text-xs font-semibold text-fg-muted">
-          <span>Your raw take</span>
-          <span className="font-mono">2:41</span>
-        </div>
-        <div className="mt-2 flex h-9 gap-[3px] overflow-hidden rounded-lg">
-          {TAKE.map((p, i) => (
-            <span
-              key={i}
-              style={{ width: `${p.w}%` }}
-              className={p.cut ? "rounded-[3px] bg-[repeating-linear-gradient(135deg,transparent_0_4px,rgb(255_255_255/0.08)_4px_8px)] ring-1 ring-inset ring-line" : "rounded-[3px] bg-surface-3"}
-            />
-          ))}
-        </div>
-        <p className="mt-2 text-xs text-fg-subtle">Pauses, ums and the retake, cut</p>
-      </div>
-
-      <div className="flex items-center gap-5">
-        {/* The finished vertical edit. */}
-        <div className="relative aspect-[9/16] w-[38%] max-w-[170px] shrink-0 overflow-hidden rounded-[18px] border border-line-strong bg-gradient-to-b from-surface-3 to-surface-1">
-          <span className="absolute left-1/2 top-[18%] w-[86%] -translate-x-1/2 text-center text-[11px] font-black uppercase leading-tight text-fg sm:text-xs">
-            One trick that saved me <span className="text-primary">10 hours</span>
-          </span>
-          <span className="absolute bottom-[22%] left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-fg px-2 py-0.5 text-[10px] font-extrabold text-bg">
-            every <span className="underline decoration-primary decoration-2 underline-offset-2">single</span> week
-          </span>
-          <span className="absolute inset-x-2 top-2 h-[3px] overflow-hidden rounded-full bg-line">
-            <span className="block h-full w-2/3 rounded-full bg-primary" />
-          </span>
-          <span className="absolute bottom-2 right-2 font-mono text-[10px] text-fg-muted">0:48</span>
-        </div>
-        <div className="flex min-w-0 flex-col gap-2">
-          <span className="text-xs font-semibold text-fg-muted">Your finished edit</span>
-          <div className="flex flex-wrap gap-1.5">
-            {LAYERS.map((l) => (
-              <span key={l} className="inline-flex items-center gap-1 rounded-full border border-primary/35 bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-fg">
-                <CheckIcon className="h-3 w-3 text-primary" />
-                {l}
-              </span>
-            ))}
-          </div>
-          <span className="text-xs text-fg-subtle">Reels, Shorts, TikTok or 16:9 YouTube</span>
-        </div>
-      </div>
-    </div>
   );
 }
 
@@ -124,12 +69,16 @@ export default function AutopilotTeaser() {
                     {AUTOPILOT.cta}
                     <ArrowRightIcon className="h-4 w-4" />
                   </Link>
-                  <span className="text-sm text-ink-soft">
-                    {AUTOPILOT.live ? "Included on every plan, Free too" : "Take a look now. We’ll email you the day it opens."}
-                  </span>
+                  <Link href={AUTOPILOT.page} className="inline-flex items-center gap-1.5 text-sm font-bold text-brand-deep no-underline hover:text-brand-dark">
+                    See how it works
+                    <ArrowRightIcon className="h-4 w-4" />
+                  </Link>
                 </div>
               </div>
-              <Visual />
+              {/* The same real-footage art as the email and /tools/autopilot. */}
+              <Link href={AUTOPILOT.page} className="self-center overflow-hidden rounded-[18px]" aria-label="See how Clipiro Autopilot works">
+                <Image src={HERO.src} alt={HERO.alt} width={HERO.width} height={HERO.height} placeholder="blur" blurDataURL={HERO.blurDataURL} sizes="(min-width: 1024px) 560px, 100vw" className="h-auto w-full" />
+              </Link>
             </div>
           </ShowcaseGlow>
         </Reveal>

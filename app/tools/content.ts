@@ -13,6 +13,7 @@ import { FREE_TIER_MONTHLY_BONUS_MINUTES, TIER_MAX_AUTOCLIP_SOURCE_SECONDS, type
 import { VOICE_SEED } from "@/lib/voices/catalog";
 import { FREE_TOOL_DAILY_CAPS } from "@/lib/free-tools";
 import { LIBRARY_VOICES } from "@/lib/voices/library";
+import { AUTO_EDIT_LIVE } from "@/lib/auto-edit/launch";
 
 /** Counted, not typed: the caption library grows in weekly drops. */
 const CAPTION_TEMPLATE_COUNT = CAPTION_TEMPLATES.length;
@@ -147,6 +148,46 @@ export const TOOL_CONTENT: Record<string, ToolContent> = {
       { question: "Can I edit the clips afterwards?", answer: "Yes. Every clip opens in the editor, so you can retime the cut, change the caption style, or swap the crop before exporting." },
       { question: "What source videos work best?", answer: "Anything with clear speech — podcasts, interviews, streams, lectures, reaction videos. Clean audio matters more than resolution." },
       { question: "Can I clip a Twitch stream?", answer: "Yes. Paste the link to a past broadcast or highlight and AutoClip imports it; a channel that is still live can be imported once the VOD is up. Streaming GTA 6? See the GTA 6 clip maker page at clipiro.com/gta-6-clip-maker." },
+      COMMERCIAL_FAQ,
+    ],
+  },
+
+  // Auto Edit's public name. Numbers mirror lib/auto-edit/billing.ts (a
+  // server-only module, so they are restated here, not imported).
+  autopilot: {
+    h1: "Turn your raw take into a finished Reel",
+    updatedAt: "2026-12-08",
+    metaTitle: "Autopilot — AI Video Editor for Reels & Shorts",
+    metaDescription:
+      "Drop in one raw take. Clipiro Autopilot cuts pauses and retakes, adds captions, zooms, B-roll and music, and hands back a finished Reel, Short or YouTube video.",
+    definition:
+      "Clipiro Autopilot is an AI video editor that turns one raw take of up to 3 minutes into a finished Reel, Short or YouTube video with cuts, captions, zooms, B-roll, music and colour.",
+    lede: "Film yourself once, as you are. Autopilot listens, plans the edit, shows you the plan, and does the editing a freelancer would: the dead air gone, your best line first, captions that pop, B-roll where you name something, music under your voice.",
+    steps: [
+      { title: "Drop your take", body: "Upload a video of up to 3 minutes (1 minute on the free plan) or pick one from your library. Add your own extra shots if you have them." },
+      { title: "Approve the plan", body: "Pick one of 15 styles or let the AI choose after it has listened. You see what it will cut, zoom and add before anything is spent." },
+      { title: "Post the edit", body: "Download it, open it in the editor to change anything by hand, or ask for changes in plain words. On paid plans it can go straight to Social Tracker: YouTube posts itself, Instagram and Facebook get a ready-to-post reminder." },
+    ],
+    benefits: [
+      { title: "An editor's work, not a filter", body: "Silences, ums, false starts and retakes are cut, your strongest line opens the video, and every cut keeps captions in sync." },
+      { title: "15 styles that look different", body: "Bold Talker, Clean Minimal, Story Time, Hype, Cinematic Vlog and more, each with its own pace, captions, graphics, sound effects, music and colour grade." },
+      { title: "Looks and sounds finished", body: "Automatic colour correction, a cleaner voice and loudness set for social, with AI B-roll and music matched to the edit." },
+      { title: "Every choice stays editable", body: "Autopilot builds a normal editor timeline, so any cut, caption, zoom or B-roll shot can be changed by hand afterwards." },
+      { title: "Vertical or YouTube from one take", body: "Make a 9:16 Reel, Short or TikTok, or a 16:9 YouTube video with chapter cards and an end card." },
+      { title: "Your brand, applied for you", body: "With a brand kit, every edit uses your caption style, colour and logo without you setting them each time." },
+    ],
+    faqs: [
+      {
+        question: "When can I use Autopilot?",
+        answer: AUTO_EDIT_LIVE
+          ? "Now, on every plan including the free one. Open Autopilot from the dashboard, drop in a take and approve the plan."
+          : "Very soon. It is coming to every plan, including the free one, and we will email you the day it opens. You can already take a look at it from your dashboard.",
+      },
+      { question: "How long can my video be?", answer: "Up to 3 minutes on paid plans and 1 minute on the free plan. Autopilot is made for one take of you talking; for long videos such as podcasts and streams, use AutoClip to cut them into clips." },
+      { question: "How is Autopilot priced?", answer: "Each edit uses Clip Minutes for the length of your take plus 5 AI credits. Trying another style on the same take costs 2 credits, and a failed edit is refunded in full. The free plan includes 3 Autopilot edits a month, watermarked at 720p." },
+      { question: "Can I change the edit afterwards?", answer: "Yes. Ask for changes in plain words (\"more zooms\", \"cut the part about pricing\"), or open it in the editor, where every cut, caption and B-roll shot is a normal clip you can move or delete." },
+      { question: "Does it work in Hindi and other languages?", answer: "Yes. Autopilot listens in the language you speak, including Hindi and Hinglish, and writes the captions in it." },
+      { question: "Can I use my own B-roll?", answer: "Yes. Add up to 5 of your own clips or photos and Autopilot cuts to them where they fit, before it generates any AI B-roll." },
       COMMERCIAL_FAQ,
     ],
   },

@@ -272,6 +272,18 @@ const PRIMARY: Record<string, ReactNode> = {
     </g>
   ),
 
+  // A raw take with its cuts marked, turning into one finished vertical edit.
+  autopilot: (
+    <g>
+      <Track x={80} y={150} w={360} h={44} segments={[3, 1, 4, 1, 2, 1, 3]} active={2} />
+      <Arrow x={470} y={172} w={70} />
+      <Phone x={580} y={40} h={312} />
+      <Panel x={604} y={240} w={150} h={26} r={8} fill={BRAND} />
+      <Bar x={620} y={204} w={118} h={14} fill={INK} />
+      <Sparkle cx={736} cy={96} r={16} fill={BRAND} />
+    </g>
+  ),
+
   // The same captioned shot in three shapes, one word picked out in each.
   "caption-studio": (
     <g>
@@ -565,6 +577,7 @@ const SECONDARY: Record<string, ReactNode> = {
 const DESCRIPTIONS: Record<string, string> = {
   "video-editor": "a video preview above a multi-track timeline with a playhead",
   "auto-clip": "a long timeline with three moments bracketed, each becoming a vertical clip",
+  autopilot: "a raw take with its pauses marked as cuts, turning into one captioned vertical edit",
   "cut-and-crop": "a video frame above a waveform with an in and out selection",
   "caption-studio": "one captioned shot in vertical, square and wide frames, one word highlighted in each",
   "ai-image-generator": "a prompt box resolving into a row of generated images",
