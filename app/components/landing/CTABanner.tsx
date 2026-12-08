@@ -10,8 +10,26 @@ import Reveal from "@/app/components/Reveal";
  * GTA 6 pages. Deliberately quiet: a dark surface card with a faint emerald
  * glow and a thin highlight line, so it reads as part of the page rather than
  * a loud full-bleed gradient block. Colour comes from the one primary button.
+ *
+ * The copy defaults to the AutoClip message; a product page with its own
+ * story (Autopilot) passes its own eyebrow, title, body and signed-in link.
  */
-export default function CTABanner() {
+type CTABannerProps = {
+  eyebrow?: string;
+  title?: string;
+  body?: string;
+  /** Where the primary button goes for a signed-in user, and its label. */
+  signedInHref?: string;
+  signedInLabel?: string;
+};
+
+export default function CTABanner({
+  eyebrow = "Free to start · no credit card",
+  title = "Turn your next long video into shorts worth posting",
+  body = "Drop in a podcast, stream or interview and get ready-to-post clips with captions in minutes.",
+  signedInHref = "/dashboard",
+  signedInLabel = "Go to Dashboard",
+}: CTABannerProps = {}) {
   const { user, openAuthModal } = useAuth();
 
   const primary =
@@ -37,20 +55,20 @@ export default function CTABanner() {
             <div className="relative mx-auto flex max-w-2xl flex-col items-center">
               <span className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-2 px-3 py-1 text-xs font-medium text-fg-muted">
                 <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-emerald-bright" />
-                Free to start · no credit card
+                {eyebrow}
               </span>
 
               <h2 className="mt-5 text-balance text-3xl font-semibold leading-[1.15] tracking-[-0.025em] text-fg md:text-[2.75rem]">
-                Turn your next long video into shorts worth posting
+                {title}
               </h2>
               <p className="mt-3 max-w-xl text-balance text-base leading-relaxed text-fg-muted md:text-[17px]">
-                Drop in a podcast, stream or interview and get ready-to-post clips with captions in minutes.
+                {body}
               </p>
 
               <div className="mt-8 flex w-full flex-col items-center justify-center gap-3 sm:w-auto sm:flex-row">
                 {user ? (
-                  <Link href="/dashboard" className={`${primary} w-full sm:w-auto`}>
-                    Go to Dashboard
+                  <Link href={signedInHref} className={`${primary} w-full sm:w-auto`}>
+                    {signedInLabel}
                   </Link>
                 ) : (
                   <button type="button" onClick={() => openAuthModal("register")} className={`${primary} w-full sm:w-auto`}>

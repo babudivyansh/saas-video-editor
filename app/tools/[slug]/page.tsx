@@ -205,7 +205,15 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
         </div>
       </Section>
 
-      <CTABanner />
+      {slug === "autopilot" ? (
+        <CTABanner
+          {...AUTOPILOT.banner}
+          signedInHref="/dashboard/auto-edit"
+          signedInLabel={AUTOPILOT.cta}
+        />
+      ) : (
+        <CTABanner />
+      )}
     </MarketingShell>
   );
 }
