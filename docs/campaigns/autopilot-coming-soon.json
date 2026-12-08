@@ -4,7 +4,7 @@
   "preheader": "Meet Clipiro Autopilot: drop in one raw take, get back a finished Reel with cuts, captions, B-roll and music. Coming soon.",
   "audience": { "plan": "all" },
   "blocks": [
-    { "kind": "image", "src": "https://clipiro.com/email/autopilot-hero.png", "alt": "Clipiro Autopilot: a 2:41 raw take with its pauses cut becomes a finished 0:48 vertical edit with captions, zooms, B-roll, music and colour.", "href": "/dashboard/auto-edit" },
+    { "kind": "image", "src": "https://clipiro.com/email/autopilot-hero-v2.jpg", "alt": "Clipiro Autopilot: a raw 2:41 take with its pauses, ums and retake cut becomes a finished vertical Reel with a zoom, bold captions, AI B-roll and music.", "href": "/dashboard/auto-edit" },
     { "kind": "heading", "text": "Hi {{name}}, meet Clipiro Autopilot" },
     { "kind": "paragraph", "text": "Most of the time spent editing a short isn't creative. It's cutting the pauses, re-timing captions, hunting for B-roll and finding music that fits.\n\nAutopilot does that part for you. Drop in one raw take, look over the plan it makes, approve it, and get back a finished video, ready to post." },
     { "kind": "heading", "text": "What Autopilot does" },
