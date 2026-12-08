@@ -96,7 +96,8 @@ export function AutoClipScreen() {
     setSource({ kind: "link", url: input.url.trim(), title: input.title, durationSec: null });
   });
   useEffect(() => {
-    if (shared && ctx.data) takeShared();
+    // After this render, not inside it: taking the share sets this screen's state.
+    if (shared && ctx.data) void Promise.resolve().then(takeShared);
   }, [shared, ctx.data]);
 
   // Gallery: Android's photo picker (no permission needed) knows the length.

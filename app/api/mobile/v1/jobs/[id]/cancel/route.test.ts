@@ -15,7 +15,15 @@ vi.mock("@/app/api/tools/voice-changer/route", () => ({ DELETE: vi.fn() }));
 vi.mock("@/app/api/tools/voiceover/route", () => ({ DELETE: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ getAuthUser: vi.fn(async () => ({ userId: "u1", email: "m@x.co", sessionId: "s1" })), convertToMobileSession: vi.fn(), verifyToken: vi.fn() }));
 const readJob = vi.fn();
-vi.mock("@/lib/mobile/jobs", async (orig) => ({ ...(await orig<typeof import("@/lib/mobile/jobs")>()), readJob }));
+// Not the real module: it pulls in the render queue, whose worker heartbeat would start here.
+vi.mock("@/lib/mobile/jobs", () => ({
+  readJob,
+  webJobKey: (g: string) => `mobile:webjob:${g}`,
+  parseJobId: (id: string) => {
+    const m = /^(gen|run|exp|edt)_(.+)$/.exec(id);
+    return m ? { kind: m[1], id: m[2] } : null;
+  },
+}));
 const store = new Map<string, string>();
 vi.mock("@/lib/redis", () => ({ redis: { get: vi.fn(async (k: string) => store.get(k) ?? null), del: vi.fn(async (k: string) => void store.delete(k)) } }));
 
