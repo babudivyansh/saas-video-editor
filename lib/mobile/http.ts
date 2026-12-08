@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import type { z } from "zod";
 import { convertToMobileSession, getAuthUser, requireSubscriber, verifyToken, type MobileTokens, type TokenPayload } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { runAsClient } from "@/lib/request-client";
 
 // Shared plumbing for /api/mobile/v1. Routes validate with @clipiro/shared's
 // zod schemas, answer errors as { error, code?, fields? }, and send no
@@ -97,7 +98,8 @@ export function withMobileAuth<Args extends unknown[]>(handler: (req: NextReques
   return async (req: NextRequest, ...args: Args): Promise<Response> => {
     const auth = await getAuthUser(req);
     if (!auth) return mobileError(401, "Your session has expired. Please sign in again.", { code: "unauthorized" });
-    return handler(req, auth, ...args);
+    // Rows this request creates are stamped as the app's (ANL-T1).
+    return runAsClient("android", () => handler(req, auth, ...args));
   };
 }
 

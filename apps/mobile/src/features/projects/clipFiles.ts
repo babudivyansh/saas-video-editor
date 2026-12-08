@@ -4,6 +4,7 @@ import * as Sharing from "expo-sharing";
 import { Platform } from "react-native";
 import { projects } from "@/lib/api";
 import { reportHandledError } from "@/lib/sentry";
+import { noteClipsSaved } from "@/lib/storeReview";
 
 // A clip's MP4 on the phone: fetched from its signed link
 // (GET /clips/:id/download) into the cache, then saved to the gallery
@@ -82,6 +83,7 @@ export async function shareVideo(url: string, name: string, title: string, mimeT
 export async function saveClipsToGallery(clipIds: string[], onEach?: (done: number) => void): Promise<void> {
   let i = 0;
   await addToGallery(() => fetchClipFile(clipIds[i++]!), clipIds.length, onEach);
+  void noteClipsSaved(clipIds.length); // the Play review prompt (ANL-T3)
 }
 
 /** Opens Android's share sheet with the clip's MP4 (WhatsApp, Instagram, Drive…). */

@@ -12,7 +12,13 @@ beforeEach(() => vi.clearAllMocks());
 describe("user events", () => {
   it("records a signup once per user", async () => {
     await recordSignupEvent("u1", { method: "google" });
-    expect(create).toHaveBeenCalledWith({ data: { userId: "u1", type: "signup", meta: { method: "google" }, dedupeKey: "signup:u1" } });
+    expect(create).toHaveBeenCalledWith({ data: { userId: "u1", type: "signup", meta: { method: "google" }, dedupeKey: "signup:u1", client: "web" } });
+  });
+
+  it("stamps an event made in an app request as android (ANL-T1)", async () => {
+    const { runAsClient } = await import("./request-client");
+    await runAsClient("android", () => recordSignupEvent("u2", { method: "email" }));
+    expect(create.mock.calls.at(-1)![0].data.client).toBe("android");
   });
 
   it("keys a download by user and file, keeping only the top folder", async () => {

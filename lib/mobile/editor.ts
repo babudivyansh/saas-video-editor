@@ -4,6 +4,7 @@ import { adoptExistingS3Object } from "@/lib/asset-service";
 import { getAsset, include, serialize } from "@/lib/mobile/assets";
 import { prisma } from "@/lib/prisma";
 import { copyS3Object, sanitizeS3Key } from "@/utils/s3-upload";
+import { currentClient } from "@/lib/request-client";
 
 // The editor for /api/mobile/v1: the web editor's own timeline document
 // (Project.editorDoc), so a draft opens on either. Reads go straight to the
@@ -54,7 +55,7 @@ export async function createFromAsset(userId: string, assetId: string): Promise<
   else if (a.kind === "audio") doc.tracks.audio.push({ ...base, type: "audio", assetId: a.id, srcIn: 0, volume: 1 } satisfies AudioClip);
   else doc.tracks.image.push({ ...base, type: "image", assetId: a.id, x: 0.5, y: 0.5, scalePct: 1, opacity: 1 } satisfies ImageClip);
   const p = await prisma.project.create({
-    data: { userId, title: a.name.replace(/\.[a-z0-9]+$/i, "") || "Untitled edit", productType: "editor", status: "draft", editorDoc: doc as unknown as object },
+    data: { userId, client: currentClient(), title: a.name.replace(/\.[a-z0-9]+$/i, "") || "Untitled edit", productType: "editor", status: "draft", editorDoc: doc as unknown as object },
     select: { id: true },
   });
   return { projectId: p.id };
@@ -64,7 +65,7 @@ export async function createFromAsset(userId: string, assetId: string): Promise<
 export async function createBlank(userId: string, aspect: EditorAspect, title?: string): Promise<{ projectId: string }> {
   const doc: TimelineDoc = { ...DEFAULT_DOC, aspect, tracks: { video: [], text: [], audio: [], image: [], caption: [], overlay: [] } };
   const p = await prisma.project.create({
-    data: { userId, title: title ?? "Untitled edit", productType: "editor", status: "draft", editorDoc: doc as unknown as object },
+    data: { userId, client: currentClient(), title: title ?? "Untitled edit", productType: "editor", status: "draft", editorDoc: doc as unknown as object },
     select: { id: true },
   });
   return { projectId: p.id };

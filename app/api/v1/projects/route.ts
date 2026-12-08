@@ -3,6 +3,7 @@ import { getApiKeyAuth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { withRateLimit } from "@/lib/with-rate-limit";
 import { sourceUrlError } from "@/lib/source-url";
+import { currentClient } from "@/lib/request-client";
 
 // Public API — /api/v1/projects. POST creates the project that
 // POST /api/v1/clips needs (that route's long-standing "create the project
@@ -70,6 +71,7 @@ async function handlePOST(req: NextRequest) {
   const project = await prisma.project.create({
     data: {
       userId: auth.userId,
+      client: currentClient(),
       title: body.title.trim(),
       script: "",
       voiceId: "",

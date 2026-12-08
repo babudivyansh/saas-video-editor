@@ -420,6 +420,8 @@ model UserEvent {
   meta      Json?
   // Set when the same event must only be recorded once (a signup, one file).
   dedupeKey String?  @unique
+  /// "web" or "android" (ANL-T1): which client made it (lib/request-client.ts).
+  client String @default("web")
   createdAt DateTime @default(now())
 
   @@index([userId, createdAt])
@@ -433,6 +435,8 @@ model LoginEvent {
   ip        String?
   device    String?
   country   String?
+  /// "web" or "android" (ANL-T1): which client made it (lib/request-client.ts).
+  client String @default("web")
   createdAt DateTime @default(now())
 
   @@index([userId, createdAt])
@@ -720,6 +724,8 @@ model Project {
   // funniest moments"). Shown as the heading of the project's clips page.
   instructions         String?
   faceTimeline         Json?
+  /// "web" or "android" (ANL-T1): which client made it (lib/request-client.ts).
+  client String @default("web")
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
   // Optimistic-concurrency token for the manual editor's autosave. Bumped by
@@ -1581,6 +1587,8 @@ model Generation {
   // looks this up before decrementing and returns the original result if
   // a row with this key already exists.
   idempotencyKey   String?   @unique
+  /// "web" or "android" (ANL-T1): which client made it (lib/request-client.ts).
+  client String @default("web")
   createdAt        DateTime  @default(now())
   completedAt      DateTime?
   // What the job made (2026-10, mobile Phase 5.5): the output's permanent

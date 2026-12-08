@@ -9,6 +9,7 @@ import { serializeOneAsset } from "@/lib/asset-serialize";
 import type { TimelineDoc, VideoClip, Aspect } from "@/lib/editor/types";
 import { wordsToCaptionCues } from "@/lib/editor/caption-generation";
 import type { WordTiming } from "@/utils/elevenlabs";
+import { currentClient } from "@/lib/request-client";
 
 // POST /api/projects/[id]/clips/[clipId]/edit-in-editor
 // Bridges a rendered AutoClip clip into the full manual timeline editor
@@ -93,6 +94,7 @@ async function handlePOST(req: NextRequest, { params }: { params: Promise<{ id: 
   const editorProject = await prisma.project.create({
     data: {
       userId: auth.userId,
+      client: currentClient(),
       title: clip.title || `AutoClip ${clip.index + 1} (editing)`,
       productType: "editor",
       editorDoc: editorDoc as unknown as object,

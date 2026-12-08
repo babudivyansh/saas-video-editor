@@ -6,6 +6,7 @@ import { getToolConfig } from "@/lib/tool-config";
 import { TOOL_COSTS } from "@/lib/tool-costs";
 import { tierAtLeast, lowestTier, type TierId } from "@/lib/plans/tiers";
 import { greetingName } from "@/lib/display-name";
+import { currentClient } from "@/lib/request-client";
 
 // Shared credit service. As of the 2026-07 bucket split, the balance lives in
 // three buckets on User — bonusCredits, subscriptionCredits, purchasedCredits
@@ -465,6 +466,7 @@ export async function chargeCredits(params: ChargeCreditsParams): Promise<Charge
           id: generationId,
           userId: params.userId,
           toolSlug: params.toolSlug,
+          client: currentClient(),
           modelId: params.log?.modelId ?? null,
           generationType: params.log?.generationType ?? "utility",
           creditsCost: params.amount,
@@ -530,6 +532,7 @@ export async function logToolGeneration(params: {
       data: {
         userId: params.userId,
         toolSlug: params.toolSlug,
+        client: currentClient(),
         generationType: params.generationType,
         creditsCost: params.creditsCost,
         estimatedCostUsd: params.estimatedCostUsd ?? TOOL_COSTS[params.toolSlug]?.costUsd ?? null,
