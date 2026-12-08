@@ -9,6 +9,7 @@ import { shouldSendCategory } from "@/lib/notifications";
 import { parseCurrency } from "@/lib/currency-shared";
 import { getPlanPriceMinor } from "@/lib/currency";
 import { logger } from "@/lib/logger";
+import { notify } from "@/lib/notify";
 import { env } from "@/lib/env";
 import { cronSecretMatches } from "@/lib/cron-auth";
 import { renewalNeedsApproval } from "@/lib/plans/tiers";
@@ -91,7 +92,7 @@ async function handleGET(req: NextRequest) {
 
     const users = await prisma.user.findMany({
       where: { subscriptionEndsAt: { gte: windowStart, lte: windowEnd } },
-      select: { id: true, email: true, name: true, subscriptionEndsAt: true, planId: true, expiryReminderSentAt: true, subscriptionCurrency: true },
+      select: { id: true, email: true, name: true, subscriptionEndsAt: true, planId: true, expiryReminderSentAt: true, subscriptionCurrency: true, subscriptionCancelledAt: true },
     });
 
     for (const u of users) {
@@ -111,6 +112,17 @@ async function handleGET(req: NextRequest) {
             !!plan && renewalNeedsApproval({ priceInPaise: plan.priceInPaise, currency: u.subscriptionCurrency }),
           );
         }
+        // The in-app notice and phone push (NOTIF-T2), once per term like the email.
+        const planName = u.planId ? ((await prisma.plan.findUnique({ where: { id: u.planId }, select: { name: true } }))?.name ?? "Pro") : "Pro";
+        const day = u.subscriptionEndsAt!.toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+        await notify({
+          userId: u.id,
+          type: "subscription_renewing",
+          title: u.subscriptionCancelledAt ? `Your ${planName} plan ends in 3 days` : `Your ${planName} plan renews in 3 days`,
+          body: u.subscriptionCancelledAt ? `It ends on ${day}. Your work stays; renew any time.` : `It renews on ${day} with your saved payment method.`,
+          href: "/dashboard?billing=1",
+          metadata: { endsAt: u.subscriptionEndsAt!.toISOString() },
+        });
         await prisma.user.update({ where: { id: u.id }, data: { expiryReminderSentAt: windowStart } });
         results.warned3d++;
       } catch (e) {
@@ -185,6 +197,13 @@ async function handleGET(req: NextRequest) {
         if (await shouldSendCategory(u.id, "creditAlerts")) {
           await sendSubscriptionExpiredEmail(u.email, greetingName(u.name), "Pro", u.credits);
         }
+        await notify({
+          userId: u.id,
+          type: "subscription_expired",
+          title: "Your plan has ended",
+          body: "You’re on the Free plan now. Your projects and Assets are safe; pick a plan to get your minutes back.",
+          href: "/dashboard?billing=1",
+        });
         // Clear the marker so it won't fire again
         await prisma.user.update({ where: { id: u.id }, data: { expiryReminderSentAt: null } });
         results.expired++;

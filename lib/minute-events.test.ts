@@ -16,6 +16,8 @@ vi.mock("@/lib/redis", () => ({
 }));
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn() } }));
 vi.mock("@/lib/email", () => ({ sendLowMinutesEmail }));
+const notify = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock("@/lib/notify", () => ({ notify }));
 
 const { fireLowMinutesEmail } = await import("./minute-events");
 const { isLowMinutes } = await import("./plans/tiers");
@@ -37,7 +39,15 @@ describe("isLowMinutes", () => {
 });
 
 describe("fireLowMinutesEmail", () => {
-  beforeEach(() => { claims.clear(); sendLowMinutesEmail.mockClear(); user = creator(); });
+  beforeEach(() => { claims.clear(); sendLowMinutesEmail.mockClear(); notify.mockClear(); user = creator(); });
+
+  it("tells the app too, once, under the same claim (NOTIF-T2)", async () => {
+    fireLowMinutesEmail("u1", 20);
+    fireLowMinutesEmail("u1", 10);
+    await settle();
+    expect(notify).toHaveBeenCalledOnce();
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ userId: "u1", type: "minutes_low", href: "/dashboard?billing=1&tab=topup" }));
+  });
 
   it("emails once when a spend crosses the line, and not again that cycle", async () => {
     fireLowMinutesEmail("u1", 28);

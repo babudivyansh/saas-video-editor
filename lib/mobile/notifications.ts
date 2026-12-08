@@ -41,6 +41,7 @@ export function appHref(href: string | null): string | null {
   if (p === "/dashboard/social-tracker" && q.get("post")) return `/social/scheduled-posts?post=${encodeURIComponent(q.get("post")!)}`;
   if (p.startsWith("/dashboard/social-tracker")) return "/social/insights";
   if (p === "/dashboard" && q.get("billing")) return q.get("tab") === "topup" ? "/you/credits" : "/you/subscription";
+  if (p === "/dashboard/assets") return "/projects/assets";
   if (p === "/dashboard/tools/voiceover") return "/create/ai-media?tab=voiceover";
   if (p === "/dashboard/tools/image-generator") return "/create/ai-media";
   if (p === "/dashboard/create/auto-clip" || p === "/dashboard") return "/home";

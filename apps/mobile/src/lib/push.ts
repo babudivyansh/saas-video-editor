@@ -16,7 +16,7 @@ import { api } from "@/lib/api";
 
 const devices = notificationsApi(api);
 const PREFS_KEY = "clipiro.pushPrefs";
-export const DEFAULT_PUSH_PREFS: PushPrefs = { renderFinished: true, postPublished: true };
+export const DEFAULT_PUSH_PREFS: PushPrefs = { renderFinished: true, postPublished: true, lowBalance: true, planReminders: true, uploads: true };
 
 /** "unavailable": this build can't get a push token (no EAS project / Firebase config). */
 export type PushPermission = "granted" | "undetermined" | "denied" | "unavailable";

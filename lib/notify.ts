@@ -49,7 +49,14 @@ export type NotificationType =
   // emailing "email is broken" through the broken providers is circular.
   | "admin_email_alert"
   // A shared provider pool nearing its limit (lib/admin/elevenlabs-quota.ts).
-  | "admin_provider_quota";
+  | "admin_provider_quota"
+  // Account pushes for the app (NOTIF-T2): once per trigger each, beside the
+  // emails that already go out for the same thing.
+  | "credits_low"
+  | "minutes_low"
+  | "subscription_renewing"
+  | "subscription_expired"
+  | "upload_complete";
 
 export interface NotifyInput {
   userId: string;
@@ -125,6 +132,11 @@ export const PUSH_TYPES: ReadonlySet<NotificationType> = new Set<NotificationTyp
   "social_post_your_turn",
   "billing_payment_failed",
   "billing_subscription_halted",
+  "credits_low",
+  "minutes_low",
+  "subscription_renewing",
+  "subscription_expired",
+  "upload_complete",
 ]);
 
 /**

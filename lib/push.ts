@@ -31,6 +31,11 @@ export const PUSHED: Partial<Record<NotificationType, { pref: keyof PushPrefs | 
   social_post_your_turn: { pref: "postPublished", channel: "posts" },
   billing_payment_failed: { pref: null, channel: "account" },
   billing_subscription_halted: { pref: null, channel: "account" },
+  credits_low: { pref: "lowBalance", channel: "account" },
+  minutes_low: { pref: "lowBalance", channel: "account" },
+  subscription_renewing: { pref: "planReminders", channel: "account" },
+  subscription_expired: { pref: "planReminders", channel: "account" },
+  upload_complete: { pref: "uploads", channel: "clips" },
 };
 
 export type PushInput = { userId: string; type: NotificationType; title: string; body?: string; href?: string };

@@ -2,7 +2,7 @@ import { act, fireEvent, renderRouter, screen, waitFor } from "expo-router/testi
 import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
 import * as SecureStore from "expo-secure-store";
-import { openTappedPushes, registerForPush, usePush } from "@/lib/push";
+import { DEFAULT_PUSH_PREFS, openTappedPushes, registerForPush, usePush } from "@/lib/push";
 import { installFakeApi } from "@/test/fakeApi";
 import { makeWrapper } from "@/test/providers";
 import { RunScreen } from "../RunScreen";
@@ -28,7 +28,7 @@ beforeEach(() => {
     "GET /jobs/run_p1": () => [200, answers.length > 1 ? answers.shift() : answers[0]],
     "POST /devices": () => [200, { ok: true }],
   });
-  usePush.setState({ prefs: { renderFinished: true, postPublished: true }, permission: "undetermined" });
+  usePush.setState({ prefs: DEFAULT_PUSH_PREFS, permission: "undetermined" });
   (Constants as { expoConfig: unknown }).expoConfig = { version: "1.0.0", extra: { eas: { projectId: "eas-project-1" } } };
 });
 afterEach(() => server.restore());
@@ -111,8 +111,8 @@ describe("push", () => {
   it("keeps the switches on the phone and tells the server", async () => {
     N.getPermissionsAsync.mockResolvedValue({ status: "granted", canAskAgain: true } as never);
     await usePush.getState().setPrefs({ renderFinished: false });
-    expect(JSON.parse((await SecureStore.getItemAsync("clipiro.pushPrefs"))!)).toEqual({ renderFinished: false, postPublished: true });
-    expect(server.to("POST", "/devices")[0]!.body.prefs).toEqual({ renderFinished: false, postPublished: true });
+    expect(JSON.parse((await SecureStore.getItemAsync("clipiro.pushPrefs"))!)).toEqual({ ...DEFAULT_PUSH_PREFS, renderFinished: false });
+    expect(server.to("POST", "/devices")[0]!.body.prefs).toEqual({ ...DEFAULT_PUSH_PREFS, renderFinished: false });
     N.getPermissionsAsync.mockResolvedValue({ status: "undetermined", canAskAgain: true } as never);
   });
 
