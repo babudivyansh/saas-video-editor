@@ -10,7 +10,7 @@ import {
   bulkDeleteRequest,
   bulkDeleteResponse,
   type ClipListOptions,
-  type ProjectListOptions, clipDubSchema, clipDubsResponse, startDubRequest } from "../schemas/projects";
+  type ProjectListOptions, clipDubSchema, clipDubsResponse, clipLayoutRequest, startDubRequest, type ClipLayout } from "../schemas/projects";
 import type { ApiClient } from "./client";
 
 const ok = z.object({ ok: z.literal(true) });
@@ -28,6 +28,9 @@ export function projectsApi(api: ApiClient) {
     list: (o: ProjectListOptions = {}) =>
       api.request(`/projects${qs({ q: o.q?.trim(), sort: o.sort, drafts: o.drafts && "1", cursor: o.cursor })}`, { schema: projectsPageSchema }),
     get: (id: string) => api.request(`/projects/${encodeURIComponent(id)}`, { schema: projectDetailSchema }),
+    /** Re-renders the clip in another layout (AUTO-T5): free, within the web's daily re-render limit. */
+    setLayout: (clipId: string, layout: ClipLayout) =>
+      api.request(`/clips/${encodeURIComponent(clipId)}/layout`, { method: "POST", body: clipLayoutRequest.parse({ layout }), schema: clipDetailSchema }),
     /** A clip's dubs, the languages and this clip's price (TOOL-T1). */
     dubs: (clipId: string) => api.request(`/clips/${encodeURIComponent(clipId)}/dubs`, { schema: clipDubsResponse }),
     /** Starts a dub (Pro and up; charged per minute, refunded if it fails). */

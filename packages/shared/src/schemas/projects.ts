@@ -201,3 +201,19 @@ export const DUB_LANGUAGES: readonly { code: string; label: string }[] = [
 /** AI credits per started minute of source (AutoClip pricing's dubPerMinute default). */
 export const DUB_CREDITS_PER_MINUTE = 20;
 export const dubCredits = (sec: number) => Math.max(1, Math.ceil(Math.max(sec, 0) / 60) * DUB_CREDITS_PER_MINUTE);
+
+// ── Clip layout (AUTO-T5) ─────────────────────────────────────────────────
+/** The AutoClip layouts a clip can be re-rendered in (create.ts speakerMode). */
+export const CLIP_LAYOUTS = [
+  { value: "auto", label: "Auto", detail: "Clipiro picks per moment" },
+  { value: "single", label: "Single", detail: "Follow one speaker" },
+  { value: "split", label: "Split", detail: "Two speakers, top and bottom" },
+  { value: "active", label: "Active", detail: "Cut to whoever is talking" },
+  { value: "gaming", label: "Facecam + game", detail: "Webcam on top, game below" },
+  { value: "gaming_pip", label: "Game + cam", detail: "Game full frame, webcam in a corner" },
+  { value: "fit", label: "Full frame", detail: "The whole picture, letterboxed" },
+] as const;
+export type ClipLayout = (typeof CLIP_LAYOUTS)[number]["value"];
+export const clipLayoutRequest = z.object({
+  layout: z.enum(["auto", "single", "split", "active", "gaming", "gaming_pip", "fit"]),
+});

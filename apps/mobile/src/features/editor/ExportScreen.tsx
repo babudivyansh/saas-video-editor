@@ -1,11 +1,11 @@
-import { ApiError, EDITOR_EXPORT_CREDITS, EXPORT_FPS, exportResolution, type Job, jobFinished } from "@clipiro/shared";
+import { ApiError, EDITOR_EXPORT_CREDITS, EXPORT_4K_CREDITS, EXPORT_4K_MAX_SEC, EXPORT_4K_MIN_PLAN, EXPORT_FPS, PLAN_LABEL, exportResolution, planAtLeast, type ExportQuality, type Job, jobFinished } from "@clipiro/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Button, EmptyState, Header, Icon, ProgressBar, useToast, type IconName } from "@/components";
+import { Button, EmptyState, Header, Icon, ProgressBar, SegmentedControl, useToast, type IconName } from "@/components";
 import { editor, jobs } from "@/lib/api";
 import { track } from "@/lib/analytics";
 import { useComposerSeed } from "../social/queries";
@@ -54,6 +54,8 @@ export function ExportScreen() {
   const ctx = useCreateContext();
   const free = ctx.data?.plan === "free";
   const [dest, setDest] = useState<Dest>("device");
+  // EDIT-T3: 4K on Pro and up, for videos up to 5 minutes.
+  const [quality, setQuality] = useState<ExportQuality>("1080p");
   const [run, setRun] = useState<Run | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<Dest | null>(null);
@@ -67,6 +69,9 @@ export function ExportScreen() {
   const ready = !!projectId && storeId === projectId && !loading && !failed;
 
   const duration = durationOf(doc);
+  const can4k = !!ctx.data && planAtLeast(ctx.data.plan, EXPORT_4K_MIN_PLAN);
+  const too4k = duration > EXPORT_4K_MAX_SEC;
+  const q: ExportQuality = can4k && !too4k ? quality : "1080p";
   const first = doc.tracks.video[0];
   const cover = first ? (media[first.assetId]?.thumbnailUrl ?? null) : null;
 
@@ -119,7 +124,7 @@ export function ExportScreen() {
       return setRun({ stage: "failed", message: s.save === "offline" ? "You’re offline. Your latest changes need to save before exporting." : (s.saveError ?? "Couldn’t save your latest changes.") });
     }
     try {
-      await jobs.start({ type: "export", projectId });
+      await jobs.start({ type: "export", projectId, ...(q === "4k" ? { quality: q } : {}) });
       track("export_started");
     } catch (e) {
       if (!(e instanceof ApiError && e.code === "already_rendering")) {
@@ -220,8 +225,26 @@ export function ExportScreen() {
           </View>
         </View>
 
-        <View style={styles.outputs} accessible accessibilityLabel={`Output ${exportResolution(doc.aspect, free, doc.size)}, ${EXPORT_FPS} frames per second`}>
-          <Spec label="Resolution" value={exportResolution(doc.aspect, free, doc.size)} />
+        {!free ? (
+          <View style={{ gap: 6 }}>
+            <SegmentedControl
+              accessibilityLabel="Quality"
+              value={q}
+              onChange={(v) => (v === "4k" && (!can4k || too4k) ? undefined : setQuality(v))}
+              options={[{ value: "1080p", label: "1080p" }, { value: "4k", label: "4K" }]}
+            />
+            {!ctx.data ? null : !can4k ? (
+              <Text style={type(12, "regular", { color: colors.warning })}>4K export is on {PLAN_LABEL[EXPORT_4K_MIN_PLAN]} and up.</Text>
+            ) : too4k ? (
+              <Text style={type(12, "regular", { color: colors.fgMuted })}>4K takes videos up to {EXPORT_4K_MAX_SEC / 60} minutes. Trim this one to export it in 4K.</Text>
+            ) : q === "4k" ? (
+              <Text style={type(12, "regular", { color: colors.fgMuted })}>4K takes longer to render: a few minutes per minute of video.</Text>
+            ) : null}
+          </View>
+        ) : null}
+
+        <View style={styles.outputs} accessible accessibilityLabel={`Output ${exportResolution(doc.aspect, free, doc.size, q)}, ${EXPORT_FPS} frames per second`}>
+          <Spec label="Resolution" value={exportResolution(doc.aspect, free, doc.size, q)} />
           <View style={styles.divider} />
           <Spec label="Frame rate" value={`${EXPORT_FPS} fps`} />
         </View>
@@ -246,7 +269,7 @@ export function ExportScreen() {
 
         <View style={styles.row}>
           <Text style={[type(13, "regular", { color: colors.fgMuted }), { flex: 1 }]}>Estimated size</Text>
-          <Text style={type(13, "semibold")}>~{estimateMB(duration, free)} MB</Text>
+          <Text style={type(13, "semibold")}>~{estimateMB(duration, free) * (q === "4k" ? 4 : 1)} MB</Text>
         </View>
 
         {run ? <RunCard run={run} onShare={() => void share()} busy={busy} /> : null}
@@ -256,7 +279,7 @@ export function ExportScreen() {
         <View>
           <Text style={type(11, "regular", { color: colors.fgSubtle })}>Cost</Text>
           <Text style={type(14, "bold")}>
-            {EDITOR_EXPORT_CREDITS} credit
+            {q === "4k" ? `${EXPORT_4K_CREDITS} credits` : `${EDITOR_EXPORT_CREDITS} credit`}
           </Text>
         </View>
         <Button label={label} loading={busy} onPress={() => void (done ? finish() : exportVideo())} disabled={working || busy || duration === 0} style={{ flex: 1 }} />

@@ -23,6 +23,10 @@ import { computeDubCost } from "./autoclip-dub";
 import { PHOTO_EDIT_CREDITS, PHOTO_EXPAND_RATIOS } from "@clipiro/shared";
 import { quote } from "./photo-edit/pricing";
 import { EXPAND_RATIOS } from "./photo-edit/ratios";
+import { EXPORT_4K_CREDITS, EXPORT_4K_MAX_SEC, EXPORT_4K_MIN_PLAN, CLIP_LAYOUTS } from "@clipiro/shared";
+import { EXPORT_4K_MAX_SECONDS, EXPORT_4K_MIN_TIER } from "./editor/export-quality";
+import { EXPORT_4K_CREDIT_COST } from "./render-pricing";
+import { SPEAKER_MODES } from "./speaker-modes";
 import { FEATURE_TECHNICAL_MAX_BYTES } from "./upload-policy";
 import { isAllowedSourceUrl as webIsAllowedSourceUrl } from "./url-import";
 
@@ -122,5 +126,14 @@ describe("photo edit (TOOL-T2)", () => {
   });
   it("offers the server's expand shapes", () => {
     expect([...PHOTO_EXPAND_RATIOS]).toEqual([...EXPAND_RATIOS]);
+  });
+});
+
+describe("4K export and clip layouts (EDIT-T3, AUTO-T5)", () => {
+  it("uses the server's 4K rules", () => {
+    expect([EXPORT_4K_MIN_PLAN, EXPORT_4K_MAX_SEC, EXPORT_4K_CREDITS]).toEqual([EXPORT_4K_MIN_TIER, EXPORT_4K_MAX_SECONDS, EXPORT_4K_CREDIT_COST]);
+  });
+  it("offers every speaker layout the re-render takes", () => {
+    expect(CLIP_LAYOUTS.map((l) => l.value)).toEqual([...SPEAKER_MODES]);
   });
 });

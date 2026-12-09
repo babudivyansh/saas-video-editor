@@ -44,7 +44,8 @@ export const startJobRequest = z.discriminatedUnion("type", [
     /** The same key again within an hour answers with the first run instead of starting (and charging) a second. */
     idempotencyKey,
   }),
-  z.object({ type: z.literal("export"), projectId: z.string().min(1) }),
+  /** quality "4k": Pro and up, up to 5 minutes (EDIT-T3). Older apps send none = 1080p. */
+  z.object({ type: z.literal("export"), projectId: z.string().min(1), quality: z.enum(["1080p", "4k"]).optional() }),
   imageGenerateRequest.extend({ type: z.literal("ai-image"), idempotencyKey }),
   voiceoverRequest.extend({ type: z.literal("voiceover"), title: z.string().max(100).optional(), idempotencyKey }),
   z.object({ type: z.literal("enhance-speech"), assetId: z.string().min(1), idempotencyKey }),

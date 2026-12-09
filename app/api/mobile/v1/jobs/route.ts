@@ -83,6 +83,9 @@ function exportRefusal(r: WebResult): Response {
     return mobileError(402, message, { code: "insufficient_credits", required, balance });
   }
   if (r.status === 409) return mobileError(409, "This video is already exporting.", { code: "already_rendering" });
+  // 4K (EDIT-T3): the web puts the code in `error` and the words in `message`.
+  if (r.json.error === "quality_locked") return mobileError(403, String(r.json.message ?? "4K export is on Pro and up."), { code: "plan_required", requiredTier: r.json.requiredTier });
+  if (r.json.error === "quality_too_long") return mobileError(400, String(r.json.message ?? "That video is too long for 4K."), { code: "quality_too_long" });
   return webError(r);
 }
 
@@ -292,7 +295,7 @@ export const POST = withMobileAuth(async (req: NextRequest, auth) => {
       result = await startAutoClipOnce(req, auth, b);
       break;
     case "export": {
-      const r = await callWeb(webEditorRender, req, { projectId: b.projectId });
+      const r = await callWeb(webEditorRender, req, { projectId: b.projectId, ...(b.quality ? { quality: b.quality } : {}) });
       result = r.status >= 400 ? { ok: false, res: exportRefusal(r) } : { ok: true, jobId: jobIdFor.export(b.projectId) };
       break;
     }
