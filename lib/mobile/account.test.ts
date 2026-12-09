@@ -16,12 +16,14 @@ const byDateDesc = (rows: Record<string, unknown>[], where: { createdAt?: { lt: 
     .filter((r) => !where.createdAt || (r.createdAt as Date) < where.createdAt.lt)
     .sort((a, b) => (b.createdAt as Date).getTime() - (a.createdAt as Date).getTime());
 
+let announcement: Record<string, unknown> | null = null;
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     user: { findUnique: vi.fn(async () => user) },
     userQuest: { findMany: vi.fn(async () => quests) },
     affiliate: { findUnique: vi.fn(async () => affiliate) },
     notification: { count: vi.fn(async () => 3) },
+    featureAnnouncement: { findFirst: vi.fn(async () => announcement) },
     clip: {
       count: vi.fn(async () => 24),
       findMany: vi.fn(async () => [
@@ -103,6 +105,17 @@ describe("account", () => {
     const h = homeSummarySchema.parse(await buildHomeSummary("u1"));
     expect(h.clips).toEqual({ total: 24, top: [{ id: "c1", score: 92, durationSec: 41, thumbnailUrl: "https://bucket.s3.amazonaws.com/t1.jpg?signed" }] });
     expect(h.projects).toEqual({ active: 3, rendering: 2, renderProgress: 75 });
+    expect(h.announcement).toBeNull();
+  });
+
+  it("shows the newest feature announcement, with an app link when the app has the screen (HOME-006)", async () => {
+    announcement = { id: "fa1", title: "Autopilot is here", body: "Raw take in, finished edit out.", ctaLabel: "Try it", ctaUrl: "/dashboard/tools/voiceover" };
+    expect(homeSummarySchema.parse(await buildHomeSummary("u1")).announcement).toEqual({
+      id: "fa1", title: "Autopilot is here", body: "Raw take in, finished edit out.", ctaLabel: "Try it", href: "/create/ai-media?tab=voiceover", webUrl: null,
+    });
+    announcement = { id: "fa2", title: "New blog", body: "Read it.", ctaLabel: "Read", ctaUrl: "/blog/hooks" };
+    expect(homeSummarySchema.parse(await buildHomeSummary("u1")).announcement).toMatchObject({ href: null, webUrl: "https://clipiro.com/blog/hooks" });
+    announcement = null;
   });
 });
 

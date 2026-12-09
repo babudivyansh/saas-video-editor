@@ -27,6 +27,7 @@ import { resignMediaUrl } from "@/lib/signed-media";
 import { resignOwnedMediaUrl } from "@/lib/source-url";
 import { TOOL_COSTS } from "@/lib/tool-costs";
 import { getAllToolConfigs } from "@/lib/tool-config";
+import { appHref } from "@/lib/mobile/notifications";
 
 // What /api/mobile/v1/me, /home, /plans and /tools answer, built from the same
 // helpers the web dashboard, billing page and tools page use.
@@ -91,6 +92,24 @@ export async function buildAccount(userId: string): Promise<Account | null> {
   };
 }
 
+/** HOME-006: the newest feature announcement from the last 30 days, for the Home card. */
+async function latestAnnouncement(now = new Date()): Promise<HomeSummary["announcement"]> {
+  const a = await prisma.featureAnnouncement.findFirst({
+    where: { audience: "featureReleases", publishedAt: { not: null, gte: new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000) } },
+    orderBy: { publishedAt: "desc" },
+    select: { id: true, title: true, body: true, ctaLabel: true, ctaUrl: true },
+  });
+  if (!a) return null;
+  const href = appHref(a.ctaUrl);
+  let webUrl: string | null = null;
+  try {
+    webUrl = a.ctaUrl ? new URL(a.ctaUrl, "https://clipiro.com").toString() : null;
+  } catch {
+    webUrl = null;
+  }
+  return { id: a.id, title: a.title, body: a.body.slice(0, 400), ctaLabel: a.ctaLabel, href, webUrl: href ? null : webUrl };
+}
+
 export async function buildHomeSummary(userId: string): Promise<HomeSummary | null> {
   const account = await buildAccount(userId);
   if (!account) return null;
@@ -130,6 +149,7 @@ export async function buildHomeSummary(userId: string): Promise<HomeSummary | nu
     creator: account.creator,
     unreadNotifications: account.unreadNotifications,
     referralPercent: account.referralPercent,
+    announcement: await latestAnnouncement(),
   };
 }
 

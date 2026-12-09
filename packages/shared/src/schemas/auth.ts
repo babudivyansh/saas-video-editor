@@ -69,6 +69,9 @@ export const signupVerifyRequest = z.object({
 /** POST /api/auth/forgot-password — always answers ok (no account enumeration). */
 export const forgotPasswordRequest = z.object({ email: emailSchema });
 
+/** The emailed reset link's token and the new password (AUTH-011: the link opens the app). */
+export const resetPasswordRequest = z.object({ token: z.string().min(8).max(200), password: passwordSchema });
+
 // ── Responses ────────────────────────────────────────────────────────────
 
 export const userSchema = z.object({

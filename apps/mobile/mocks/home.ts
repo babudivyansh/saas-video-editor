@@ -45,9 +45,12 @@ const NEW_USER_SUMMARY: HomeSummary = {
   referralPercent: 20,
 };
 
+/** The feature announcement Home shows (HOME-006); tests set it. */
+export const mockAnnouncement: { current: HomeSummary["announcement"] } = { current: null };
+
 export async function getHomeSummary(): Promise<HomeSummary> {
   const s = await respond("home");
-  return homeSummarySchema.parse(s === "empty" ? NEW_USER_SUMMARY : MAYA_SUMMARY);
+  return homeSummarySchema.parse({ ...(s === "empty" ? NEW_USER_SUMMARY : MAYA_SUMMARY), announcement: mockAnnouncement.current });
 }
 
 // Real catalogue and prices: app/dashboard/tools + lib/tool-costs.ts on the web.

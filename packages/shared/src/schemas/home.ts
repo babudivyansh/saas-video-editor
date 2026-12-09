@@ -30,6 +30,24 @@ export const homeSummarySchema = z.object({
   unreadNotifications: z.number().int().nonnegative(),
   /** Share of every paid referral, e.g. 20. */
   referralPercent: z.number().int().min(0).max(100),
+  /**
+   * The newest feature announcement (HOME-006: an admin's "featureReleases"
+   * FeatureAnnouncement, published in the last 30 days), or null. Optional:
+   * older servers don't send it.
+   */
+  announcement: z
+    .object({
+      id: z.string(),
+      title: z.string(),
+      body: z.string(),
+      ctaLabel: z.string().nullable(),
+      /** Where the button goes in the app, or null when it's web-only. */
+      href: z.string().nullable(),
+      /** The web page, for a button the app can't open itself. */
+      webUrl: z.string().nullable(),
+    })
+    .nullable()
+    .optional(),
 });
 export type HomeSummary = z.infer<typeof homeSummarySchema>;
 
