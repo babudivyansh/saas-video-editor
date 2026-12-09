@@ -20,8 +20,10 @@ import { facebookCreatorFastTrack } from "./content/facebook-creator-fast-track"
 import { xVerticalVideoClips } from "./content/x-vertical-video-clips";
 import { youtubeShortsThumbnails } from "./content/youtube-shorts-thumbnails";
 import { aiVideoEditingByChat } from "./content/ai-video-editing-by-chat";
+import { clipiroAutopilot } from "./content/clipiro-autopilot";
 
 export const BLOG_POSTS: BlogPost[] = [
+  clipiroAutopilot,
   aiVideoEditingByChat,
   // Time-limited (ended 30 Nov 2026).
   blackFriday2026,
