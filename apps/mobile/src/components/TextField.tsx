@@ -1,5 +1,5 @@
 import { forwardRef, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View, type TextInputInstance, type TextInputProps } from "react-native";
 import { colors, derived, radius, text, type } from "@/theme";
 import { Icon, type IconName } from "./Icon";
 
@@ -18,7 +18,7 @@ export type TextFieldProps = Omit<TextInputProps, "style"> & {
 // emerald border + 3px ring when focused (design/screens/E-Login.html).
 // The error look is not drawn in the designs; it mirrors the focus ring in
 // the error colour.
-export const TextField = forwardRef<TextInput, TextFieldProps>(function TextField(
+export const TextField = forwardRef<TextInputInstance, TextFieldProps>(function TextField(
   { label, hideLabel = false, leadingIcon, trailingAction, error, helper, onFocus, onBlur, editable = true, ...input },
   ref,
 ) {

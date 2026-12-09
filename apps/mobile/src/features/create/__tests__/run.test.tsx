@@ -19,7 +19,7 @@ const job = (over: Record<string, unknown>) => ({ id: "run_p1", type: "autoclip"
 let server: ReturnType<typeof installFakeApi>;
 let answers: unknown[];
 const routes = { "create/run/[jobId]": RunScreen, "create/autoclip": () => null, "projects/[projectId]": () => null, "you/credits": () => null };
-const open = () => renderRouter(routes, { initialUrl: "/create/run/run_p1", wrapper: makeWrapper() });
+const open = async () => renderRouter(routes, { initialUrl: "/create/run/run_p1", wrapper: makeWrapper() });
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -38,7 +38,7 @@ describe("run screen", () => {
     jest.useFakeTimers();
     try {
       answers = [job({}), job({ stage: "rendering", progress: 80 }), job({ status: "done", stage: null, progress: 100, result: { assetId: null, url: null, projectId: "p1", clipCount: 8 } })];
-      const r = open();
+      const r = await open();
       expect(await screen.findByText("Finding the best moments")).toBeOnTheScreen();
       expect(screen.getByText("40%")).toBeOnTheScreen();
       await act(async () => jest.advanceTimersByTime(4000));
@@ -49,7 +49,7 @@ describe("run screen", () => {
       const polls = server.to("GET", "/jobs/run_p1").length;
       await act(async () => jest.advanceTimersByTime(20000));
       expect(server.to("GET", "/jobs/run_p1")).toHaveLength(polls);
-      fireEvent.press(screen.getByRole("button", { name: "View clips" }));
+      await fireEvent.press(screen.getByRole("button", { name: "View clips" }));
       await waitFor(() => expect(r.getPathname()).toBe("/projects/p1"));
     } finally {
       jest.useRealTimers();
@@ -58,24 +58,24 @@ describe("run screen", () => {
 
   it("explains a failed run, with the refund, and offers to try again", async () => {
     answers = [job({ status: "failed", stage: null, error: "We couldn't read this video. Anything you were charged has been refunded." })];
-    const r = open();
+    const r = await open();
     expect(await screen.findByText("This run didn’t finish")).toBeOnTheScreen();
     expect(screen.getByText(/has been refunded/)).toBeOnTheScreen();
-    fireEvent.press(screen.getByRole("button", { name: "Try again" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(r.getPathname()).toBe("/create/autoclip"));
   });
 
   it("says when the run doesn't exist", async () => {
     server.restore();
     server = installFakeApi({ "GET /jobs/run_p1": () => [404, { error: "Job not found" }] });
-    open();
+    await open();
     expect(await screen.findByText("Couldn’t find this run")).toBeOnTheScreen();
   });
 
   it("offers notifications while it runs, and registers the phone when allowed", async () => {
     answers = [job({})];
-    open();
-    await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Turn on notifications" })));
+    await open();
+    await fireEvent.press(await screen.findByRole("button", { name: "Turn on notifications" }));
     expect(N.requestPermissionsAsync).toHaveBeenCalled();
     await waitFor(() => expect(server.to("POST", "/devices")).toHaveLength(1));
     expect(server.to("POST", "/devices")[0]!.body).toMatchObject({ token: "ExponentPushToken[test-phone]", provider: "expo", appVersion: "1.0.0", prefs: { renderFinished: true, postPublished: true } });
@@ -85,7 +85,7 @@ describe("run screen", () => {
   it("points to Android settings after a 'no'", async () => {
     N.getPermissionsAsync.mockResolvedValueOnce({ status: "denied", canAskAgain: false } as never);
     answers = [job({})];
-    open();
+    await open();
     await act(async () => void (await registerForPush({ ask: true })));
     expect(N.requestPermissionsAsync).not.toHaveBeenCalled();
     expect(await screen.findByRole("button", { name: "Turn on in Android settings" })).toBeOnTheScreen();
@@ -117,17 +117,17 @@ describe("push", () => {
   });
 
   it("opens the screen a tapped push points at", async () => {
-    const r = renderRouter({ index: () => null, "projects/[projectId]": () => null }, { initialUrl: "/" });
+    const r = await renderRouter({ index: () => null, "projects/[projectId]": () => null }, { initialUrl: "/" });
     N.getLastNotificationResponse.mockReturnValueOnce({ notification: { request: { content: { data: { href: "/projects/p42" } } } } } as never);
     let stop = () => {};
-    act(() => {
+    await act(() => {
       stop = openTappedPushes();
     });
     await waitFor(() => expect(r.getPathname()).toBe("/projects/p42"));
     expect(N.clearLastNotificationResponse).toHaveBeenCalled();
     // A push for something the app has no screen for opens nothing new.
     const listener = N.addNotificationResponseReceivedListener.mock.calls[0]![0];
-    act(() => listener({ notification: { request: { content: { data: { href: null } } } } } as never));
+    await act(() => listener({ notification: { request: { content: { data: { href: null } } } } } as never));
     expect(r.getPathname()).toBe("/projects/p42");
     stop();
   });

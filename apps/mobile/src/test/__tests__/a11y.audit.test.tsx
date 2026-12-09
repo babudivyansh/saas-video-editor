@@ -46,7 +46,7 @@ const pressable = (n: Node) => typeof n.type === "string" && typeof n.props.onCl
 
 function audit(): string[] {
   const out: string[] = [];
-  const all = (screen.UNSAFE_root as unknown as { findAll: (f: (n: Node) => boolean) => Node[] }).findAll((n) => typeof n.type === "string");
+  const all = screen.container.queryAll((n) => typeof n.type === "string") as unknown as Node[];
   for (const n of all) {
     const role = (n.props.accessibilityRole ?? n.props.role) as string | undefined;
     // Deliberately out of TalkBack's reach (a labelled control inside or around it speaks for it).
@@ -79,7 +79,7 @@ describe("accessibility audit", () => {
     const report: Record<string, string[]> = {};
     for (const id of SCREEN_IDS) {
       useSession.setState({ ready: true, signedIn: !SIGNED_OUT.has(id) });
-      const r = renderRouter(APP, { initialUrl: SCREENS[id].href });
+      const r = await renderRouter(APP, { initialUrl: SCREENS[id].href });
       // renderRouter turns fake timers on; the mock API answers on real ones.
       jest.useRealTimers();
       // Let each screen's data load (mock delay 0; react-query settles on timers).
@@ -88,7 +88,7 @@ describe("accessibility audit", () => {
       });
       const found = audit();
       if (found.length) report[`${id} ${SCREENS[id].href}`] = found;
-      r.unmount();
+      await r.unmount();
     }
     if (process.env.A11Y_REPORT) console.log(JSON.stringify(report, null, 1));
     expect(report).toEqual({});

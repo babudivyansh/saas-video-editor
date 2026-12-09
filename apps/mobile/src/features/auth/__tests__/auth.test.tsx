@@ -22,9 +22,9 @@ const routes = {
   "reset-password": ResetPasswordScreen,
   home: () => null,
 };
-const type = (label: string, value: string) => fireEvent.changeText(screen.getByLabelText(label), value);
+const type = async (label: string, value: string) => fireEvent.changeText(screen.getByLabelText(label), value);
 // Pressing settles the whole submit (the fake server answers in microtasks).
-const press = (name: string) => act(async () => void fireEvent.press(screen.getByRole("button", { name })));
+const press = async (name: string) => fireEvent.press(screen.getByRole("button", { name }));
 const signedIn = () => useSession.getState().signedIn;
 
 let server: ReturnType<typeof installFakeAuthServer>;
@@ -48,7 +48,7 @@ async function logIn(email: string, password = "clipiro2026") {
 
 describe("Login", () => {
   it("shows field errors from the shared schema and doesn't submit", async () => {
-    renderRouter(routes, { initialUrl: "/login" });
+    await renderRouter(routes, { initialUrl: "/login" });
     await type("Email", "not-an-email");
     await press("Log in");
     expect(screen.getByText("Enter a valid email address")).toBeOnTheScreen();
@@ -57,7 +57,7 @@ describe("Login", () => {
   });
 
   it("signs in and keeps the session in secure storage", async () => {
-    renderRouter(routes, { initialUrl: "/login" });
+    await renderRouter(routes, { initialUrl: "/login" });
     await logIn("Maya@CreatorLab.co");
     await waitFor(() => expect(signedIn()).toBe(true));
     expect(server.to("/auth/login")[0]!.body).toEqual({ email: "maya@creatorlab.co", password: "clipiro2026" });
@@ -69,7 +69,7 @@ describe("Login", () => {
   });
 
   it("shows the server's error for a wrong password", async () => {
-    renderRouter(routes, { initialUrl: "/login" });
+    await renderRouter(routes, { initialUrl: "/login" });
     await logIn("maya@creatorlab.co", "wrong-password");
     expect(await screen.findByText("Email or password is incorrect")).toBeOnTheScreen();
     expect(signedIn()).toBe(false);
@@ -77,14 +77,14 @@ describe("Login", () => {
   });
 
   it("offers retry on a network error", async () => {
-    renderRouter(routes, { initialUrl: "/login" });
+    await renderRouter(routes, { initialUrl: "/login" });
     await logIn("offline@creatorlab.co");
     expect(await screen.findByText("No connection. Check your internet and try again.")).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "Try again" })).toBeOnTheScreen();
   });
 
   it("sends an unverified account to the OTP screen, which finishes the login", async () => {
-    const r = renderRouter(routes, { initialUrl: "/login" });
+    const r = await renderRouter(routes, { initialUrl: "/login" });
     await logIn("unverified@creatorlab.co");
     await waitFor(() => expect(r.getPathname()).toBe("/otp"));
     expect(r.getSearchParams()).toMatchObject({ email: "unverified@creatorlab.co", mode: "login", proof: "proof-1" });
@@ -94,7 +94,7 @@ describe("Login", () => {
   });
 
   it("asks for the 2FA code, rejects a wrong one, then signs in", async () => {
-    const r = renderRouter(routes, { initialUrl: "/login" });
+    const r = await renderRouter(routes, { initialUrl: "/login" });
     await logIn("2fa@creatorlab.co");
     await waitFor(() => expect(r.getPathname()).toBe("/two-factor"));
     await type("Code", "000000");
@@ -108,7 +108,7 @@ describe("Login", () => {
   });
 
   it("offers to reactivate a deactivated account", async () => {
-    renderRouter(routes, { initialUrl: "/login" });
+    await renderRouter(routes, { initialUrl: "/login" });
     await logIn("deactivated@creatorlab.co");
     expect(await screen.findByText("Reactivate your account?")).toBeOnTheScreen();
     expect(signedIn()).toBe(false);
@@ -121,7 +121,7 @@ describe("Login", () => {
 describe("Google", () => {
   it("sends Google's ID token to the server and signs in", async () => {
     google.createAccount.mockResolvedValueOnce({ type: "success", data: { idToken: "google-id-token", user: {} as never, scopes: [], serverAuthCode: null } });
-    renderRouter(routes, { initialUrl: "/login" });
+    await renderRouter(routes, { initialUrl: "/login" });
     await press("Continue with Google");
     await waitFor(() => expect(signedIn()).toBe(true));
     expect(google.configure).toHaveBeenCalledWith({ webClientId: "web-client.apps.googleusercontent.com" });
@@ -129,7 +129,7 @@ describe("Google", () => {
   });
 
   it("does nothing when the picker is dismissed", async () => {
-    renderRouter(routes, { initialUrl: "/login" });
+    await renderRouter(routes, { initialUrl: "/login" });
     await press("Continue with Google");
     await waitFor(() => expect(google.createAccount).toHaveBeenCalled());
     expect(server.calls).toHaveLength(0);
@@ -138,14 +138,14 @@ describe("Google", () => {
 
   it("says so when Google isn't set up for the build", async () => {
     process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID = "";
-    renderRouter(routes, { initialUrl: "/sign-up" });
+    await renderRouter(routes, { initialUrl: "/sign-up" });
     await press("Continue with Google");
     expect(await screen.findByText(/Google sign-in isn’t set up yet/)).toBeOnTheScreen();
   });
 
   it("explains a misconfigured Android client instead of failing silently", async () => {
     google.signIn.mockRejectedValueOnce({ code: "DEVELOPER_ERROR", message: "10:" });
-    renderRouter(routes, { initialUrl: "/login" });
+    await renderRouter(routes, { initialUrl: "/login" });
     await press("Continue with Google");
     expect(await screen.findByText(/isn’t set up for this build yet/)).toBeOnTheScreen();
   });
@@ -159,7 +159,7 @@ describe("Sign up", () => {
   }
 
   it("requires accepting the terms", async () => {
-    renderRouter(routes, { initialUrl: "/sign-up" });
+    await renderRouter(routes, { initialUrl: "/sign-up" });
     await fillSignup();
     await press("Create account");
     expect(screen.getByText("Accept the Terms and Privacy Policy to continue")).toBeOnTheScreen();
@@ -167,7 +167,7 @@ describe("Sign up", () => {
   });
 
   it("goes to OTP with the signup token, and the code signs in", async () => {
-    const r = renderRouter(routes, { initialUrl: "/sign-up" });
+    const r = await renderRouter(routes, { initialUrl: "/sign-up" });
     await fillSignup();
     await fireEvent.press(screen.getByRole("checkbox"));
     await press("Create account");
@@ -179,7 +179,7 @@ describe("Sign up", () => {
   });
 
   it("puts 'email taken' under the email field", async () => {
-    renderRouter(routes, { initialUrl: "/sign-up" });
+    await renderRouter(routes, { initialUrl: "/sign-up" });
     await fillSignup("taken@creatorlab.co");
     await fireEvent.press(screen.getByRole("checkbox"));
     await press("Create account");
@@ -192,7 +192,7 @@ describe("OTP", () => {
   const SIGNUP_OTP = "/otp?email=maya%40creatorlab.co&signupToken=t&mode=signup";
 
   it("keeps digits only, max 6, and auto-submits on the sixth", async () => {
-    renderRouter(routes, { initialUrl: SIGNUP_OTP });
+    await renderRouter(routes, { initialUrl: SIGNUP_OTP });
     const input = screen.getByTestId("otp-input");
     await fireEvent.changeText(input, "48a2");
     expect(input.props.value).toBe("482");
@@ -203,7 +203,7 @@ describe("OTP", () => {
   });
 
   it("shows a wrong code under the boxes", async () => {
-    renderRouter(routes, { initialUrl: SIGNUP_OTP });
+    await renderRouter(routes, { initialUrl: SIGNUP_OTP });
     await fireEvent.changeText(screen.getByTestId("otp-input"), "000000");
     expect(await screen.findByText("Invalid or expired code")).toBeOnTheScreen();
     expect(signedIn()).toBe(false);
@@ -212,7 +212,7 @@ describe("OTP", () => {
   it("counts down before allowing a resend, then resends for the right flow", async () => {
     jest.useFakeTimers();
     try {
-      renderRouter(routes, { initialUrl: SIGNUP_OTP });
+      await renderRouter(routes, { initialUrl: SIGNUP_OTP });
       expect(screen.getByText(`Resend in 1:00`)).toBeOnTheScreen();
       expect(screen.queryByRole("button", { name: "Resend code" })).toBeNull();
       for (let i = 0; i < RESEND_SECONDS; i++) await act(() => jest.advanceTimersByTime(1000));
@@ -227,7 +227,7 @@ describe("OTP", () => {
 
 describe("Forgot password", () => {
   it("confirms without revealing whether the account exists", async () => {
-    renderRouter(routes, { initialUrl: "/forgot-password" });
+    await renderRouter(routes, { initialUrl: "/forgot-password" });
     await type("Email", "maya@creatorlab.co");
     await press("Send reset link");
     expect(await screen.findByText("Check your email")).toBeOnTheScreen();
@@ -276,13 +276,13 @@ describe("session", () => {
 
 describe("Reset password from the emailed link (AUTH-011)", () => {
   it("sets the new password, then sends you to log in", async () => {
-    const r = renderRouter(routes, { initialUrl: "/reset-password?token=tok-12345678" });
-    type("New password", "N3w-passw0rd!");
-    type("Confirm password", "N3w-passw0rd-typo");
+    const r = await renderRouter(routes, { initialUrl: "/reset-password?token=tok-12345678" });
+    await type("New password", "N3w-passw0rd!");
+    await type("Confirm password", "N3w-passw0rd-typo");
     await press("Change password");
     expect(screen.getByText("The passwords don’t match")).toBeOnTheScreen();
     expect(server.to("/auth/reset-password")).toHaveLength(0);
-    type("Confirm password", "N3w-passw0rd!");
+    await type("Confirm password", "N3w-passw0rd!");
     await press("Change password");
     expect(server.to("/auth/reset-password")[0]!.body).toEqual({ token: "tok-12345678", password: "N3w-passw0rd!" });
     expect(screen.getByText("Password changed")).toBeOnTheScreen();
@@ -291,15 +291,15 @@ describe("Reset password from the emailed link (AUTH-011)", () => {
   });
 
   it("says when the link has expired, and when it has no token", async () => {
-    renderRouter(routes, { initialUrl: "/reset-password?token=tok-expired1" });
-    type("New password", "N3w-passw0rd!");
-    type("Confirm password", "N3w-passw0rd!");
+    await renderRouter(routes, { initialUrl: "/reset-password?token=tok-expired1" });
+    await type("New password", "N3w-passw0rd!");
+    await type("Confirm password", "N3w-passw0rd!");
     await press("Change password");
     expect(screen.getByText("This reset link has expired or is invalid. Please request a new one.")).toBeOnTheScreen();
   });
 
-  it("explains a link without its token", () => {
-    renderRouter(routes, { initialUrl: "/reset-password" });
+  it("explains a link without its token", async () => {
+    await renderRouter(routes, { initialUrl: "/reset-password" });
     expect(screen.getByText("This link isn’t complete")).toBeOnTheScreen();
   });
 });

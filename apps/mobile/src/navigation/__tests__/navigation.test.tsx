@@ -11,11 +11,11 @@ import { SAMPLE_PROJECT_ID } from "../screens";
 // the auth flow, the tab navigator with our TabBar, and the editor modal.
 const APP = path.join(__dirname, "../../app");
 
-const press = (name: string) => fireEvent.press(screen.getByRole("button", { name }));
+const press = async (name: string) => fireEvent.press(screen.getByRole("button", { name }));
 
 /** Route names in the app's root stack = what Android back can return to. */
 type NavState = { routes: { name: string; state?: NavState }[] };
-const rootHistory = (r: ReturnType<typeof renderRouter>) =>
+const rootHistory = (r: Awaited<ReturnType<typeof renderRouter>>) =>
   ((r.getRouterState() as NavState | undefined)?.routes[0]?.state?.routes ?? []).map((x) => x.name);
 
 // Tests that start inside the app need a signed-in session (protected routes).
@@ -28,7 +28,7 @@ describe("navigation", () => {
     signedIn(false);
     setMockDelay(0);
     const server = installFakeAuthServer();
-    const r = renderRouter(APP, { initialUrl: "/" });
+    const r = await renderRouter(APP, { initialUrl: "/" });
     await fireEvent.press(screen.getByRole("button", { name: "Clipiro. Continue" }));
     expect(r.getPathname()).toBe("/onboarding/welcome");
     await press("Skip");
@@ -48,48 +48,48 @@ describe("navigation", () => {
   }, 240000);
 
   it("switches tabs with the floating tab bar and keeps each tab's history", async () => {
-    const r = renderRouter(APP, { initialUrl: "/projects" });
+    const r = await renderRouter(APP, { initialUrl: "/projects" });
     await press("Drafts");
     expect(r.getPathname()).toBe("/projects/drafts");
 
-    await act(() => fireEvent.press(screen.getByRole("tab", { name: "You" })));
+    await fireEvent.press(screen.getByRole("tab", { name: "You" }));
     expect(r.getPathname()).toBe("/you");
 
     // Back to Projects: still on Drafts.
-    await act(() => fireEvent.press(screen.getByRole("tab", { name: "Projects" })));
+    await fireEvent.press(screen.getByRole("tab", { name: "Projects" }));
     expect(r.getPathname()).toBe("/projects/drafts");
 
     // Pressing the active tab again pops its stack to the root (the stack
     // does this on the next animation frame).
-    await act(() => fireEvent.press(screen.getByRole("tab", { name: "Projects" })));
+    await fireEvent.press(screen.getByRole("tab", { name: "Projects" }));
     await waitFor(() => expect(r.getPathname()).toBe("/projects"));
   });
 
   it("Android back on another tab's root returns to Home", async () => {
-    const r = renderRouter(APP, { initialUrl: "/home" });
-    await act(() => fireEvent.press(screen.getByRole("tab", { name: "Social" })));
+    const r = await renderRouter(APP, { initialUrl: "/home" });
+    await fireEvent.press(screen.getByRole("tab", { name: "Social" }));
     expect(r.getPathname()).toBe("/social");
     await act(() => testRouter.back());
     expect(r.getPathname()).toBe("/home");
   });
 
   it("opens a project detail with its id", async () => {
-    const r = renderRouter(APP, { initialUrl: "/projects" });
+    const r = await renderRouter(APP, { initialUrl: "/projects" });
     // The real Projects screen loads its list first (mock data, Phase 4.5).
-    await act(async () => fireEvent.press(await screen.findByRole("button", { name: /^Founders Pod · Ep. 42. Ready/ })));
+    await fireEvent.press(await screen.findByRole("button", { name: /^Founders Pod · Ep. 42. Ready/ }));
     await waitFor(() => expect(r.getPathname()).toBe(`/projects/${SAMPLE_PROJECT_ID}`));
     expect(await screen.findByText("10 ready · 1 rendering · 1 failed")).toBeOnTheScreen();
   });
 
   it("opens the editor over the tabs, a panel over the editor, and backs out step by step", async () => {
-    const r = renderRouter(APP, { initialUrl: "/home" });
+    const r = await renderRouter(APP, { initialUrl: "/home" });
     // Starts a blank edit on the server, then opens it.
     await press("Open the editor");
     await waitFor(() => expect(r.getPathname()).toBe("/editor"));
-    await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Captions" })));
+    await fireEvent.press(await screen.findByRole("button", { name: "Captions" }));
     expect(r.getPathname()).toBe("/editor/captions");
     // Switching panels replaces the panel instead of stacking another one.
-    await act(() => fireEvent.press(screen.getByRole("tab", { name: "Audio" })));
+    await fireEvent.press(screen.getByRole("tab", { name: "Audio" }));
     await waitFor(() => expect(r.getPathname()).toBe("/editor/audio"));
     await press("Back to timeline");
     expect(r.getPathname()).toBe("/editor");
@@ -99,19 +99,19 @@ describe("navigation", () => {
 
   it("sends a cross-tab link to the tab that owns the screen", async () => {
     setMockDelay(0);
-    const r = renderRouter(APP, { initialUrl: "/you" });
+    const r = await renderRouter(APP, { initialUrl: "/you" });
     // The real You screen loads the account first (Phase 4.9).
-    await act(async () => fireEvent.press(await screen.findByRole("button", { name: "My Assets" })));
+    await fireEvent.press(await screen.findByRole("button", { name: "My Assets" }));
     expect(r.getPathname()).toBe("/projects/assets");
     expect(screen.getByRole("tab", { name: "Projects" })).toBeSelected();
   });
 
   it("logs out to the splash screen", async () => {
     setMockDelay(0);
-    const r = renderRouter(APP, { initialUrl: "/you" });
-    await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Log out" })));
+    const r = await renderRouter(APP, { initialUrl: "/you" });
+    await fireEvent.press(await screen.findByRole("button", { name: "Log out" }));
     // Confirm in the sheet.
-    await act(async () => fireEvent.press(screen.getAllByRole("button", { name: "Log out" }).at(-1)!));
+    await fireEvent.press(screen.getAllByRole("button", { name: "Log out" }).at(-1)!);
     await waitFor(() => expect(r.getPathname()).toBe("/"));
     expect(rootHistory(r)).toEqual(["index"]);
   });

@@ -5,9 +5,10 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import { fetch as streamFetch } from "expo/fetch";
 import { useRef, useState } from "react";
-import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ConfirmSheet, EmptyState, Header, Icon, IconButton, ScoreBadge, SkeletonCard, useToast } from "@/components";
+import { hitSlopFor } from "@/components/touch";
 import { assistant } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/errors";
 import { imageSource } from "@/lib/images";
@@ -46,7 +47,7 @@ export function AssistantScreen() {
   const [left, setLeft] = useState<number | null>(null);
   const [draft, setDraft] = useState("");
   const [clearing, setClearing] = useState(false);
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
   const seq = useRef(0);
 
   const saved = history.data?.messages ?? [];
@@ -144,7 +145,7 @@ export function AssistantScreen() {
         {messages.length === 0 ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} keyboardShouldPersistTaps="handled">
             {ASSISTANT_SUGGESTIONS.map((s) => (
-              <Pressable key={s} onPress={() => send(s)} accessibilityRole="button" accessibilityHint="Sends this message" style={({ pressed }) => [styles.suggestion, pressed && { backgroundColor: colors.surface3 }]}>
+              <Pressable key={s} onPress={() => send(s)} accessibilityRole="button" accessibilityHint="Sends this message" hitSlop={hitSlopFor(44, 36)} style={({ pressed }) => [styles.suggestion, pressed && { backgroundColor: colors.surface3 }]}>
                 <Text style={type(12)} numberOfLines={1}>
                   {s}
                 </Text>

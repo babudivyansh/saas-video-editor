@@ -1,7 +1,7 @@
 import type { AnyClip, TrackKind } from "@clipiro/shared";
 import { Image } from "expo-image";
 import { memo, useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { Icon } from "@/components";
 import { imageSource } from "@/lib/images";
@@ -28,7 +28,7 @@ export function Timeline() {
   const selected = useEditor((s) => s.selected);
   const [pps, setPps] = useState(40); // pixels per second
   const [view, setView] = useState(screenW - 32);
-  const scroller = useRef<ScrollView>(null);
+  const scroller = useRef<ScrollViewInstance>(null);
   const dragging = useRef(false);
   const [pinchBase, setPinchBase] = useState(pps);
 

@@ -12,7 +12,7 @@ import { FlashList } from "@shopify/flash-list";
 import { useQueryClient } from "@tanstack/react-query";
 import * as DocumentPicker from "expo-document-picker";
 import { Image } from "expo-image";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useCanGoBack, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import {
@@ -128,8 +128,10 @@ export function AssetsScreen() {
     setRefreshing(false);
   };
 
+  // expo-router 58: the imperative router.canGoBack() throws during the first render.
+  const canGoBack = useCanGoBack();
   const title = showArchived ? "Archived" : folder ? folder.name : "Assets";
-  const back = folder || showArchived ? () => (setFolderId(null), setShowArchived(false)) : router.canGoBack() ? () => router.back() : undefined;
+  const back = folder || showArchived ? () => (setFolderId(null), setShowArchived(false)) : canGoBack ? () => router.back() : undefined;
   const sortLabel = ASSET_SORTS.find((s) => s.id === sort)?.label;
   const emptyLibrary = !showArchived && !folderId && !q && filter === "all" && list.total === 0 && !!list.data;
 
