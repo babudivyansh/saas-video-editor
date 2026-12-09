@@ -19,7 +19,10 @@ export default function Section({
   title?: ReactNode;
   lede?: ReactNode;
   id?: string;
-  /** Applied to the <section> — use for background tints or a top border. */
+  /**
+   * Applied to the <section>. Not for background tints or divider borders:
+   * like the home page, sections sit transparent on the page surface.
+   */
   className?: string;
   headerClassName?: string;
   children: ReactNode;

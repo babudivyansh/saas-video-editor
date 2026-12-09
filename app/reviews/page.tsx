@@ -47,7 +47,7 @@ export default async function ReviewsPage() {
       <JsonLd data={breadcrumbSchema} />
       <SiteNavbar solid />
       <main>
-        <section className="border-b border-line bg-surface-3/60">
+        <section>
           <div className="mx-auto w-full max-w-[80rem] px-4 md:px-10 py-16 text-center lg:pt-20">
             <div className="flex justify-center">
               <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Reviews" }]} />

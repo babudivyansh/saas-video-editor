@@ -54,12 +54,11 @@ export default function HelpPage() {
         }
       />
 
-      {populated.map((group, i) => (
+      {populated.map((group) => (
         <Section
           key={group.cat}
           eyebrow={`${group.articles.length} articles`}
           title={group.cat}
-          className={i === 0 ? "" : `border-t border-card-border ${i % 2 === 1 ? "bg-surface" : ""}`}
         >
           <CardGrid>
             {group.articles.map((a) => (
@@ -75,7 +74,7 @@ export default function HelpPage() {
         </Section>
       ))}
 
-      <section className="border-t border-card-border">
+      <section>
         <div className={`${CONTAINER} py-16 md:py-20`}>
           {/* White on the filled panel — see the matching CTA on the tool
               pages for why ink/ink-soft and a brand-blue button don't work

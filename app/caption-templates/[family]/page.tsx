@@ -90,7 +90,7 @@ export default async function CaptionFamilyPage({ params }: { params: Promise<{ 
         </ul>
       </Section>
 
-      <Section className="border-t border-card-border" eyebrow="More styles" title="Other caption families">
+      <Section eyebrow="More styles" title="Other caption families">
         <ul className="flex flex-wrap gap-2">
           {others.map((f) => (
             <li key={f.id}>

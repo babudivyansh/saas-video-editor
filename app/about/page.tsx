@@ -5,6 +5,7 @@ import Section from "@/app/components/marketing/Section";
 import { CONTAINER, HERO_Y } from "@/app/components/marketing/styles";
 import { Button } from "@/app/components/ui/Button";
 import FounderSection from "@/app/components/landing/FounderSection";
+import CTABanner from "@/app/components/landing/CTABanner";
 import { VOICE_COUNT_LABEL, VOICE_LANGUAGE_COUNT } from "@/app/components/landing/stats";
 import { JsonLd } from "@/app/components/JsonLd";
 import { BusinessDetailsList } from "@/app/components/legal/BusinessDetails";
@@ -101,7 +102,7 @@ export default function AboutPage() {
       {/* Two-column hero rather than the shared PageHero: this is the one page
           with a product visual alongside the copy. Typography and container
           still come from the same tokens, so it reads as the same system. */}
-      <section className="border-b border-card-border">
+      <section>
         <div className={`${CONTAINER} ${HERO_Y}`}>
           <div className="grid grid-cols-1 items-start gap-12 lg:grid-cols-12 lg:gap-16">
             <div className="lg:col-span-7">
@@ -138,7 +139,6 @@ export default function AboutPage() {
 
       <Section
         id="stats"
-        className="border-b border-card-border bg-surface"
         eyebrow="Impact"
         title="Built for creators who post every day"
         lede="Clipiro speeds up the video pipeline, so you spend your time on ideas instead of timelines."
@@ -169,7 +169,6 @@ export default function AboutPage() {
 
       <Section
         id="company"
-        className="border-t border-card-border"
         eyebrow="Who's behind Clipiro"
         title="The company and the founder"
       >
@@ -200,31 +199,11 @@ export default function AboutPage() {
         </div>
       </Section>
 
-      <section className="border-t border-card-border">
-        <div className={`${CONTAINER} py-16 md:py-20`}>
-          <div className="grad-brand relative overflow-hidden rounded-[var(--radius-card)] px-8 py-16 text-center md:px-16 md:py-20">
-            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.15),transparent)]" />
-            <div className="relative z-10 mx-auto max-w-2xl">
-              <h2 className="text-[26px] font-semibold leading-[1.15] tracking-tight text-white sm:text-[32px]">
-                Ready to turn long content into viral clips?
-              </h2>
-              <p className="mt-4 text-[15px] leading-[1.6] text-white sm:text-[16px]">
-                Start generating vertical short videos now — no credit card required.
-              </p>
-              <div className="mt-8 flex flex-wrap justify-center gap-3">
-                <Button href="/register" variant="inverse" size="lg">
-                  Get started free
-                </Button>
-                {/* See the tool-page CTA: transparent rather than ghost's
-                    bg-white/15, which drops the white label below AA. */}
-                <Button href="/pricing" variant="ghost" size="lg" className="!bg-transparent hover:!border-white">
-                  See pricing
-                </Button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
+      <CTABanner
+        eyebrow="Free to start · no credit card"
+        title="Ready to turn long content into viral clips?"
+        body="Start generating vertical short videos now. No credit card required."
+      />
     </MarketingShell>
   );
 }

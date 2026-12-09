@@ -185,7 +185,7 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
         </ol>
       </Section>
 
-      <Section className="border-t border-card-border" eyebrow="Why creators use it" title={`What ${tool.title} gives you`}>
+      <Section eyebrow="Why creators use it" title={`What ${tool.title} gives you`}>
         <ul className="grid grid-cols-1 gap-4 sm:gap-5 md:grid-cols-3">
           {content.benefits.map((benefit) => (
             <li key={benefit.title} className="flex h-full flex-col rounded-2xl border border-card-border bg-panel p-6">
@@ -199,7 +199,7 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
       <SocialProof />
       <FounderSection />
 
-      <Section className="border-t border-card-border" eyebrow="FAQs" title={`${tool.title} questions`}>
+      <Section eyebrow="FAQs" title={`${tool.title} questions`}>
         <div className="max-w-[760px]">
           <FaqAccordion items={content.faqs} />
         </div>

@@ -67,16 +67,13 @@ export default function ToolsIndexPage() {
         </div>
       </PageHero>
 
-      {GROUPS.map((group, i) => (
+      {GROUPS.map((group) => (
         <Section
           key={group.id}
           id={group.id}
           eyebrow={`${group.tools.length} tools`}
           title={group.title}
           lede={group.lede}
-          // The hero already draws a border-b, so the first group must not add
-          // its own or the two stack into a double rule.
-          className={i === 0 ? "" : `border-t border-card-border ${i % 2 === 1 ? "bg-surface" : ""}`}
         >
           <CardGrid>
             {group.tools.map((tool) => (

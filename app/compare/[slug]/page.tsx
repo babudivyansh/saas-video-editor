@@ -96,7 +96,7 @@ export default async function ComparePage({ params }: { params: Promise<{ slug: 
         />
       </Section>
 
-      <Section className="border-t border-card-border" eyebrow="Which to pick" title="When each one fits">
+      <Section eyebrow="Which to pick" title="When each one fits">
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
           <div className="rounded-2xl border border-card-border bg-panel p-6">
             <h3 className="text-[17px] font-semibold tracking-tight text-ink">Pick {c.name} if…</h3>
@@ -128,7 +128,7 @@ export default async function ComparePage({ params }: { params: Promise<{ slug: 
         </p>
       </Section>
 
-      <Section className="border-t border-card-border" eyebrow="FAQs" title={`${c.name} vs Clipiro questions`}>
+      <Section eyebrow="FAQs" title={`${c.name} vs Clipiro questions`}>
         <div className="max-w-[760px]">
           <FaqAccordion items={c.faqs} />
         </div>

@@ -57,11 +57,10 @@ export default function CaptionTemplatesPage() {
         </div>
       </PageHero>
 
-      {families.map((f, i) => (
+      {families.map((f) => (
         <Section
           key={f.id}
           id={f.id}
-          className={i === 0 ? "" : "border-t border-card-border"}
           eyebrow={`${f.templates.length} templates`}
           title={f.name}
           lede={f.description}
