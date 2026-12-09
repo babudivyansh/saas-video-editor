@@ -51,6 +51,8 @@ export const socialAccountSchema = z.object({
   followers: z.number().int().nonnegative(),
   health: z.enum(["healthy", "reconnect", "syncing"]),
   lastSyncedAt: z.string().nullable(),
+  /** Clipiro posts to it itself; false = "your turn". Missing from older servers: YouTube only. */
+  autoPost: z.boolean().optional(),
 });
 export type SocialAccount = z.infer<typeof socialAccountSchema>;
 

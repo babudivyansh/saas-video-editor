@@ -2,6 +2,7 @@ import { redirectUri } from "./oauth";
 import { ProviderApiError } from "./errors";
 import { batchMostlyFailed, graphBatch } from "./meta-batch";
 import type { AudienceRow, NormalizedAccount, NormalizedPost, OAuthTokens, ProviderId, ProviderSync, SyncOptions } from "./types";
+import { META_PUBLISH_SCOPES, metaPublishEnabled } from "./meta-publish";
 import { env } from "@/lib/env";
 import { FETCH_TIMEOUT } from "@/lib/fetch-timeout";
 
@@ -10,7 +11,8 @@ import { FETCH_TIMEOUT } from "@/lib/fetch-timeout";
 // long-lived PAGE token per Facebook Page, and each Page may have a linked
 // Instagram Business account (whose insights also use the Page token).
 //
-// Read-only / insights scopes only — no publishing or messaging.
+// Read / insights scopes, plus the publishing scopes once META_PUBLISH_ENABLED
+// is on (lib/social/meta-publish.ts). No messaging.
 const V = "v22.0";
 const DIALOG = `https://www.facebook.com/${V}/dialog/oauth`;
 const GRAPH = `https://graph.facebook.com/${V}`;
@@ -22,6 +24,11 @@ const SCOPES = [
   "instagram_basic",
   "instagram_manage_insights",
 ];
+
+/** The scopes asked for: the read ones, plus posting once it's switched on. */
+function scopes(): string[] {
+  return metaPublishEnabled() ? [...SCOPES, ...Object.values(META_PUBLISH_SCOPES)] : SCOPES;
+}
 
 function appId() {
   const id = env.META_APP_ID;
@@ -39,7 +46,7 @@ export function getAuthUrl(state: string, challenge: string): string {
     client_id: appId(),
     redirect_uri: redirectUri("meta"),
     response_type: "code",
-    scope: SCOPES.join(","),
+    scope: scopes().join(","),
     state,
     code_challenge: challenge,
     code_challenge_method: "S256",
@@ -81,7 +88,7 @@ export async function exchangeCode(code: string, verifier: string): Promise<OAut
   return {
     accessToken: long.access_token,
     expiresAt: expiresIn ? new Date(Date.now() + expiresIn * 1000) : undefined,
-    scopes: SCOPES,
+    scopes: scopes(),
   };
 }
 
@@ -121,7 +128,7 @@ export async function refreshTokens(
     accessToken: match.pageAccessToken,
     refreshToken: j.access_token, // rotated long-lived user token
     expiresAt: expiresIn ? new Date(Date.now() + expiresIn * 1000) : undefined,
-    scopes: SCOPES,
+    scopes: scopes(),
   };
 }
 

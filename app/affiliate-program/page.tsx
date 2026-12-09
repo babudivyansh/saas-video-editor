@@ -72,7 +72,7 @@ export default function AffiliateProgramPage() {
           ])}
         />
         {/* Hero */}
-        <section className="border-b border-card-border bg-surface">
+        <section>
           <div className="mx-auto w-full max-w-[80rem] px-4 md:px-10 py-12 text-center md:py-16 lg:pt-20">
             <span className="block text-[10.5px] font-semibold uppercase tracking-[0.14em] text-brand">Affiliate Program</span>
             <h1 className="mx-auto mt-4 max-w-3xl text-4xl font-semibold tracking-tight text-ink sm:text-5xl lg:text-[56px] lg:leading-[1.05]">
@@ -183,7 +183,7 @@ export default function AffiliateProgramPage() {
         </section>
 
         {/* FAQ */}
-        <section id="faq" className="scroll-mt-20 bg-surface">
+        <section id="faq" className="scroll-mt-20">
           <div className="mx-auto w-full max-w-[80rem] px-4 md:px-10 py-16">
             <div className="text-center">
               <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-brand">FAQ</span>

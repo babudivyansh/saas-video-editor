@@ -85,7 +85,7 @@ export async function toPost(row: PostRow, now = new Date()): Promise<SocialPost
     assetId: row.assetId,
     title: postTitle(row),
     thumbnailUrl: await thumbnailOf(row),
-    account: { id: a.id, provider: a.provider as SocialPost["account"]["provider"], name: a.displayName ?? a.username ?? providerName(a.provider) },
+    account: { id: a.id, provider: a.provider as SocialPost["account"]["provider"], name: a.displayName ?? a.username ?? providerName(a.provider), autoPost: AUTO_PUBLISH_PROVIDERS.has(a.provider) },
     caption: row.caption ?? "",
     hashtags: row.hashtags,
     privacy: (["public", "unlisted", "private"] as const).find((p) => p === row.privacy) ?? "public",
@@ -183,7 +183,7 @@ function checkTime(iso: string, now: Date): Date {
 }
 
 function checkCaption(caption: string, providers: string[]) {
-  const meta = providers.find((p) => !AUTO_PUBLISH_PROVIDERS.has(p));
+  const meta = providers.find((p) => p !== "youtube");
   if (meta && caption.length > CAPTION_MAX) {
     throw new PostError(400, `${providerName(meta)} captions stop at ${CAPTION_MAX.toLocaleString("en-US")} characters`, "caption_too_long");
   }
@@ -274,7 +274,7 @@ export async function createPosts(userId: string, body: CreatePostsRequest & { p
     ),
   );
 
-  const youtube = accounts.some((a) => AUTO_PUBLISH_PROVIDERS.has(a.provider));
+  const youtube = accounts.some((a) => a.provider === "youtube");
   const warnings: ("not_short" | "uploads_busy")[] = [];
   if (youtube && !video.isShort) warnings.push("not_short");
   if (youtube && body.when === "now" && (await uploadsFullToday())) warnings.push("uploads_busy");

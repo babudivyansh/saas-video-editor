@@ -107,7 +107,7 @@ export default function Gta6ClipMakerPage() {
         </ol>
       </Section>
 
-      <Section className="border-t border-card-border" eyebrow="Built for streams" title="What you get">
+      <Section eyebrow="Built for streams" title="What you get">
         <ul className="grid grid-cols-1 gap-4 sm:gap-5 md:grid-cols-3">
           {content.benefits.map((benefit) => (
             <li key={benefit.title} className="flex h-full flex-col rounded-2xl border border-card-border bg-panel p-6">
@@ -129,7 +129,7 @@ export default function Gta6ClipMakerPage() {
         </p>
       </Section>
 
-      <Section className="border-t border-card-border" eyebrow="Before you start" title="What works best">
+      <Section eyebrow="Before you start" title="What works best">
         <div className="grid grid-cols-1 gap-4 sm:gap-5 md:grid-cols-2">
           <div className="rounded-2xl border border-card-border bg-panel p-6">
             <h3 className="mb-3 text-[17px] font-semibold tracking-tight text-ink">Works well</h3>
@@ -159,7 +159,7 @@ export default function Gta6ClipMakerPage() {
 
       <SocialProof />
 
-      <Section className="border-t border-card-border" eyebrow="FAQs" title="GTA 6 clipping questions">
+      <Section eyebrow="FAQs" title="GTA 6 clipping questions">
         <div className="max-w-[760px]">
           <FaqAccordion items={content.faqs} />
         </div>

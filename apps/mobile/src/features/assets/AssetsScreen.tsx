@@ -14,7 +14,7 @@ import * as DocumentPicker from "expo-document-picker";
 import { Image } from "expo-image";
 import { router, useCanGoBack, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import {
   BottomSheet,
   Button,
@@ -42,6 +42,7 @@ import { AssetChips } from "./AssetChips";
 import { AssetSheet } from "./AssetSheet";
 import { assetKeys, useAssetList, useAssetStorage, useFolders, usePlanTier } from "./queries";
 import { onQueueUploaded, useUploadQueue, type QueueItem } from "./uploadQueue";
+import { gridColumns, useFrameWidth } from "@/navigation/frame";
 
 const KIND_ICON: Record<Asset["kind"], IconName> = { video: "projects", audio: "music", image: "image" };
 const KIND_LABEL: Record<Asset["kind"], string> = { video: "Video", audio: "Audio", image: "Image" };
@@ -52,7 +53,7 @@ export function AssetsScreen() {
   const pad = useScreenPadding();
   const toast = useToast();
   const qc = useQueryClient();
-  const { width } = useWindowDimensions();
+  const width = useFrameWidth();
   const params = useLocalSearchParams<{ show?: string; folder?: string }>();
   const storage = useAssetStorage();
   const folders = useFolders();
@@ -89,7 +90,9 @@ export function AssetsScreen() {
   const counts = storage.data?.counts;
   const folder = folders.data?.find((f) => f.id === folderId);
   const open = list.items.find((x) => x.id === openId) ?? null;
-  const tile = Math.floor((width - 32 - 16) / 3);
+  // 3 across on a phone, more on a tablet.
+  const cols = gridColumns(width, 3, 150);
+  const tile = Math.floor((width - 32 - (cols - 1) * 8) / cols);
 
   const upload = async () => {
     const res = await DocumentPicker.getDocumentAsync({ type: ["video/*", "image/*", "audio/*"], copyToCacheDirectory: true, multiple: true });
@@ -265,7 +268,8 @@ export function AssetsScreen() {
       <FlashList
         data={firstLoad || (list.isError && !list.data) || emptyLibrary ? [] : list.items}
         keyExtractor={(x) => x.id}
-        numColumns={3}
+        key={cols}
+        numColumns={cols}
         renderItem={({ item }) => (
           <View style={styles.cell}>
             <AssetTile x={item} size={tile} onPress={() => setOpenId(item.id)} />

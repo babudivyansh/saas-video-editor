@@ -32,6 +32,7 @@ import { colors, derived, radius, text, type } from "@/theme";
 import { mmss, whenEdited } from "./format";
 import { ProjectChips } from "./ProjectChips";
 import { projectKeys, useProjectList } from "./queries";
+import { gridColumns, useFrameWidth } from "@/navigation/frame";
 
 export const PROJECT_STATUS: Record<ProjectSummary["status"], { label: string; tone: StatusTone }> = {
   completed: { label: "Ready", tone: "success" },
@@ -54,6 +55,8 @@ const refreshTint = { tintColor: colors.emeraldBright, colors: [colors.emeraldBr
 // run on the server, so they cover every project, not just the loaded pages.
 export function ProjectsScreen() {
   const pad = useScreenPadding();
+  // 2 across on a phone, more on a tablet.
+  const cols = gridColumns(useFrameWidth(), 2, 240);
   const toast = useToast();
   const qc = useQueryClient();
   const [searching, setSearching] = useState(false);
@@ -168,7 +171,8 @@ export function ProjectsScreen() {
       <FlashList
         data={firstLoad || (list.isError && !list.data) ? [] : list.items}
         keyExtractor={(p) => p.id}
-        numColumns={2}
+        key={cols}
+        numColumns={cols}
         renderItem={({ item }) => (
           <View style={styles.cell}>
             <ProjectCard p={item} onLongPress={() => act(item)} />

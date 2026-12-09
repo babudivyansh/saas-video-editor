@@ -2,11 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const purchaseCount = vi.fn(async () => 1);
 const failedRuns = vi.fn(async (): Promise<{ failureReason: string | null }[]> => []);
+const reportCount = vi.fn(async (_a: { where: { userId?: string } }) => 0);
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     purchase: { count: purchaseCount, findUnique: vi.fn(async () => ({ userId: "u1", amountInPaise: 79900, currency: "INR" })) },
     user: { findUnique: vi.fn(async () => ({ email: "payer@x.co", plan: { name: "Creator" } })) },
     project: { findMany: failedRuns },
+    contentReport: { count: reportCount },
   },
 }));
 const claimed = new Set<string>();
@@ -29,7 +31,7 @@ vi.mock("@/lib/admin/signup-alerts", () => ({
   sendToEach: async (to: string[], _tag: string, send: (a: string) => Promise<unknown>) => Promise.all(to.map(send)),
 }));
 
-const { alertIfFirstPayment, alertRefund, alertRenewalFailed, noteAutoClipFailure } = await import("./staff-alerts");
+const { alertIfFirstPayment, alertRefund, alertRenewalFailed, noteAutoClipFailure, noteContentReport, REPORT_FLOOD_THRESHOLD } = await import("./staff-alerts");
 const titles = () => sendAdminStaffAlertEmail.mock.calls.map((c) => c[1].title);
 
 beforeEach(() => {
@@ -73,5 +75,29 @@ describe("staff alerts", () => {
     await noteAutoClipFailure();
     await noteAutoClipFailure();
     expect(titles()).toEqual(["3 AutoClip runs failed in the last hour"]);
+  });
+
+  // SEC-T4: a flood of AI-output reports.
+  it("flags a flood of reports once an hour, and a person at their daily limit once a day", async () => {
+    const counts = (all: number, theirs: number) => reportCount.mockImplementation(async (a) => (a.where.userId ? theirs : all));
+    counts(REPORT_FLOOD_THRESHOLD - 1, 3);
+    await noteContentReport("u1", 20);
+    expect(sendAdminStaffAlertEmail).not.toHaveBeenCalled();
+
+    counts(REPORT_FLOOD_THRESHOLD, 3);
+    await noteContentReport("u1", 20);
+    await noteContentReport("u2", 20);
+    expect(titles()).toEqual([`${REPORT_FLOOD_THRESHOLD} AI results reported in the last hour`]);
+
+    vi.clearAllMocks();
+    counts(1, 20);
+    await noteContentReport("u1", 20);
+    await noteContentReport("u1", 20);
+    expect(titles()).toEqual(["payer@x.co reached the daily report limit"]);
+  });
+
+  it("never throws when the count fails", async () => {
+    reportCount.mockRejectedValueOnce(new Error("db down"));
+    await expect(noteContentReport("u1", 20)).resolves.toBeUndefined();
   });
 });

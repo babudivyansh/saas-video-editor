@@ -1,13 +1,15 @@
 import type { Asset, AutoClipSettings, UploadStart } from "@clipiro/shared";
 import { assets } from "@/lib/api";
+import { holdForUpload } from "@/lib/backgroundUpload";
 
 // Sends a video from the phone straight to storage (S3 multipart, through
 // /api/mobile/v1/uploads): the server signs a URL per 10 MB part, the phone
 // PUTs each part, and /uploads/complete turns the parts into an Asset.
 //
 // Every finished part is written to disk with its ETag, so an upload stopped
-// by a lost connection, the app going to the background, or the app being
-// killed carries on from the next part instead of starting again.
+// by a lost connection or the app being killed carries on from the next part
+// instead of starting again. While parts go up, a foreground service keeps
+// the app awake in the background (src/lib/backgroundUpload.ts).
 
 export type UploadFile = {
   uri: string;
@@ -65,6 +67,20 @@ export async function beginUpload(io: UploadIO, file: UploadFile, run: PendingRu
  * last an hour, so missing or expired ones are fetched again.
  */
 export async function sendParts(
+  io: UploadIO,
+  saved: SavedUpload,
+  urls: Map<number, string>,
+  o: { signal: AbortSignal; onProgress?: (fraction: number) => void },
+): Promise<Asset> {
+  const hold = holdForUpload(saved.file.name);
+  try {
+    return await sendAllParts(io, saved, urls, { ...o, onProgress: (f) => (hold.progress(f), o.onProgress?.(f)) });
+  } finally {
+    hold.release();
+  }
+}
+
+async function sendAllParts(
   io: UploadIO,
   saved: SavedUpload,
   urls: Map<number, string>,

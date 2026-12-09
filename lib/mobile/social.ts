@@ -15,6 +15,7 @@ import type {
 } from "@clipiro/shared";
 import { BLOCK_LABELS, PROVIDER_LABEL, PROVIDERS, RANGE_DAYS, REPORT_FORMATS, REPORT_SCHEDULES, REPORT_SECTIONS } from "@clipiro/shared";
 import { prisma } from "@/lib/prisma";
+import { autoPosts } from "@/lib/social/auto-post";
 import { computeEngagementStats } from "@/lib/social/competitors";
 import { aggregateKpis } from "@/lib/social/aggregate-kpis";
 import { comparePlatforms, computeBestTimes, rangeBounds, type MetricDelta } from "@/lib/social/metrics";
@@ -49,6 +50,7 @@ function toAccount(a: AccountContext): SocialAccount | null {
     followers: Math.max(0, a.followers ?? 0),
     health: accountHealth(a),
     lastSyncedAt: a.lastSyncedAt?.toISOString() ?? null,
+    autoPost: autoPosts(a.provider),
   };
 }
 

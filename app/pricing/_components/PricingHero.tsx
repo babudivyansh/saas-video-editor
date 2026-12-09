@@ -43,11 +43,6 @@ export function PricingHero({ term, onTerm, currency, onCurrency, savePct }: {
 }) {
   return (
     <section className="relative px-4 pt-14 text-center sm:pt-20">
-      {/* Soft lime glow behind the headline. */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-[-380px] h-[700px] w-[800px] max-w-full -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,color-mix(in_oklab,var(--primary)_10%,transparent),transparent)]"
-      />
       <div className="relative mx-auto flex max-w-4xl flex-col items-center gap-5">
         <p className="font-mono text-xs uppercase tracking-[0.12em] text-primary">Pricing</p>
         <h1 className="text-4xl font-semibold leading-[1.05] tracking-[-0.03em] text-fg sm:text-6xl">

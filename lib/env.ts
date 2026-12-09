@@ -199,6 +199,10 @@ const schema = z.object({
   // Meta (Facebook/Instagram) OAuth — social account linking.
   META_APP_ID: z.string().optional(),
   META_APP_SECRET: z.string().optional(),
+  // "true" once Meta App Review has approved instagram_content_publish and
+  // pages_manage_posts: Instagram/Facebook posts then go out automatically
+  // instead of being the person's turn (lib/social/meta-publish.ts).
+  META_PUBLISH_ENABLED: z.enum(["true", "false"]).optional(),
   // Competitor tracking public-data vendor (pay-as-you-go). Feature is hidden
   // until the key is set; the monthly budget hard-caps vendor spend.
   SCRAPECREATORS_API_KEY: z.string().optional(),

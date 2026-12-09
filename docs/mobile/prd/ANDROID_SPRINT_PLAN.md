@@ -304,9 +304,22 @@ After launch, JS-only fixes ship any day through EAS Update. A new AAB is needed
 | Left-over P2 | ✅ | None left from Path B (TOOL-T5 is off under D7) |
 | AUTH-011 | ✅ (code) | The reset email's `https://clipiro.com/reset-password?token=…` opens the app's **Set a new password** screen (Android App Links: `intentFilters` with `autoVerify`, exact path, so `/reset-password-request` stays on the web). `POST /api/mobile/v1/auth/reset-password` wraps the web's reset (single-use token, rate limits, every device signed out). `/.well-known/assetlinks.json` lists the app's signing fingerprints from **`ANDROID_APP_CERT_SHA256`** (empty until set, so links keep opening the website). **Owed: set the Play App Signing + upload key SHA-256 in that env var; the next native build carries the filter** |
 | HOME-006 | ✅ | Home shows the newest published "featureReleases" announcement from the last 30 days, until dismissed (stored on the phone). Its button opens the app's screen (`appHref`) or the web page |
-| Upload foreground service | ⏸ | Needs a native module: your call (see the summary) |
+| Upload foreground service | ➡ | Built in Sprint 11 |
 | Performance pass | ⏸ | Needs the phone (QA-T3) |
 | SDK check | ✅ | Expo SDK 58 is stable (58.1.2); the app is on 57 and every dependency matches it. The 3 high `npm audit` findings (expo-router → decode-uri-component) are fixed by 58. The upgrade (DEP-T2) is its own piece of work: native build, `expo-share-intent` 9, re-test |
+
+## Sprint 11: Leftovers + first P3 (added 2026-12-10)
+
+The plan ended at Sprint 10. Chosen 2026-12-10: the remaining backlog (background uploads, SEC-T4) plus two P3 items, automatic Instagram/Facebook posting and a tablet layout. Light theme (against the dark-only rule) and iOS stay out.
+
+### Sprint 11 status (built 2026-12-10)
+
+| Task | Status | Notes |
+|---|---|---|
+| Upload foreground service | ✅ (code) | A local Expo module, `apps/mobile/modules/upload-service` (no new npm package): a `dataSync` foreground service with an "Uploading … %" notification keeps the app awake while S3 parts go up. Every upload holds it through `sendParts` (`src/lib/backgroundUpload.ts`: one service for any number of uploads, progress at most once a second, a 5 s grace between queued files). Older builds, Expo Go and tests get a no-op. **Owed: a native build (the Kotlin wasn't compiled locally: Gradle can't run here); a phone test (start a 1 GB upload, leave the app, lock the phone); the Play Console foreground-service declaration (type dataSync, with a short video)** |
+| SEC-T4 | ✅ | The 20 reports/day per person stays. New: staff email (Ops → Notifications "money alerts" switch, like the AutoClip burst) when 10+ AI results are reported within an hour across everyone (once an hour), and when one person reaches their daily limit (once a day) |
+| P3: Instagram/Facebook posting | ✅ (code, off) | `lib/social/meta-publish.ts`: Instagram Reels (container from a presigned link → wait for FINISHED → `media_publish`) and Facebook Page videos (`/videos` with `file_url`). Behind **`META_PUBLISH_ENABLED=true`**, which also asks for `instagram_content_publish` + `pages_manage_posts` at connect. When on, Instagram/Facebook join `AUTO_PUBLISH_PROVIDERS` everywhere (scheduler, queue, web share panel and composer, the app); accounts tell clients `autoPost`. Meta's posting limit puts the post back and pauses that account 6 h; a missing scope asks for a reconnect. Off, nothing changes. **Owed: Meta App Review for both scopes (screencast, privacy policy), then set the env var; people reconnect Meta once** |
+| P3: Tablet layout | ✅ | At 600 dp and wider the app is one centred column (max 840 dp, root Stack `contentStyle`; the editor stays full width), the floating tab bar keeps a phone-like width (≤ 520 dp), and grids add columns (Assets/AI/clips 3 → up to 5, Projects 2 → 3, 16:9 clips 2 → 3). Android 16 ignores `"portrait"` on large screens, so landscape tablets get the same column. **Owed: a look on a tablet or the resizable emulator** |
 
 ---
 
