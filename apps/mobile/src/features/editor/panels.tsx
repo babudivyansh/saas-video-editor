@@ -27,7 +27,7 @@ import { Image } from "expo-image";
 import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { BottomSheet, Button, EmptyState, FilterPills, Icon, OptionList, ProgressBar, Skeleton, Slider, TextField, useToast, type IconName } from "@/components";
+import { BottomSheet, Button, Chip, EmptyState, FilterPills, Icon, OptionList, ProgressBar, Skeleton, Slider, TextField, useToast, type IconName } from "@/components";
 import { imageSource, sample, type SampleImage } from "@/lib/images";
 import { assets as assetsApi, editorTools } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/errors";
@@ -45,6 +45,7 @@ import { probeDuration, withDurations } from "@/lib/probe";
 import { placeWhenUploaded } from "./uploads";
 import { VoiceoverSheet } from "./voiceoverSheet";
 import { ClipToolSheet, useClipJobs, type ClipTool } from "./clipTools";
+import { useCaptionLooks } from "../you/CaptionLooksScreen";
 
 const mmss = (s: number) => clock(s, false);
 
@@ -337,6 +338,7 @@ export function CaptionsPanel() {
           );
         })}
       </View>
+      <MyLooks current={first.templateId} onApply={(templateId, accent) => style({ templateId, templateAccent: accent })} />
       <Field label="Highlight">
         <ChipChoice label="Highlight" options={CAPTION_HIGHLIGHTS} value={first.highlightMode} onChange={(highlightMode) => style({ highlightMode })} />
       </Field>
@@ -787,3 +789,23 @@ const styles = StyleSheet.create({
   aiRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56 },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
 });
+
+/**
+ * The person's saved caption looks (CAP-005). Applying one sets the captions'
+ * template and accent: the editor's template captions take those two; the
+ * rest of a look (font, size, position…) is a Caption Studio setting.
+ */
+function MyLooks({ current, onApply }: { current: string | undefined; onApply: (templateId: string, accent: string | undefined) => void }) {
+  const looks = useCaptionLooks();
+  const list = looks.data?.looks ?? [];
+  if (!list.length) return null;
+  return (
+    <Field label="My looks">
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+        {list.map((l) => (
+          <Chip key={l.id} label={l.name} selected={current === l.baseTemplateId} onPress={() => onApply(l.baseTemplateId, l.style.accent)} />
+        ))}
+      </ScrollView>
+    </Field>
+  );
+}

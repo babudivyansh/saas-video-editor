@@ -11,20 +11,12 @@ import os from "os";
 import path from "path";
 import fs from "fs";
 import { randomUUID } from "crypto";
+import { compressArgs } from "@/lib/free-utilities";
 
 export const maxDuration = 300;
 
-// Compression strength → x264 CRF. Higher CRF = smaller file, lower quality.
-// The UI shows these as a "Smaller file ↔ Better quality" scale.
-const QUALITY_CRF: Record<string, string> = {
-  maximum: "36",
-  high: "32",
-  medium: "28",
-  low: "24",
-  minimal: "20",
-};
-
-const RESOLUTION_H: Record<string, number> = { "1080p": 1080, "720p": 720, "480p": 480, "360p": 360, "240p": 240 };
+// Compression strength → x264 CRF and target height: lib/free-utilities.ts
+// (shared with the app). The UI shows strength as a "Smaller file ↔ Better quality" scale.
 
 interface Job {
   progress: number;
@@ -47,8 +39,8 @@ interface CompressPayload {
   projectId: string;
   inputPath: string;
   outputPath: string;
-  crf: string;
-  scaleArgs: string[];
+  quality: string;
+  resolution: string;
 }
 
 // Runs on the shared render queue, which caps how many compressions run at
@@ -62,7 +54,7 @@ const compressQueue = createRenderQueue<CompressPayload>("video-compressor", asy
     // `-2` keeps the width even (x264 requires it) and the aspect ratio intact;
     // min() never upscales a source that is already smaller than the target.
     await runFFmpegWithProgress(
-      ["-y", "-i", payload.inputPath, ...payload.scaleArgs, "-c:v", "libx264", "-crf", payload.crf, "-preset", "fast", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", payload.outputPath],
+      compressArgs(payload.inputPath, payload.outputPath, payload.quality, payload.resolution),
       (pct) => { job.progress = pct; },
     );
     job.progress = 100;
@@ -116,11 +108,7 @@ export async function POST(req: NextRequest) {
   }
 
   const quality = (formData.get("quality") as string | null) ?? "medium";
-  const crf = QUALITY_CRF[quality] ?? "28";
-
   const resolution = (formData.get("resolution") as string | null) ?? "original";
-  const targetH = RESOLUTION_H[resolution] ?? null;
-  const scaleArgs = targetH ? ["-vf", `scale=-2:'min(${targetH},ih)'`] : [];
 
   const jobId = randomUUID();
   const saved = await saveMediaUpload(file, jobId, "mp4");
@@ -134,7 +122,7 @@ export async function POST(req: NextRequest) {
   };
   jobs.set(jobId, job);
 
-  compressQueue.enqueue(jobId, { projectId: jobId, inputPath, outputPath, crf, scaleArgs });
+  compressQueue.enqueue(jobId, { projectId: jobId, inputPath, outputPath, quality, resolution });
 
   return NextResponse.json({ jobId }, { status: 202 });
 }

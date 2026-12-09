@@ -10,15 +10,11 @@ import os from "os";
 import path from "path";
 import fs from "fs";
 import { randomUUID } from "crypto";
+import { balanceArgs } from "@/lib/free-utilities";
 
 export const maxDuration = 300;
 
-const MODE_FILTERS: Record<string, string[]> = {
-  "left-only": ["-af", "pan=stereo|c0=c0|c1=c0"],
-  // EBU R128 loudness normalisation — shown as "Normalise loudness" in the UI.
-  "balance-center": ["-af", "loudnorm=I=-23:TP=-2:LRA=7"],
-  "right-only": ["-af", "pan=stereo|c0=c1|c1=c1"],
-};
+// Mode → ffmpeg filter: lib/free-utilities.ts (shared with the app).
 
 interface Job {
   progress: number;
@@ -71,7 +67,6 @@ export async function POST(req: NextRequest) {
   }
 
   const mode = (formData.get("mode") as string | null) ?? "balance-center";
-  const filterArgs = MODE_FILTERS[mode] ?? MODE_FILTERS["balance-center"];
 
   const jobId = randomUUID();
   const saved = await saveMediaUpload(file, jobId, "mp4");
@@ -86,7 +81,7 @@ export async function POST(req: NextRequest) {
   jobs.set(jobId, job);
 
   runFFmpegWithProgress(
-    ["-y", "-i", inputPath, ...filterArgs, "-acodec", "libmp3lame", "-q:a", "2", outputPath],
+    balanceArgs(inputPath, outputPath, mode),
     (pct) => { job.progress = pct; },
   )
     .then(() => { job.progress = 100; job.status = "done"; })

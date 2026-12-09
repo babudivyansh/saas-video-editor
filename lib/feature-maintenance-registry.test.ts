@@ -6,6 +6,7 @@ import { ALL_TOOLS } from "@/app/components/featureLinks";
 import {
   MAINTENANCE_FEATURES,
   MOBILE_JOB_FEATURE,
+  MOBILE_JOB_TOOL_FEATURES,
   featureForApiCall,
   featureForPagePath,
   getMaintenanceFeature,
@@ -57,6 +58,11 @@ describe("feature maintenance registry", () => {
   it("maps every Android job type that starts work to a known feature", () => {
     const types = (startJobRequest.options as Array<{ shape: { type: { value: string } } }>).map((o) => o.shape.type.value);
     for (const t of types) {
+      const perTool = MOBILE_JOB_TOOL_FEATURES[t];
+      if (perTool) {
+        for (const f of perTool) expect(getMaintenanceFeature(f), `${t}: ${f}`).toBeDefined();
+        continue;
+      }
       expect(MOBILE_JOB_FEATURE[t], t).toBeDefined();
       expect(getMaintenanceFeature(MOBILE_JOB_FEATURE[t]!), t).toBeDefined();
     }

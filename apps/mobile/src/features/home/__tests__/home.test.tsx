@@ -17,6 +17,7 @@ const routes = {
   "create/ai-media": () => null,
   "create/autoclip": () => null,
   "create/tool/[tool]": () => null,
+  "create/utility/[tool]": () => null,
   "projects/videos-reels-shorts": () => null,
   "projects/[projectId]": () => null,
   composer: () => null,
@@ -73,10 +74,10 @@ describe("Home", () => {
     await waitFor(() => expect(r.getPathname()).toBe("/create/tool/voice-changer"));
   });
 
-  it("shows the coming-soon toast for a tool without a screen", async () => {
-    open("/home/recommended-tools");
+  it("opens every tool's own screen: the free utilities too (TOOL-T6)", async () => {
+    const r = open("/home/recommended-tools");
     fireEvent.press((await screen.findAllByRole("button", { name: /^Video Compressor./ }))[0]!);
-    expect(await screen.findByText(/Coming to the app soon/)).toBeOnTheScreen();
+    await waitFor(() => expect(r.getPathname()).toBe("/create/utility/video-compressor"));
   });
 });
 

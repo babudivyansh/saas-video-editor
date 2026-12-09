@@ -105,6 +105,9 @@ export async function readJob(userId: string, jobId: string, o: ReadJobOptions =
   };
 }
 
+/** The free utilities run through the same job runner (TOOL-T6, lib/mobile/utilities.ts). */
+const UTILITY_SLUGS = ["video-compressor", "mp3-converter", "audio-balancer"] as const;
+
 /**
  * An editor clip tool's job (EDIT-T2): its Generation row, written by
  * lib/editor/ai-jobs.ts. A row stuck "pending" past EDITOR_AI_JOB_STALE_MS
@@ -112,8 +115,8 @@ export async function readJob(userId: string, jobId: string, o: ReadJobOptions =
  */
 async function readEditorAiJob(userId: string, jobId: string, id: string, o: ReadJobOptions): Promise<Job | null> {
   const g = await prisma.generation.findFirst({
-    where: { id, userId, toolSlug: { in: ["clip-dub", "subtitle-remover"] } },
-    select: { status: true, progress: true, errorMessage: true, createdAt: true, result: true, resultAssetId: true },
+    where: { id, userId, toolSlug: { in: ["clip-dub", "subtitle-remover", ...UTILITY_SLUGS] } },
+    select: { toolSlug: true, status: true, progress: true, errorMessage: true, createdAt: true, result: true, resultAssetId: true },
   });
   if (!g) return null;
   const done = g.status === "completed";
@@ -123,7 +126,7 @@ async function readEditorAiJob(userId: string, jobId: string, id: string, o: Rea
   const status = done ? "done" : expired ? (o.statusesV2 ? "expired" : "failed") : failed ? "failed" : g.progress > 5 ? "running" : "queued";
   return {
     id: jobId,
-    type: "editor-ai",
+    type: (UTILITY_SLUGS as readonly string[]).includes(g.toolSlug) ? "utility" : "editor-ai",
     status,
     progress: done ? 100 : clamp(g.progress),
     stage: null,

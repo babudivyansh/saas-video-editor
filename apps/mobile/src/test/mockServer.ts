@@ -34,6 +34,9 @@ export const exportsStarted: Record<string, unknown>[] = [];
 /** Layout re-renders asked for (AUTO-T5). */
 export const layoutsAsked: Record<string, unknown>[] = [];
 
+/** Saved caption looks (CAP-005). */
+export const mockLooks: { looks: Record<string, unknown>[]; limit: number } = { looks: [], limit: 3 };
+
 /** App events counted (ANL-T2). */
 export const eventsSent: string[] = [];
 
@@ -110,6 +113,20 @@ export const MOCK_ROUTES: Record<string, Route> = {
     layoutsAsked.push({ clipId: idOf(url), ...body });
     return ok({ ...clipDetail(await findClip(idOf(url))), status: "queued" });
   },
+  "GET /caption-looks": async () => ok({ looks: mockLooks.looks, limit: mockLooks.limit }),
+  "POST /caption-looks": async (_url, body) => {
+    if (mockLooks.looks.length >= mockLooks.limit) return [403, { error: `Your plan keeps ${mockLooks.limit} saved looks. Delete one to save another.`, code: "look_limit" }];
+    const look = { id: `look_${mockLooks.looks.length + 1}`, name: body.name, baseTemplateId: body.baseTemplateId, style: body.style ?? {}, isDefault: !!body.isDefault, updatedAt: "2026-12-09T10:00:00.000Z" };
+    mockLooks.looks.push(look);
+    return [201, { look }];
+  },
+  "PATCH /caption-looks/:id": async (url, body) => {
+    const i = mockLooks.looks.findIndex((l) => l.id === idOf(url));
+    if (i < 0) return [404, { error: "Not found" }];
+    mockLooks.looks[i] = { ...mockLooks.looks[i], ...body };
+    return ok({ look: mockLooks.looks[i] });
+  },
+  "DELETE /caption-looks/:id": async (url) => ((mockLooks.looks = mockLooks.looks.filter((l) => l.id !== idOf(url))), ok({ ok: true })),
   "GET /clips/:id/dubs": async (url) => ok({ dubs: mockDubs.get(idOf(url)) ?? [], languages: DUB_LANGS, creditCost: 20 }),
   "POST /clips/:id/dubs": async (url, body) => {
     if (scenarioOf("account") === "empty") return [403, { error: "Dubbing is on Pro and up.", code: "plan_required", requiredTier: "pro" }];

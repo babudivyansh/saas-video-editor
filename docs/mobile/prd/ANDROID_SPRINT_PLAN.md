@@ -276,6 +276,13 @@ After launch, JS-only fixes ship any day through EAS Update. A new AAB is needed
 
 **Release:** v1.5 (billing ships to 10% first).
 
+### Sprint 9 status (Path B, built 2026-12-09)
+
+| Task | Status | Notes |
+|---|---|---|
+| TOOL-T6 | ✅ | Create → **Video compressor / MP3 converter / Audio balancer** (D8 = on the server), on a file from the phone or Assets, with the web tools' options. New `utility` job type: the server reads the Asset from S3 and runs the web tools' own ffmpeg settings (moved to `lib/free-utilities.ts`, which the web routes now use too), saves the result to Assets and tracks it on a Generation row at 0 credits. Same daily free caps and per-tool maintenance switches as the web. Every tool in the app's catalogue now has a screen |
+| CAP-005 | ✅ | You → **Caption looks**: the web's saved caption looks (Caption Studio "My templates", `UserCaptionTemplate`) through `/caption-looks`: template, font, case, size, words on screen, text and highlight colours, outline, position, motion, default; the plan's limit and template locks are the web's. Editor → Captions → **My looks** applies a look's template and accent (the editor's template captions take those; the rest is a Caption Studio setting) |
+
 ## Sprint 10: Hardening + remaining P2 (19–30 Apr)
 
 | Task | Est. |
