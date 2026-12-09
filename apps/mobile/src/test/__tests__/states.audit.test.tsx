@@ -42,7 +42,7 @@ const text = () => {
     if (typeof n === "string") out.push(n);
     else if (n && typeof n === "object" && "children" in n) for (const c of (n as { children: unknown[] }).children) walk(c);
   };
-  walk(screen.UNSAFE_root);
+  walk(screen.container);
   return out.join(" ");
 };
 
@@ -62,9 +62,9 @@ describe("states audit", () => {
     try {
       for (const id of SCREENS_IN) {
         useSession.setState({ ready: true, signedIn: true });
-        let r: ReturnType<typeof renderRouter> | null = null;
+        let r: Awaited<ReturnType<typeof renderRouter>> | null = null;
         try {
-          r = renderRouter(APP, { initialUrl: SCREENS[id].href });
+          r = await renderRouter(APP, { initialUrl: SCREENS[id].href });
           await settle();
           const t = text();
           const said = /connection|couldn’t|couldn't|try again|offline|went wrong/i.test(t);
@@ -72,7 +72,7 @@ describe("states audit", () => {
         } catch (e) {
           report.push(`${id} ${SCREENS[id].href}: crashed: ${(e as Error).message.slice(0, 120)}`);
         } finally {
-          r?.unmount();
+          await r?.unmount();
         }
       }
     } finally {
@@ -88,15 +88,15 @@ describe("states audit", () => {
     const report: string[] = [];
     for (const id of SCREENS_IN) {
       useSession.setState({ ready: true, signedIn: true });
-      let r: ReturnType<typeof renderRouter> | null = null;
+      let r: Awaited<ReturnType<typeof renderRouter>> | null = null;
       try {
-        r = renderRouter(APP, { initialUrl: SCREENS[id].href });
+        r = await renderRouter(APP, { initialUrl: SCREENS[id].href });
         await settle();
         if (!text().trim()) report.push(`${id}: blank`);
       } catch (e) {
         report.push(`${id} ${SCREENS[id].href}: crashed: ${(e as Error).message.slice(0, 120)}`);
       } finally {
-        r?.unmount();
+        await r?.unmount();
       }
     }
     if (process.env.STATES_REPORT) console.log(report.join("\n"));

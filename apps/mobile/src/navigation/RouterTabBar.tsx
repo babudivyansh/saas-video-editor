@@ -13,7 +13,7 @@ const FULL_SCREEN = new Set(["ai-media"]);
 // Connects the design-system TabBar to Expo Router's tab navigator.
 // Emits `tabPress` like the stock bar does, so pressing the active tab pops
 // its stack back to the tab's root screen.
-export function RouterTabBar({ state, navigation }: TabBarProps) {
+export function RouterTabBar({ state, emitter, navigateToTab }: TabBarProps) {
   const segments = useSegments();
   const current = state.routes[state.index]?.name;
   if (FULL_SCREEN.has(segments[segments.length - 1] ?? "")) return null;
@@ -25,8 +25,8 @@ export function RouterTabBar({ state, navigation }: TabBarProps) {
       onSelect={(key) => {
         const route = state.routes.find((r) => r.name === key);
         if (!route) return;
-        const event = navigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
-        if (!event.defaultPrevented && key !== current) navigation.navigate(route.name, route.params);
+        const event = emitter.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
+        if (!event.defaultPrevented && key !== current) navigateToTab(route.key);
       }}
     />
   );

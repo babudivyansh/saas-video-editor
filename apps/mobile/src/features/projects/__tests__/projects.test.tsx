@@ -24,8 +24,8 @@ const routes = {
   composer: () => null,
   "create/autoclip": () => null,
 };
-const open = (url: string) => renderRouter(routes, { initialUrl: url, wrapper: makeWrapper() });
-const press = (name: string | RegExp) => fireEvent.press(screen.getByRole("button", { name }));
+const open = async (url: string) => renderRouter(routes, { initialUrl: url, wrapper: makeWrapper() });
+const press = async (name: string | RegExp) => fireEvent.press(screen.getByRole("button", { name }));
 
 /**
  * FlashList keeps a cell per item and moves it when the order changes, so the
@@ -51,27 +51,27 @@ beforeEach(() => {
 
 describe("All projects", () => {
   it("lists projects with the latest draft to continue", async () => {
-    open("/projects");
+    await open("/projects");
     expect(await screen.findByText("All projects · 14")).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: /^Continue editing Leg day vlog, 60% done/ })).toBeOnTheScreen();
   });
 
   it("searches by name", async () => {
-    open("/projects");
+    await open("/projects");
     await screen.findByText("All projects · 14");
-    press("Search projects");
+    await press("Search projects");
     // Searched on the server, once typing pauses.
-    fireEvent.changeText(screen.getByLabelText("Search projects"), "summit");
+    await fireEvent.changeText(screen.getByLabelText("Search projects"), "summit");
     expect(await screen.findByText("Results · 1")).toBeOnTheScreen();
-    fireEvent.changeText(screen.getByLabelText("Search projects"), "zzz");
+    await fireEvent.changeText(screen.getByLabelText("Search projects"), "zzz");
     expect(await screen.findByText("No projects match “zzz”")).toBeOnTheScreen();
   });
 
   it("sorts by name", async () => {
-    open("/projects");
+    await open("/projects");
     await screen.findByText("All projects · 14");
-    press("Sort: Recent");
-    fireEvent.press(screen.getByRole("radio", { name: "Name" }));
+    await press("Sort: Recent");
+    await fireEvent.press(screen.getByRole("radio", { name: "Name" }));
     // Sorted on the server.
     await waitFor(() => {
       const cards = onScreenOrder(screen.getAllByRole("button", { name: /\. (Ready|Draft|Rendering|Processing|Failed)\. / }));
@@ -80,79 +80,79 @@ describe("All projects", () => {
   });
 
   it("drafts resume in the editor; finished projects open their clips", async () => {
-    const r = open("/projects");
-    fireEvent.press(await screen.findByRole("button", { name: /^Founders Pod · Ep\. 42\. Ready/ }));
+    const r = await open("/projects");
+    await fireEvent.press(await screen.findByRole("button", { name: /^Founders Pod · Ep\. 42\. Ready/ }));
     await waitFor(() => expect(r.getPathname()).toBe("/projects/founders-pod-ep-42"));
   });
 
   it("renames and deletes from the long-press menu", async () => {
-    open("/projects");
-    fireEvent(await screen.findByRole("button", { name: /^Summit sunrise\. Ready/ }), "longPress");
-    press("Rename");
-    fireEvent.changeText(screen.getByLabelText("Name"), "Summit at dawn");
-    press("Save");
+    await open("/projects");
+    await fireEvent(await screen.findByRole("button", { name: /^Summit sunrise\. Ready/ }), "longPress");
+    await press("Rename");
+    await fireEvent.changeText(screen.getByLabelText("Name"), "Summit at dawn");
+    await press("Save");
     expect(await screen.findByText("Summit at dawn")).toBeOnTheScreen();
-    fireEvent(screen.getByRole("button", { name: /^Summit at dawn\. Ready/ }), "longPress");
-    press("Delete");
-    press("Delete project");
+    await fireEvent(screen.getByRole("button", { name: /^Summit at dawn\. Ready/ }), "longPress");
+    await press("Delete");
+    await press("Delete project");
     expect(await screen.findByText("All projects · 13")).toBeOnTheScreen();
     expect(screen.queryByText("Summit at dawn")).toBeNull();
   });
 
   it("guides a new account and recovers from errors", async () => {
     setMockScenario("projects", "empty");
-    const { unmount } = open("/projects");
+    const { unmount } = await open("/projects");
     expect(await screen.findByText("No projects yet")).toBeOnTheScreen();
-    unmount();
+    await unmount();
     setMockScenario("projects", "error");
-    open("/projects");
+    await open("/projects");
     expect(await screen.findByText("Couldn’t load your projects")).toBeOnTheScreen();
   });
 });
 
 describe("Drafts", () => {
   it("shows each draft's checklist progress", async () => {
-    open("/projects/drafts");
+    await open("/projects/drafts");
     expect(await screen.findByRole("button", { name: /^Hiring your first 10, 80% done/ })).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: /^Launch teaser, 20% done/ })).toBeOnTheScreen();
   });
 
   it("deletes the selected drafts after confirming", async () => {
-    open("/projects/drafts");
+    await open("/projects/drafts");
     await screen.findByText("4 drafts");
-    press("Select");
-    fireEvent.press(screen.getByRole("checkbox", { name: /^Guest intro/ }));
-    fireEvent.press(screen.getByRole("checkbox", { name: /^Launch teaser/ }));
-    press("Delete 2");
-    press("Delete");
+    await press("Select");
+    await fireEvent.press(screen.getByRole("checkbox", { name: /^Guest intro/ }));
+    await fireEvent.press(screen.getByRole("checkbox", { name: /^Launch teaser/ }));
+    await press("Delete 2");
+    await press("Delete");
     expect(await screen.findByText("2 drafts")).toBeOnTheScreen();
   });
 });
 
 describe("Clip views", () => {
   it("groups clips by shape", async () => {
-    const { unmount } = open("/projects/videos-reels-shorts?shape=vertical");
+    const { unmount } = await open("/projects/videos-reels-shorts?shape=vertical");
     expect(await screen.findByText("Shorts & Reels · 9:16 · 14 clips")).toBeOnTheScreen();
-    unmount();
-    open("/projects/videos-reels-shorts?shape=wide");
+    await unmount();
+    await open("/projects/videos-reels-shorts?shape=wide");
     expect(await screen.findByText("Videos · 16:9 · 2 clips")).toBeOnTheScreen();
   });
 
   it("selects all and deletes after confirming", async () => {
-    open("/projects/videos-reels-shorts?shape=square");
+    await open("/projects/videos-reels-shorts?shape=square");
     await screen.findByText("Square · 1:1 · 2 clips");
-    press("Select all");
+    await press("Select all");
     expect(screen.getByText("2 selected")).toBeOnTheScreen();
-    press("Delete 2 clips");
-    press("Delete");
+    await press("Delete 2 clips");
+    await press("Delete");
     expect(await screen.findByText("No square clips yet")).toBeOnTheScreen();
   });
 
   it("saves the picked ready clips to the gallery", async () => {
-    open("/projects/videos-reels-shorts?shape=wide");
+    await open("/projects/videos-reels-shorts?shape=wide");
     await screen.findByText("Videos · 16:9 · 2 clips");
-    press("Select all");
-    press("Download 2 clips");
+    await press("Select all");
+    await press("Download 2 clips");
     expect(await screen.findByText(/^Saved \d clips? to your gallery\.$/)).toBeOnTheScreen();
     expect(MediaLibrary.Asset.create).toHaveBeenCalledWith(expect.stringMatching(/clip-.*\.mp4$/));
   });
@@ -162,10 +162,10 @@ describe("Clip views", () => {
       "GET /clips": () => [200, { clips: [clipFixture("c1", "ready"), clipFixture("c2", "rendering")], nextCursor: null, total: 2 }],
       "POST /clips/delete": () => [200, { deleted: 1, skipped: 1 }],
     });
-    open("/projects/videos-reels-shorts?shape=vertical");
+    await open("/projects/videos-reels-shorts?shape=vertical");
     await screen.findByText("Shorts & Reels · 9:16 · 2 clips");
-    press("Select all");
-    press("Delete 2 clips");
+    await press("Select all");
+    await press("Delete 2 clips");
     await act(async () => press("Delete"));
     expect(await screen.findByText("1 clip deleted. 1 still rendering — try again when they’re done.")).toBeOnTheScreen();
     expect(server.to("POST", "/clips/delete")).toHaveLength(1);
@@ -184,7 +184,7 @@ describe("Paging", () => {
           ? [200, { projects: [p(30), p(31)], nextCursor: null, total: 32 }]
           : [200, { projects: Array.from({ length: 30 }, (_, i) => p(i)), nextCursor: "p29", total: 32 }],
     });
-    const { result } = renderHook(() => useProjectList({ sort: "name" }), { wrapper: makeWrapper() });
+    const { result } = await renderHook(() => useProjectList({ sort: "name" }), { wrapper: makeWrapper() });
     await waitFor(() => expect(result.current.items).toHaveLength(30), { timeout: 10000 });
     expect(result.current.total).toBe(32);
     await act(async () => void (await result.current.fetchNextPage()));
@@ -222,10 +222,10 @@ describe("Project detail", () => {
   afterEach(() => server.restore());
 
   it("renames the project from its own screen (PROJ-T1)", async () => {
-    open("/projects/founders-pod-ep-42");
+    await open("/projects/founders-pod-ep-42");
     await screen.findByText("10 ready · 1 rendering · 1 failed");
-    press("Rename project");
-    fireEvent.changeText(screen.getByLabelText("Name"), "Founders Pod · Ep. 42 (cut)");
+    await press("Rename project");
+    await fireEvent.changeText(screen.getByLabelText("Name"), "Founders Pod · Ep. 42 (cut)");
     await act(async () => press("Save"));
     expect(server.to("PATCH", "/projects/founders-pod-ep-42")[0]!.body).toEqual({ title: "Founders Pod · Ep. 42 (cut)" });
     expect(await screen.findByText("Project renamed.")).toBeOnTheScreen();
@@ -233,7 +233,7 @@ describe("Project detail", () => {
   });
 
   it("shows the top clip, counts and score spread, ranked by score", async () => {
-    open("/projects/founders-pod-ep-42");
+    await open("/projects/founders-pod-ep-42");
     expect(await screen.findByRole("button", { name: /^Top clip: Nobody tells you this part, score 92/ })).toBeOnTheScreen();
     expect(screen.getByText("10 ready · 1 rendering · 1 failed")).toBeOnTheScreen();
     expect(screen.getByLabelText("Score spread: 90+ 1, 80s 4, 70s 3, 60s 3, <60 1")).toBeOnTheScreen();
@@ -242,9 +242,9 @@ describe("Project detail", () => {
   });
 
   it("plays a ready clip and stars it at once", async () => {
-    open("/projects/founders-pod-ep-42");
+    await open("/projects/founders-pod-ep-42");
     await screen.findByText("10 ready · 1 rendering · 1 failed");
-    fireEvent.press(screen.getByRole("button", { name: /^The exact cold-email script/ }));
+    await fireEvent.press(screen.getByRole("button", { name: /^The exact cold-email script/ }));
     expect(await screen.findByTestId("video-view")).toBeOnTheScreen();
     expect(screen.getByText("Strong hook in the first second.")).toBeOnTheScreen();
     await act(async () => press("Star"));
@@ -259,9 +259,9 @@ describe("Project detail", () => {
       "GET /clips/:id": () => [404, { error: "Clip not found" }],
       "PATCH /clips/:id": () => [500, { error: "Something went wrong on our side. Try again." }],
     });
-    open("/projects/founders-pod-ep-42");
+    await open("/projects/founders-pod-ep-42");
     await screen.findByText("10 ready · 1 rendering · 1 failed");
-    fireEvent.press(screen.getByRole("button", { name: /^The exact cold-email script/ }));
+    await fireEvent.press(screen.getByRole("button", { name: /^The exact cold-email script/ }));
     await act(async () => press("Star"));
     expect(await screen.findByText("Something went wrong on our side. Try again.")).toBeOnTheScreen();
     await waitFor(() => expect(screen.getAllByRole("button", { name: /starred$/ })).toHaveLength(1));
@@ -269,9 +269,9 @@ describe("Project detail", () => {
   });
 
   it("saves a clip to the gallery and shares one", async () => {
-    open("/projects/founders-pod-ep-42");
+    await open("/projects/founders-pod-ep-42");
     await screen.findByText("10 ready · 1 rendering · 1 failed");
-    fireEvent.press(screen.getByRole("button", { name: /^The exact cold-email script/ }));
+    await fireEvent.press(screen.getByRole("button", { name: /^The exact cold-email script/ }));
     await act(async () => press("Download"));
     expect(await screen.findByText("Saved to your gallery.")).toBeOnTheScreen();
     // One plain insert (lands in DCIM/, the gallery's main timeline): no album
@@ -285,9 +285,9 @@ describe("Project detail", () => {
 
   it("says when the gallery refuses the file", async () => {
     (MediaLibrary.Asset.create as jest.Mock).mockRejectedValueOnce(new Error("AssetCouldNotBeCreated"));
-    open("/projects/founders-pod-ep-42");
+    await open("/projects/founders-pod-ep-42");
     await screen.findByText("10 ready · 1 rendering · 1 failed");
-    fireEvent.press(screen.getByRole("button", { name: /^The exact cold-email script/ }));
+    await fireEvent.press(screen.getByRole("button", { name: /^The exact cold-email script/ }));
     await act(async () => press("Download"));
     expect(screen.queryByText("Saved to your gallery.")).toBeNull();
   });
@@ -297,7 +297,7 @@ describe("Project detail", () => {
     const os = jest.replaceProperty(Platform, "OS", "android");
     const version = jest.spyOn(Platform, "Version", "get").mockReturnValue(28);
     (MediaLibrary.requestPermissionsAsync as jest.Mock).mockResolvedValueOnce({ status: "denied" });
-    open("/projects/founders-pod-ep-42");
+    await open("/projects/founders-pod-ep-42");
     await screen.findByText("10 ready · 1 rendering · 1 failed");
     await act(async () => press(/^Saving|^Download all ready/));
     expect(await screen.findByText(/Allow it under Photos and videos/)).toBeOnTheScreen();
@@ -307,7 +307,7 @@ describe("Project detail", () => {
   });
 
   it("downloads every ready clip, counting as it goes", async () => {
-    open("/projects/founders-pod-ep-42");
+    await open("/projects/founders-pod-ep-42");
     await screen.findByText("10 ready · 1 rendering · 1 failed");
     await act(async () => press("Download all ready"));
     expect(await screen.findByText("Saved 10 clips to your gallery.")).toBeOnTheScreen();
@@ -315,8 +315,8 @@ describe("Project detail", () => {
   });
 
   it("a failed clip explains why and can retry", async () => {
-    open("/projects/founders-pod-ep-42");
-    fireEvent.press(await screen.findByRole("button", { name: /^The pricing mistake, score 61, failed/ }));
+    await open("/projects/founders-pod-ep-42");
+    await fireEvent.press(await screen.findByRole("button", { name: /^The pricing mistake, score 61, failed/ }));
     expect(screen.getByText(/ran out of time/)).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "Download" })).toBeDisabled();
     await act(async () => press("Retry render"));
@@ -325,7 +325,7 @@ describe("Project detail", () => {
   });
 
   it("handles a deleted project", async () => {
-    open("/projects/nope");
+    await open("/projects/nope");
     expect(await screen.findByText("Project not found")).toBeOnTheScreen();
   });
 });

@@ -2,6 +2,7 @@ import { notificationsApi, pushPrefsSchema, type PushPrefs } from "@clipiro/shar
 import Constants from "expo-constants";
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
+import { AndroidImportance } from "expo-notifications";
 import { router, type Href } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import { Linking } from "react-native";
@@ -54,9 +55,9 @@ let channelsReady = false;
 async function ensureChannels() {
   if (channelsReady) return;
   // Android 13+ only shows the permission prompt once a channel exists.
-  await Notifications.setNotificationChannelAsync("clips", { name: "Clips ready", importance: Notifications.AndroidImportance.HIGH });
-  await Notifications.setNotificationChannelAsync("account", { name: "Account and billing", importance: Notifications.AndroidImportance.HIGH });
-  await Notifications.setNotificationChannelAsync("posts", { name: "Posts", importance: Notifications.AndroidImportance.HIGH });
+  await Notifications.setNotificationChannelAsync("clips", { name: "Clips ready", importance: AndroidImportance.HIGH });
+  await Notifications.setNotificationChannelAsync("account", { name: "Account and billing", importance: AndroidImportance.HIGH });
+  await Notifications.setNotificationChannelAsync("posts", { name: "Posts", importance: AndroidImportance.HIGH });
   channelsReady = true;
 }
 

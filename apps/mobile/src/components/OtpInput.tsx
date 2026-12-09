@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View, type TextInputInstance } from "react-native";
 import { colors, derived, radius, text, type } from "@/theme";
 
 // Six boxes over one hidden TextInput (design/screens/E-OTP.html): typing,
@@ -20,7 +20,7 @@ export function OtpInput({
   label?: string;
   autoFocus?: boolean;
 }) {
-  const ref = useRef<TextInput>(null);
+  const ref = useRef<TextInputInstance>(null);
   const [focused, setFocused] = useState(false);
   const digits = value.split("");
 

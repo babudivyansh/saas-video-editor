@@ -14,11 +14,11 @@ export const deviceUploadIO: UploadIO = {
     const handle = new File(uri).open();
     try {
       handle.offset = offset;
-      const bytes = handle.readBytes(length);
+      const bytes = await handle.readBytes(length);
       const part = PART();
       if (part.exists) part.delete();
       part.create();
-      part.write(bytes);
+      await part.write(bytes);
       return part.uri;
     } finally {
       handle.close();
@@ -50,6 +50,6 @@ export const deviceUploadIO: UploadIO = {
       return;
     }
     if (!f.exists) f.create();
-    f.write(JSON.stringify(s));
+    await f.write(JSON.stringify(s));
   },
 };

@@ -25,8 +25,8 @@ const routes = {
   editor: () => null,
   "you/my-voices": () => null,
 };
-const open = (url: string) => renderRouter(routes, { initialUrl: url, wrapper: makeWrapper() });
-const press = (name: string | RegExp) => fireEvent.press(screen.getByRole("button", { name }));
+const open = async (url: string) => renderRouter(routes, { initialUrl: url, wrapper: makeWrapper() });
+const press = async (name: string | RegExp) => fireEvent.press(screen.getByRole("button", { name }));
 
 let restoreServer: () => void = () => {};
 afterEach(() => {
@@ -46,49 +46,49 @@ beforeEach(() => {
 
 describe("Assets", () => {
   it("shows storage against the plan and counts by type", async () => {
-    open("/projects/assets");
+    await open("/projects/assets");
     expect(await screen.findByText("Agency storage")).toBeOnTheScreen();
     expect(screen.getByText(/17 files · up to 5 GB each/)).toBeOnTheScreen();
     expect(await screen.findByRole("button", { name: "Podcast raw, 2 files" })).toBeOnTheScreen();
   });
 
   it("filters by type and opens a folder", async () => {
-    open("/projects/assets");
+    await open("/projects/assets");
     await screen.findByText("Agency storage");
-    fireEvent.press(screen.getByRole("button", { name: "Images" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Images" }));
     expect(screen.getAllByRole("button", { name: /, image/ })).toHaveLength(2);
-    fireEvent.press(await screen.findByRole("button", { name: /^B-roll, 2 files/ }));
+    await fireEvent.press(await screen.findByRole("button", { name: /^B-roll, 2 files/ }));
     expect(screen.getByRole("header", { name: "B-roll" })).toBeOnTheScreen();
   });
 
   it("creates a folder and rejects a duplicate name", async () => {
-    open("/projects/assets");
+    await open("/projects/assets");
     await screen.findByText("Agency storage");
-    press("New folder");
-    fireEvent.changeText(screen.getByLabelText("Folder name"), "b-roll");
-    press("Create folder");
+    await press("New folder");
+    await fireEvent.changeText(screen.getByLabelText("Folder name"), "b-roll");
+    await press("Create folder");
     expect(await screen.findByText("You already have a folder with that name.")).toBeOnTheScreen();
-    fireEvent.changeText(screen.getByLabelText("Folder name"), "Thumbnails");
-    press("Create folder");
+    await fireEvent.changeText(screen.getByLabelText("Folder name"), "Thumbnails");
+    await press("Create folder");
     expect(await screen.findByRole("button", { name: "Thumbnails, 0 files" })).toBeOnTheScreen();
   });
 
   it("archives a file and restores it", async () => {
-    open("/projects/assets");
-    fireEvent.press(await screen.findByRole("button", { name: /^Leg day\.mov/ }));
-    press(/^Archive · kept/);
+    await open("/projects/assets");
+    await fireEvent.press(await screen.findByRole("button", { name: /^Leg day\.mov/ }));
+    await press(/^Archive · kept/);
     expect(await screen.findByText(/Archived\. Restore it/)).toBeOnTheScreen();
     // The archive count comes back from the server with the meter.
-    fireEvent.press(await screen.findByRole("button", { name: "Archived · 2" }));
-    fireEvent.press(await screen.findByRole("button", { name: /^Leg day\.mov/ }));
-    press("Restore");
+    await fireEvent.press(await screen.findByRole("button", { name: "Archived · 2" }));
+    await fireEvent.press(await screen.findByRole("button", { name: /^Leg day\.mov/ }));
+    await press("Restore");
     expect(await screen.findByText("Restored.")).toBeOnTheScreen();
   });
 
   it("sends a video to AutoClip", async () => {
-    const r = open("/projects/assets");
-    fireEvent.press(await screen.findByRole("button", { name: /^Founders Pod · Ep\. 42\.mp4/ }));
-    press("Use for AutoClip");
+    const r = await open("/projects/assets");
+    await fireEvent.press(await screen.findByRole("button", { name: /^Founders Pod · Ep\. 42\.mp4/ }));
+    await press("Use for AutoClip");
     await waitFor(() => expect(r.getPathname()).toBe("/create/autoclip"));
     expect(useAutoClipDraft.getState().source).toMatchObject({ kind: "asset", assetId: "a1" });
   });
@@ -96,38 +96,38 @@ describe("Assets", () => {
   it("refuses uploads that don't fit the plan", async () => {
     setMockScenario("account", "empty"); // Free: 1 GB per file, 1.5 GB total
     pickDocument.mockResolvedValue({ canceled: false, assets: [{ name: "huge.mp4", size: 1100 * MB, mimeType: "video/mp4", uri: "file:///huge.mp4" }] });
-    open("/projects/assets");
+    await open("/projects/assets");
     await screen.findByText("Starter storage");
-    press("Upload");
+    await press("Upload");
     expect(await screen.findByText(/huge\.mp4: That file is bigger than your plan allows/)).toBeOnTheScreen();
   });
 
   it("adds an accepted upload as processing", async () => {
     setQueueIO({ readPart: async () => "file:///cache/part", putPart: async (_p, _u, onBytes) => (onBytes(1), { status: 200, etag: '"e1"' }), fileExists: () => true, load: async () => null, save: async () => {} });
     pickDocument.mockResolvedValue({ canceled: false, assets: [{ name: "clip.mp4", size: 20 * MB, mimeType: "video/mp4", uri: "file:///clip.mp4" }] });
-    open("/projects/assets");
+    await open("/projects/assets");
     await screen.findByText("Agency storage");
-    press("Upload");
+    await press("Upload");
     expect(await screen.findByRole("button", { name: /^clip\.mp4, video, 0:12, processing/ })).toBeOnTheScreen();
   });
 
   it("guides an empty library and recovers from errors", async () => {
     setMockScenario("assets", "empty");
-    const { unmount } = open("/projects/assets");
+    const { unmount } = await open("/projects/assets");
     expect(await screen.findByText("Your library is empty")).toBeOnTheScreen();
-    unmount();
+    await unmount();
     setMockScenario("assets", "error");
-    open("/projects/assets");
+    await open("/projects/assets");
     expect(await screen.findByText("Couldn’t load your assets", undefined, { timeout: 4000 })).toBeOnTheScreen();
   });
 });
 
 describe("Audio", () => {
   it("lists audio and plays one track at a time", async () => {
-    open("/projects/assets/audio");
+    await open("/projects/assets/audio");
     expect(await screen.findByText(/^7 audio files/)).toBeOnTheScreen();
-    press("Play Intro sting — neon");
-    press("Play Upbeat drive");
+    await press("Play Intro sting — neon");
+    await press("Play Upbeat drive");
     expect(screen.getByRole("button", { name: "Pause Upbeat drive" })).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "Play Intro sting — neon" })).toBeOnTheScreen();
   });
@@ -135,7 +135,7 @@ describe("Audio", () => {
 
 describe("AI Assets", () => {
   it("groups what the AI tools made", async () => {
-    open("/projects/assets/ai-assets");
+    await open("/projects/assets/ai-assets");
     expect(await screen.findByLabelText("3 Images")).toBeOnTheScreen();
     expect(screen.getByLabelText("2 Voiceovers")).toBeOnTheScreen();
     expect(screen.getByLabelText("2 Cleanup")).toBeOnTheScreen();
@@ -146,10 +146,15 @@ describe("AI Assets", () => {
 describe("Instant changes", () => {
   it("stars at once, and puts it back when the server says no", async () => {
     restoreServer();
-    restoreServer = installMockServer({ ...MOCK_ROUTES, "PATCH /assets/:id": async () => [500, { error: "Something went wrong on our side. Try again." }] });
-    open("/projects/assets");
-    fireEvent.press(await screen.findByRole("button", { name: /^Leg day\.mov/ }));
-    press("Star");
+    restoreServer = installMockServer({ ...MOCK_ROUTES, "PATCH /assets/:id": async () => {
+        // The refusal arrives on a (fake) timer, so the instant star can be seen first.
+        await new Promise((r) => setTimeout(r, 50));
+        return [500, { error: "Something went wrong on our side. Try again." }];
+      },
+    });
+    await open("/projects/assets");
+    await fireEvent.press(await screen.findByRole("button", { name: /^Leg day\.mov/ }));
+    await press("Star");
     // Shown starred straight away…
     expect(await screen.findByRole("button", { name: /^Leg day\.mov.*, starred/ })).toBeOnTheScreen();
     // …then put back with the server's reason.
@@ -161,12 +166,12 @@ describe("Instant changes", () => {
 describe("Audio playback", () => {
   it("plays the file's signed link and switches tracks", async () => {
     const player = (jest.requireMock("expo-audio") as { __player: { replace: jest.Mock; play: jest.Mock; pause: jest.Mock } }).__player;
-    open("/projects/assets/audio");
+    await open("/projects/assets/audio");
     await screen.findByText(/^7 audio files/);
-    press("Play Upbeat drive");
+    await press("Play Upbeat drive");
     expect(player.replace).toHaveBeenLastCalledWith({ uri: expect.stringMatching(/^https:\/\/cdn\.test\//) });
     expect(player.play).toHaveBeenCalled();
-    press("Pause Upbeat drive");
+    await press("Pause Upbeat drive");
     expect(player.pause).toHaveBeenCalled();
   });
 });

@@ -18,7 +18,9 @@ let delayMs = 700;
 export function setMockDelay(ms: number) {
   delayMs = ms;
 }
-export const wait = (ms = delayMs) => new Promise((r) => setTimeout(r, ms));
+// A zero delay resolves without a timer: renderRouter turns on fake timers, and
+// RNTL 14's fireEvent awaits the handler's promise, so a timer would never fire.
+export const wait = (ms = delayMs) => (ms <= 0 ? Promise.resolve() : new Promise((r) => setTimeout(r, ms)));
 
 /**
  * Which state a data area returns, so every screen's loading / empty / error

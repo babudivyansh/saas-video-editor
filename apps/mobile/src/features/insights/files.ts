@@ -12,7 +12,7 @@ export async function shareAccountCsv(account: Pick<SocialAccount, "id">): Promi
   const { filename, csv, rows } = await social.exportCsv(account.id);
   const file = new File(Paths.cache, filename);
   if (file.exists) file.delete();
-  file.write(csv);
+  await file.write(csv);
   await Sharing.shareAsync(file.uri, { mimeType: "text/csv", dialogTitle: filename });
   return { filename, rows };
 }
