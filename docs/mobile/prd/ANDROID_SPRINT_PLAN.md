@@ -294,6 +294,18 @@ After launch, JS-only fixes ship any day through EAS Update. A new AAB is needed
 
 **Release:** v2.0. Then review P3 (light theme, tablet, iOS, automated IG/FB posting) with real usage data.
 
+
+### Sprint 10 status (built 2026-12-09)
+
+| Task | Status | Notes |
+|---|---|---|
+| Left-over P2 | ✅ | None left from Path B (TOOL-T5 is off under D7) |
+| AUTH-011 | ✅ (code) | The reset email's `https://clipiro.com/reset-password?token=…` opens the app's **Set a new password** screen (Android App Links: `intentFilters` with `autoVerify`, exact path, so `/reset-password-request` stays on the web). `POST /api/mobile/v1/auth/reset-password` wraps the web's reset (single-use token, rate limits, every device signed out). `/.well-known/assetlinks.json` lists the app's signing fingerprints from **`ANDROID_APP_CERT_SHA256`** (empty until set, so links keep opening the website). **Owed: set the Play App Signing + upload key SHA-256 in that env var; the next native build carries the filter** |
+| HOME-006 | ✅ | Home shows the newest published "featureReleases" announcement from the last 30 days, until dismissed (stored on the phone). Its button opens the app's screen (`appHref`) or the web page |
+| Upload foreground service | ⏸ | Needs a native module: your call (see the summary) |
+| Performance pass | ⏸ | Needs the phone (QA-T3) |
+| SDK check | ✅ | Expo SDK 58 is stable (58.1.2); the app is on 57 and every dependency matches it. The 3 high `npm audit` findings (expo-router → decode-uri-component) are fixed by 58. The upgrade (DEP-T2) is its own piece of work: native build, `expo-share-intent` 9, re-test |
+
 ---
 
 ## Every sprint, the same rhythm

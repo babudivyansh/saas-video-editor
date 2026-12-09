@@ -8,6 +8,7 @@ import { LoginScreen } from "../LoginScreen";
 import { OtpScreen, RESEND_SECONDS } from "../OtpScreen";
 import { SignupScreen } from "../SignupScreen";
 import { TwoFactorScreen } from "../TwoFactorScreen";
+import { ResetPasswordScreen } from "../ResetPasswordScreen";
 
 // Screens rendered in a small in-memory router (no auth guards), with the
 // app's real API client and session store over a fake server — so these
@@ -18,6 +19,7 @@ const routes = {
   otp: OtpScreen,
   "two-factor": TwoFactorScreen,
   "forgot-password": ForgotScreen,
+  "reset-password": ResetPasswordScreen,
   home: () => null,
 };
 const type = (label: string, value: string) => fireEvent.changeText(screen.getByLabelText(label), value);
@@ -269,5 +271,35 @@ describe("session", () => {
     expect(signedIn()).toBe(false);
     expect(await tokenStore.get()).toBeNull();
     expect(await userStore.get()).toBeNull();
+  });
+});
+
+describe("Reset password from the emailed link (AUTH-011)", () => {
+  it("sets the new password, then sends you to log in", async () => {
+    const r = renderRouter(routes, { initialUrl: "/reset-password?token=tok-12345678" });
+    type("New password", "N3w-passw0rd!");
+    type("Confirm password", "N3w-passw0rd-typo");
+    await press("Change password");
+    expect(screen.getByText("The passwords don’t match")).toBeOnTheScreen();
+    expect(server.to("/auth/reset-password")).toHaveLength(0);
+    type("Confirm password", "N3w-passw0rd!");
+    await press("Change password");
+    expect(server.to("/auth/reset-password")[0]!.body).toEqual({ token: "tok-12345678", password: "N3w-passw0rd!" });
+    expect(screen.getByText("Password changed")).toBeOnTheScreen();
+    await press("Log in");
+    expect(r.getPathname()).toBe("/login");
+  });
+
+  it("says when the link has expired, and when it has no token", async () => {
+    renderRouter(routes, { initialUrl: "/reset-password?token=tok-expired1" });
+    type("New password", "N3w-passw0rd!");
+    type("Confirm password", "N3w-passw0rd!");
+    await press("Change password");
+    expect(screen.getByText("This reset link has expired or is invalid. Please request a new one.")).toBeOnTheScreen();
+  });
+
+  it("explains a link without its token", () => {
+    renderRouter(routes, { initialUrl: "/reset-password" });
+    expect(screen.getByText("This link isn’t complete")).toBeOnTheScreen();
   });
 });

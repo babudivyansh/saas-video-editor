@@ -119,6 +119,10 @@ const schema = z.object({
   // ipinfo.io Lite (free, commercial use allowed, HTTPS) — the country on
   // login history and new-sign-in emails. Unset: no location lookup at all.
   IPINFO_TOKEN: z.string().optional(),
+  // Android App Links (AUTH-011): the app's signing-certificate SHA-256
+  // fingerprints, comma-separated ("AB:CD:…"): Play App Signing's key and the
+  // upload/EAS key. /.well-known/assetlinks.json lists them; empty = no links.
+  ANDROID_APP_CERT_SHA256: z.string().optional(),
   JAMENDO_CLIENT_ID: z.string().optional(),
   GIPHY_API_KEY: z.string().optional(),
   GOOGLE_CLIENT_ID: z.string().optional(),

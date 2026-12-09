@@ -55,6 +55,9 @@ export function installFakeAuthServer() {
         return reply(401, { error: "Your session has ended. Log in again.", code: "refresh_invalid" });
       case "/auth/google":
         return reply(201, SESSION());
+      case "/auth/reset-password":
+        if (body.token === "tok-expired1") return reply(400, { error: "This reset link has expired or is invalid. Please request a new one." });
+        return reply(200, { ok: true });
       case "/auth/signup/resend":
       case "/auth/login/resend":
       case "/auth/forgot-password":

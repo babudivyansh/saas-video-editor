@@ -68,7 +68,7 @@ export function ForgotScreen() {
   );
 }
 
-function IconTile({ icon }: { icon: IconName }) {
+export function IconTile({ icon }: { icon: IconName }) {
   return (
     <View style={styles.iconTile}>
       <Icon name={icon} size={26} color={colors.emeraldBright} />
@@ -76,7 +76,7 @@ function IconTile({ icon }: { icon: IconName }) {
   );
 }
 
-function Title({ text }: { text: string }) {
+export function Title({ text }: { text: string }) {
   return (
     <Text style={[type(26, "bold", { tracking: -0.03, lineHeight: 1.12 }), styles.center]} accessibilityRole="header">
       {text}

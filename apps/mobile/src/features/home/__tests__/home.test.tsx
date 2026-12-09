@@ -1,6 +1,6 @@
 import { fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
 import { resetMockScenarios, setMockDelay, setMockScenario } from "@mocks/core";
-import { getTools, useUpAssistant } from "@mocks/home";
+import { getTools, mockAnnouncement, useUpAssistant } from "@mocks/home";
 import * as Clipboard from "expo-clipboard";
 import { useAutoClipDraft } from "../../create/draft";
 import { useComposerSeed } from "../../social/queries";
@@ -9,6 +9,7 @@ import { AssistantScreen } from "../AssistantScreen";
 import { HomeScreen } from "../HomeScreen";
 import { ToolsScreen } from "../ToolsScreen";
 import { HOME_TOOL_IDS, TOOL_ICONS, costLabel, filterTools } from "../tools";
+import * as SecureStore from "expo-secure-store";
 
 const routes = {
   home: HomeScreen,
@@ -78,6 +79,26 @@ describe("Home", () => {
     const r = open("/home/recommended-tools");
     fireEvent.press((await screen.findAllByRole("button", { name: /^Video Compressor./ }))[0]!);
     await waitFor(() => expect(r.getPathname()).toBe("/create/utility/video-compressor"));
+  });
+});
+
+describe("Feature announcement (HOME-006)", () => {
+  afterEach(() => void (mockAnnouncement.current = null));
+
+  it("shows the newest one, opens its screen, and stays gone once dismissed", async () => {
+    mockAnnouncement.current = { id: "fa1", title: "Voiceovers in 30 languages", body: "Pick a language, then a voice.", ctaLabel: "Try it", href: "/create/ai-media?tab=voiceover", webUrl: null };
+    const r = open("/home");
+    expect(await screen.findByText("Voiceovers in 30 languages")).toBeOnTheScreen();
+    fireEvent.press(screen.getByRole("button", { name: "Try it" }));
+    await waitFor(() => expect(r.getPathname()).toBe("/create/ai-media"));
+  });
+
+  it("goes away when dismissed, and stays away", async () => {
+    mockAnnouncement.current = { id: "fa2", title: "Faster renders", body: "Clips are ready sooner.", ctaLabel: null, href: null, webUrl: null };
+    open("/home");
+    fireEvent.press(await screen.findByRole("button", { name: "Dismiss “Faster renders”" }));
+    expect(screen.queryByText("Faster renders")).toBeNull();
+    await waitFor(async () => expect(await SecureStore.getItemAsync("clipiro.announcementDismissed")).toBe("fa2"));
   });
 });
 

@@ -28,6 +28,7 @@ import { apiErrorMessage } from "@/lib/errors";
 import { startEdit } from "../editor/open";
 import { useHomeSummary, useTools } from "./queries";
 import { COMING_SOON, HOME_TOOL_IDS, TOOL_ICONS, openTool } from "./tools";
+import { AnnouncementCard } from "./AnnouncementCard";
 
 const fmt = (n: number) => n.toLocaleString("en-US");
 
@@ -55,6 +56,7 @@ export function HomeScreen() {
     >
       <TopBar summary={summary.data} />
       <AutoClipHero />
+      {summary.data?.announcement ? <AnnouncementCard a={summary.data.announcement} /> : null}
       {summary.isPending ? (
         <DashboardSkeleton />
       ) : summary.isError ? (

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   forgotPasswordRequest,
+  resetPasswordRequest,
   googleSignInRequest,
   loginRequest,
   mobileLoginResponse,
@@ -36,6 +37,8 @@ export function authApi(api: ApiClient) {
     twoFactor: (b: z.input<typeof twoFactorRequest>) => post("/auth/2fa", twoFactorRequest.parse(b), mobileSessionSchema),
     google: (b: z.input<typeof googleSignInRequest>) => post("/auth/google", googleSignInRequest.parse(b), mobileSessionOr2fa),
     forgotPassword: (b: z.input<typeof forgotPasswordRequest>) => post("/auth/forgot-password", forgotPasswordRequest.parse(b), ok),
+    /** Sets a new password from the emailed link's token (AUTH-011). Every session ends: sign in again. */
+    resetPassword: (b: z.input<typeof resetPasswordRequest>) => post("/auth/reset-password", resetPasswordRequest.parse(b), ok),
     reactivate: (b: z.input<typeof loginRequest>) => post("/auth/reactivate", loginRequest.parse(b), mobileLoginResponse),
     /** Ends this device's session on the server; the caller clears its tokens. */
     logout: (tokens: AuthTokens | null) =>
