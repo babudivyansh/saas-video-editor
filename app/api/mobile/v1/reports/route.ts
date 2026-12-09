@@ -2,13 +2,15 @@ import type { NextRequest } from "next/server";
 import { REPORTS_PER_DAY, contentReportRequest } from "@clipiro/shared";
 import { mobileError, mobileJson, parseBody, withMobileAuth } from "@/lib/mobile/http";
 import { prisma } from "@/lib/prisma";
+import { noteContentReport } from "@/lib/admin/staff-alerts";
 import { withRateLimit } from "@/lib/with-rate-limit";
 
 // POST /api/mobile/v1/reports { targetKind, targetId, reason, note? } →
 // reports an AI result (SEC-T3, Play's AI-generated content policy). The
 // target must be the reporter's own: an asset, a clip of their project, or an
 // Assistant reply to them. Reporting the same thing again updates the report
-// and reopens it. Admins see it under Content review → "Reported".
+// and reopens it. Admins see it under Content review → "Reported"; a flood
+// of reports emails staff (SEC-T4, lib/admin/staff-alerts.ts).
 export const POST = withRateLimit(
   withMobileAuth(async (req: NextRequest, auth) => {
     const body = await parseBody(req, contentReportRequest);
@@ -34,6 +36,8 @@ export const POST = withRateLimit(
       create: { userId: auth.userId, targetKind, targetId, client: "android", ...data },
       update: data,
     });
+    // Tell staff about a flood (SEC-T4) without making the person wait.
+    void noteContentReport(auth.userId, REPORTS_PER_DAY);
     return mobileJson({ ok: true as const });
   }),
   { limit: REPORTS_PER_DAY, windowSec: 24 * 60 * 60, keyBy: "user", name: "mobile:reports" },

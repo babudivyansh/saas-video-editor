@@ -1,6 +1,6 @@
 // Instant staff emails for the few events worth interrupting someone for:
-// a first payment, a failed renewal, a refund, a chargeback, and a burst of
-// failed AutoClip runs. Everything else waits for the 09:00 IST summary
+// a first payment, a failed renewal, a refund, a chargeback, a burst of
+// failed AutoClip runs, and a flood of AI-output reports. Everything else waits for the 09:00 IST summary
 // (lib/admin/staff-digest.ts). Switched by "money alerts" on Admin →
 // Operations → Notifications; recipients as in lib/admin/signup-alerts.ts.
 //
@@ -19,6 +19,8 @@ import { getSignupAlertSettings, sendToEach, signupAlertRecipients } from "@/lib
 const DAY_SECONDS = 86_400;
 /** Failed AutoClip runs inside one hour that count as a burst. */
 export const AUTOCLIP_BURST_THRESHOLD = 3;
+/** New AI-output reports inside one hour, across everyone, that count as a flood (SEC-T4). */
+export const REPORT_FLOOD_THRESHOLD = 10;
 
 function money(amountMinor: number, currency = "INR"): string {
   const symbol = currency === "INR" ? "₹" : currency === "USD" ? "$" : `${currency} `;
@@ -170,5 +172,46 @@ export async function noteAutoClipFailure(): Promise<void> {
     }, 2 * 3_600);
   } catch (e) {
     logger.warn("staff-alerts", "autoclip burst check failed", { reason: (e as Error).message });
+  }
+}
+
+/**
+ * After an AI-output report is saved (SEC-T4). Alerts once an hour when
+ * REPORT_FLOOD_THRESHOLD or more new reports came in across everyone (a bad
+ * model or a policy problem worth looking at now), and once a day when one
+ * person reaches their own daily limit (`perUserLimit`; the route refuses
+ * past it), which is either a very unhappy user or someone probing.
+ */
+export async function noteContentReport(userId: string, perUserLimit: number): Promise<void> {
+  try {
+    const now = Date.now();
+    const [lastHour, theirs] = await Promise.all([
+      prisma.contentReport.count({ where: { createdAt: { gte: new Date(now - 3_600_000) } } }),
+      prisma.contentReport.count({ where: { userId, createdAt: { gte: new Date(now - DAY_SECONDS * 1000) } } }),
+    ]);
+    if (lastHour >= REPORT_FLOOD_THRESHOLD) {
+      const hour = new Date(now).toISOString().slice(0, 13);
+      await alertStaff(`report-flood:${hour}`, {
+        title: `${lastHour} AI results reported in the last hour`,
+        summary: "More reports than usual came in close together. Check what's being reported and whether a model or tool is misbehaving.",
+        tone: "danger",
+        rows: [{ label: "Reports in the last hour", value: String(lastHour) }],
+        href: "/admin/content/review",
+        hrefLabel: "Open Content review",
+      }, 2 * 3_600);
+    }
+    if (theirs >= perUserLimit) {
+      const day = new Date(now).toISOString().slice(0, 10);
+      await alertStaff(`report-user-cap:${userId}:${day}`, {
+        title: `${await userLabel(userId)} reached the daily report limit`,
+        summary: `They reported ${theirs} AI results in 24 hours, the most allowed. Look at what they reported, and at their account.`,
+        tone: "warning",
+        rows: [{ label: "Reports in 24 hours", value: String(theirs) }],
+        href: `/admin/users/${encodeURIComponent(userId)}`,
+        hrefLabel: "Open user",
+      }, DAY_SECONDS);
+    }
+  } catch (e) {
+    logger.warn("staff-alerts", "report flood check failed", { reason: (e as Error).message });
   }
 }

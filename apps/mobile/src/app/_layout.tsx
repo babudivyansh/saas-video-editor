@@ -24,6 +24,7 @@ import { trackAppOpen } from "@/lib/analytics";
 import { usePhonePrefs } from "@/lib/phonePrefs";
 import { makeQueryClient } from "@/lib/queryClient";
 import { withSentry } from "@/lib/sentry";
+import { FRAME_STYLE, FULL_WIDTH_STYLE } from "@/navigation/frame";
 import { useSession } from "@/state/session";
 import { colors } from "@/theme";
 
@@ -87,7 +88,7 @@ function RootLayout() {
         <QueryClientProvider client={queryClient}>
           <ToastProvider>
             <StatusBar style="light" />
-            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+            <Stack screenOptions={{ headerShown: false, contentStyle: FRAME_STYLE }}>
               {/* Signed out: splash → onboarding → auth. When the session flips,
                   this side's history is dropped and the router lands on the first
                   available screen — so Android back can't cross the line. */}
@@ -99,7 +100,7 @@ function RootLayout() {
               <Stack.Protected guard={signedIn}>
                 <Stack.Screen name="(tabs)" />
                 {/* Full-screen modals over the tabs (SCREENS.md "Navigation"). */}
-                <Stack.Screen name="editor" options={{ presentation: "fullScreenModal", animation: "slide_from_bottom" }} />
+                <Stack.Screen name="editor" options={{ presentation: "fullScreenModal", animation: "slide_from_bottom", contentStyle: FULL_WIDTH_STYLE }} />
                 <Stack.Screen name="composer" options={{ presentation: "fullScreenModal", animation: "slide_from_bottom" }} />
                 <Stack.Screen name="assistant" options={{ presentation: "fullScreenModal", animation: "slide_from_bottom" }} />
               </Stack.Protected>

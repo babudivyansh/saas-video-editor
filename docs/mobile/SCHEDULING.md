@@ -138,6 +138,12 @@ the bell on the web:
   project (scopes + App Review). **B:** YouTube only; Instagram/Facebook can't
   be picked in the Composer. **C:** start Meta App Review now and build Meta
   publishing in this phase (blocked on Meta's timeline).
+  **Update 2026-12-10 (Android Sprint 11):** Meta publishing is built
+  (`lib/social/meta-publish.ts`) and switched off. `META_PUBLISH_ENABLED=true`
+  (after App Review grants `instagram_content_publish` and
+  `pages_manage_posts`) makes Instagram/Facebook posts go out like YouTube's;
+  each account in the API carries `autoPost` so the web and the app stop
+  calling them "your turn".
 - **D2 — Editor exports.** **A (recommended):** posts can come from a clip or
   from a video in Assets (the `assetId` column). **B:** clips only for now.
 - **D3 — Default visibility for app posts.** **A (recommended):** Public, with

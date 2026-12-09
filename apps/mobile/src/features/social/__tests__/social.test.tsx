@@ -2,7 +2,7 @@ import { fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-li
 import { resetMockScenarios, setMockDelay, setMockScenario } from "@mocks/core";
 import { resetProjectMocks } from "@mocks/projects";
 import { lastCreateRequest, resetSocialMocks } from "@mocks/social";
-import { resetInsightsMocks } from "@mocks/insights";
+import { resetInsightsMocks, setMetaAutoPost } from "@mocks/insights";
 import * as Clipboard from "expo-clipboard";
 import * as Sharing from "expo-sharing";
 import * as WebBrowser from "expo-web-browser";
@@ -197,10 +197,20 @@ describe("Composer", () => {
     open("/composer");
     await ready();
     fireEvent.press(screen.getByRole("checkbox", { name: "Facebook, Maya Creates, you post it" }));
-    expect(screen.getByText(/Clipiro can’t post to Instagram or Facebook for you yet/)).toBeOnTheScreen();
+    expect(screen.getByText(/Clipiro can’t post to Facebook for you yet/)).toBeOnTheScreen();
     press("Post now");
     expect(await screen.findByText("Posting to YouTube. Your turn on Facebook: it’s in Scheduled.")).toBeOnTheScreen();
     expect(lastCreateRequest()).toMatchObject({ accountIds: ["acc_yt", "acc_fb"], when: "now" });
+  });
+
+  it("posts to Facebook itself when the server says Meta posting is on", async () => {
+    setMetaAutoPost();
+    open("/composer");
+    await ready();
+    fireEvent.press(screen.getByRole("checkbox", { name: "Facebook, Maya Creates" }));
+    expect(screen.queryByText(/Clipiro can’t post to/)).toBeNull();
+    press("Post now");
+    expect(await screen.findByText("Posting to YouTube and Facebook.")).toBeOnTheScreen();
   });
 
   it("won't pick an account that needs reconnecting", async () => {

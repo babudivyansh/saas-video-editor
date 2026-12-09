@@ -96,7 +96,7 @@ export function ComposerScreen() {
 
   const postable = (accounts.data ?? []).filter((a) => POSTABLE.has(a.provider));
   const [picked, setPicked] = useState<string[] | null>(null);
-  // Default: every healthy YouTube account (the one Clipiro posts itself).
+  // Default: every healthy YouTube account (always posted by Clipiro).
   const selected = picked ?? postable.filter((a) => a.provider === "youtube" && a.health !== "reconnect").map((a) => a.id);
   const selectedAccounts = postable.filter((a) => selected.includes(a.id));
   const providers = isEdit && post ? [post.account.provider] : selectedAccounts.map((a) => a.provider);
@@ -209,8 +209,8 @@ export function ComposerScreen() {
         r.warnings.includes("not_short") ? "YouTube will post this as a regular video, not a Short: it’s over 3 minutes or not vertical." : null,
         r.warnings.includes("uploads_busy") ? "YouTube posting is full for today, so it goes out as soon as there’s room." : null,
       ].filter(Boolean);
-      const auto = selectedAccounts.filter((a) => isAutoPost(a.provider)).map((a) => platformLabel(a.provider));
-      const manual = selectedAccounts.filter((a) => !isAutoPost(a.provider)).map((a) => platformLabel(a.provider));
+      const auto = selectedAccounts.filter((a) => isAutoPost(a.provider, a.autoPost)).map((a) => platformLabel(a.provider));
+      const manual = selectedAccounts.filter((a) => !isAutoPost(a.provider, a.autoPost)).map((a) => platformLabel(a.provider));
       if (when === "now") {
         done([auto.length ? `Posting to ${auto.join(" and ")}.` : null, manual.length ? `Your turn on ${manual.join(" and ")}: it’s in Scheduled.` : null, ...notes].filter(Boolean).join(" "));
       } else {
@@ -287,7 +287,7 @@ export function ComposerScreen() {
                 {postable.map((a) => {
                   const on = selected.includes(a.id);
                   const stale = a.health === "reconnect";
-                  const label = `${platformLabel(a.provider)}, ${a.name}${stale ? ", needs reconnecting" : isAutoPost(a.provider) ? "" : ", you post it"}`;
+                  const label = `${platformLabel(a.provider)}, ${a.name}${stale ? ", needs reconnecting" : isAutoPost(a.provider, a.autoPost) ? "" : ", you post it"}`;
                   return (
                     <Pressable
                       key={a.id}
@@ -301,7 +301,7 @@ export function ComposerScreen() {
                       <Avatar name={a.name} source={a.avatarUrl ? imageSource(a.avatarUrl) : null} size={28} decorative />
                       <Text style={type(13, on ? "semibold" : "medium")}>{platformLabel(a.provider)}</Text>
                       {on ? <Icon name="check" size={14} color={colors.emeraldBright} strokeWidth={2.4} /> : null}
-                      {stale || !isAutoPost(a.provider) ? (
+                      {stale || !isAutoPost(a.provider, a.autoPost) ? (
                         <View style={styles.soon}>
                           <Text style={type(10, "semibold", { color: stale ? colors.warning : colors.fgMuted })}>{stale ? "Reconnect" : "You post"}</Text>
                         </View>
@@ -311,9 +311,9 @@ export function ComposerScreen() {
                 })}
               </View>
             )}
-            {selectedAccounts.some((a) => !isAutoPost(a.provider)) ? (
+            {selectedAccounts.some((a) => !isAutoPost(a.provider, a.autoPost)) ? (
               <Text style={type(12, "regular", { color: colors.fgMuted })}>
-                Clipiro can’t post to Instagram or Facebook for you yet. At the time, we’ll remind you; you share the video, then paste its link.
+                {`Clipiro can’t post to ${[...new Set(selectedAccounts.filter((a) => !isAutoPost(a.provider, a.autoPost)).map((a) => platformLabel(a.provider)))].join(" or ")} for you yet. At the time, we’ll remind you; you share the video, then paste its link.`}
               </Text>
             ) : null}
           </>

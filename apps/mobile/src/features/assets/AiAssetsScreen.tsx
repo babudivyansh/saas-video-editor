@@ -2,7 +2,7 @@ import type { Asset } from "@clipiro/shared";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useState, type ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { EmptyState, Header, IconButton, SectionHeader, SkeletonCard, StatusBarScrim } from "@/components";
 import { imageSource } from "@/lib/images";
 import { useScreenPadding } from "@/navigation/insets";
@@ -12,12 +12,13 @@ import { AssetChips } from "./AssetChips";
 import { AssetSheet } from "./AssetSheet";
 import { AudioRow } from "./AudioRow";
 import { useAssetList } from "./queries";
+import { gridColumns, useFrameWidth } from "@/navigation/frame";
 
 // design/screens/BN-AssetsAI.html — everything the AI tools made. The web
 // doesn't save these as Assets yet; Phase 5's API does (decision 2026-10-02).
 export function AiAssetsScreen() {
   const pad = useScreenPadding();
-  const { width } = useWindowDimensions();
+  const width = useFrameWidth();
   // AI-made images, and AI-made audio (voiceovers and cleaned-up tracks).
   const imageList = useAssetList({ ai: true, kind: "image" });
   const audioList = useAssetList({ ai: true, kind: "audio" });
@@ -27,7 +28,8 @@ export function AiAssetsScreen() {
   const images = imageList.items;
   const voiceovers = audioList.items.filter((x) => x.source === "voiceover");
   const cleanup = audioList.items.filter((x) => x.source !== "voiceover");
-  const tile = Math.floor((width - 32 - 16) / 3);
+  const cols = gridColumns(width, 3, 150);
+  const tile = Math.floor((width - 32 - (cols - 1) * 8) / cols);
   const all: Asset[] = [...images, ...voiceovers, ...cleanup];
   const counts: [string, number][] = [
     ["Images", imageList.total],

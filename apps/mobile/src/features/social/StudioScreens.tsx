@@ -4,7 +4,7 @@ import * as Clipboard from "expo-clipboard";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Avatar, BottomSheet, Button, ConfirmSheet, EmptyState, Header, Icon, IconButton, SegmentedControl, SkeletonCard, StatusBadge, StatusBarScrim, TextField, useToast } from "@/components";
 import { imageSource } from "@/lib/images";
@@ -17,6 +17,7 @@ import { isUpsell, useConnectable, useSocialAccounts } from "../insights/queries
 import { GalleryDenied, shareClip, shareVideo } from "../projects/clipFiles";
 import { connectAccount, finishConnectReturn, type ConnectOutcome } from "./connect";
 import { STATUS, dayKey, dayLabel, platformLabel, socialKeys, timeLabel, useComposerSeed, usePost, usePosts } from "./queries";
+import { useFrameWidth } from "@/navigation/frame";
 
 type Tab = "accounts" | "calendar" | "scheduled";
 const TABS = [
@@ -259,7 +260,7 @@ const monthRange = (y: number, m: number) => ({ from: new Date(y, m, 1).toISOStr
 const ON_CALENDAR = new Set<PostStatus>(["scheduled", "posting", "posted", "your_turn"]);
 
 export function CalendarScreen() {
-  const { width } = useWindowDimensions();
+  const width = useFrameWidth();
   const [today] = useState(() => new Date());
   const [month, setMonth] = useState(() => ({ y: today.getFullYear(), m: today.getMonth() }));
   const [selected, setSelected] = useState(() => today.getDate());
@@ -397,7 +398,7 @@ export function ScheduledScreen() {
     try {
       await social.retryPost(p.id);
       await qc.invalidateQueries({ queryKey: socialKeys.posts });
-      toast(isAutoPost(p.account.provider) ? `Posting to ${platformLabel(p.account.provider)} again.` : "It’s your turn to post it again.", "success");
+      toast(isAutoPost(p.account.provider, p.account.autoPost) ? `Posting to ${platformLabel(p.account.provider)} again.` : "It’s your turn to post it again.", "success");
     } catch (e) {
       toast(apiErrorMessage(e), "error");
     }
@@ -537,7 +538,7 @@ function PostSheet({ post, onClose }: { post: SocialPost | null; onClose: () => 
       await social.retryPost(p.id);
       await refresh();
       close();
-      return isAutoPost(p.account.provider) ? `Posting to ${name} again.` : "It’s your turn to post it again.";
+      return isAutoPost(p.account.provider, p.account.autoPost) ? `Posting to ${name} again.` : "It’s your turn to post it again.";
     });
 
   const remove = async (target: SocialPost) => {

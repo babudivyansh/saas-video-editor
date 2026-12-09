@@ -3,10 +3,10 @@
 // social-publish queue and the app's posts API (lib/mobile/posts.ts). See
 // docs/mobile/SCHEDULING.md.
 //
-// Only YouTube is posted to automatically. Instagram and Facebook have no
-// publishing code (lib/social/meta.ts has read scopes only; posting needs Meta
-// App Review), so their posts become "your turn": the person posts it and
-// links it back.
+// YouTube is always posted to automatically. Instagram and Facebook are too
+// once META_PUBLISH_ENABLED is on (lib/social/meta-publish.ts; it needs Meta
+// App Review first). Until then their posts become "your turn": the person
+// posts it and links it back.
 
 import { Readable } from "node:stream";
 import type { Prisma } from "@prisma/client";
@@ -18,11 +18,13 @@ import { redis } from "@/lib/redis";
 import { parseS3Url } from "@/lib/s3-url";
 import { NeedsReauthError, uploadVideo, YouTubeUploadLimitError, type UploadBody } from "@/lib/social/google";
 import { getValidAccessToken } from "@/lib/social/service";
-import { openS3ObjectStream } from "@/utils/s3-upload";
+import { autoPosts } from "@/lib/social/auto-post";
+import { MetaPostLimitError, publishFacebookVideo, publishInstagramReel } from "@/lib/social/meta-publish";
+import { getPresignedUrl, openS3ObjectStream } from "@/utils/s3-upload";
 import { FETCH_TIMEOUT } from "@/lib/fetch-timeout";
 
-/** Providers we can post to without the person. */
-export const AUTO_PUBLISH_PROVIDERS = new Set(["youtube"]);
+/** Providers we can post to without the person (read once at start-up: the env doesn't change while running). */
+export const AUTO_PUBLISH_PROVIDERS: ReadonlySet<string> = new Set(["youtube", "instagram", "facebook"].filter(autoPosts));
 /** Providers a post can target at all (auto or "your turn"). */
 export const POSTABLE_PROVIDERS = new Set(["youtube", "instagram", "facebook"]);
 
@@ -82,11 +84,22 @@ async function openVideo(src: { key: string } | { url: string }): Promise<Upload
   return { buffer: Buffer.from(await res.arrayBuffer()) };
 }
 
-/** Uploads a row's video to YouTube, streamed from storage. Throws NeedsReauthError when the account lacks the upload scope. */
+/**
+ * Posts a row's video: YouTube gets it streamed from storage; Instagram and
+ * Facebook fetch it from a short-lived link. Throws NeedsReauthError when the
+ * account lacks the posting scope.
+ */
 export async function uploadPost(row: PostRow): Promise<{ videoId: string; permalink: string }> {
   const src = videoOf(row);
   if (!("key" in src) && !("url" in src)) throw new Error("the video isn't available");
   const accessToken = await getValidAccessToken(row.socialAccount);
+  const provider = row.socialAccount.provider;
+  if (provider === "instagram" || provider === "facebook") {
+    // Meta fetches it straight away; an hour covers its retries.
+    const videoUrl = "key" in src ? await getPresignedUrl(src.key, 3600) : src.url;
+    const input = { accountId: row.socialAccount.providerAccountId, token: accessToken, videoUrl, caption: postDescription(row.caption, row.hashtags), title: postTitle(row) };
+    return provider === "instagram" ? publishInstagramReel(input) : publishFacebookVideo(input);
+  }
   const body = await openVideo(src);
   const privacy = row.privacy === "unlisted" || row.privacy === "private" ? row.privacy : "public";
   return uploadVideo(accessToken, { ...body, title: postTitle(row), description: postDescription(row.caption, row.hashtags), privacyStatus: privacy });
@@ -132,6 +145,7 @@ export async function uploadsFullToday(): Promise<boolean> {
 /** How long a channel that hit its upload limit is left alone. */
 export const CHANNEL_PAUSE_SECONDS = 6 * 3600;
 export const UPLOAD_LIMIT_REASON = "YouTube’s daily upload limit for this channel was reached. We’ll try this post again in a few hours.";
+export const metaLimitReason = (provider: string) => `${providerName(provider)} isn’t taking more posts from this account right now. We’ll try again in a few hours.`;
 export const APP_QUOTA_REASON = "YouTube uploads are used up for today. We’ll try this post again once they reset.";
 
 const channelPauseKey = (socialAccountId: string) => `social:yt-channel-paused:${socialAccountId}`;
@@ -206,12 +220,14 @@ export async function runPost(id: string): Promise<RunOutcome> {
     await fail(row, `Reconnect your ${providerName(row.socialAccount.provider)} account, then retry this post.`, "social_post_needs_reconnect");
     return "failed";
   }
-  if (await channelPaused(row.socialAccountId)) return "busy"; // the channel hit its upload limit; see pauseChannel
-  if (!(await takeUploadSlot())) return "busy"; // stays pending; the next tick (or tomorrow) tries again
+  if (await channelPaused(row.socialAccountId)) return "busy"; // the account hit its posting limit; see pauseChannel
+  // The app-wide daily quota is YouTube's; Meta limits each account instead.
+  const youtube = row.socialAccount.provider === "youtube";
+  if (youtube && !(await takeUploadSlot())) return "busy"; // stays pending; the next tick (or tomorrow) tries again
 
   const claimed = await prisma.clipPublish.updateMany({ where: { id: row.id, status: "pending" }, data: { status: "publishing" } });
   if (claimed.count === 0) {
-    await redis.decrFloor(slotKey());
+    if (youtube) await redis.decrFloor(slotKey());
     return "skipped";
   }
 
@@ -230,6 +246,13 @@ export async function runPost(id: string): Promise<RunOutcome> {
       else await exhaustUploadSlots();
       const reason = err.scope === "channel" ? UPLOAD_LIMIT_REASON : APP_QUOTA_REASON;
       await prisma.clipPublish.updateMany({ where: { id: row.id, status: "publishing" }, data: { status: "pending", failureReason: reason } });
+      logger.warn("social-publish", `post ${row.id} deferred: ${err.reason}`);
+      return "busy";
+    }
+    if (err instanceof MetaPostLimitError) {
+      // Refused when asked to create or publish it, so nothing went out.
+      await pauseChannel(row.socialAccountId);
+      await prisma.clipPublish.updateMany({ where: { id: row.id, status: "publishing" }, data: { status: "pending", failureReason: metaLimitReason(err.provider) } });
       logger.warn("social-publish", `post ${row.id} deferred: ${err.reason}`);
       return "busy";
     }

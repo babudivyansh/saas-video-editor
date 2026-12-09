@@ -25,6 +25,10 @@ let ACCOUNTS = INITIAL_ACCOUNTS;
 export function resetInsightsMocks() {
   ACCOUNTS = INITIAL_ACCOUNTS;
 }
+/** The server with Meta posting on (META_PUBLISH_ENABLED): every account says Clipiro posts it. */
+export function setMetaAutoPost() {
+  ACCOUNTS = INITIAL_ACCOUNTS.map((a) => ({ ...a, autoPost: true }));
+}
 /** DELETE /social/accounts/:id */
 export async function disconnectAccount(id: string) {
   if (!ACCOUNTS.some((a) => a.id === id)) throw new ApiError("Account not found", 404);

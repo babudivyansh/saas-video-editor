@@ -238,7 +238,7 @@ export async function fetchAudience(accessToken: string): Promise<AudienceRow[]>
 }
 
 export class NeedsReauthError extends Error {
-  constructor() { super("This YouTube account was connected before publish access existed — reconnect it to enable publishing."); }
+  constructor(message = "This YouTube account was connected before publish access existed — reconnect it to enable publishing.") { super(message); }
 }
 
 /**

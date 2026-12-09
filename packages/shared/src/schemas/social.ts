@@ -4,14 +4,19 @@ import { providerSchema } from "./insights";
 // Social Studio: posting a video to connected accounts. The API
 // (/api/mobile/v1/social/posts) is below; docs/mobile/SCHEDULING.md.
 
-/** Where a post can go. YouTube is posted by Clipiro; Instagram and Facebook are "your turn" posts the person makes themselves (SCHEDULING.md D1). */
+/**
+ * Where a post can go. `auto` is the default when the server doesn't say:
+ * YouTube is posted by Clipiro; Instagram and Facebook are "your turn" posts
+ * the person makes themselves (SCHEDULING.md D1) until the server turns Meta
+ * posting on and sends `autoPost` with each account.
+ */
 export const POST_PLATFORMS = [
   { id: "youtube", label: "YouTube", auto: true },
   { id: "instagram", label: "Instagram", auto: false },
   { id: "facebook", label: "Facebook", auto: false },
 ] as const;
 export type PostPlatform = (typeof POST_PLATFORMS)[number]["id"];
-export const isAutoPost = (provider: string) => POST_PLATFORMS.some((p) => p.id === provider && p.auto);
+export const isAutoPost = (provider: string, autoPost?: boolean | null) => autoPost ?? POST_PLATFORMS.some((p) => p.id === provider && p.auto);
 
 /** Caption limit on Instagram and Facebook: Instagram's 2,200. */
 export const CAPTION_MAX = 2200;
@@ -60,7 +65,7 @@ export const socialPostSchema = z.object({
   assetId: z.string().nullable(),
   title: z.string(),
   thumbnailUrl: z.string().nullable(),
-  account: z.object({ id: z.string(), provider: providerSchema, name: z.string() }),
+  account: z.object({ id: z.string(), provider: providerSchema, name: z.string(), autoPost: z.boolean().optional() }),
   caption: z.string(),
   hashtags: z.array(z.string()),
   privacy: z.enum(POST_PRIVACY),
@@ -81,7 +86,7 @@ export const postResponse = z.object({ post: socialPostSchema });
 /** "not_short": YouTube will post it as a regular video (over 3 min, or not vertical). "uploads_busy": today's YouTube uploads are used up, so it goes out when they free up. */
 export const POST_WARNINGS = ["not_short", "uploads_busy"] as const;
 /** The caption limit for these platforms: 2,200 once Instagram or Facebook is in, else YouTube's 5,000. */
-export const captionLimit = (providers: readonly string[]) => (providers.some((p) => !isAutoPost(p)) ? CAPTION_MAX : POST_CAPTION_MAX);
+export const captionLimit = (providers: readonly string[]) => (providers.some((p) => p !== "youtube") ? CAPTION_MAX : POST_CAPTION_MAX);
 
 export const createPostsResponse = z.object({ posts: z.array(socialPostSchema), warnings: z.array(z.enum(POST_WARNINGS)) });
 
