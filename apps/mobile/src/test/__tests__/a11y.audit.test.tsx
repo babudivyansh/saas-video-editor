@@ -80,12 +80,14 @@ describe("accessibility audit", () => {
     for (const id of SCREEN_IDS) {
       useSession.setState({ ready: true, signedIn: !SIGNED_OUT.has(id) });
       const r = await renderRouter(APP, { initialUrl: SCREENS[id].href });
-      // renderRouter turns fake timers on; the mock API answers on real ones.
-      jest.useRealTimers();
-      // Let each screen's data load (mock delay 0; react-query settles on timers).
-      await act(async () => {
-        for (let i = 0; i < 6; i++) await new Promise((res) => setTimeout(res, 5));
-      });
+      // Let each screen's data load: renderRouter turns fake timers on, and the
+      // mock API answers without timers at delay 0; react-query settles on timers.
+      // (Real timers here never settled on CI's slower runner under RNTL 14's async act.)
+      for (let i = 0; i < 6; i++) {
+        await act(async () => {
+          jest.advanceTimersByTime(50);
+        });
+      }
       const found = audit();
       if (found.length) report[`${id} ${SCREENS[id].href}`] = found;
       await r.unmount();
