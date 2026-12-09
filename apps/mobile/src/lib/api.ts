@@ -1,4 +1,4 @@
-import { assetsApi, assistantApi, authApi, autoEditApi, authTokensSchema, createApiClient, editorApi, createToolsApi, editorToolsApi, jobsApi, meApi, notificationsApi, projectsApi, reportsApi, socialApi, userSchema, type AuthTokens, type TokenStore, type User } from "@clipiro/shared";
+import { assetsApi, assistantApi, authApi, autoEditApi, captionLooksApi, authTokensSchema, createApiClient, editorApi, createToolsApi, editorToolsApi, jobsApi, meApi, notificationsApi, projectsApi, reportsApi, socialApi, userSchema, type AuthTokens, type TokenStore, type User } from "@clipiro/shared";
 import * as Device from "expo-device";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
@@ -72,3 +72,4 @@ export const assistant = assistantApi(api);
 export const notifications = notificationsApi(api);
 export const reports = reportsApi(api);
 export const autoEdit = autoEditApi(api);
+export const captionLooks = captionLooksApi(api);

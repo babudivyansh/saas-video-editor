@@ -213,6 +213,9 @@ export function ProfileScreen() {
               <StudioTile icon="folder" label="My Assets" onPress={go("/projects/assets")} />
               <StudioTile icon="palette" label="Brand Kit" onPress={go("/you/brand-kit")} />
             </View>
+            <View style={styles.row}>
+              <StudioTile icon="captions" label="Caption looks" onPress={go("/you/caption-looks")} />
+            </View>
 
             <Label>Account</Label>
             <ListGroup>

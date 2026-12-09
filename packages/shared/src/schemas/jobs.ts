@@ -6,7 +6,7 @@ import { autoClipSettingsSchema, imageGenerateRequest, sourceLinkSchema, voiceov
 // runs and exports from their Project, AI tools from their Generation), so a
 // job survives a server restart and the app can poll it from anywhere.
 
-export const JOB_TYPES = ["autoclip", "export", "ai-image", "voiceover", "enhance-speech", "vocal-remover", "voice-changer", "background-remover", "face-swap", "subtitle-remover", "editor-ai", "photo-edit"] as const;
+export const JOB_TYPES = ["autoclip", "export", "ai-image", "voiceover", "enhance-speech", "vocal-remover", "voice-changer", "background-remover", "face-swap", "subtitle-remover", "editor-ai", "photo-edit", "utility"] as const;
 export const jobTypeSchema = z.enum(JOB_TYPES);
 export type JobType = z.infer<typeof jobTypeSchema>;
 
@@ -19,6 +19,17 @@ export const autoClipJobSource = z.discriminatedUnion("kind", [
 const idempotencyKey = z.string().min(8).max(100).optional();
 
 export const EDITOR_AI_TOOLS = ["dub", "remove-subtitles"] as const;
+
+/**
+ * The free utilities (TOOL-T6), on a file in Assets; the result goes back to
+ * Assets. Options are the web tools' own (lib/free-utilities.ts).
+ */
+export const UTILITY_TOOLS = ["video-compressor", "mp3-converter", "audio-balancer"] as const;
+export type UtilityTool = (typeof UTILITY_TOOLS)[number];
+export const COMPRESS_QUALITIES = ["maximum", "high", "medium", "low", "minimal"] as const;
+export const COMPRESS_RESOLUTIONS = ["original", "1080p", "720p", "480p", "360p", "240p"] as const;
+export const MP3_QUALITIES = ["minimum", "low", "medium", "high", "maximum"] as const;
+export const BALANCE_MODES = ["balance-center", "left-only", "right-only"] as const;
 
 /** The Photo Editor actions the app offers; "erase" (paint a mask) is web-only for now. */
 export const PHOTO_EDIT_APP_ACTIONS = ["edit", "expand", "upscale", "remove-bg"] as const;
@@ -64,6 +75,16 @@ export const startJobRequest = z.discriminatedUnion("type", [
   // consent: the person confirmed they have the right to use both faces.
   z.object({ type: z.literal("face-swap"), faceAssetId: z.string().min(1), targetAssetId: z.string().min(1), consent: z.literal(true), idempotencyKey }),
   z.object({ type: z.literal("subtitle-remover"), assetId: z.string().min(1), idempotencyKey }),
+  z.object({
+    type: z.literal("utility"),
+    tool: z.enum(UTILITY_TOOLS),
+    assetId: z.string().min(1),
+    /** Compressor: COMPRESS_QUALITIES; MP3: MP3_QUALITIES. */
+    quality: z.string().max(20).optional(),
+    resolution: z.enum(COMPRESS_RESOLUTIONS).optional(),
+    mode: z.enum(BALANCE_MODES).optional(),
+    idempotencyKey,
+  }),
   /**
    * AI Photo Editor (TOOL-T2), the web's photo-edit tool: change a photo by
    * describing it ("edit", the Auto model), grow it to a shape ("expand"),

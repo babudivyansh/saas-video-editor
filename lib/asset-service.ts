@@ -76,7 +76,11 @@ export type SourceFeature =
   // Auto Edit (lib/auto-edit/run.ts): generated B-roll and music beds.
   | "auto-edit"
   // A shared sample video picked on Home (lib/sample-projects.ts).
-  | "sample";
+  | "sample"
+  // The free utilities, run on an Asset from the app (lib/mobile/utilities.ts, TOOL-T6).
+  | "video-compressor"
+  | "mp3-converter"
+  | "audio-balancer";
 
 export interface AdoptResult {
   asset: Asset & { url: string };

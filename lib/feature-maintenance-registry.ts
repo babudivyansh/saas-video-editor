@@ -87,6 +87,14 @@ export const MOBILE_JOB_FEATURE: Record<string, string> = {
   "photo-edit": "ai-photo-editor",
 };
 
+/**
+ * Job types that run one of several tools, each with its own switch: the jobs
+ * route gates on the tool in the body (TOOL-T6: the free utilities).
+ */
+export const MOBILE_JOB_TOOL_FEATURES: Record<string, readonly string[]> = {
+  utility: ["video-compressor", "mp3-converter", "audio-balancer"],
+};
+
 function groupFor(tool: FeatureLink): MaintenanceGroup {
   if (tool.category === "free" || tool.appGroup === "free") return "free";
   if (tool.category === "video" && !tool.appGroup) return "create"; // Editor, AutoClip, Autopilot

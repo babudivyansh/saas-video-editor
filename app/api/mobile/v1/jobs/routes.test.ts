@@ -35,6 +35,8 @@ vi.mock("@/app/api/editor/ai/dub/route", () => ({ POST: editorDub }));
 vi.mock("@/app/api/editor/ai/remove-subtitles/route", () => ({ POST: editorSubs }));
 vi.mock("@/app/api/tools/image-generator/route", () => ({ POST: web.image }));
 vi.mock("@/app/api/tools/photo-edit/route", () => ({ POST: web.photoEdit }));
+const startUtility = vi.fn();
+vi.mock("@/lib/mobile/utilities", () => ({ startUtility }));
 vi.mock("@/app/api/tools/voiceover/route", () => ({ POST: web.voiceover }));
 vi.mock("@/app/api/tools/enhance-speech/route", () => ({ POST: web.enhance }));
 vi.mock("@/app/api/tools/vocal-remover/route", () => ({ POST: web.vocal }));
@@ -223,6 +225,25 @@ describe("4K export (EDIT-T3)", () => {
     web.render.mockResolvedValueOnce(json({ ok: true }, 202));
     await POST(req({ type: "export", projectId: "p1" }));
     expect(await sent(web.render)).toEqual({ projectId: "p1" });
+  });
+});
+
+describe("free utilities (TOOL-T6)", () => {
+  it("starts on an asset and tracks the job by its Generation", async () => {
+    startUtility.mockResolvedValue(json({ jobId: "g50", creditsCharged: 0 }, 202));
+    const res = await POST(req({ type: "utility", tool: "video-compressor", assetId: "a9", quality: "high", resolution: "720p", idempotencyKey: "m-util-0001" }));
+    expect([res.status, await res.json()]).toEqual([202, { jobId: "edt_g50" }]);
+    expect(startUtility.mock.calls[0]![2]).toEqual({ tool: "video-compressor", assetId: "a9", quality: "high", resolution: "720p", mode: undefined, idempotencyKey: "m-util-0001" });
+  });
+
+  it("follows a replayed key, says when the day's free uses are gone, and respects maintenance", async () => {
+    startUtility.mockResolvedValueOnce(json({ error: "This was already requested.", code: "duplicate_request", jobId: "g51" }, 409));
+    expect(await (await POST(req({ type: "utility", tool: "mp3-converter", assetId: "a9" }))).json()).toEqual({ jobId: "edt_g51" });
+    startUtility.mockResolvedValueOnce(json({ error: "You've used today's 5 free MP3 conversions. Upgrade for 50 a day, or try again tomorrow." }, 429));
+    expect(await (await POST(req({ type: "utility", tool: "mp3-converter", assetId: "a9" }))).json()).toEqual({ error: "You've used today's 5 free MP3 conversions. Try again tomorrow.", code: "fair_use" });
+    inMaintenance.add("audio-balancer");
+    expect((await POST(req({ type: "utility", tool: "audio-balancer", assetId: "a9" }))).status).toBe(503);
+    expect(startUtility).toHaveBeenCalledTimes(2);
   });
 });
 

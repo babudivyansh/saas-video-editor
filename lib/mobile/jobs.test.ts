@@ -70,10 +70,15 @@ describe("readJob", () => {
     generationFindFirst.mockResolvedValue({ status: "completed", progress: 100, errorMessage: null, createdAt: new Date(), result: { srcInOffset: 4 }, resultAssetId: "as9" });
     const job = jobSchema.parse(await readJob("u1", "edt_g9", { statusesV2: true }));
     expect(job).toMatchObject({ type: "editor-ai", status: "done", result: { assetId: "as9", srcInOffset: 4, label: null } });
-    expect(generationFindFirst.mock.calls[0]![0].where).toEqual({ id: "g9", userId: "u1", toolSlug: { in: ["clip-dub", "subtitle-remover"] } });
+    expect(generationFindFirst.mock.calls[0]![0].where).toEqual({ id: "g9", userId: "u1", toolSlug: { in: ["clip-dub", "subtitle-remover", "video-compressor", "mp3-converter", "audio-balancer"] } });
     generationFindFirst.mockResolvedValue({ status: "pending", progress: 10, errorMessage: null, createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000), result: null, resultAssetId: null });
     expect((await readJob("u1", "edt_g9", { statusesV2: true }))!.status).toBe("expired");
     expect((await readJob("u1", "edt_g9"))!.status).toBe("failed");
+  });
+
+  it("reads a free utility's job as a utility (TOOL-T6)", async () => {
+    generationFindFirst.mockResolvedValue({ toolSlug: "mp3-converter", status: "completed", progress: 100, errorMessage: null, createdAt: new Date(), result: null, resultAssetId: "as7" });
+    expect(jobSchema.parse(await readJob("u1", "edt_g7", { statusesV2: true }))).toMatchObject({ type: "utility", status: "done", result: { assetId: "as7" } });
   });
 
   it("ignores Generations that aren't app jobs", async () => {

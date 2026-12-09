@@ -18,7 +18,7 @@ import { POST as webVocalRemover } from "@/app/api/tools/vocal-remover/route";
 import { POST as webVoiceChanger } from "@/app/api/tools/voice-changer/route";
 import { POST as webVoiceover } from "@/app/api/tools/voiceover/route";
 import type { TokenPayload } from "@/lib/auth";
-import { callWeb, callWebForm, mobileError, mobileJson, parseBody, webError, withMobileAuth } from "@/lib/mobile/http";
+import { appSafeMessage, callWeb, callWebForm, mobileError, mobileJson, parseBody, webError, withMobileAuth } from "@/lib/mobile/http";
 import { jobIdFor, webJobKey } from "@/lib/mobile/jobs";
 import { resolveVoiceRef } from "@/lib/mobile/voices";
 import { prisma } from "@/lib/prisma";
@@ -27,6 +27,7 @@ import { getPresignedUrl } from "@/utils/s3-upload";
 import { FETCH_TIMEOUT } from "@/lib/fetch-timeout";
 import { MOBILE_JOB_FEATURE } from "@/lib/feature-maintenance-registry";
 import { featureMaintenanceGate } from "@/lib/feature-maintenance";
+import { startUtility } from "@/lib/mobile/utilities";
 
 // POST /api/mobile/v1/jobs { type, … } → 202 { jobId }. Starts any long job by
 // running the web's own routes (their validation, prices, plan limits,
@@ -315,6 +316,17 @@ export const POST = withMobileAuth(async (req: NextRequest, auth) => {
     case "editor-ai":
       result = await startEditorAi(req, b);
       break;
+    case "utility": {
+      // A free tool's own maintenance switch, as the web route's path would have.
+      const refused = await featureMaintenanceGate(req, b.tool);
+      if (refused) return refused;
+      const r = await startUtility(req, auth.userId, { tool: b.tool, assetId: b.assetId, quality: b.quality, resolution: b.resolution, mode: b.mode, idempotencyKey: b.idempotencyKey });
+      const j = (await r.json().catch(() => ({}))) as Record<string, unknown>;
+      if (r.status === 409 && j.code === "duplicate_request" && typeof j.jobId === "string") result = { ok: true, jobId: jobIdFor.editorAi(j.jobId) };
+      else if (r.status >= 400) result = { ok: false, res: r.status === 429 ? mobileError(429, appSafeMessage(String(j.error ?? "That's today's free uses.")), { code: "fair_use" }) : webError({ status: r.status, json: j }) };
+      else result = typeof j.jobId === "string" ? { ok: true, jobId: jobIdFor.editorAi(j.jobId) } : { ok: false, res: mobileError(500, "The job started but can't be tracked. Try again.") };
+      break;
+    }
     case "photo-edit": {
       // The web's own checks: plan per action, the Free daily cap, the prompt policy.
       if (b.action === "edit" && !b.prompt) {

@@ -10,17 +10,11 @@ import os from "os";
 import path from "path";
 import fs from "fs";
 import { randomUUID } from "crypto";
+import { mp3Args } from "@/lib/free-utilities";
 
 export const maxDuration = 300;
 
-// MP3 quality presets → constant bitrate. Mirrors the Crayo selector labels.
-const QUALITY_BITRATE: Record<string, string> = {
-  minimum: "64k",
-  low: "128k",
-  medium: "192k",
-  high: "256k",
-  maximum: "320k",
-};
+// MP3 quality presets → constant bitrate: lib/free-utilities.ts (shared with the app).
 
 interface Job {
   progress: number;
@@ -76,7 +70,6 @@ export async function POST(req: NextRequest) {
   }
 
   const quality = (formData.get("quality") as string | null) ?? "medium";
-  const bitrate = QUALITY_BITRATE[quality] ?? QUALITY_BITRATE.medium;
 
   const jobId = randomUUID();
   const saved = await saveMediaUpload(file, jobId, "mp4");
@@ -92,7 +85,7 @@ export async function POST(req: NextRequest) {
 
   // Kick off conversion without blocking the response.
   runFFmpegWithProgress(
-    ["-y", "-i", inputPath, "-vn", "-acodec", "libmp3lame", "-b:a", bitrate, outputPath],
+    mp3Args(inputPath, outputPath, quality),
     (pct) => { job.progress = pct; },
   )
     .then(() => { job.progress = 100; job.status = "done"; })

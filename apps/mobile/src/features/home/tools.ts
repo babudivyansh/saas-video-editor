@@ -59,6 +59,9 @@ const ROUTES: Record<string, Href> = {
   "subtitle-remover": fileTool("subtitle-remover"),
   "photo-edit": "/create/photo-editor",
   brainstormer: "/create/brainstorm",
+  "video-compressor": "/create/utility/video-compressor" as Href,
+  "mp3-converter": "/create/utility/mp3-converter" as Href,
+  "audio-balancer": "/create/utility/audio-balancer" as Href,
 };
 
 export const hasScreen = (id: string) => id in ROUTES;

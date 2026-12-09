@@ -4,7 +4,7 @@ import { ApiError, NetworkError, resetMockScenarios, setMockDelay, setMockScenar
 import { EDIT_ID, bumpEditElsewhere, renderJob, resetEditMock, resetExportMock, startRender } from "@mocks/editor";
 import * as MediaLibrary from "expo-media-library";
 import * as Sharing from "expo-sharing";
-import { exportsStarted, installMockServer, MOCK_ROUTES } from "@/test/mockServer";
+import { exportsStarted, installMockServer, mockLooks, MOCK_ROUTES } from "@/test/mockServer";
 import { lastToolJob } from "@mocks/jobs";
 import { makeWrapper } from "@/test/providers";
 import * as DocumentPicker from "expo-document-picker";
@@ -165,6 +165,14 @@ describe("Panels", () => {
     await waitFor(() => expect(r.getPathname()).toBe("/editor/audio"));
     press("Back to timeline");
     await waitFor(() => expect(r.getPathname()).toBe("/editor"));
+  });
+
+  it("applies a saved caption look's template and accent (CAP-005)", async () => {
+    mockLooks.looks = [{ id: "look_1", name: "Podcast yellow", baseTemplateId: "clean", style: { accent: "#FFD60A", case: "upper" }, isDefault: false, updatedAt: "2026-12-09T10:00:00.000Z" }];
+    open("/editor/captions");
+    fireEvent.press(await screen.findByRole("button", { name: "Podcast yellow" }));
+    expect(doc().tracks.caption.every((c) => c.templateId === "clean" && c.templateAccent === "#FFD60A")).toBe(true);
+    mockLooks.looks = [];
   });
 
   it("captions: highlight and position restyle every cue", () => {
