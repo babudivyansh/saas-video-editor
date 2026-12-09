@@ -50,7 +50,6 @@ export default function CompareIndexPage() {
       </Section>
 
       <Section
-        className="border-t border-card-border"
         eyebrow="Clipiro's price per minute"
         title="What a minute of clipping costs on each Clipiro plan"
         lede={`AutoClip charges one Clip Minute per minute of source video, however many clips it makes, and re-running the same video within ${AUTOCLIP_RERUN_FREE_WINDOW_DAYS} days is free.`}

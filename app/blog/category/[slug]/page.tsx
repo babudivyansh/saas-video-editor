@@ -61,11 +61,6 @@ export default async function BlogCategoryPage({ params }: { params: Promise<{ s
       <SiteNavbar solid />
       <main>
         <section className="relative overflow-hidden px-4 pb-6 pt-14 text-center sm:pt-20">
-          {/* Soft lime glow behind the headline, as on /pricing. */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute left-1/2 top-[-380px] h-[700px] w-[800px] max-w-full -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,color-mix(in_oklab,var(--primary)_10%,transparent),transparent)]"
-          />
           <div className="relative mx-auto flex max-w-4xl flex-col items-center gap-5">
             <div className="flex justify-center">
               <Breadcrumbs

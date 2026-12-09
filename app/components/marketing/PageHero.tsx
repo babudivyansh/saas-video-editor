@@ -5,9 +5,9 @@ import { CONTAINER, HERO_Y } from "./styles";
  * The opening band of a marketing page: eyebrow, H1, lede, then whatever the
  * page needs underneath (CTA buttons, a document meta row).
  *
- * Deliberately flat — a `border-b` divider and nothing else. Earlier pages
- * reached for gradient washes and blur blobs, which made every hero a
- * one-off; the type does the work here instead.
+ * Deliberately flat, and with no divider: like the home page, the hero runs
+ * straight into the sections below on the one page surface (`bg-bg`). No
+ * gradient washes, blur blobs or border rules; the type does the work.
  */
 export default function PageHero({
   badge,
@@ -77,7 +77,7 @@ export default function PageHero({
   );
 
   return (
-    <Tag className="border-b border-card-border">
+    <Tag>
       <div className={`${CONTAINER} ${HERO_Y}`}>
         {above}
         {sideMedia ? (
