@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ConfirmSheet, EmptyState, Header, Icon, IconButton, SkeletonCard, StatusBarScrim, useToast, type IconName } from "@/components";
 import { projects as projectsApi } from "@/lib/api";
@@ -18,6 +18,7 @@ import { mmss } from "./format";
 import { ProjectChips } from "./ProjectChips";
 import { deleteInBatches, projectKeys, useClipList } from "./queries";
 import { useComposerSeed } from "../social/queries";
+import { gridColumns, useFrameWidth } from "@/navigation/frame";
 
 const SHAPES = { vertical: "Shorts & Reels", wide: "Videos", square: "Square" } as const;
 type Shape = keyof typeof SHAPES;
@@ -28,7 +29,7 @@ type Shape = keyof typeof SHAPES;
 export function ClipsScreen() {
   const pad = useScreenPadding();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const width = useFrameWidth();
   const toast = useToast();
   const qc = useQueryClient();
   const params = useLocalSearchParams<{ shape?: string }>();
@@ -44,7 +45,7 @@ export function ClipsScreen() {
   const all = clips.items;
   const allPicked = all.length > 0 && picked.length === all.length;
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
-  const cols = aspect === "16:9" ? 2 : 3;
+  const cols = aspect === "16:9" ? gridColumns(width, 2, 260) : gridColumns(width, 3, 150);
   // Pixel sizes: a % width + aspectRatio gives the tiles no height on Android.
   const cellW = Math.floor((width - 32) / cols);
   const tileH = Math.round((cellW - 8) / (aspect === "9:16" ? 9 / 15 : aspect === "1:1" ? 1 : 16 / 10));

@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { TAB_BAR_MAX_WIDTH, useFrameWidth } from "@/navigation/frame";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, elevation, layout, radius, type } from "@/theme";
 import { Icon, type IconName } from "./Icon";
@@ -19,9 +20,12 @@ const TABS: { key: TabKey; label: string; icon: IconName }[] = [
 // Presentational: Phase 3 plugs it into Expo Router's tab navigator.
 export function TabBar({ active, onSelect }: { active: TabKey; onSelect: (key: TabKey) => void }) {
   const insets = useSafeAreaInsets();
+  // On a tablet the pill keeps a phone-like width, centred in the column.
+  const frame = useFrameWidth();
+  const side = Math.max(layout.tabBar.inset, (frame - TAB_BAR_MAX_WIDTH) / 2);
   return (
     <View
-      style={[styles.bar, { bottom: layout.tabBar.inset + insets.bottom }]}
+      style={[styles.bar, { bottom: layout.tabBar.inset + insets.bottom, left: side, right: side }]}
       accessibilityRole="tablist"
       accessibilityLabel="Main"
     >
@@ -66,8 +70,6 @@ export function TabBar({ active, onSelect }: { active: TabKey; onSelect: (key: T
 const styles = StyleSheet.create({
   bar: {
     position: "absolute",
-    left: layout.tabBar.inset,
-    right: layout.tabBar.inset,
     height: layout.tabBar.height,
     paddingHorizontal: 10,
     borderRadius: radius.pill,

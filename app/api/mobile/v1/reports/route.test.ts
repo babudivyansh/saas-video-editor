@@ -11,6 +11,8 @@ vi.mock("@/lib/auth", () => ({
   verifyToken: vi.fn(),
 }));
 vi.mock("@/lib/with-rate-limit", () => ({ withRateLimit: (h: unknown) => h }));
+const noteContentReport = vi.fn(async (..._a: unknown[]) => {});
+vi.mock("@/lib/admin/staff-alerts", () => ({ noteContentReport }));
 const assetFind = vi.fn();
 const clipFind = vi.fn();
 const replyFind = vi.fn();
@@ -49,6 +51,7 @@ describe("POST /reports", () => {
       create: { userId: "u1", targetKind: "asset", targetId: "a1", client: "android", reason: "real_person", note: "my friend", excerpt: null, resolvedAt: null, resolvedById: null },
       update: { reason: "real_person", note: "my friend", excerpt: null, resolvedAt: null, resolvedById: null },
     });
+    expect(noteContentReport).toHaveBeenCalledWith("u1", 20); // SEC-T4 flood check
   });
 
   it("refuses someone else's clip without saying whether it exists", async () => {
@@ -56,6 +59,7 @@ describe("POST /reports", () => {
     const res = await POST(req({ targetKind: "clip", targetId: "theirs", reason: "copyright" }));
     expect(res.status).toBe(404);
     expect(clipFind).toHaveBeenCalledWith({ where: { id: "theirs", project: { userId: "u1" } }, select: { id: true } });
+    expect(noteContentReport).not.toHaveBeenCalled();
     expect(upsert).not.toHaveBeenCalled();
   });
 

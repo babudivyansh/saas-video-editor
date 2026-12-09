@@ -4,7 +4,8 @@ import { getAuthUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { resolveProviderPostId } from "@/lib/autoclip-publish";
 import { NeedsReauthError } from "@/lib/social/google";
-import { AUTO_PUBLISH_PROVIDERS, POST_INCLUDE, uploadPost } from "@/lib/social/publish";
+import { MetaPostLimitError } from "@/lib/social/meta-publish";
+import { AUTO_PUBLISH_PROVIDERS, metaLimitReason, POST_INCLUDE, uploadPost } from "@/lib/social/publish";
 import { logger } from "@/lib/logger";
 import { withRateLimit } from "@/lib/with-rate-limit";
 
@@ -54,13 +55,14 @@ async function handleGET(req: NextRequest, { params }: { params: Promise<{ id: s
     }),
   ]);
 
-  return NextResponse.json({ accounts, publishes });
+  return NextResponse.json({ accounts: accounts.map((a) => ({ ...a, autoPost: AUTO_PUBLISH_PROVIDERS.has(a.provider) })), publishes });
 }
 
 // POST /api/projects/[id]/clips/[clipId]/publish { socialAccountId, permalink? }
 //
 // Two modes:
-//  - YouTube + no permalink given: actually uploads the rendered clip via
+//  - An auto-publish provider (YouTube; Instagram/Facebook once
+//    META_PUBLISH_ENABLED is on) + no permalink given: actually uploads the rendered clip via
 //    the platform's API (P2.5 for YouTube). Requires the connected account
 //    to have granted the relevant publish scope — accounts connected before
 //    that scope existed get a clear "reconnect" error rather than a
@@ -149,6 +151,9 @@ async function handlePOST(req: NextRequest, { params }: { params: Promise<{ id: 
       if (err instanceof NeedsReauthError) {
         await prisma.socialAccount.update({ where: { id: account.id }, data: { status: "needs_reauth" } });
         return NextResponse.json({ error: err.message, needsReauth: true }, { status: 409 });
+      }
+      if (err instanceof MetaPostLimitError) {
+        return NextResponse.json({ error: metaLimitReason(err.provider) }, { status: 429 });
       }
       logger.error("autoclip-publish", `${account.provider} upload failed for clip ${clipId}`, err);
       return NextResponse.json({ error: `Upload to ${account.provider} failed. Please try again.` }, { status: 502 });

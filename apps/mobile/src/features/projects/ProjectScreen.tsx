@@ -2,7 +2,7 @@ import { ApiError, SCORE_BUCKETS, scoreSpread, type Clip, type ProjectDetail } f
 import { Image } from "expo-image";
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { useQueryClient } from "@tanstack/react-query";
 import { BottomSheet, Button, EmptyState, FilterPills, Header, Icon, IconButton, ScoreBadge, ScoreRing, SkeletonCard, StatusBadge, StatusBarScrim, TextField, useToast } from "@/components";
@@ -15,6 +15,7 @@ import { saveClipsToGallery, shareClip } from "./clipFiles";
 import { ClipSheet, fileErrorMessage } from "./ClipSheet";
 import { mmss } from "./format";
 import { projectKeys, useProject } from "./queries";
+import { gridColumns, useFrameWidth } from "@/navigation/frame";
 
 type Filter = "all" | "ready" | "rendering" | "starred";
 const FILTERS = [
@@ -241,7 +242,9 @@ function Spread({ clips }: { clips: Clip[] }) {
 
 export function ClipGrid({ clips, onOpen, empty }: { clips: Clip[]; onOpen: (c: Clip) => void; empty: string }) {
   // Pixel sizes: a % width + aspectRatio gives the tiles no height on Android.
-  const tileW = Math.floor((useWindowDimensions().width - 32 - 16) / 3);
+  const width = useFrameWidth();
+  const cols = gridColumns(width, 3, 150);
+  const tileW = Math.floor((width - 32 - (cols - 1) * 8) / cols);
   if (!clips.length) return <Text style={[text.caption, { paddingVertical: 16 }]}>{empty}</Text>;
   return (
     <View style={styles.grid}>
