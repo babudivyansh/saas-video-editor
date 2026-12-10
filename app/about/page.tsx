@@ -12,6 +12,7 @@ import { BusinessDetailsList } from "@/app/components/legal/BusinessDetails";
 import { CAPTION_TEMPLATES } from "@clipiro/shared/caption-templates";
 import { LEGAL } from "@/lib/email/tokens";
 import { buildFounderNode, buildOrganizationNode } from "@/lib/seo/organization";
+import HeroGlow from "@/app/components/marketing/HeroGlow";
 
 export const metadata: Metadata = {
   // absolute: the "%s · Clipiro" template would make this "About Clipiro · Clipiro".
@@ -102,7 +103,8 @@ export default function AboutPage() {
       {/* Two-column hero rather than the shared PageHero: this is the one page
           with a product visual alongside the copy. Typography and container
           still come from the same tokens, so it reads as the same system. */}
-      <section>
+      <section className="relative isolate overflow-hidden">
+        <HeroGlow />
         <div className={`${CONTAINER} ${HERO_Y}`}>
           <div className="grid grid-cols-1 items-start gap-12 lg:grid-cols-12 lg:gap-16">
             <div className="lg:col-span-7">

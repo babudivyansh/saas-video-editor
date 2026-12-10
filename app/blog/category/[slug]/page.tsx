@@ -13,6 +13,7 @@ import PostCard from "../../PostCard";
 import { BLOG_POSTS } from "../../posts";
 import { getPostsByCategory } from "../../utils";
 import { buildBreadcrumbSchema, buildCollectionPageSchema } from "../../schema";
+import HeroGlow from "@/app/components/marketing/HeroGlow";
 
 export function generateStaticParams() {
   return BLOG_CATEGORIES.map((c) => ({ slug: c.slug }));
@@ -60,7 +61,8 @@ export default async function BlogCategoryPage({ params }: { params: Promise<{ s
       <JsonLd data={breadcrumbSchema} />
       <SiteNavbar solid />
       <main>
-        <section className="relative overflow-hidden px-4 pb-6 pt-14 text-center sm:pt-20">
+        <section className="relative isolate overflow-hidden px-4 pb-6 pt-14 text-center sm:pt-20">
+          <HeroGlow />
           <div className="relative mx-auto flex max-w-4xl flex-col items-center gap-5">
             <div className="flex justify-center">
               <Breadcrumbs

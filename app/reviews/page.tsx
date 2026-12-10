@@ -10,6 +10,7 @@ import { getReviewSummary, listPublishedReviews } from "@/lib/reviews/queries";
 import { REVIEWS_FAQS } from "@/app/reviews/faqs";
 import { buildSoftwareApplicationWithReviewsSchema, buildReviewsFaqSchema } from "@/app/reviews/schema";
 import { buildBreadcrumbSchema } from "@/app/blog/schema";
+import HeroGlow from "@/app/components/marketing/HeroGlow";
 
 // Ratings don't need to be real-time — an hourly refresh keeps SEO data
 // (and first paint) real without hitting Postgres on every request.
@@ -47,7 +48,8 @@ export default async function ReviewsPage() {
       <JsonLd data={breadcrumbSchema} />
       <SiteNavbar solid />
       <main>
-        <section>
+        <section className="relative isolate overflow-hidden">
+          <HeroGlow />
           <div className="mx-auto w-full max-w-[80rem] px-4 md:px-10 py-16 text-center lg:pt-20">
             <div className="flex justify-center">
               <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Reviews" }]} />

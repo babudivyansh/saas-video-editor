@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
+import HeroGlow from "./HeroGlow";
 import { CONTAINER, HERO_Y } from "./styles";
 
 /**
  * The opening band of a marketing page: eyebrow, H1, lede, then whatever the
  * page needs underneath (CTA buttons, a document meta row).
  *
- * Deliberately flat, and with no divider: like the home page, the hero runs
- * straight into the sections below on the one page surface (`bg-bg`). No
- * gradient washes, blur blobs or border rules; the type does the work.
+ * Lit like the home hero (HeroGlow), and with no divider: the hero runs
+ * straight into the sections below on the one page surface (`bg-bg`).
  */
 export default function PageHero({
   badge,
@@ -77,7 +77,8 @@ export default function PageHero({
   );
 
   return (
-    <Tag>
+    <Tag className="relative isolate overflow-hidden">
+      <HeroGlow />
       <div className={`${CONTAINER} ${HERO_Y}`}>
         {above}
         {sideMedia ? (
