@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { listableMinutePacks } from "@/lib/conversion";
 import SiteNavbar from "@/app/components/SiteNavbar";
 import SiteFooter from "@/app/components/SiteFooter";
 import { SkipLink } from "@/app/components/ui/SkipLink";
@@ -175,7 +174,7 @@ function PricingPageInner({ initialPlans }: { initialPlans: DbPlan[] }) {
   }, [showToast]);
 
   const packs = plans.filter(p => p.kind === "pack");
-  const minutePacks = listableMinutePacks(plans.filter(p => p.kind === "minute_pack"), user);
+  const minutePacks = plans.filter(p => p.kind === "minute_pack");
   const subs  = plans.filter(p => p.kind === "subscription");
   const savePct = yearlySavePct(subs, currency);
 

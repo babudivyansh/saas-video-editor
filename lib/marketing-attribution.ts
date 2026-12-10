@@ -74,14 +74,26 @@ function normalizePath(path: string): string {
   return p.length <= 80 && /^\/[a-z0-9/_.-]*$/.test(p) ? p : "/";
 }
 
-/** Value for FIRST_TOUCH_COOKIE ("host|path"). `ownHost` is this site's host,
- *  so internal navigation reads as "direct" rather than as a referral. */
-export function buildFirstTouchCookie(referer: string | null, ownHost: string, pathname: string): string {
+/** A request for a file (a video, an image, a font), not a page. The first
+ *  proxied request of a visit is sometimes one of these, because the page
+ *  itself was served from cache, and it must not become the "landing page":
+ *  prod recorded /hero/demo/cr2-long.mp4 as one (2026-11-26). */
+export function isAssetPath(pathname: string): boolean {
+  return /\.[a-z0-9]{2,5}$/i.test(pathname) && !/\.html?$/i.test(pathname);
+}
+
+/** Value for FIRST_TOUCH_COOKIE ("host|path"). `ownHosts` are this site's
+ *  hosts, so internal navigation reads as "direct" rather than as a referral.
+ *  Pass the public host (NEXT_PUBLIC_APP_URL) as well as the request's: behind
+ *  Hostinger's proxy the request host isn't clipiro.com, and 27 signups from
+ *  2026-11-19 to 12-05 were recorded as "referred by clipiro.com". */
+export function buildFirstTouchCookie(referer: string | null, ownHosts: string | string[], pathname: string): string {
+  const own = new Set((Array.isArray(ownHosts) ? ownHosts : [ownHosts]).map(normalizeHost).filter(Boolean));
   let referrer = "direct";
   if (referer) {
     try {
       const host = normalizeHost(new URL(referer).hostname);
-      if (host && host !== normalizeHost(ownHost)) referrer = host;
+      if (host && !own.has(host)) referrer = host;
     } catch {
       /* malformed Referer — treat as direct */
     }

@@ -24,6 +24,7 @@ vi.mock("@/lib/marketing-attribution", () => ({
   FIRST_TOUCH_COOKIE: "first_touch",
   buildAttributionCookie: () => null,
   buildFirstTouchCookie: () => "direct|/",
+  isAssetPath: () => false,
 }));
 vi.mock("@/lib/csp", () => ({ buildCsp: () => "default-src 'self'" }));
 vi.mock("@/lib/flags", () => ({ getMaintenanceModeCached: async () => ({ on: false }) }));

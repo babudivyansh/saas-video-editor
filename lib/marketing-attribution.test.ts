@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildAttributionCookie,
   buildFirstTouchCookie,
+  isAssetPath,
   parseAttributionCookie,
   parseFirstTouchCookie,
 } from "./marketing-attribution";
@@ -17,6 +18,21 @@ describe("first-touch cookie", () => {
     expect(buildFirstTouchCookie(null, "clipiro.com", "/")).toBe("direct|/");
     expect(buildFirstTouchCookie("https://www.clipiro.com/pricing", "clipiro.com", "/login")).toBe("direct|/login");
     expect(buildFirstTouchCookie("not a url", "clipiro.com", "/")).toBe("direct|/");
+  });
+
+  // Behind Hostinger's proxy the request host isn't clipiro.com, so the public
+  // host is passed too; clipiro.com must never be recorded as a referrer.
+  it("treats any of our hosts as 'direct', including the public one behind a proxy", () => {
+    expect(buildFirstTouchCookie("https://clipiro.com/blog", ["localhost", "clipiro.com"], "/gta-6-clip-maker")).toBe("direct|/gta-6-clip-maker");
+    expect(buildFirstTouchCookie("https://www.google.com/", ["localhost", "clipiro.com"], "/")).toBe("google.com|/");
+  });
+
+  it("knows a file request is not a landing page", () => {
+    expect(isAssetPath("/hero/demo/cr2-long.mp4")).toBe(true);
+    expect(isAssetPath("/robots.txt")).toBe(true);
+    expect(isAssetPath("/gta-6-clip-maker")).toBe(false);
+    expect(isAssetPath("/tools/auto-clip")).toBe(false);
+    expect(isAssetPath("/legal/terms.html")).toBe(false);
   });
 
   it("never stores a query string or odd characters in the path", () => {

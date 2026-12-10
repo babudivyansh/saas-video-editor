@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { listableMinutePacks } from "@/lib/conversion";
 import { trackFunnel } from "@/app/components/billing/trackFunnel";
 import type { UpgradePlacement } from "@/lib/conversion";
 import { useAuth } from "@/app/components/AuthContext";
@@ -94,7 +93,7 @@ export function PlansModal({ onPurchaseSuccess, resumeFromPeriodEnd = false, onM
 
   const subs = plans.filter(p => p.kind === "subscription");
   const packs = plans.filter(p => p.kind === "pack");
-  const minutePacks = listableMinutePacks(plans.filter(p => p.kind === "minute_pack"), user);
+  const minutePacks = plans.filter(p => p.kind === "minute_pack");
 
   const hasActivePlan = !!user?.subscriptionEndsAt && new Date(user.subscriptionEndsAt) > new Date();
   const currentPlan = subs.find(p => p.slug === user?.plan?.slug) ?? null;
@@ -117,8 +116,8 @@ export function PlansModal({ onPurchaseSuccess, resumeFromPeriodEnd = false, onM
   const bfLive = useBlackFridayLive();
   const bfPlanEligible = bfPlanEligibleFor(user);
 
-  // An upgrade offer that asked for one thing ("Start 3-day trial", "Get 40
-  // minutes for ₹199") lands on it, once, as soon as the plans have loaded.
+  // An upgrade offer that asked for one thing ("Start 3-day trial", or a
+  // named pack) lands on it, once, as soon as the plans have loaded.
   const intentHandled = useRef(false);
   useEffect(() => {
     if (intentHandled.current || plansLoading || !intent) return;

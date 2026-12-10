@@ -174,6 +174,11 @@ export function CheckoutModal(props: {
                   Free for {TRIAL_DAYS} days, then {formatMoney(priceMinor, currency)}/{months > 1 ? `${months} mo` : "mo"}. Cancel any time before it ends.
                 </p>
               )}
+              {currency === "INR" && (
+                <p className="mt-1.5 text-xs text-fg-muted">
+                  Pay with UPI Autopay from any UPI app. Some cards can&apos;t be set up for automatic payments.
+                </p>
+              )}
             </div>
 
             <div className="flex-1" />
