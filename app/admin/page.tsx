@@ -31,6 +31,7 @@ import {
   PlaceholderChart, RevenueAreaChart, SparkArea, StackedBars,
 } from "./dashboard/charts";
 import { DashboardHeader } from "./dashboard/DashboardHeader";
+import { SignupSourcesCard, type SignupSources } from "./dashboard/SignupSourcesCard";
 import { formatMoney, formatStoredMoney } from "@/lib/currency-shared";
 
 // ── Payload types (mirror lib/admin/metrics.ts) ──────────────────────────────
@@ -117,6 +118,7 @@ interface Acquisition {
   storage: Array<{ date: string; gb: number }>;
   storageNowGb: number;
   clients: Array<{ name: string; web: number; android: number }>;
+  signupSources?: SignupSources;
 }
 interface Top {
   topCreditUsers: Array<{ userId: string; label: string; credits: number; generations: number }>;
@@ -624,6 +626,11 @@ export default function AdminDashboardPage() {
                       />
                     </ChartContainer>
                   </div>
+                  {acquisition.data.signupSources && (
+                    <div className={SPAN[12]}>
+                      <SignupSourcesCard data={acquisition.data.signupSources} range={range} />
+                    </div>
+                  )}
                   <div className={SPAN[12]}>
                     <ChartContainer title="Web vs Android app" subtitle={`What each client made · last ${range} days`}>
                       <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

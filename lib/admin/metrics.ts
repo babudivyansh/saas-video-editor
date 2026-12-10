@@ -18,6 +18,7 @@ import { mrrHistory } from "./mrr-snapshot";
 import { Prisma } from "@prisma/client";
 import { getFxConfig, getPlanPriceMinor } from "@/lib/currency";
 import { formatMoney, parseCurrency } from "@/lib/currency-shared";
+import { summariseSignupSources } from "@/lib/admin/signup-sources";
 
 // ── Money across currencies ──────────────────────────────────────────────────
 // Purchase.amountInPaise is MINOR UNITS OF Purchase.currency — paise for INR,
@@ -1084,7 +1085,7 @@ export async function acquisitionSection(rangeDays: number) {
   const dateKeys = denseDays(rangeDays);
   const fromKey = dateKeys[0];
 
-  const [dau, activation, utm, email, vitals, storageSoFar, storageDaily] = await Promise.all([
+  const [dau, activation, utm, email, vitals, storageSoFar, storageDaily, sourceRows] = await Promise.all([
     prisma.$queryRaw<Array<{ d: Date; users: bigint }>>`
       SELECT date_trunc('day', "createdAt") AS d, COUNT(DISTINCT "userId") AS users
       FROM "LoginEvent" WHERE "createdAt" >= ${rangeStart}
@@ -1127,6 +1128,14 @@ export async function acquisitionSection(rangeDays: number) {
       SELECT date_trunc('day', "createdAt") AS d, COALESCE(SUM(size), 0)::bigint AS bytes
       FROM "Asset" WHERE "createdAt" >= ${rangeStart}
       GROUP BY 1 ORDER BY 1`,
+    // Where this window's signups came from (lib/admin/signup-sources.ts),
+    // with whether each ran AutoClip on their own video (not a demo) and
+    // whether they paid. Customers only: staff accounts would skew it.
+    prisma.$queryRaw<Array<{ utm: string | null; referrer: string | null; landing: string | null; ran: boolean; paid: boolean }>>`
+      SELECT u."signupSource" AS utm, u."signupReferrer" AS referrer, u."signupLandingPath" AS landing,
+             EXISTS (SELECT 1 FROM "Project" p WHERE p."userId" = u.id AND p."productType" = 'auto-clip' AND p."demoSlug" IS NULL) AS ran,
+             EXISTS (SELECT 1 FROM "Purchase" pu WHERE pu."userId" = u.id AND pu.status = 'captured') AS paid
+      FROM "User" u WHERE u."createdAt" >= ${rangeStart} AND u.role = 'USER'`,
   ]);
 
   const a = activation[0];
@@ -1193,6 +1202,7 @@ export async function acquisitionSection(rangeDays: number) {
     storage,
     storageNowGb: storage[storage.length - 1]?.gb ?? 0,
     clients: await clientSplit(rangeStart),
+    signupSources: summariseSignupSources(sourceRows),
   };
 }
 
