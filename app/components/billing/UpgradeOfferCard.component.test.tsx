@@ -1,14 +1,13 @@
 // @vitest-environment jsdom
 //
 // The offer at a limit: a free account that can still take the trial gets the
-// trial and the ₹199 First Pack, one click each; a paying account gets a plain
+// trial in one click (no ₹199 pack: removed 2026-12-10); a paying account gets a plain
 // Upgrade; every sighting and click is reported against its placement.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TRIAL_DAYS } from "@/lib/plans/tiers";
-import { ENTRY_PACK_MINUTES, ENTRY_PACK_SLUG } from "@/lib/conversion";
 
 let user: { tier: string; trialUsedAt: string | null; hasPurchased?: boolean; subscriptionCurrency?: string | null } | null;
 vi.mock("@/app/components/AuthContext", () => ({ useAuth: () => ({ user }) }));
@@ -36,22 +35,21 @@ beforeEach(() => {
 });
 
 describe("UpgradeOfferCard", () => {
-  it("offers a free account the trial and the First Pack, one click each", async () => {
+  it("offers a free account the trial in one click, and no ₹199 pack", async () => {
     render(<UpgradeOfferCard placement="file_limit" title="Too big" body="This file is 1.4 GB." />);
     await userEvent.click(screen.getByRole("button", { name: `Start ${TRIAL_DAYS}-day Pro trial` }));
     expect(openOffer).toHaveBeenCalledWith({ intent: "trial" });
-    await userEvent.click(screen.getByRole("button", { name: `${ENTRY_PACK_MINUTES} minutes for ₹199` }));
-    expect(openOffer).toHaveBeenCalledWith({ intent: "pack", packSlug: ENTRY_PACK_SLUG });
+    expect(screen.queryByRole("button", { name: /minutes for/ })).toBeNull();
     expect(tracked).toContainEqual({ type: "upgrade_prompt", placement: "file_limit", action: "shown", offer: "trial" });
     expect(tracked).toContainEqual({ type: "upgrade_prompt", placement: "file_limit", action: "clicked", offer: "trial" });
   });
 
-  it("after a trial, still offers the pack but not the trial", () => {
+  it("after a trial, offers plans but not the trial", () => {
     user = { tier: "free", trialUsedAt: "2026-11-01", hasPurchased: false };
     render(<UpgradeOfferCard placement="low_minutes" title="Low" body="x" />);
     expect(screen.queryByRole("button", { name: /Pro trial/ })).toBeNull();
     expect(screen.getByRole("button", { name: "See plans" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /minutes for/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /minutes for/ })).toBeNull();
   });
 
   it("gives a paying account a plain Upgrade", async () => {

@@ -4,7 +4,16 @@ import { SESSION_COOKIE_NAME, verifyToken } from "@/lib/auth";
 import { publicPathForAppPath } from "@/app/components/featureLinks";
 import { withNextParam } from "@/lib/safe-redirect";
 import { isPublicApiRoute } from "@/lib/api-public-routes";
-import { ATTRIBUTION_COOKIE, FIRST_TOUCH_COOKIE, buildAttributionCookie, buildFirstTouchCookie } from "@/lib/marketing-attribution";
+import { ATTRIBUTION_COOKIE, FIRST_TOUCH_COOKIE, buildAttributionCookie, buildFirstTouchCookie, isAssetPath } from "@/lib/marketing-attribution";
+
+/** The site's public host (clipiro.com), whatever host the request arrived on. */
+function publicHost(): string {
+  try {
+    return new URL(process.env.NEXT_PUBLIC_APP_URL || "https://clipiro.com").hostname;
+  } catch {
+    return "clipiro.com";
+  }
+}
 import { rateLimit } from "@/lib/rate-limit";
 import { buildCsp } from "@/lib/csp";
 import { adminOrigin, isAdminApiPath, isAdminHostAuthPage, isAdminPagePath, isStaticFilePath, requestHost } from "@/lib/admin-host";
@@ -283,11 +292,12 @@ export async function proxy(request: NextRequest) {
     !auth &&
     request.method === "GET" &&
     !pathname.startsWith("/api/") &&
+    !isAssetPath(pathname) &&
     !request.cookies.get(FIRST_TOUCH_COOKIE)
   ) {
     response.cookies.set(
       FIRST_TOUCH_COOKIE,
-      buildFirstTouchCookie(request.headers.get("referer"), request.nextUrl.hostname, pathname),
+      buildFirstTouchCookie(request.headers.get("referer"), [request.nextUrl.hostname, publicHost()], pathname),
       {
         maxAge: 30 * 24 * 60 * 60, // 30 days
         sameSite: "lax",

@@ -13,7 +13,7 @@ import { syncRazorpayPlan } from "@/lib/billing/razorpay-plans";
 import { describeRazorpayError, isMissingRazorpayPlan } from "@/lib/billing/razorpay-errors";
 import { redis } from "@/lib/redis";
 import { recordFunnelEvent } from "@/lib/user-events";
-import { ENTRY_PACK_SLUG, isUpgradePlacement } from "@/lib/conversion";
+import { isUpgradePlacement } from "@/lib/conversion";
 import { DIWALI, DIWALI_MONTHLY_BONUS_NOTE, diwaliMonthlyBonusApplies, diwaliOfferFor } from "@/lib/campaigns/diwali";
 import { creatorDiscountFor, creatorDiscountMinor } from "@/lib/creator-program";
 import {
@@ -44,20 +44,6 @@ async function handlePOST(req: NextRequest) {
   const basePlan = await prisma.plan.findUnique({ where: { slug: planSlug } });
   if (!basePlan || !basePlan.active) {
     return NextResponse.json({ error: "Invalid plan" }, { status: 400 });
-  }
-
-  // The ₹199 entry pack is priced below Creator's per-minute rate because it
-  // is a first purchase, so it is one per account.
-  if (basePlan.slug === ENTRY_PACK_SLUG) {
-    const already = await prisma.purchase.count({
-      where: { userId: auth.userId, status: { in: ["captured", "refunded"] }, plan: { slug: ENTRY_PACK_SLUG } },
-    });
-    if (already > 0) {
-      return NextResponse.json(
-        { error: "The First Pack is one per account. The 100-minute pack is the next size up." },
-        { status: 400 },
-      );
-    }
   }
 
   // Which upgrade offer brought them here (lib/conversion.ts), for the funnel.

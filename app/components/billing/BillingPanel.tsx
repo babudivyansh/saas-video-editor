@@ -9,7 +9,6 @@
 // dialogs stacked on top of it.
 
 import { useState, useEffect, useRef } from "react";
-import { listableMinutePacks } from "@/lib/conversion";
 import Link from "next/link";
 import { useAuth } from "@/app/components/AuthContext";
 import { useRazorpayCheckout } from "@/app/components/useRazorpayCheckout";
@@ -237,7 +236,7 @@ export function BillingPanel({
     ]).then(([plansData, couponData, summaryData, historyData, purchasesData]) => {
       const all: DbPlan[] = plansData.plans ?? [];
       setPacks(all.filter(p => p.kind === "pack"));
-      setMinutePacks(listableMinutePacks(all.filter(p => p.kind === "minute_pack"), user));
+      setMinutePacks(all.filter(p => p.kind === "minute_pack"));
       setAddons(all.filter(p => p.kind === "addon"));
       const featured: LaunchCoupon[] = couponData.coupons ?? [];
       if (featured.length > 0) setLaunch(featured[0]);

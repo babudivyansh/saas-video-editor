@@ -56,7 +56,6 @@ export const CREDIT_PACKS = [
   { id: "pack_studio", name: "Agency", credits: 640, cents: 10199, bestValue: true },
 ] as const;
 export const MINUTE_PACKS = [
-  { id: "minutes_40", minutes: 40, cents: 299 },
   { id: "minutes_100", minutes: 100, cents: 1199 },
   { id: "minutes_300", minutes: 300, cents: 2999 },
   { id: "minutes_1000", minutes: 1000, cents: 8999 },

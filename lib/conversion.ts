@@ -1,6 +1,6 @@
 // The conversion plan of 2026-11-26, in one client-safe place: where an
 // upgrade offer can be shown, the funnel targets the admin funnel compares
-// against, and the ₹199 entry pack.
+// against.
 //
 // Why it exists: of 330 users on 2026-11-26, 16% had ever run AutoClip, 1 had
 // started a trial and 4 had paid. Almost nobody ran out of free minutes, so
@@ -36,15 +36,6 @@ export function placementFromSource(src: string | null | undefined): UpgradePlac
   return isUpgradePlacement(src) ? src : "other";
 }
 
-/** The ₹199 first pack: 40 Clip Minutes, once per account, and clips made
- *  while it's in use carry no watermark (lib/clip-watermark.ts). Cheaper per
- *  minute than Creator on purpose — it's a first purchase, not a top-up, so
- *  it is capped at one per account (api/billing/checkout). */
-export const ENTRY_PACK_SLUG = "minutes_40";
-export const ENTRY_PACK_MINUTES = 40;
-export const ENTRY_PACK_INR = 199;
-export const ENTRY_PACK_USD_CENTS = 299;
-
 /** How long after buying a minute pack a free-plan account's clips stay
  *  watermark-free. */
 export const PACK_NO_WATERMARK_DAYS = 30;
@@ -63,9 +54,3 @@ export const CONVERSION_TARGETS = {
   paid: { baseline: 1.2, target: 4 },
 } as const;
 export const CONVERSION_REVIEW_DATE = "2026-12-10";
-
-/** Minute packs to list for this account: the First Pack only until the
- *  account's first purchase (checkout refuses a second one anyway). */
-export function listableMinutePacks<T extends { slug: string }>(packs: T[], user: { hasPurchased?: boolean } | null | undefined): T[] {
-  return user?.hasPurchased ? packs.filter((p) => p.slug !== ENTRY_PACK_SLUG) : packs;
-}

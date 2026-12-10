@@ -294,8 +294,8 @@ export function AutoClipLaunchBox() {
   const limitCard = !!launch.pickLimit && !!launch.pickError;
   const message = (limitCard ? null : launch.pickError) ?? launch.startError ?? (view?.state === "error" ? view.error : null) ?? error;
   const block = launch.paymentBlock;
-  // Not enough minutes, on the free plan: the trial and the entry pack are the
-  // answers, not "pay with credits" alone.
+  // Not enough minutes, on the free plan: the trial is the answer, not "pay
+  // with credits" alone.
   const minutesCard = block?.kind === "minutes" && offer.isFree;
 
   function pasteLinkInstead() {
@@ -313,12 +313,22 @@ export function AutoClipLaunchBox() {
         {t("heroSubtitle")}
       </p>
 
-      <LaunchTabs tab={tab} onTab={setTab} uid={uid} />
-      <div className="relative rounded-[26px] rounded-tl-none border border-line bg-surface-2 p-2 sm:p-3">
-      {tab === "auto-edit" ? (
+      {/* Until Auto Edit launches, the box is ONE job: paste a link or drop a
+          video. The "Coming soon" tab and the "Open editor" link that sat on
+          top of it (2026-12-04) pulled new users away: none of the 18 who
+          signed up 1-8 Dec ran AutoClip, and the only projects they made were
+          empty editor drafts. The editor stays in the header menu and the Tools sidebar. */}
+      {AUTO_EDIT_LIVE && <LaunchTabs tab={tab} onTab={setTab} uid={uid} />}
+      <div className={`relative rounded-[26px] border border-line bg-surface-2 p-2 sm:p-3 ${AUTO_EDIT_LIVE ? "rounded-tl-none" : "mt-6"}`}>
+      {AUTO_EDIT_LIVE && tab === "auto-edit" ? (
         <AutoEditTab assetId={launch.assetId} uid={uid} />
       ) : (
-      <form id={`${uid}-panel-clip`} role="tabpanel" aria-labelledby={`${uid}-tab-clip`} onSubmit={submit} noValidate>
+      <form
+        id={`${uid}-panel-clip`}
+        {...(AUTO_EDIT_LIVE ? { role: "tabpanel", "aria-labelledby": `${uid}-tab-clip` } : { "aria-label": t("heroTitle") })}
+        onSubmit={submit}
+        noValidate
+      >
         {/* A light circles the box (home-ring-spin); the 1.5px padding is the
             ring, the inner box keeps its own focus border. */}
         <div className="home-rise relative overflow-hidden rounded-[23.5px] p-[1.5px]" style={{ "--d": "0.16s" } as React.CSSProperties}>

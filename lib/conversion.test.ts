@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ENTRY_PACK_SLUG, isUpgradePlacement, listableMinutePacks, placementFromSource,
+  isUpgradePlacement, placementFromSource,
 } from "./conversion";
 import { overPlanLimit } from "./autoclip-source";
 import {
@@ -19,15 +19,6 @@ describe("conversion placements", () => {
     expect(placementFromSource("low_minutes")).toBe("low_minutes");
     expect(placementFromSource("something-else")).toBe("other");
     expect(placementFromSource(null)).toBe("other");
-  });
-});
-
-describe("listableMinutePacks", () => {
-  const packs = [{ slug: ENTRY_PACK_SLUG }, { slug: "minutes_100" }];
-  it("lists the First Pack until the account's first purchase", () => {
-    expect(listableMinutePacks(packs, { hasPurchased: false }).map((p) => p.slug)).toEqual([ENTRY_PACK_SLUG, "minutes_100"]);
-    expect(listableMinutePacks(packs, null).map((p) => p.slug)).toEqual([ENTRY_PACK_SLUG, "minutes_100"]);
-    expect(listableMinutePacks(packs, { hasPurchased: true }).map((p) => p.slug)).toEqual(["minutes_100"]);
   });
 });
 

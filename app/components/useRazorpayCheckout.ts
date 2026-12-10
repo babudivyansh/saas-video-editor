@@ -16,6 +16,30 @@ const TRIAL_REJECTED: Record<string, string> = {
   "active-plan": "You already have an active plan, so no trial was started and you haven't been charged.",
 };
 
+// Razorpay's error when a card can't register a recurring mandate: the card has
+// no 3D Secure / e-mandate enrolment (common on Indian debit cards). Seen in
+// prod on 2026-12-03: one customer tried the trial 7 times and failed 3 times
+// on "card_not_enrolled" before giving up. UPI Autopay doesn't have this limit.
+export function isCardMandateFailure(reason: string | undefined): boolean {
+  return !!reason && /card_not_enrolled|3d ?secure|emandate|e-mandate|card_declined_for_recurring|recurring_not_supported/i.test(reason);
+}
+
+export const CARD_MANDATE_HELP =
+  "Your card can't be set up for automatic payments (many Indian cards need 3D Secure turned on for this). Nothing was charged. Try again and choose UPI: UPI Autopay works with any UPI app.";
+
+/** Razorpay Checkout display config that lists UPI first. UPI Autopay is the
+ *  mandate most Indian customers can actually set up; cards and the rest stay
+ *  available below it. INR only: UPI isn't offered on USD checkouts. */
+export const UPI_FIRST_DISPLAY = {
+  display: {
+    blocks: {
+      upi: { name: "Pay with UPI (recommended)", instruments: [{ method: "upi" }] },
+    },
+    sequence: ["block.upi"],
+    preferences: { show_default_blocks: true },
+  },
+} as const;
+
 interface RazorpaySuccess {
   razorpay_payment_id: string;
   /** Present for one-time orders. */
@@ -114,6 +138,10 @@ export function useRazorpayCheckout(): UseRazorpayCheckout {
         }
 
         const data = (await res.json()) as CheckoutResponse;
+        const inr = currency !== "USD";
+        // Set when an attempt in this modal failed because the card can't hold
+        // a mandate; shown as a "use UPI" hint if they close without paying.
+        let cardMandateFailed = false;
 
         const rzp = new window.Razorpay({
           key: data.keyId,
@@ -124,6 +152,7 @@ export function useRazorpayCheckout(): UseRazorpayCheckout {
           ...(data.mode === "order"
             ? { amount: data.amount, currency: data.currency, order_id: data.orderId }
             : { subscription_id: data.subscriptionId, recurring: 1 }),
+          ...(data.mode === "subscription" && inr ? { config: UPI_FIRST_DISPLAY } : {}),
           handler: async (response: RazorpaySuccess) => {
             let rejection: string | null = null;
             // One-time orders are verified and fulfilled here. A subscription
@@ -173,6 +202,7 @@ export function useRazorpayCheckout(): UseRazorpayCheckout {
               setActiveId(null);
               // Closed without paying (a successful payment calls handler instead).
               trackFunnel({ type: "checkout", stage: "dismissed", plan: planId, placement, trial: !!trial });
+              if (cardMandateFailed && inr) fail(CARD_MANDATE_HELP);
             },
           },
         });
@@ -184,6 +214,7 @@ export function useRazorpayCheckout(): UseRazorpayCheckout {
           const err = resp?.error;
           const reason = [err?.code, err?.reason, err?.description].filter(Boolean).join(": ").slice(0, 200) || undefined;
           trackFunnel({ type: "checkout", stage: "failed", plan: planId, placement, trial: !!trial, reason });
+          if (data.mode === "subscription" && isCardMandateFailure(reason)) cardMandateFailed = true;
         });
 
         rzp.open();
