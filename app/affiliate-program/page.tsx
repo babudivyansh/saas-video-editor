@@ -5,6 +5,7 @@ import { socialMetadata } from "@/lib/seo/social";
 import MarketingShell from "@/app/components/marketing/MarketingShell";
 import AffiliateCTA from "@/app/components/AffiliateCTA";
 import AffiliateFAQ from "@/app/components/AffiliateFAQ";
+import HeroGlow from "@/app/components/marketing/HeroGlow";
 
 export const metadata: Metadata = {
   title: "Affiliate Program: Earn 20% on Referrals",
@@ -72,7 +73,8 @@ export default function AffiliateProgramPage() {
           ])}
         />
         {/* Hero */}
-        <section>
+        <section className="relative isolate overflow-hidden">
+          <HeroGlow />
           <div className="mx-auto w-full max-w-[80rem] px-4 md:px-10 py-12 text-center md:py-16 lg:pt-20">
             <span className="block text-[10.5px] font-semibold uppercase tracking-[0.14em] text-brand">Affiliate Program</span>
             <h1 className="mx-auto mt-4 max-w-3xl text-4xl font-semibold tracking-tight text-ink sm:text-5xl lg:text-[56px] lg:leading-[1.05]">

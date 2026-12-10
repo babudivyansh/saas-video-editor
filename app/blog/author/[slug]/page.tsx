@@ -11,6 +11,7 @@ import PostCard from "../../PostCard";
 import { BLOG_POSTS } from "../../posts";
 import { getAuthorIndex, getPostsByAuthor } from "../../utils";
 import { buildBreadcrumbSchema, buildProfilePageSchema } from "../../schema";
+import HeroGlow from "@/app/components/marketing/HeroGlow";
 
 // Derived from the posts, so an author with nothing published can never get a
 // page. Note the three "Clipiro Team" bylines share one slug and therefore
@@ -53,7 +54,8 @@ export default async function BlogAuthorPage({ params }: { params: Promise<{ slu
       <JsonLd data={breadcrumbSchema} />
       <SiteNavbar solid />
       <main>
-        <section className="relative overflow-hidden px-4 pb-6 pt-14 text-center sm:pt-20">
+        <section className="relative isolate overflow-hidden px-4 pb-6 pt-14 text-center sm:pt-20">
+          <HeroGlow />
           <div className="relative mx-auto flex max-w-4xl flex-col items-center gap-5">
             <div className="flex justify-center">
               <Breadcrumbs

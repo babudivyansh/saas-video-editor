@@ -12,6 +12,7 @@ import HeroShowcase from "@/app/components/landing/hero/HeroShowcase";
 import HeroLinkBar from "@/app/components/landing/hero/HeroLinkBar";
 import HeroTour from "@/app/components/landing/hero/HeroTour";
 import { HERO_FOOTAGE_CREDIT } from "@/app/components/landing/hero/features";
+import HeroGlow from "@/app/components/marketing/HeroGlow";
 
 // The hero's one real call to action (the link box in the carousel is part
 // of the demo picture). Lime glow under it that blooms on hover.
@@ -28,18 +29,10 @@ interface HeroProps {
 export default function Hero({ reviewSummary }: HeroProps) {
   const { user, openAuthModal } = useAuth();
   return (
-    <section className="relative overflow-hidden font-sans">
-      {/* Atmospheric emerald lighting. Two drifting blobs plus a wide, static
-          glow rising from behind the carousel — the reference this system is drawn
-          from puts its light low and lets the rest of the frame stay dark,
-          rather than spreading a tint across the whole section. Lime is kept
-          out of it: it is the CTA's colour, and a lime haze behind the hero
-          competes with the one button that matters. */}
-      <div className="pointer-events-none absolute inset-0 -z-10">
-        <div className="clipiro-blob absolute -top-24 -left-20 w-[420px] h-[420px] rounded-full bg-emerald-brand/20 blur-3xl" />
-        <div className="clipiro-blob absolute top-10 right-0 w-[360px] h-[360px] rounded-full bg-emerald-bright/12 blur-3xl" style={{ animationDelay: "4s" }} />
-        <div className="absolute inset-x-0 bottom-0 h-[520px] bg-[radial-gradient(900px_420px_at_50%_100%,var(--glow-hero),transparent_70%)]" />
-      </div>
+    <section className="relative isolate overflow-hidden font-sans">
+      {/* Emerald lighting (marketing/HeroGlow), with the wide glow rising
+          from behind the carousel. */}
+      <HeroGlow rise />
 
       <div className="mx-auto flex w-full flex-col items-center gap-6 max-w-[92rem] px-4 md:px-10 pt-12 pb-16 text-center md:pt-16 lg:pt-20 lg:pb-24">
         {/* Eyebrow, then the headline with its rotating phrase pill

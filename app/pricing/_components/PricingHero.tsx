@@ -2,6 +2,7 @@
 
 import type { Currency } from "@/lib/currency-shared";
 import { FREE_TIER_MONTHLY_BONUS_CREDITS, FREE_TIER_MONTHLY_BONUS_MINUTES } from "@/lib/plans/tiers";
+import HeroGlow from "@/app/components/marketing/HeroGlow";
 
 interface SegmentOption<T> { value: T; label: React.ReactNode }
 
@@ -42,7 +43,8 @@ export function PricingHero({ term, onTerm, currency, onCurrency, savePct }: {
   savePct: number | null;
 }) {
   return (
-    <section className="relative px-4 pt-14 text-center sm:pt-20">
+    <section className="relative isolate overflow-hidden px-4 pt-14 text-center sm:pt-20">
+      <HeroGlow />
       <div className="relative mx-auto flex max-w-4xl flex-col items-center gap-5">
         <p className="font-mono text-xs uppercase tracking-[0.12em] text-primary">Pricing</p>
         <h1 className="text-4xl font-semibold leading-[1.05] tracking-[-0.03em] text-fg sm:text-6xl">

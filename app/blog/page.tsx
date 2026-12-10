@@ -10,6 +10,7 @@ import PostCard from "./PostCard";
 import { BLOG_CATEGORIES } from "./categories";
 import { BLOG_POSTS } from "./posts";
 import { buildBreadcrumbSchema, buildCollectionPageSchema } from "./schema";
+import HeroGlow from "@/app/components/marketing/HeroGlow";
 
 export const metadata: Metadata = {
   title: "Blog: Short-Form Video and Clipping Guides",
@@ -38,7 +39,8 @@ export default function BlogPage() {
       <JsonLd data={breadcrumbSchema} />
       <SiteNavbar solid />
       <main>
-        <section className="relative overflow-hidden px-4 pb-6 pt-14 text-center sm:pt-20">
+        <section className="relative isolate overflow-hidden px-4 pb-6 pt-14 text-center sm:pt-20">
+          <HeroGlow />
           <div className="relative mx-auto flex max-w-4xl flex-col items-center gap-5">
             <p className="font-mono text-xs uppercase tracking-[0.12em] text-primary">Blog</p>
             <h1 className="text-4xl font-semibold leading-[1.05] tracking-[-0.03em] text-fg sm:text-6xl">
