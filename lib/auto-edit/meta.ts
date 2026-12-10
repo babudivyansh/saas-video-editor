@@ -37,7 +37,7 @@ export interface AutoEditRunCache {
 }
 
 export interface AutoEditMeta {
-  /** As requested: one of the 5 ids, or "auto". */
+  /** As requested: a template id, or "auto". */
   templateId: string;
   options: AutoEditOptions;
   live?: AutoEditLive;
@@ -64,6 +64,10 @@ export interface AutoEditMeta {
   postAssetUrl?: string | null;
   /** Phase 4: set for each edit of a bulk batch. */
   batchId?: string;
+  /** Trend templates: the edit's signature moments (hook pack, transitions, ramps), output seconds. */
+  moments?: { at: number; label: string }[];
+  /** Trend montage (Release 3): the format and clips this project was cut from. */
+  montage?: { format: string; assetIds: string[]; labels: (string | null)[]; title: string | null };
 }
 
 export function readAutoEditMeta(subtitlesStyle: unknown): AutoEditMeta | null {

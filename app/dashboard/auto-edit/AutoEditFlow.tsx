@@ -25,6 +25,7 @@ import { ACCEPTED_VIDEO_TYPES } from "@/lib/autoclip-source";
 import {
   AUTO_EDIT_LAYERS,
   DEFAULT_AUTO_EDIT_OPTIONS,
+  DEFAULT_AUTO_EDIT_TEMPLATE_ID,
   MAX_VIDEO_SHOTS,
   MAX_OWN_BROLL,
   type AutoEditFormat,
@@ -43,6 +44,8 @@ import { PlanRows } from "./autopilot/PlanRows";
 import { StyleThumb } from "./autopilot/StyleThumb";
 import { StyleGallery } from "./autopilot/StyleGallery";
 import { EditingScreen } from "./autopilot/EditingScreen";
+import { MontageScreen, type MontageClip } from "./autopilot/MontageScreen";
+import { MONTAGE_FORMATS, montageFormatOf, type MontageFormatId } from "@/lib/auto-edit/montage-formats";
 import { Icon, type IconName } from "./autopilot/icons";
 
 // ── Shapes from GET /api/auto-edit?projectId= ───────────────────────────────
@@ -61,6 +64,17 @@ interface EditMap {
   zooms: { start: number; end: number }[];
   cuts: number[];
 }
+/** The edit's signature moments, grouped: "Flash cut ×3". */
+function movedMoments(moments: { at: number; label: string }[]): { label: string; count: number }[] {
+  const out: { label: string; count: number }[] = [];
+  for (const m of moments) {
+    const hit = out.find((x) => x.label === m.label);
+    if (hit) hit.count++;
+    else out.push({ label: m.label, count: 1 });
+  }
+  return out;
+}
+
 interface Status {
   projectId: string;
   title: string;
@@ -73,7 +87,7 @@ interface Status {
   draftUrl?: string | null;
   sourceVideoUrl: string | null;
   source: { assetId: string; name: string; durationSec: number | null } | null;
-  meta: { templateId: string; options: AutoEditOptions; live?: Live; inSec?: number; outSec?: number; tweaks?: number; tweakError?: string | null; rating?: "up" | "down" | null; postCopy?: { caption: string; hashtags: string[] } | null };
+  meta: { templateId: string; options: AutoEditOptions; live?: Live; inSec?: number; outSec?: number; tweaks?: number; tweakError?: string | null; rating?: "up" | "down" | null; postCopy?: { caption: string; hashtags: string[] } | null; moments?: { at: number; label: string }[] };
   editMap: EditMap | null;
   editorHref: string;
 }
@@ -213,7 +227,9 @@ export function AutoEditFlow() {
   const [localUrl, setLocalUrl] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [galleryOpen, setGalleryOpen] = useState(false);
-  const [styleId, setStyleId] = useState("bold-talker");
+  const [styleId, setStyleId] = useState<string>(DEFAULT_AUTO_EDIT_TEMPLATE_ID);
+  // The style card under the pointer plays its style.
+  const [hoverStyle, setHoverStyle] = useState<string | null>(null);
   const [options, setOptions] = useState<AutoEditOptions>(DEFAULT_AUTO_EDIT_OPTIONS);
   const [notes, setNotes] = useState("");
   // Short / Long: the user's choice, else the take's own shape (landscape → long).
@@ -236,7 +252,13 @@ export function AutoEditFlow() {
   // Phase 4: templates proven on real posts, and the Agency bulk list.
   const [topReach, setTopReach] = useState<string[]>([]);
   const [bulk, setBulk] = useState<PickerAsset[]>([]);
-  const [pickerFor, setPickerFor] = useState<"source" | "bulk" | "broll">("source");
+  const [pickerFor, setPickerFor] = useState<"source" | "bulk" | "broll" | "montage">("source");
+  // Trend montage (Release 3): several clips cut to the beat in a format.
+  const [mode, setMode] = useState<"take" | "montage">(search.get("mode") === "montage" ? "montage" : "take");
+  const [montageFormat, setMontageFormat] = useState<MontageFormatId>(MONTAGE_FORMATS[0]!.id);
+  const [montageClips, setMontageClips] = useState<MontageClip[]>([]);
+  const [montageTitle, setMontageTitle] = useState("");
+  const [montageError, setMontageError] = useState<string | null>(null);
   // The user's own B-roll clips (library videos or images), offered to the AI before generating any.
   const [ownBroll, setOwnBroll] = useState<PickerAsset[]>([]);
   // "Fine-tune" (pace, format, extras, notes): folded until opened.
@@ -258,6 +280,35 @@ export function AutoEditFlow() {
     if (!canUse) { setSoonOpen(true); return; }
     setPickerFor("source");
     setPickerOpen(true);
+  }
+  function openMontagePicker() {
+    if (!canUse) { setSoonOpen(true); return; }
+    setPickerFor("montage");
+    setPickerOpen(true);
+  }
+  async function startMontage() {
+    if (!canUse) { setSoonOpen(true); return; }
+    if (!token) return;
+    setStarting(true); setMontageError(null);
+    try {
+      const r = await fetch("/api/auto-edit/montage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          format: montageFormat,
+          assetIds: montageClips.map((c) => c.asset.id),
+          labels: montageClips.map((c) => c.label.trim() || null),
+          title: montageTitle.trim() || undefined,
+        }),
+      });
+      const b = await r.json().catch(() => ({}));
+      if (!r.ok) { setMontageError(typeof b.error === "string" ? b.error : "Couldn't start the montage."); return; }
+      setProjectId(b.projectId);
+      setStatus(null);
+      router.replace(`/dashboard/auto-edit?project=${encodeURIComponent(b.projectId)}`);
+    } finally {
+      setStarting(false);
+    }
   }
   function openBulkPicker() {
     if (!canUse) { setSoonOpen(true); return; }
@@ -375,7 +426,8 @@ export function AutoEditFlow() {
   const canBulk = canUse && (tier === "studio" || user?.role === "ADMIN");
   const includedShots = tier === "studio" ? 4 : tier === "pro" ? 2 : 0;
   const paidShots = tier === "free" ? 0 : Math.max(0, options.videoShots - includedShots);
-  const credits = CREDITS + paidShots * VIDEO_SHOT_CREDITS;
+  // The edit's fee, plus what the chosen style's own paid model costs (Behind the Head's cut-out).
+  const credits = CREDITS + styleLook(styleId).extraCredits + paidShots * VIDEO_SHOT_CREDITS;
   // The plan's length limit, checked before the paid click (the API enforces it too).
   const maxSec = user?.tier === "free" ? FREE_MAX_SEC : MAX_SEC;
   const tooLong = !!source?.durationSec && source.durationSec > maxSec + 1;
@@ -494,8 +546,10 @@ export function AutoEditFlow() {
   const screen: "pick" | "progress" | "result" | "failed" =
     !projectId ? "pick" : !status ? "progress" : status.status === "completed" ? "result" : status.status === "failed" ? "failed" : "progress";
   const step = screen === "pick" ? (source ? 1 : 0) : screen === "result" ? 4 : 2;
-  const heading = batchId ? "Your bulk edit" : screen === "pick" ? (source ? "Here’s the plan" : "Turn your raw take into a finished Reel") : screen === "result" ? "Your video is ready" : screen === "failed" ? "This edit didn't finish" : tweaking || (status?.meta.tweaks && processing) ? "Re-editing your video…" : "Editing your video…";
+  const heading = batchId ? "Your bulk edit" : screen === "pick" ? (source ? "Here’s the plan" : mode === "montage" ? "Cut your clips into a trending montage" : "Turn your raw take into a finished Reel") : screen === "result" ? "Your video is ready" : screen === "failed" ? "This edit didn't finish" : tweaking || (status?.meta.tweaks && processing) ? "Re-editing your video…" : "Editing your video…";
   const currentStyle = status ? (status.meta.live?.templateId ?? status.meta.templateId) : styleId;
+  // A montage has no talking take: no style switching, tweaks or chat revisions.
+  const montageResult = montageFormatOf(currentStyle);
 
   return (
     <main className="w-full px-(--page-gutter) py-7">
@@ -520,6 +574,29 @@ export function AutoEditFlow() {
       />
 
       {!batchId && screen === "pick" && !source && (
+        <div role="group" aria-label="What to make" className="mt-5 inline-flex rounded-full border border-line bg-surface-3 p-1">
+          {([["take", "Talking take"], ["montage", "Trend montage"]] as const).map(([id, label]) => (
+            <button key={id} type="button" aria-pressed={mode === id} onClick={() => setMode(id)} className={`rounded-full px-4 py-1.5 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-emerald-bright ${mode === id ? "bg-emerald-bright text-canvas" : "text-fg-muted hover:text-fg"}`}>{label}</button>
+          ))}
+        </div>
+      )}
+
+      {!batchId && screen === "pick" && !source && mode === "montage" && (
+        <MontageScreen
+          formatId={montageFormat}
+          onFormat={setMontageFormat}
+          clips={montageClips}
+          onClips={setMontageClips}
+          title={montageTitle}
+          onTitle={setMontageTitle}
+          onAdd={openMontagePicker}
+          onStart={() => void startMontage()}
+          starting={starting}
+          error={montageError}
+        />
+      )}
+
+      {!batchId && screen === "pick" && !source && mode === "take" && (
         <StartScreen
           auth={auth}
           onUpload={openUpload}
@@ -658,9 +735,11 @@ export function AutoEditFlow() {
               type="button"
               aria-pressed={styleId === pickCardId}
               onClick={() => setStyleId(pickCardId)}
+              onMouseEnter={() => setHoverStyle(pickCardId)}
+              onMouseLeave={() => setHoverStyle(null)}
               className={`flex items-center gap-4 rounded-[20px] border-2 p-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-emerald-bright ${styleId === pickCardId ? "border-emerald-bright bg-tint-emerald" : "border-line bg-panel hover:border-line-strong"}`}
             >
-              <StyleThumb look={styleLook(pickCardId)} previewUrl={source.previewUrl} className="w-[96px]" />
+              <StyleThumb look={styleLook(pickCardId)} previewUrl={source.previewUrl} play={hoverStyle === pickCardId} className="w-[96px]" />
               <span role="status" aria-live="polite" className="flex min-w-0 flex-col gap-1.5">
                 <span className={`self-start rounded-full px-2 py-0.5 text-[10px] font-extrabold tracking-wide ${suggesting ? "animate-pulse bg-surface-3 text-fg-muted" : "bg-emerald-bright text-canvas"}`}>{suggesting ? "LISTENING…" : "AI PICK"}</span>
                 <span className="text-base font-bold text-fg">{styleLook(pickCardId).label}</span>
@@ -674,8 +753,8 @@ export function AutoEditFlow() {
                 const s = styleLook(id);
                 const on = styleId === id;
                 return (
-                  <button key={id} type="button" aria-pressed={on} onClick={() => setStyleId(id)} className={`relative flex flex-col items-center gap-1.5 rounded-2xl border-2 p-1.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-emerald-bright ${on ? "border-emerald-bright bg-tint-emerald" : "border-transparent bg-panel hover:border-line-strong"}`}>
-                    <StyleThumb look={s} previewUrl={source.previewUrl} className="w-full max-w-[84px]" />
+                  <button key={id} type="button" aria-pressed={on} onClick={() => setStyleId(id)} onMouseEnter={() => setHoverStyle(id)} onMouseLeave={() => setHoverStyle(null)} className={`relative flex flex-col items-center gap-1.5 rounded-2xl border-2 p-1.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-emerald-bright ${on ? "border-emerald-bright bg-tint-emerald" : "border-transparent bg-panel hover:border-line-strong"}`}>
+                    <StyleThumb look={s} previewUrl={source.previewUrl} play={hoverStyle === id} className="w-full max-w-[84px]" />
                     <span className="line-clamp-1 text-center text-[11px] font-medium text-fg">{s.label}</span>
                     {topReach.includes(id) && <span className="absolute -top-2 right-0 rounded-full border border-emerald-bright bg-surface-2 px-1.5 text-[9px] font-extrabold text-emerald-bright">TOP</span>}
                   </button>
@@ -782,7 +861,7 @@ export function AutoEditFlow() {
             <div>
               <p className="flex items-center gap-2 text-sm font-semibold text-success">
                 <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-bright text-canvas"><Icon name="check" className="h-3 w-3" strokeWidth={3} /></span>
-                {styleLook(currentStyle).label} · {PACES.find((p) => p.id === status.meta.options.pace)?.label} pace
+                {montageResult ? `${montageResult.label} montage` : `${styleLook(currentStyle).label} · ${PACES.find((p) => p.id === status.meta.options.pace)?.label} pace`}
               </p>
               <label htmlFor="ae-title" className="sr-only">Video title</label>
               <input
@@ -794,6 +873,13 @@ export function AutoEditFlow() {
                 onBlur={() => { if (title.trim() && title.trim() !== status.title) void patch({ title }); }}
                 className="mt-1.5 w-full border-0 border-b border-dashed border-line-strong bg-transparent py-1.5 text-2xl font-bold text-fg outline-none focus-visible:border-emerald-bright"
               />
+              {status.meta.moments && status.meta.moments.length > 0 && (
+                <ul aria-label="What this edit did" className="mt-2 flex flex-wrap gap-1.5">
+                  {movedMoments(status.meta.moments).map((m) => (
+                    <li key={m.label} className="rounded-full border border-line-strong bg-surface-2 px-2.5 py-0.5 text-xs text-fg">{m.label}{m.count > 1 ? ` ×${m.count}` : ""}</li>
+                  ))}
+                </ul>
+              )}
               <p className="mt-1.5 text-sm text-fg-muted">{fmt(status.meta.inSec)} of footage → {fmt(status.meta.outSec)} finished · {status.meta.options.format === "long" ? "16:9" : "9:16"} · {user?.tier === "free" ? "720p (Free plan)" : status.meta.options.quality === "4k" ? "4K" : "1080p"}</p>
             </div>
 
@@ -805,6 +891,11 @@ export function AutoEditFlow() {
 
             {status.editMap && <EditMapBar map={status.editMap} />}
 
+            {montageResult && (
+              <p className="rounded-2xl border border-line bg-panel px-4 py-3 text-sm text-fg-muted">Want a different cut? Open it in the editor to move, trim or relabel any clip, or make a new montage.</p>
+            )}
+
+            {!montageResult && (<>
             <div>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className="text-[15px] font-semibold text-fg">Quick fixes</h2>
@@ -869,6 +960,7 @@ export function AutoEditFlow() {
             <button type="button" onClick={() => void downloadSrt()} className="self-start rounded text-sm font-semibold text-emerald-bright underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-emerald-bright">
               Download captions (.srt)
             </button>
+            </>)}
 
             {token && projectId && (
               <PostPanel
@@ -901,10 +993,14 @@ export function AutoEditFlow() {
       <AssetPicker
         open={pickerOpen}
         onClose={() => setPickerOpen(false)}
-        accept={pickerFor === "broll" ? ["video", "image"] : ["video"]}
-        title={pickerFor === "broll" ? "Add your own B-roll" : "Pick a video to edit"}
+        accept={pickerFor === "broll" || pickerFor === "montage" ? ["video", "image"] : ["video"]}
+        title={pickerFor === "broll" ? "Add your own B-roll" : pickerFor === "montage" ? "Add a clip or photo" : "Pick a video to edit"}
         onSelect={(asset) => {
           setPickerOpen(false);
+          if (pickerFor === "montage") {
+            setMontageClips((x) => (x.some((y) => y.asset.id === asset.id) ? x : [...x, { asset, label: "" }].slice(0, 20)));
+            return;
+          }
           if (pickerFor === "broll") {
             if (asset.id !== source?.assetId) setOwnBroll((x) => (x.some((y) => y.id === asset.id) ? x : [...x, asset].slice(0, MAX_OWN_BROLL)));
             return;

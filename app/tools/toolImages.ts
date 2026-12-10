@@ -37,11 +37,11 @@ export const TOOL_IMAGES: Record<string, ToolImageSet> = {
     },
     secondary: {
       src: "/tools/autopilot-styles.webp",
-      alt: "The same take in five Autopilot styles: Bold Talker, Clean Minimal, Story Time, Hype and Cinematic Vlog, each with its own captions and colour.",
+      alt: "Five Autopilot trend styles on the same take: Velocity with a white flash cut, Behind the Head with STOP behind the speaker, Premium Talker with a lime pill hook, Glitch Gamer with an RGB-split title, and Cinematic Story with cinema bars.",
       width: 2320,
       height: 924,
       blurDataURL:
-        "data:image/webp;base64,UklGRlwAAABXRUJQVlA4IFAAAADwAQCdASoQAAYABABoJZQC7AYtzbK+QzQA/uyben/vy4wPrp4L+8nBXfxBdPYgDl2dX40N3Mis4FNr/ZcYD8QRJ/EhKrbf1E8s4KAgS0AAAA==",
+        "data:image/webp;base64,UklGRmQAAABXRUJQVlA4IFgAAADwAQCdASoQAAYAA4BaJZQC7AYstJTtqwAA/trFA+0B67RDHamUDf9yhPhx7ST4OBe7KxXh3Z3QIVfja10sHFgVIjlGFWEo5z17CV792sBqiLjMzld3HAAA",
     },
   },
   "auto-clip": {

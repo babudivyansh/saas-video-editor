@@ -13,11 +13,13 @@ const ids = AUTO_EDIT_TEMPLATES.map((t) => t.id);
 describe("admin template overrides", () => {
   it("keeps only known templates and knobs, clamped to safe ranges", () => {
     const o = sanitizeOverrides({
-      "bold-talker": { zoomPerMinute: 99, zoomScale: 1.234, brollMax: -3, nope: 5, musicVolume: "loud" },
+      "velocity": { zoomPerMinute: 99, zoomScale: 1.234, brollMax: -3, nope: 5, musicVolume: "loud" },
       "made-up": { zoomPerMinute: 2 },
-      "clean-minimal": {},
+      "premium-talker": {},
+      // A legacy recipe isn't offered any more, so it isn't tuned either.
+      "bold-talker": { zoomPerMinute: 2 },
     }, ids);
-    expect(o).toEqual({ "bold-talker": { zoomPerMinute: TUNABLE.zoomPerMinute.max, zoomScale: 1.23, brollMax: 0 } });
+    expect(o).toEqual({ "velocity": { zoomPerMinute: TUNABLE.zoomPerMinute.max, zoomScale: 1.23, brollMax: 0 } });
   });
 
   it("applies over the built-in recipe without changing it", () => {

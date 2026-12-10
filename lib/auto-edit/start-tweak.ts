@@ -26,6 +26,9 @@ export async function loadTweakable(userId: string, projectId: string): Promise<
   const meta = p ? readAutoEditMeta(p.subtitlesStyle) : null;
   if (!p || !meta) return { ok: false, res: NextResponse.json({ error: "Not found" }, { status: 404 }) };
   if (p.status !== "completed") return { ok: false, res: NextResponse.json({ error: "Wait for the edit to finish first." }, { status: 409 }) };
+  if (meta.montage) {
+    return { ok: false, res: NextResponse.json({ error: "A montage can't be tweaked here. Open it in the editor to change any cut, or start a new one." }, { status: 409 }) };
+  }
   if (!meta.run?.words?.length || !p.sourceAssetId) {
     return { ok: false, res: NextResponse.json({ error: "This edit can't be tweaked. Start a new Autopilot edit instead." }, { status: 409 }) };
   }

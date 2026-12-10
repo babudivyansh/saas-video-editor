@@ -22,7 +22,7 @@ export const AUTOPILOT = {
     "Drop in one raw take. Autopilot cuts the pauses and retakes, adds captions, zooms, B-roll, music and colour, and hands you a finished Reel or YouTube video. You approve the plan; it does the editing.",
   bullets: [
     "Cuts silences, ums and flubbed lines, and opens on your strongest line",
-    "Captions, zooms, motion graphics and sound effects in 15 ready styles",
+    "10 trending edit styles: flash cuts, whip-pans, speed ramps, text behind you",
     "AI B-roll, royalty-free music, colour correction and clean voice",
     "Ask for changes in plain words: “more zooms”, “cut the pricing part”",
   ],

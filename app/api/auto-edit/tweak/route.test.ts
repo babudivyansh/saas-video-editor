@@ -75,8 +75,8 @@ describe("POST /api/auto-edit/tweak", () => {
   });
 
   it("'Try another style' switches the template", async () => {
-    await post({ projectId: "p1", tweak: "style", templateId: "story-time" });
-    expect(enqueue.mock.calls[0]![1]).toMatchObject({ templateId: "story-time" });
+    await post({ projectId: "p1", tweak: "style", templateId: "cinematic-story" });
+    expect(enqueue.mock.calls[0]![1]).toMatchObject({ templateId: "cinematic-story" });
   });
 
   it("refuses unfinished edits, edits without a cached run, unknown tweaks and the 11th tweak — without charging", async () => {

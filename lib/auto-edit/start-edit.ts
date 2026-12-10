@@ -28,7 +28,7 @@ import {
   refundAutoEdit,
 } from "./billing";
 import { getAutoEditQueue } from "./queue";
-import type { AutoEditOptions } from "./templates";
+import { templateExtraCredits, type AutoEditOptions } from "./templates";
 import { currentClient } from "@/lib/request-client";
 
 function startOfMonthUtc(now = new Date()): Date {
@@ -121,12 +121,14 @@ export async function startAutoEdit(args: {
       { status: 402 },
     );
   }
-  const creditSpend = await spendCredits({ userId: userId, amount: AUTO_EDIT_CREDITS, reason: "spend:auto-edit", refId });
+  // The edit's fee, plus what the chosen style's own paid model costs (Behind the Head's cut-out).
+  const baseCredits = AUTO_EDIT_CREDITS + templateExtraCredits(templateId);
+  const creditSpend = await spendCredits({ userId: userId, amount: baseCredits, reason: "spend:auto-edit", refId });
   if (!creditSpend.ok) {
     await refundAutoEdit(userId, refId, "no-credits");
     await discard();
     return NextResponse.json(
-      { error: `Not enough AI credits — Autopilot needs ${AUTO_EDIT_CREDITS}.`, code: "insufficient_credits", required: AUTO_EDIT_CREDITS, balance: creditSpend.balances.total },
+      { error: `Not enough AI credits — this edit needs ${baseCredits}.`, code: "insufficient_credits", required: baseCredits, balance: creditSpend.balances.total },
       { status: 402 },
     );
   }
@@ -141,7 +143,7 @@ export async function startAutoEdit(args: {
       await refundShots();
       await refundAutoEdit(userId, refId, "no-credits");
       await discard();
-      const required = AUTO_EDIT_CREDITS + paidShots * AUTO_EDIT_VIDEO_SHOT_CREDITS;
+      const required = baseCredits + paidShots * AUTO_EDIT_VIDEO_SHOT_CREDITS;
       return NextResponse.json(
         { error: `Not enough AI credits for ${paidShots} AI video shot${paidShots === 1 ? "" : "s"} — this edit needs ${required}. Ask for fewer shots or add credits.`, code: "insufficient_credits", required, balance: s.balances.total },
         { status: 402 },
@@ -165,7 +167,7 @@ export async function startAutoEdit(args: {
   }
 
   return NextResponse.json(
-    { projectId, status: "processing", minutesCharged: minutes, creditsCharged: AUTO_EDIT_CREDITS + paidShots * AUTO_EDIT_VIDEO_SHOT_CREDITS, videoShots: options.videoShots },
+    { projectId, status: "processing", minutesCharged: minutes, creditsCharged: baseCredits + paidShots * AUTO_EDIT_VIDEO_SHOT_CREDITS, videoShots: options.videoShots },
     { status: 202 },
   );
 }

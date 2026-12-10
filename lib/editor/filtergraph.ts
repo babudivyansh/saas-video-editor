@@ -427,6 +427,13 @@ export function buildFilterGraph(input: FiltergraphInput): FiltergraphResult {
     videoOut = acc;
   }
 
+  // ── Text drawn BEHIND the overlay lanes (TextClip.behind) ──
+  // Autopilot's "text behind the speaker": the title lands on the main lane,
+  // then a cut-out of the speaker (an alpha overlay) is laid over it.
+  doc.tracks.text.forEach((t, i) => {
+    if (t.behind) drawText(t, i);
+  });
+
   // ── Overlay (picture-in-picture) videos, lowest lane first ──
   // Above the main lane, below images, text and captions.
   const overlayAudio: string[] = [];
@@ -506,7 +513,12 @@ export function buildFilterGraph(input: FiltergraphInput): FiltergraphResult {
   });
 
   // ── Text overlays: chained drawtext with enable windows ──
+  // (A `behind` text was already drawn under the overlay lanes, above.)
   doc.tracks.text.forEach((t, i) => {
+    if (!t.behind) drawText(t, i);
+  });
+
+  function drawText(t: (typeof doc.tracks.text)[number], i: number) {
     if (t.hidden) return; // excluded from export, matching PreviewStage's activeTexts filter
     const textFile = textFiles.get(t.id);
     if (!textFile) throw new Error(`Missing textfile for text clip ${t.id}`);
@@ -574,7 +586,7 @@ export function buildFilterGraph(input: FiltergraphInput): FiltergraphResult {
     const outLabel = `[vt${i}]`;
     filters.push(`${videoOut}drawtext=${baseParts.join(":")}${outLabel}`);
     videoOut = outLabel;
-  });
+  }
 
   // ── Captions: one `subtitles=` filter burns the WHOLE caption track,
   // regardless of cue count — the caption-ass.ts-generated ASS file already

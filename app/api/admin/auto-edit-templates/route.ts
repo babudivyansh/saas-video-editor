@@ -7,7 +7,7 @@ import { AUTO_EDIT_TEMPLATES } from "@/lib/auto-edit/templates";
 import { TEMPLATE_OVERRIDES_KEY, TUNABLE, sanitizeOverrides, tunableValues } from "@/lib/auto-edit/template-overrides";
 import { loadTemplateOverrides } from "@/lib/auto-edit/template-overrides-db";
 
-// Admin tuning for Auto Edit's 15 templates (PRD: "the admin can tune them
+// Admin tuning for Autopilot's trend templates (PRD: "the admin can tune them
 // from data"): a few numeric knobs per template over the built-in recipe, one
 // Config row, applied to the next edit with no deploy. Values are clamped to
 // safe ranges; null clears a knob back to the built-in value.

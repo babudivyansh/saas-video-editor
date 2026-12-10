@@ -326,3 +326,29 @@ describe("4K", () => {
     expect(hd).toContain("fontsize=96");
   });
 });
+
+describe("text behind the overlay lanes (Autopilot's Behind the Head)", () => {
+  const title = (id: string, behind: boolean): TextClip => ({
+    type: "text", id, text: "STOP", fontFamily: "Anton", fontSizePct: 0.1, color: "#ffffff", bold: false,
+    align: "center", x: 0.5, y: 0.3, bgColor: null, timelineStart: 0, duration: 2, ...(behind ? { behind: true } : {}),
+  });
+  const withCutout = (behind: boolean): TimelineDoc => {
+    const d = doc([videoClip({ id: "c1" })]);
+    d.tracks.overlay = [{ type: "overlay", id: "o1", assetId: "cutout", srcIn: 0, timelineStart: 0, duration: 2, volume: 0, muted: true, x: 0.5, y: 0.5, scalePct: 1, lane: 0 }];
+    d.tracks.text = [title("t1", behind)];
+    return d;
+  };
+  const graph = (d: TimelineDoc) => {
+    const assets = assetsFor(d);
+    assets.set("cutout", { filePath: "/tmp/cutout.webm", hasAudio: false, vp9Alpha: true });
+    return buildFilterGraph({ doc: d, assets, textFiles: new Map([["t1", "/tmp/t1.txt"]]), outputPath: "/tmp/out.mp4" }).filterComplex;
+  };
+
+  it("draws a behind text before the overlays are laid over it; a normal one after", () => {
+    const under = graph(withCutout(true));
+    expect(under.indexOf("drawtext")).toBeLessThan(under.indexOf("overlay="));
+    const over = graph(withCutout(false));
+    expect(over.indexOf("drawtext")).toBeGreaterThan(over.indexOf("overlay="));
+    expect(validateDoc(withCutout(true))).toBeNull();
+  });
+});

@@ -151,6 +151,7 @@
 /* Editor Phase 5 effects — preview approximations of the export filters. */
 @keyframes fx-blur-pulse-kf { 0%, 79% { filter: none; } 80%, 100% { filter: blur(3px); } }
 .fx-blur-pulse { animation: fx-blur-pulse-kf 1.2s steps(1) infinite; }
+.fx-whip-blur { filter: blur(6px); transform: scaleX(1.04); }
 @keyframes fx-strobe-kf { 0%, 19% { filter: brightness(1.6); } 20%, 100% { filter: none; } }
 .fx-strobe { animation: fx-strobe-kf 0.4s steps(1) infinite; }
 .fx-rgb-split { filter: drop-shadow(4px 0 0 rgba(255, 0, 0, 0.45)) drop-shadow(-4px 0 0 rgba(0, 0, 255, 0.45)); }

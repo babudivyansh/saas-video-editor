@@ -6,7 +6,7 @@
 //   pick would need the web to join takes, which it doesn't;
 // - no length (30/60/90 s) or ratio list: the edit keeps the take's best parts
 //   at its own length, and the format is Short (9:16) or long-form (16:9);
-// - the template list is the web's (Bold Talker, Story Time …), not the
+// - the template list is the web's (Velocity, Whip Reset …), not the
 //   design's placeholder names.
 // Until Auto Edit launches on the web, only admins can start one; everyone else
 // sees "Coming soon" here.
@@ -103,7 +103,7 @@ export function AutoEditScreen() {
               accessibilityLabel="Template"
               value={templateId}
               onChange={setTemplateId}
-              options={[{ value: "auto", label: "Let the AI pick", detail: "It listens first, then picks the style" }, ...info.data.templates.map((t) => ({ value: t.id, label: t.label, detail: t.description }))]}
+              options={[{ value: "auto", label: "Let the AI pick", detail: "It listens first, then picks the style" }, ...info.data.templates.map((t) => ({ value: t.id, label: t.label, detail: t.extraCredits ? `${t.description} (+${t.extraCredits} credits)` : t.description }))]}
             />
             <Text style={text.label}>Format</Text>
             <SegmentedControl accessibilityLabel="Format" value={format} onChange={setFormat} options={[{ value: "short", label: "Short · 9:16" }, { value: "long", label: "Long · 16:9" }]} />

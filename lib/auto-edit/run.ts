@@ -47,7 +47,8 @@ import {
   type AutoEditTemplate,
 } from "./templates";
 import { chooseAutoEditTemplateId, generateAutoEditPlan, type AutoEditPlan } from "./plan";
-import { assembleAutoEditDoc } from "./assemble";
+import { addBehindCutout, assembleAutoEditDoc, behindCutoutRange, dropBehind } from "./assemble";
+import { assembleMontageDoc, findMontageFormat, montageTemplateId, MONTAGE_STILL_SEC, type MontageItem } from "./montage";
 import { pickMusicTrack } from "./music";
 import { findSfx, type SfxKind } from "./sfx";
 import { autoEditRefId, refundAutoEdit } from "./billing";
@@ -55,7 +56,9 @@ import { patchAutoEditMeta, readAutoEditMeta, type AutoEditLive, type AutoEditRu
 import { getCachedTake, setCachedTake, type CachedTake } from "./suggest";
 import { analyzeSource, measureClipColour } from "./analyze";
 import { speakerCount, startVision, visionSummary } from "./vision";
-import { arrowSvg, dimSvg, lightLeakSvg, lowerBarSvg, renderSvgPng, ringSvg } from "./shapes";
+import { arrowSvg, dimSvg, lightLeakSvg, lowerBarSvg, renderSvgPng, ringSvg, toggleSvg } from "./shapes";
+import { falCancel, falPollUntilDone, falSubmit, extractResultUrl } from "@/lib/fal";
+import { downloadFalResult, stageForProvider } from "@/lib/editor/ai-jobs";
 import { detectMusicBeats } from "./beats";
 import { applyTemplateOverride } from "./template-overrides";
 import { loadTemplateOverrides } from "./template-overrides-db";
@@ -71,7 +74,7 @@ export interface AutoEditPayload {
   projectId: string;
   userId: string;
   assetId: string;
-  /** One of the 5 template ids, or "auto" (Let AI choose). */
+  /** A template id, or "auto" (Let AI choose). */
   templateId: string;
   instructions?: string;
   options?: AutoEditOptions;
@@ -84,6 +87,8 @@ export interface AutoEditPayload {
    * included ones). A shot that isn't made refunds one of these.
    */
   videoShotRefIds?: string[];
+  /** Trend montage (Release 3): several clips cut to the beat in a format, instead of one talking take. */
+  montage?: { format: string; assetIds: string[]; labels: (string | null)[]; title: string | null };
 }
 
 /** Progress bands the UI turns into stage names (progressStage below). */
@@ -302,8 +307,13 @@ async function refundUnmadeShots(userId: string, refIds: string[] | undefined, m
 }
 
 /** Copy the template's licensed music bed into the user's library. */
-async function addMusic(template: AutoEditTemplate, userId: string, seed: string, tmp: string): Promise<{ assetId: string; durationSec: number; beats?: number[] } | null> {
-  const track = pickMusicTrack(template.music.mood, seed);
+function addMusic(template: AutoEditTemplate, userId: string, seed: string, tmp: string): Promise<{ assetId: string; durationSec: number; beats?: number[] } | null> {
+  return addMusicBed(template.music.mood, Boolean(template.beatSync), userId, seed, tmp);
+}
+
+/** Copy a licensed music bed of this mood into the user's library (with its beats, when asked). */
+async function addMusicBed(mood: AutoEditTemplate["music"]["mood"], wantBeats: boolean, userId: string, seed: string, tmp: string): Promise<{ assetId: string; durationSec: number; beats?: number[] } | null> {
+  const track = pickMusicTrack(mood, seed);
   if (!track) return null;
   try {
     const local = path.join(tmp, `${track.id}.mp3`);
@@ -319,7 +329,7 @@ async function addMusic(template: AutoEditTemplate, userId: string, seed: string
     });
     if (!saved.assetId) return null;
     // Beat-synced styles need the bed's beats (decoded from the local copy).
-    const beats = template.beatSync ? await detectMusicBeats(local) : undefined;
+    const beats = wantBeats ? await detectMusicBeats(local) : undefined;
     return { assetId: saved.assetId, durationSec: track.durationSec, ...(beats?.length ? { beats } : {}) };
   } catch (e) {
     logger.warn("auto-edit", `music bed skipped (${seed})`, e);
@@ -376,10 +386,15 @@ function addLetterbox(template: AutoEditTemplate, format: AutoEditFormat, userId
  * so the library doesn't fill up with copies of the same whoosh. A failure
  * just leaves that effect out.
  */
-async function addSoundEffects(template: AutoEditTemplate, userId: string, tmp: string) {
+function addSoundEffects(template: AutoEditTemplate, userId: string, tmp: string) {
+  return addSfxByKind(template.sfx, userId, tmp);
+}
+
+/** The effects named per moment kind, copied into the user's library (reused when already there). */
+async function addSfxByKind(ids: Partial<Record<SfxKind, string | null>>, userId: string, tmp: string) {
   const out: Partial<Record<SfxKind, { assetId: string; durationSec: number }>> = {};
   for (const kind of ["whoosh", "pop", "hit", "riser"] as const) {
-    const track = findSfx(template.sfx[kind]);
+    const track = findSfx(ids[kind]);
     if (!track) continue;
     try {
       const existing = await prisma.asset.findFirst({
@@ -455,6 +470,78 @@ async function addEmojiAssets(emoji: string[], userId: string, tmp: string): Pro
 function addLightLeak(template: AutoEditTemplate, format: AutoEditFormat, userId: string, tmp: string): Promise<string | null> {
   if (!template.lightLeaks) return Promise.resolve(null);
   return libraryImage(userId, `Light leak ${format}`, (o) => renderSvgPng(lightLeakSvg(format === "long" ? "16:9" : "9:16"), o), tmp);
+}
+
+/** Toggle Reveal's switch art, off and on, in the template's accent (made once per user and colour). */
+async function addToggleAssets(template: AutoEditTemplate, userId: string, tmp: string): Promise<{ off: string | null; on: string | null } | undefined> {
+  if (template.hookStyle !== "toggle") return undefined;
+  const accent = template.graphics.accent.toUpperCase();
+  const tag = accent.replace("#", "");
+  return {
+    off: await libraryImage(userId, `Toggle off`, (o) => renderSvgPng(toggleSvg(accent, false), o), tmp),
+    on: await libraryImage(userId, `Toggle on ${tag}`, (o) => renderSvgPng(toggleSvg(accent, true), o), tmp),
+  };
+}
+
+/** The matting model the editor's background removal uses (WebM with alpha). */
+const CUTOUT_ENDPOINT = "veed/video-background-removal";
+
+/**
+ * Behind the Head: the opening seconds rendered EXACTLY as the main lane draws
+ * them (same crop, zoom and look — the editor's own renderer on a one-clip
+ * doc), then matted, so the speaker's cut-out lines up pixel for pixel over
+ * the title. Any failure leaves the title in front, like a normal hook.
+ */
+async function makeBehindCutout(doc: TimelineDoc, userId: string, projectId: string, tmp: string): Promise<{ assetId: string; durationSec: number } | null> {
+  const range = behindCutoutRange(doc);
+  if (!range || !falConfigured()) return null;
+  const clip = structuredClone(range.clip);
+  delete clip.transitionOut;
+  delete clip.transitionDurationSec;
+  clip.duration = range.durationSec;
+  clip.muted = true;
+  clip.volume = 0;
+  const mini: TimelineDoc = {
+    ...structuredClone(doc),
+    normalizeAudio: false,
+    tracks: { video: [clip], overlay: [], image: [], text: [], caption: [], audio: [] },
+  };
+  delete (mini as { cleanVoice?: unknown }).cleanVoice;
+  const plate = path.join(tmp, "behind-plate.mp4");
+  const tempFiles: string[] = [];
+  try {
+    await renderTimeline({
+      doc: mini, userId, assetUrls: await docAssetUrls(mini, userId), tag: `auto-edit-${projectId}-plate`, outPath: plate, tempFiles,
+      onProgress: async () => {},
+    });
+    const staged = await stageForProvider(userId, plate, "video/mp4");
+    let raw: unknown;
+    try {
+      const req = await falSubmit(CUTOUT_ENDPOINT, { video_url: staged.url, output_codec: "vp9", refine_foreground_edges: true, subject_is_person: true });
+      try {
+        raw = await falPollUntilDone(req, { deadlineMs: 4 * 60 * 1000, pollIntervalMs: 3000 });
+      } catch (e) {
+        void falCancel(req);
+        throw e;
+      }
+    } finally {
+      await staged.remove();
+    }
+    const out = path.join(tmp, "behind-cutout.webm");
+    await downloadFalResult(extractResultUrl(raw, ["video.0.url", "video.url"]), out);
+    const saved = await saveToolResult({
+      userId, toolSlug: "auto-edit", source: { filePath: out }, mimeType: "video/webm",
+      name: "Autopilot speaker cut-out.webm", durationMs: Math.round(range.durationSec * 1000),
+      meta: { from: "auto-edit", projectId, cutout: true },
+    });
+    return saved.assetId ? { assetId: saved.assetId, durationSec: range.durationSec } : null;
+  } catch (e) {
+    logger.warn("auto-edit", `speaker cut-out skipped for ${projectId}`, e);
+    return null;
+  } finally {
+    for (const f of tempFiles) fs.rmSync(f, { force: true });
+    fs.rmSync(plate, { force: true });
+  }
 }
 
 /** Re-voices the plan's fixes in the speaker's own (temporarily cloned) voice. */
@@ -586,7 +673,7 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
   };
 
   try {
-    await withDeadline(runEdit(), JOB_DEADLINE_MS, "This edit");
+    await withDeadline(payload.montage ? runMontage(payload.montage) : runEdit(), JOB_DEADLINE_MS, "This edit");
   } catch (err) {
     const timedOut = err instanceof DeadlineError;
     const final = err instanceof NonRetryableError || timedOut || !ctx || ctx.isFinal;
@@ -613,6 +700,96 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
     throw timedOut ? new NonRetryableError(err.message) : err;
   } finally {
     fs.rmSync(/*turbopackIgnore: true*/ tmp, { recursive: true, force: true });
+  }
+
+  /**
+   * Trend montage: the clips in order, photos made into short still clips,
+   * a bed of the format's mood with its beats, then the format's cut. No
+   * transcript and no planner. Rendered like an edit (draft first).
+   */
+  async function runMontage(m: NonNullable<AutoEditPayload["montage"]>): Promise<void> {
+    const format = findMontageFormat(m.format);
+    if (!format) throw new AutoEditFailure("This montage format isn't available any more.");
+    await setProgress(projectId, AUTO_EDIT_PROGRESS.planning);
+    await pushLive({ templateId: montageTemplateId(format.id) });
+    const assets = await prisma.asset.findMany({
+      where: { id: { in: m.assetIds }, userId, archivedAt: null, kind: { in: ["video", "image"] } },
+      select: { id: true, kind: true, duration: true, s3Key: true, name: true },
+    });
+    const byId = new Map(assets.map((a) => [a.id, a]));
+    const items: MontageItem[] = [];
+    for (const [i, id] of m.assetIds.entries()) {
+      const a = byId.get(id);
+      if (!a) continue;
+      const label = m.labels[i] ?? null;
+      if (a.kind === "video") {
+        if ((a.duration ?? 0) > 0.3) items.push({ assetId: a.id, durationSec: a.duration!, label });
+        continue;
+      }
+      // A photo: a short still clip with a slow camera move, like own B-roll.
+      const still = await placeOwnClip(
+        { id: a.id, kind: "image", s3Key: a.s3Key, name: a.name, width: null, height: null } as OwnAsset,
+        { startSec: 0, endSec: MONTAGE_STILL_SEC - 0.3, prompt: a.name, sentence: "" },
+        "short", userId, projectId, tmp,
+      );
+      if (still) items.push({ assetId: still.assetId, durationSec: MONTAGE_STILL_SEC, label });
+    }
+    if (items.length < format.minItems) throw new AutoEditFailure(`${format.label} needs at least ${format.minItems} clips or photos that are still in your library.`);
+
+    await setProgress(projectId, AUTO_EDIT_PROGRESS.broll);
+    const music = await addMusicBed(format.music, true, userId, `${projectId}:montage`, tmp);
+    const sfx = await addSfxByKind({ whoosh: format.sfxIds.whoosh, hit: format.sfxIds.hit }, userId, tmp);
+    await pushLive({ finishing: { music: Boolean(music), grade: true } });
+
+    await setProgress(projectId, AUTO_EDIT_PROGRESS.assembling);
+    const { doc, durationSec: outSec, moments } = assembleMontageDoc({
+      format, items, title: m.title, music, ...(music?.beats ? { musicBeats: music.beats } : {}), sfx, newId: newClipId,
+    });
+    const docError = validateDoc(doc);
+    if (docError) throw new Error(`Montage doc failed validation: ${docError}`);
+    if (doc.tracks.video.length === 0) throw new AutoEditFailure("None of these clips could be used.");
+    await prisma.project.update({
+      where: { id: projectId },
+      data: { editorDoc: doc as unknown as object, title: (m.title ?? format.label).slice(0, 120) },
+    });
+    await patchAutoEditMeta(projectId, { outSec, inSec: Math.round(items.reduce((n, x) => n + x.durationSec, 0) * 10) / 10, moments, tweakError: null });
+
+    await setProgress(projectId, AUTO_EDIT_PROGRESS.rendering);
+    const assetUrls = await docAssetUrls(doc, userId);
+    const render = async (draft: boolean, out: string, from: number, to: number) => {
+      const tempFiles: string[] = [];
+      try {
+        await renderTimeline({
+          doc, userId, assetUrls, tag: `auto-edit-${projectId}${draft ? "-draft" : ""}`, outPath: out, tempFiles, draft,
+          onProgress: async (stage, pct) => {
+            const p = from + Math.round((pct / 85) * (to - from));
+            void setRenderProgress(projectId, stage, p).catch(() => {});
+            void setProgress(projectId, p);
+          },
+        });
+      } finally {
+        for (const f of tempFiles) fs.rmSync(f, { force: true });
+      }
+    };
+    const draftPath = path.join(tmp, "draft.mp4");
+    try {
+      await render(true, draftPath, AUTO_EDIT_PROGRESS.rendering, AUTO_EDIT_PROGRESS.drafted);
+      await patchAutoEditMeta(projectId, { draftUrl: await uploadFileToS3(draftPath, `renders/${projectId}-draft.mp4`, "video/mp4") });
+    } catch (e) {
+      logger.warn("auto-edit", `montage draft skipped for ${projectId}`, e);
+    } finally {
+      fs.rmSync(draftPath, { force: true });
+    }
+    const outPath = path.join(tmp, "out.mp4");
+    await render(false, outPath, AUTO_EDIT_PROGRESS.drafted, AUTO_EDIT_PROGRESS.uploading);
+    await setProgress(projectId, AUTO_EDIT_PROGRESS.uploading);
+    const videoUrl = await uploadFileToS3(outPath, `renders/${projectId}.mp4`, "video/mp4");
+    await prisma.project.update({ where: { id: projectId }, data: { status: "completed", progress: 100, videoUrl, failureReason: null } });
+    logger.info("auto-edit", `montage done ${projectId}`, { format: format.id, clips: items.length, outSec });
+    await notify({
+      userId, type: "editor_export_complete", title: "Your montage is ready 🎬",
+      body: `Autopilot finished your ${format.label}.`, href: `/dashboard/auto-edit?project=${projectId}`,
+    }).catch(() => {});
   }
 
   async function runEdit(): Promise<void> {
@@ -680,6 +857,7 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
     const shapeAssets = plan.graphics.name || analysis?.vision?.pointers.length ? await addShapeAssets(template, userId, tmp) : {};
     const aspect = await sourceAspect(assetId);
     const leakAssetId = await addLightLeak(template, options.format, userId, tmp);
+    const toggleAssets = await addToggleAssets(template, userId, tmp);
     // Line fixes: made once (a tweak reuses them — the voice clone is gone by then).
     const lineFixes = cached?.lineFixes ?? (options.fixLines && plan.fixes?.length ? await reVoiceFixes(plan, assetId, userId, projectId, tmp) : []);
     const dimAssetId = options.format === "long" && plan.hook.title && options.layers.hook
@@ -689,7 +867,7 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
 
     // ── 4. Assemble ──
     await setProgress(projectId, AUTO_EDIT_PROGRESS.assembling);
-    const { doc, durationSec: outSec, hookSec } = assembleAutoEditDoc({
+    const { doc, durationSec: outSec, hookSec, moments } = assembleAutoEditDoc({
       assetId, sourceDurationSec: durationSec, words, plan, template, broll, music,
       analysis, colour: options.layers.colour,
       format: options.format, sourcePortrait: aspect !== null && aspect < 1,
@@ -698,12 +876,19 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
       lineFixes, dimAssetId,
       logoAssetId: brand?.logoAssetId ?? null,
       captionScale: options.captionScale, progressBarAssetId, letterboxAssetId, sfx, newId: newClipId,
+      ...(toggleAssets ? { toggleAssets } : {}),
     });
+    // Behind the Head: the speaker's cut-out in front of the title (or the title back in front).
+    if (doc.tracks.text.some((c) => c.behind)) {
+      const cutout = options.format === "short" ? await makeBehindCutout(doc, userId, projectId, tmp) : null;
+      if (cutout) addBehindCutout(doc, cutout, newClipId);
+      else dropBehind(doc);
+    }
     const docError = validateDoc(doc);
     if (docError) throw new Error(`Auto Edit doc failed validation: ${docError}`);
     if (doc.tracks.video.length === 0) throw new AutoEditFailure("There was nothing left to keep after removing the silences.");
     const run: AutoEditRunCache = { words, durationSec, broll, analysis: analysis ?? null, ...(lineFixes.length ? { lineFixes } : {}) };
-    const resultMeta = { options, hookSec, inSec: Math.round(durationSec * 10) / 10, outSec, run, tweakError: null, brandKit: brand?.name ?? null, postCopy: plan.post ?? null };
+    const resultMeta = { options, hookSec, inSec: Math.round(durationSec * 10) / 10, outSec, run, tweakError: null, brandKit: brand?.name ?? null, postCopy: plan.post ?? null, moments };
     if (!tweak) {
       await prisma.project.update({
         where: { id: projectId },

@@ -165,12 +165,12 @@ export const TOOL_CONTENT: Record<string, ToolContent> = {
     lede: "Film yourself once, as you are. Autopilot listens, plans the edit, shows you the plan, and does the editing a freelancer would: the dead air gone, your best line first, captions that pop, B-roll where you name something, music under your voice.",
     steps: [
       { title: "Drop your take", body: "Upload a video of up to 3 minutes (1 minute on the free plan) or pick one from your library. Add your own extra shots if you have them." },
-      { title: "Approve the plan", body: "Pick one of 15 styles or let the AI choose after it has listened. You see what it will cut, zoom and add before anything is spent." },
+      { title: "Approve the plan", body: "Pick one of 10 trending edit styles or let the AI choose after it has listened. You see what it will cut, zoom and add before anything is spent." },
       { title: "Post the edit", body: "Download it, open it in the editor to change anything by hand, or ask for changes in plain words. On paid plans it can go straight to Social Tracker: YouTube posts itself, Instagram and Facebook get a ready-to-post reminder." },
     ],
     benefits: [
       { title: "An editor's work, not a filter", body: "Silences, ums, false starts and retakes are cut, your strongest line opens the video, and every cut keeps captions in sync." },
-      { title: "15 styles that look different", body: "Bold Talker, Clean Minimal, Story Time, Hype, Cinematic Vlog and more, each with its own pace, captions, graphics, sound effects, music and colour grade." },
+      { title: "10 edit styles that are trending now", body: "Velocity, Whip Reset, Behind the Head, Cinematic Story and more, each copying an edit that's viral on Reels: its hook, transitions, pace, captions, sound and colour." },
       { title: "Looks and sounds finished", body: "Automatic colour correction, a cleaner voice and loudness set for social, with AI B-roll and music matched to the edit." },
       { title: "Every choice stays editable", body: "Autopilot builds a normal editor timeline, so any cut, caption, zoom or B-roll shot can be changed by hand afterwards." },
       { title: "Vertical or YouTube from one take", body: "Make a 9:16 Reel, Short or TikTok, or a 16:9 YouTube video with chapter cards and an end card." },
@@ -188,6 +188,7 @@ export const TOOL_CONTENT: Record<string, ToolContent> = {
       { question: "Can I change the edit afterwards?", answer: "Yes. Ask for changes in plain words (\"more zooms\", \"cut the part about pricing\"), or open it in the editor, where every cut, caption and B-roll shot is a normal clip you can move or delete." },
       { question: "Does it work in Hindi and other languages?", answer: "Yes. Autopilot listens in the language you speak, including Hindi and Hinglish, and writes the captions in it." },
       { question: "Can I use my own B-roll?", answer: "Yes. Add up to 5 of your own clips or photos and Autopilot cuts to them where they fit, before it generates any AI B-roll." },
+      { question: "Can Autopilot make a montage from several clips?", answer: "Yes. Trend montage cuts 2 to 20 of your clips or photos to the beat as a year recap, then vs now, transformation snap, look transition or timestamps vlog, with labels and music. It uses Clip Minutes for the length of the montage plus 2 AI credits." },
       COMMERCIAL_FAQ,
     ],
   },

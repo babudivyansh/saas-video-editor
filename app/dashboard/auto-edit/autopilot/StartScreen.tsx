@@ -59,12 +59,12 @@ export function StartScreen({ auth, onUpload, onLibrary, onFile, onAsset, maxMin
         className={`relative flex min-w-0 flex-[999_1_560px] flex-col items-center justify-center gap-6 rounded-[28px] border-2 border-dashed px-6 py-10 text-center transition-colors ${over ? "border-emerald-bright bg-tint-emerald" : "border-emerald-bright/40 bg-panel"}`}
       >
         <div aria-hidden className="flex items-center gap-4">
-          <span className="-rotate-6 opacity-60"><StyleThumb look={styleLook("raw-single-take")} className="w-[96px]" /></span>
+          <span className="-rotate-6 opacity-60"><StyleThumb look={styleLook("raw-premium")} className="w-[96px]" /></span>
           <span className="flex flex-col items-center gap-1.5">
             <span className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-bright text-canvas"><Icon name="spark" className="h-5 w-5" strokeWidth={2.2} /></span>
             <span className="text-[11px] text-fg-subtle">~3 min</span>
           </span>
-          <span className="rotate-3"><StyleThumb look={styleLook("bold-talker")} className="w-[124px]" /></span>
+          <span className="rotate-3"><StyleThumb look={styleLook("velocity")} play className="w-[124px]" /></span>
         </div>
         <div>
           <h2 className="text-2xl font-extrabold tracking-tight text-fg sm:text-[32px]">{over ? "Drop it here" : "Drop your raw take"}</h2>

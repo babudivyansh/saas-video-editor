@@ -45,12 +45,12 @@ beforeEach(() => {
 
 describe("POST /api/auto-edit/bulk", () => {
   it("starts one edit per video, all in one batch, queued behind single edits", async () => {
-    const res = await post({ assetIds: ["a", "b", "b", "c"], templateId: "listicle", options: { pace: "fast" } });
+    const res = await post({ assetIds: ["a", "b", "b", "c"], templateId: "whip-reset", options: { pace: "fast" } });
     expect(res.status).toBe(202);
     const body = await res.json();
     expect(body.started).toBe(3);
     expect(new Set(s.starts.map((x) => x.batchId)).size).toBe(1);
-    expect(s.starts.every((x) => x.priorityOffset === 1 && x.templateId === "listicle")).toBe(true);
+    expect(s.starts.every((x) => x.priorityOffset === 1 && x.templateId === "whip-reset")).toBe(true);
     expect((s.starts[0]!.options as { pace: string }).pace).toBe("fast");
   });
 
@@ -88,9 +88,9 @@ describe("POST /api/auto-edit/bulk", () => {
 describe("GET /api/auto-edit/bulk?batch=", () => {
   const get = (q: string) => GET(new NextRequest(`http://localhost/api/auto-edit/bulk${q}`));
   it("lists the batch's edits with their status", async () => {
-    s.rows = [{ id: "p1", title: "Take 1", status: "processing", progress: 40, failureReason: null, subtitlesStyle: { autoEdit: { templateId: "listicle" } } }];
+    s.rows = [{ id: "p1", title: "Take 1", status: "processing", progress: 40, failureReason: null, subtitlesStyle: { autoEdit: { templateId: "whip-reset" } } }];
     const body = await (await get("?batch=0b9c0d56-1c4b-4c2e-9c55-2a0f0f0f0f0f")).json();
-    expect(body.items).toEqual([{ projectId: "p1", title: "Take 1", status: "processing", progress: 40, failureReason: null, templateId: "listicle" }]);
+    expect(body.items).toEqual([{ projectId: "p1", title: "Take 1", status: "processing", progress: 40, failureReason: null, templateId: "whip-reset" }]);
   });
   it("404 for a batch that isn't yours, 400 for a bad id", async () => {
     expect((await get("?batch=0b9c0d56-1c4b-4c2e-9c55-2a0f0f0f0f0f")).status).toBe(404);

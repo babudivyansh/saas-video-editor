@@ -15,7 +15,7 @@ vi.mock("@/lib/redis", () => ({
 const audit = vi.fn(async () => {});
 vi.mock("@/lib/admin/audit", () => ({ auditAdminAction: (...a: unknown[]) => audit(...(a as [])), auditIp: () => "127.0.0.1" }));
 
-let stored: string | null = JSON.stringify({ "bold-talker": { zoomPerMinute: 4 } });
+let stored: string | null = JSON.stringify({ "velocity": { zoomPerMinute: 4 } });
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     config: {
@@ -33,16 +33,16 @@ describe("/api/admin/auto-edit-templates", () => {
     const res = await GET(new NextRequest("http://localhost/api/admin/auto-edit-templates"));
     const b = await res.json();
     expect(res.status).toBe(200);
-    expect(b.overrides).toEqual({ "bold-talker": { zoomPerMinute: 4 } });
-    expect(Object.keys(b.defaults)).toHaveLength(15);
+    expect(b.overrides).toEqual({ "velocity": { zoomPerMinute: 4 } });
+    expect(Object.keys(b.defaults)).toHaveLength(10);
     expect(b.tunable.zoomScale.max).toBe(1.5);
   });
 
   it("PATCH clamps values, clears nulls, keeps other templates, and audits", async () => {
-    const res = await patch({ templateId: "bold-talker", values: { zoomPerMinute: null, musicVolume: 9, brollMax: 2 } });
+    const res = await patch({ templateId: "velocity", values: { zoomPerMinute: null, musicVolume: 9, brollMax: 2 } });
     expect(res.status).toBe(200);
-    expect(JSON.parse(stored!)).toEqual({ "bold-talker": { musicVolume: 0.6, brollMax: 2 } });
-    expect(audit).toHaveBeenCalledWith("admin-1", "auto_edit_templates.updated", "bold-talker", expect.objectContaining({ after: { musicVolume: 0.6, brollMax: 2 } }));
+    expect(JSON.parse(stored!)).toEqual({ "velocity": { musicVolume: 0.6, brollMax: 2 } });
+    expect(audit).toHaveBeenCalledWith("admin-1", "auto_edit_templates.updated", "velocity", expect.objectContaining({ after: { musicVolume: 0.6, brollMax: 2 } }));
   });
 
   it("refuses an unknown template", async () => {

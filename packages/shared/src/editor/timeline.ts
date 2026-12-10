@@ -308,6 +308,12 @@ export interface TextClip extends ClipBase {
   opacity?: number; // 0..1, default 1 when unset (backward-compat with pre-existing docs) — drawtext `alpha`
   lineHeight?: number; // multiplier, default 1.2; 0.8..3 — approximated via drawtext `line_spacing`
   textTransform?: "none" | "uppercase" | "lowercase" | "capitalize"; // default "none" — real string transform before export
+  /**
+   * Drawn on the main lane, UNDER the overlay lanes (default false = above them).
+   * Autopilot's "text behind the speaker" hook: the title sits here and a
+   * cut-out of the speaker (an alpha overlay) stands in front of it.
+   */
+  behind?: boolean;
 
   // ── Preview-only (validated for shape/range, ignored by filtergraph.ts) ──
   gradient?: { from: string; to: string; angleDeg: number } | null; // CSS background-clip:text; export falls back to flat `color`
@@ -510,6 +516,12 @@ export const EFFECT_PRESETS = {
     ffmpeg: () => `gblur=sigma=2.5,eq=brightness=0.05:contrast=0.9:saturation=1.1`,
     previewClass: "fx-dreamy",
   },
+  /** A hard horizontal smear: each side of a whip-pan transition (Autopilot's Whip Reset). */
+  whipBlur: {
+    label: "Whip blur",
+    ffmpeg: () => `gblur=sigma=26:sigmaV=0.6`,
+    previewClass: "fx-whip-blur",
+  },
   vhs: {
     label: "VHS",
     ffmpeg: () => `rgbashift=rh=3:bh=-3,noise=alls=10:allf=t,eq=saturation=1.2:contrast=1.05,vignette=angle=PI/5`,
@@ -522,7 +534,7 @@ export const EFFECT_CATEGORIES: { label: string; keys: EffectPreset[] }[] = [
   { label: "Motion", keys: ["shake", "zoomPulse", "bounce"] },
   { label: "Glitch", keys: ["glitch", "rgbSplit", "chromaticAberration", "strobe"] },
   { label: "Retro", keys: ["oldFilm", "vhs", "filmGrain", "flicker"] },
-  { label: "Light", keys: ["blurPulse", "dreamy", "vignettePulse"] },
+  { label: "Light", keys: ["blurPulse", "dreamy", "vignettePulse", "whipBlur"] },
 ];
 export type EffectPreset = keyof typeof EFFECT_PRESETS;
 
@@ -964,6 +976,7 @@ export function validateDoc(doc: unknown): string | null {
     if (typeof t.x !== "number" || t.x < 0 || t.x > 1 || typeof t.y !== "number" || t.y < 0 || t.y > 1)
       return "text clip invalid position";
     if (t.align !== undefined && !["left", "center", "right"].includes(t.align)) return "text clip invalid align";
+    if (t.behind !== undefined && typeof t.behind !== "boolean") return "text clip invalid behind";
 
     // Shallow structural check only — this file stays Lexical-free.
     if (t.richText !== undefined && (typeof t.richText !== "object" || t.richText === null || !("root" in t.richText)))
