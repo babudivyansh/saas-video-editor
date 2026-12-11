@@ -38,7 +38,8 @@ import { wordsToCaptionCues } from "@/lib/editor/caption-generation";
 import { NON_WORD_FILLERS, type AutoEditPlan } from "./plan";
 import { SFX_LIMITS, type SfxKind } from "./sfx";
 import { logoPlacement } from "./brand";
-import type { AutoEditFormat, AutoEditTemplate } from "./templates";
+import type { AutoEditFormat, AutoEditTemplate, TransitionStyle } from "./templates";
+import type { EffectPreset, TransitionPreset } from "@/lib/editor/types";
 
 /** A kept piece of the source and where it lands on the timeline. */
 export interface Segment {
@@ -201,7 +202,15 @@ export interface AssembleInput {
   letterboxAssetId?: string | null;
   /** The template's sound effects, copied into the user's library, by the moment they play on. */
   sfx?: Partial<Record<SfxKind, { assetId: string; durationSec: number }>>;
+  /** Toggle Reveal's switch, drawn off and on in the template's accent. */
+  toggleAssets?: { off: string | null; on: string | null };
   newId: () => string;
+}
+
+/** A signature moment of the edit (the hook pack, a transition, a ramp), for the preview labels. */
+export interface TrendMoment {
+  at: number;
+  label: string;
 }
 
 // ── Motion graphics (Phase 2) ───────────────────────────────────────────────
@@ -264,7 +273,7 @@ const overlaps = (a: TimeRange, b: TimeRange) => a.start < b.end && b.start < a.
 
 const r3 = (x: number) => Math.round(x * 1000) / 1000;
 
-export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; durationSec: number; hookSec: number } {
+export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; durationSec: number; hookSec: number; moments: TrendMoment[] } {
   const { template: t, plan } = input;
   const segs = buildSegments(plan, input.sourceDurationSec);
   const total = r3(segmentsDuration(segs));
@@ -427,6 +436,20 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
   if (t.lightLeaks && input.leakAssetId) addLightLeaks(doc, input.leakAssetId, total, input.newId);
   doc.tracks.overlay.sort((a, b) => a.timelineStart - b.timelineStart);
 
+  // Trend packs: speed ramps on held beats, then the transition pack on the shot changes.
+  const moments: TrendMoment[] = [];
+  const trendSfx: { kind: SfxKind; at: number }[] = [];
+  if (t.velocity) {
+    for (const at of rampHeldBeats(doc, input.words, input.newId)) moments.push({ at, label: "Speed ramp" });
+  }
+  if (t.transitions) {
+    const pointTimes = (plan.graphics?.points ?? []).map((p) => sourceToTimeline(segs, p.sec)?.tl).filter((x): x is number => x !== undefined);
+    for (const tr of applyTransitionPack(doc, t.transitions, pointTimes, Math.max(1, t.hookTitle.enabled ? Math.min(t.hookTitle.maxSec, 2.5) : 1))) {
+      moments.push({ at: tr.at, label: TRANSITION_LABEL[t.transitions.style] });
+      if (tr.sfx) trendSfx.push({ kind: tr.sfx, at: tr.at - (tr.sfx === "whoosh" ? 0.12 : 0) });
+    }
+  }
+
   // Hook title over the opening seconds, wrapped to fit the 9:16 width. drawtext
   // neither wraps nor centres lines inside a block, so each line is its own
   // centred text clip, stacked and grouped (they move together in the editor).
@@ -466,6 +489,11 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
       };
       doc.tracks.text.push(title);
     });
+    const hook = applyHookPack(doc, input, total);
+    if (hook) {
+      moments.unshift({ at: 0, label: hook.label });
+      if (hook.sfx) trendSfx.push(hook.sfx);
+    }
   }
 
   addGraphics(doc, input, segs, total);
@@ -476,7 +504,7 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
       timelineStart: 0, duration: total, x: at.x, y: at.y, scalePct: at.scalePct, opacity: 0.9,
     } satisfies ImageClip);
   }
-  addSoundEffects(doc, input, total);
+  addSoundEffects(doc, input, total, trendSfx);
 
   // Music bed, ducked under speech, looped back to back when the edit runs
   // longer than the track (the generated beds are about a minute long).
@@ -515,7 +543,15 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
   const hookSec = hook
     ? r3(segs.filter((g) => g.srcStart >= hook.start - 0.001 && g.srcEnd <= hook.end + 0.001 && g.tlStart < 10).reduce((n, g) => n + (g.srcEnd - g.srcStart), 0))
     : 0;
-  return { doc, durationSec: total, hookSec };
+  // Velocity's hook: a held frame of the speaker under the title, then a flash snaps into speed.
+  if (t.hookStyle === "freezeSnap" && plan.hook.title && t.hookTitle.enabled && doc.tracks.video.length > 0 && total > 2) {
+    const held = prependFreeze(doc, input, FREEZE_SEC);
+    if (held) {
+      moments.unshift({ at: 0, label: "Freeze, then snap" });
+      return { doc, durationSec: r3(total + FREEZE_SEC), hookSec: r3(hookSec + FREEZE_SEC), moments: moments.map((m, i) => (i === 0 ? m : { ...m, at: r3(m.at + FREEZE_SEC) })) };
+    }
+  }
+  return { doc, durationSec: total, hookSec, moments };
 }
 
 /**
@@ -525,9 +561,11 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
  * priority — riser, pops, whooshes, hits — and capped at SFX_LIMITS.per10Sec
  * in any 10 s, so a busy edit doesn't turn into a sound board.
  */
-export function addSoundEffects(doc: TimelineDoc, input: AssembleInput, total: number) {
+export function addSoundEffects(doc: TimelineDoc, input: AssembleInput, total: number, trend: { kind: SfxKind; at: number }[] = []) {
   const fx = input.sfx ?? {};
   const want: { kind: SfxKind; at: number }[] = [];
+  // The trend packs' own moments (the hook drop, each transition) come first.
+  for (const m of trend) if (fx[m.kind]) want.push(m);
 
   // Punch-ins start where a scaled clip follows an unscaled one.
   const zoomStarts = doc.tracks.video
@@ -1136,4 +1174,291 @@ function addLightLeaks(doc: TimelineDoc, assetId: string, total: number, newId: 
       keyframes: [placeKf(0, x, 0.5, 1, 0), placeKf(dur * 0.4, x, 0.5, 1, 0.55), placeKf(dur, x, 0.5, 1, 0)],
     } satisfies ImageClip);
   });
+}
+
+// ── Trend packs (2026-12-11) ────────────────────────────────────────────────
+// Hook packs (how the first seconds land), transition packs (what happens
+// between shots) and Velocity's speed ramps. All of it is ordinary editor
+// clips and settings, so every choice stays editable in the editor.
+
+/** The frame Velocity holds before it snaps into speed (seconds). */
+export const FREEZE_SEC = 0.6;
+/** More transitions than this in one edit read as a gimmick. */
+export const MAX_TRANSITIONS = 14;
+/** At most this many speed ramps per edit, this far apart. */
+export const MAX_RAMPS = 4;
+export const RAMP_SPACING_SEC = 4;
+/** A held beat this long (no words) can ramp; the slow piece plays at RAMP_SPEED. */
+export const RAMP_MIN_GAP_SEC = 0.3;
+export const RAMP_SPEED = 0.5;
+
+/**
+ * Each transition style as editor settings: the xfade preset on the outgoing
+ * clip, an effect over the start of the incoming one (and the end of the
+ * outgoing one, for a whip), and the sound it plays.
+ */
+export const TRANSITION_RECIPE: Record<TransitionStyle, {
+  preset: TransitionPreset;
+  sec: number;
+  next?: { effect: EffectPreset; sec: number };
+  prevTail?: { effect: EffectPreset; sec: number };
+  sfx: SfxKind | null;
+}> = {
+  flash: { preset: "dipToWhite", sec: 0.2, next: { effect: "shake", sec: 0.3 }, sfx: "hit" },
+  whip: { preset: "smoothLeft", sec: 0.22, next: { effect: "whipBlur", sec: 0.16 }, prevTail: { effect: "whipBlur", sec: 0.14 }, sfx: "whoosh" },
+  glitch: { preset: "pixelize", sec: 0.2, next: { effect: "glitch", sec: 0.35 }, sfx: "hit" },
+  zoom: { preset: "zoomIn", sec: 0.22, sfx: "whoosh" },
+  dissolve: { preset: "dissolve", sec: 0.35, sfx: null },
+  slide: { preset: "slideUp", sec: 0.25, sfx: "whoosh" },
+  dip: { preset: "dipToBlack", sec: 0.3, sfx: null },
+};
+
+export const TRANSITION_LABEL: Record<TransitionStyle, string> = {
+  flash: "Flash cut",
+  whip: "Whip-pan",
+  glitch: "Glitch cut",
+  zoom: "Zoom cut",
+  dissolve: "Dissolve",
+  slide: "Slide",
+  dip: "Dip to black",
+};
+
+/** A real cut in the take (or a speed ramp snapping back), not a punch-in split of continuous footage. */
+export function isRealCut(a: VideoClip, b: VideoClip): boolean {
+  return a.assetId !== b.assetId || Math.abs(a.srcIn + a.duration * (a.speed ?? 1) - b.srcIn) > 0.05;
+}
+
+/**
+ * Puts the template's transition on the shot changes it asks for ("cuts":
+ * every real cut; "points": where a punch-in or a new point starts), at
+ * least `minSpacingSec` apart, never inside the hook. Short pieces are
+ * skipped: an xfade can't run longer than the incoming clip. Returns where
+ * each one landed and the sound it plays.
+ */
+export function applyTransitionPack(
+  doc: TimelineDoc,
+  pack: NonNullable<AutoEditTemplate["transitions"]>,
+  pointTimes: number[],
+  notBefore: number,
+): { at: number; sfx: SfxKind | null }[] {
+  const rec = TRANSITION_RECIPE[pack.style];
+  const v = doc.tracks.video;
+  const out: { at: number; sfx: SfxKind | null }[] = [];
+  let last = -Infinity;
+  for (let i = 0; i < v.length - 1 && out.length < MAX_TRANSITIONS; i++) {
+    const a = v[i]!;
+    const b = v[i + 1]!;
+    const at = b.timelineStart;
+    if (at < notBefore || a.transitionOut || a.freeze || b.freeze) continue;
+    if (a.duration < 0.6 || b.duration < 0.6) continue;
+    const punchIn = (b.scale ?? 1) > 1 && (a.scale ?? 1) <= 1;
+    const point = pointTimes.some((p) => Math.abs(p - at) < 0.6);
+    const wanted = pack.at === "cuts" ? isRealCut(a, b) : punchIn || point;
+    if (!wanted || at - last < pack.minSpacingSec) continue;
+    a.transitionOut = rec.preset;
+    a.transitionDurationSec = rec.sec;
+    if (rec.next && !b.effect) {
+      b.effect = rec.next.effect;
+      b.effectStart = 0;
+      b.effectEnd = r3(Math.min(rec.next.sec, b.duration));
+      b.effectStrength = 1;
+    }
+    if (rec.prevTail && !a.effect) {
+      a.effect = rec.prevTail.effect;
+      a.effectStart = r3(Math.max(0, a.duration - rec.prevTail.sec));
+      a.effectEnd = r3(a.duration);
+      a.effectStrength = 1;
+    }
+    out.push({ at: r3(at), sfx: rec.sfx });
+    last = at;
+  }
+  return out;
+}
+
+/**
+ * Velocity: a held beat inside a kept piece (no words for RAMP_MIN_GAP_SEC or
+ * more) is split out and played at RAMP_SPEED, muted, so the picture eases
+ * into slow motion; the next piece snaps back to speed (and the flash cut
+ * lands there). Timeline timing never moves: the slow piece just shows less
+ * of the silence. Returns where each ramp starts.
+ */
+export function rampHeldBeats(doc: TimelineDoc, words: WordTiming[], newId: () => string): number[] {
+  // Word timings are in milliseconds; clips are in seconds.
+  const sorted = [...words].sort((a, b) => a.start - b.start);
+  const gaps: TimeRange[] = [];
+  for (let i = 1; i < sorted.length; i++) {
+    const g = { start: sorted[i - 1]!.end / 1000, end: sorted[i]!.start / 1000 };
+    if (g.end - g.start >= RAMP_MIN_GAP_SEC) gaps.push(g);
+  }
+  const out: VideoClip[] = [];
+  const at: number[] = [];
+  for (const c of doc.tracks.video) {
+    const srcEnd = c.srcIn + c.duration;
+    const g = at.length < MAX_RAMPS && !c.freeze && (c.speed ?? 1) === 1
+      ? gaps.find((x) => x.start >= c.srcIn + 0.2 && x.end <= srcEnd - 0.05)
+      : undefined;
+    const tl = c.timelineStart + (g ? g.start - c.srcIn : 0);
+    if (!g || (at.length > 0 && tl - at[at.length - 1]! < RAMP_SPACING_SEC)) { out.push(c); continue; }
+    const head: VideoClip = { ...c, duration: r3(g.start - c.srcIn) };
+    delete head.transitionOut;
+    delete head.transitionDurationSec;
+    const slow: VideoClip = { ...structuredClone(c), id: newId(), srcIn: r3(g.start), timelineStart: r3(tl), duration: r3(g.end - g.start), speed: RAMP_SPEED, volume: 0 };
+    delete slow.transitionOut;
+    delete slow.transitionDurationSec;
+    const tail: VideoClip = { ...structuredClone(c), id: newId(), srcIn: r3(g.end), timelineStart: r3(tl + (g.end - g.start)), duration: r3(srcEnd - g.end) };
+    out.push(head, slow, tail);
+    at.push(r3(tl));
+  }
+  doc.tracks.video = out.filter((c) => c.duration >= MIN_SEGMENT_SEC);
+  return at;
+}
+
+/**
+ * The hook pack, on top of the hook title the assembler just placed (its
+ * clips are the text clips that start at 0 with no name). Returns the
+ * label for the preview and a sound to land with it.
+ */
+function applyHookPack(doc: TimelineDoc, input: AssembleInput, total: number): { label: string; sfx: { kind: SfxKind; at: number } | null } | null {
+  const t = input.template;
+  const style = t.hookStyle ?? "plain";
+  const titles = doc.tracks.text.filter((c) => !c.name && c.timelineStart === 0);
+  if (titles.length === 0) return null;
+  const dur = titles[0]!.duration;
+  const first = doc.tracks.video[0];
+  switch (style) {
+    case "pill":
+      return { label: "Pill hook", sfx: null };
+    case "behindHead":
+      // The speaker's cut-out (run.ts → addBehindCutout) stands in front of these.
+      for (const c of titles) c.behind = true;
+      return { label: "Text behind you", sfx: { kind: "whoosh", at: Math.max(0, dur - 0.3) } };
+    case "textZoom": {
+      // Tiny, then grows to fill the frame on the drop.
+      const drop = r3(Math.min(1.2, dur * 0.5));
+      for (const c of titles) {
+        c.keyframes = [
+          { t: 0, x: c.x, y: c.y, scale: 0.2, opacity: 1 },
+          { t: r3(drop * 0.75), x: c.x, y: c.y, scale: 0.32, opacity: 1 },
+          { t: drop, x: c.x, y: c.y, scale: 1.08, opacity: 1 },
+          { t: r3(drop + 0.12), x: c.x, y: c.y, scale: 1, opacity: 1 },
+          { t: r3(Math.max(drop + 0.2, dur - 0.2)), x: c.x, y: c.y, scale: 1, opacity: 1 },
+          { t: dur, x: c.x, y: c.y, scale: 1, opacity: 0 },
+        ];
+      }
+      return { label: "Small text zoom", sfx: { kind: "hit", at: drop } };
+    }
+    case "toggle": {
+      const art = input.toggleAssets;
+      if (!art?.off || !art.on || dur < 1.2) return { label: "Toggle on", sfx: null };
+      const flip = 0.5;
+      const y = r3(Math.max(0.08, titles[0]!.y - 0.075));
+      doc.tracks.image.push(
+        { type: "image", id: input.newId(), name: "Toggle off", assetId: art.off, timelineStart: 0, duration: flip, x: 0.5, y, scalePct: 0.24, opacity: 1, keyframes: imagePop(0.5, y, flip) },
+        { type: "image", id: input.newId(), name: "Toggle on", assetId: art.on, timelineStart: flip, duration: r3(dur - flip), x: 0.5, y, scalePct: 0.24, opacity: 1, keyframes: [placeKf(0, 0.5, y, 1, 1), placeKf(Math.max(0.1, dur - flip - 0.2), 0.5, y, 1, 1), placeKf(r3(dur - flip), 0.5, y, 1, 0)] },
+      );
+      // The topic slides out of the switch once it's on.
+      titles.forEach((c, i) => { c.keyframes = slideKeyframes(c.x, c.y, c.duration, flip + 0.08 + 0.06 * i); });
+      return { label: "Toggle on", sfx: { kind: "pop", at: flip } };
+    }
+    case "glitchTitle": {
+      // Red and cyan ghosts of the title, offset, for the first half second.
+      const ghostSec = r3(Math.min(0.6, dur));
+      for (const c of titles) {
+        for (const [color, dx] of [["#ff2d55", 0.007], ["#22d3ee", -0.007]] as const) {
+          doc.tracks.text.push({ ...structuredClone(c), id: input.newId(), name: "Glitch ghost", color, x: r3(c.x + dx), duration: ghostSec, opacity: 0.7, keyframes: undefined, groupId: undefined });
+        }
+      }
+      if (first && !first.effect) {
+        first.effect = "glitch";
+        first.effectStart = 0;
+        first.effectEnd = r3(Math.min(0.8, first.duration));
+        first.effectStrength = 1;
+      }
+      return { label: "Glitch title", sfx: { kind: "hit", at: 0.05 } };
+    }
+    case "letterboxTitle":
+      if (first && !first.fadeIn) first.fadeIn = Math.min(0.5, first.duration / 3);
+      return { label: "Film title", sfx: null };
+    case "freezeSnap":
+      // Placed last (prependFreeze), once everything else has its time.
+      return null;
+    default:
+      return total > 0 ? { label: "Hook title", sfx: null } : null;
+  }
+}
+
+/**
+ * Velocity: every clip moves `sec` later and a held frame of the opening shot
+ * fills the gap, under the hook title, then flashes into the edit. Returns
+ * false (and changes nothing) when there's no hook title to hold under.
+ */
+function prependFreeze(doc: TimelineDoc, input: AssembleInput, sec: number): boolean {
+  const first = doc.tracks.video[0];
+  if (!first) return false;
+  const titles = doc.tracks.text.filter((c) => !c.name && c.timelineStart === 0);
+  if (titles.length === 0) return false;
+  for (const kind of ["video", "overlay", "image", "text", "caption", "audio"] as const) {
+    for (const c of doc.tracks[kind]) c.timelineStart = r3(c.timelineStart + sec);
+  }
+  // The title is up from the first frame, over the held one too.
+  for (const c of titles) {
+    c.timelineStart = 0;
+    c.duration = r3(c.duration + sec);
+    if (c.keyframes?.length) c.keyframes = c.keyframes.map((k, i) => (i === 0 ? k : { ...k, t: r3(k.t + sec) }));
+  }
+  const held: VideoClip = {
+    ...structuredClone(first),
+    id: input.newId(),
+    timelineStart: 0,
+    duration: sec,
+    freeze: true,
+    volume: 0,
+    muted: true,
+    scale: Math.max(first.scale ?? 1, 1.12),
+    transitionOut: "dipToWhite",
+    transitionDurationSec: 0.2,
+  };
+  delete held.effect;
+  delete held.effectStart;
+  delete held.effectEnd;
+  delete held.speed;
+  delete held.fadeIn;
+  doc.tracks.video.unshift(held);
+  const hit = input.sfx?.hit;
+  if (hit) {
+    doc.tracks.audio.push({ type: "audio", id: input.newId(), name: "SFX · hit", assetId: hit.assetId, srcIn: 0, timelineStart: r3(Math.max(0, sec - 0.05)), duration: r3(hit.durationSec), volume: input.template.sfx.volume } satisfies AudioClip);
+  }
+  return true;
+}
+
+/**
+ * Behind the Head: the speaker's cut-out (an alpha WebM of the opening
+ * seconds, rendered exactly like the main lane and matted) laid over the
+ * title, so the title reads as standing behind them.
+ */
+export function addBehindCutout(doc: TimelineDoc, cutout: { assetId: string; durationSec: number }, newId: () => string): void {
+  const titles = doc.tracks.text.filter((c) => c.behind);
+  if (titles.length === 0) return;
+  const dur = r3(Math.min(cutout.durationSec, titles[0]!.duration));
+  if (dur < 0.5) return;
+  for (const c of titles) c.duration = Math.min(c.duration, dur);
+  doc.tracks.overlay.push({
+    type: "overlay", id: newId(), name: "Speaker cut-out", assetId: cutout.assetId, srcIn: 0, timelineStart: 0, duration: dur,
+    volume: 0, muted: true, x: 0.5, y: 0.5, scalePct: 1, lane: 0,
+  });
+  doc.tracks.overlay.sort((a, b) => a.timelineStart - b.timelineStart);
+}
+
+/** No cut-out could be made: the title goes back in front, like any hook title. */
+export function dropBehind(doc: TimelineDoc): void {
+  for (const c of doc.tracks.text) if (c.behind) delete c.behind;
+}
+
+/** How long the opening shot a cut-out is made from can run (the title's time, inside the first clip). */
+export function behindCutoutRange(doc: TimelineDoc): { clip: VideoClip; durationSec: number } | null {
+  const titles = doc.tracks.text.filter((c) => c.behind);
+  const first = doc.tracks.video[0];
+  if (!titles.length || !first || first.timelineStart > 0.01) return null;
+  const d = r3(Math.min(titles[0]!.duration, first.duration));
+  return d >= 0.8 ? { clip: first, durationSec: d } : null;
 }

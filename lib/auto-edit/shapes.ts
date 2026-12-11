@@ -33,6 +33,15 @@ export function lightLeakSvg(aspect: "9:16" | "16:9" = "9:16"): string {
 <rect width="${w}" height="${h}" fill="url(#g)"/></svg>`;
 }
 
+/** Toggle Reveal's switch, off (grey, knob left) or on (accent, knob right). */
+export function toggleSvg(color: string, on: boolean): string {
+  const track = on ? hex(color) : "#4B5563";
+  const knobX = on ? 330 : 130;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="460" height="260" viewBox="0 0 460 260">
+<rect x="20" y="30" width="420" height="200" rx="100" fill="${track}"/>
+<circle cx="${knobX}" cy="130" r="82" fill="#FFFFFF"/></svg>`;
+}
+
 /** Long-form intro: the opening frame dimmed under the big title (16:9, 55% black). */
 export function dimSvg(): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080"><rect width="1920" height="1080" fill="#000000" fill-opacity="0.55"/></svg>`;

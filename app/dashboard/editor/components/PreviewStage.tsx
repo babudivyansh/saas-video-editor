@@ -398,6 +398,8 @@ export default function PreviewStage() {
                   ...motion_.style,
                   opacity: finalOpacity,
                   transform: finalTransform,
+                  // A `behind` text sits under the overlay lanes (a speaker cut-out stands in front).
+                  ...(t.behind ? { zIndex: 0 } : {}),
                 }}
               >
                 {showTypewriter

@@ -25,6 +25,12 @@ export const AUTO_EDIT_SFX = [
   { id: "pop-soft", kind: "pop", title: "Soft pop", s3Key: "auto-edit-sfx/pop-soft.mp3", durationSec: 0.52, licence: "ElevenLabs Sound Effects, generated 2026-12-04 on Clipiro's paid plan" },
   { id: "riser-tension", kind: "riser", title: "Tension riser", s3Key: "auto-edit-sfx/riser-tension.mp3", durationSec: 2.51, licence: "ElevenLabs Sound Effects, generated 2026-12-04 on Clipiro's paid plan" },
   { id: "hit-bass", kind: "hit", title: "Bass hit", s3Key: "auto-edit-sfx/hit-bass.mp3", durationSec: 0.84, licence: "ElevenLabs Sound Effects, generated 2026-12-04 on Clipiro's paid plan" },
+  // Trend template pack (2026-12-11). Made by the same script; until it has run
+  // on an environment the file is missing and an edit simply plays without it.
+  { id: "click-ui", kind: "pop", title: "UI click", s3Key: "auto-edit-sfx/click-ui.mp3", durationSec: 0.4, licence: "ElevenLabs Sound Effects, generated on Clipiro's paid plan (trend pack)" },
+  { id: "glitch-hit", kind: "hit", title: "Glitch hit", s3Key: "auto-edit-sfx/glitch-hit.mp3", durationSec: 0.6, licence: "ElevenLabs Sound Effects, generated on Clipiro's paid plan (trend pack)" },
+  { id: "dhol-hit", kind: "hit", title: "Dhol hit", s3Key: "auto-edit-sfx/dhol-hit.mp3", durationSec: 0.7, licence: "ElevenLabs Sound Effects, generated on Clipiro's paid plan (trend pack)" },
+  { id: "flash-impact", kind: "hit", title: "Flash impact", s3Key: "auto-edit-sfx/flash-impact.mp3", durationSec: 0.6, licence: "ElevenLabs Sound Effects, generated on Clipiro's paid plan (trend pack)" },
 ] as const satisfies readonly SfxTrack[];
 
 export type SfxId = (typeof AUTO_EDIT_SFX)[number]["id"];

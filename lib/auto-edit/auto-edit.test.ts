@@ -32,12 +32,23 @@ const newId = () => `id-${++n}`;
 const bold = resolveAutoEditTemplate("bold-talker");
 
 describe("templates", () => {
-  it("has the PRD's 15 unique, valid recipes", async () => {
+  it("offers 10 trend recipes and keeps the 15 legacy ones resolvable, all unique and valid", async () => {
     const { EFFECT_PRESETS } = await import("@/lib/editor/types");
     const { AUTO_EDIT_MUSIC } = await import("./music");
-    expect(AUTO_EDIT_TEMPLATES).toHaveLength(15);
-    expect(new Set(AUTO_EDIT_TEMPLATES.map((t) => t.id)).size).toBe(15);
+    const { LEGACY_AUTO_EDIT_TEMPLATES, ALL_AUTO_EDIT_TEMPLATES, HOOK_STYLES, TRANSITION_STYLES } = await import("./templates");
+    const { findSfx } = await import("./sfx");
+    expect(AUTO_EDIT_TEMPLATES).toHaveLength(10);
+    expect(LEGACY_AUTO_EDIT_TEMPLATES).toHaveLength(15);
+    expect(new Set(ALL_AUTO_EDIT_TEMPLATES.map((t) => t.id)).size).toBe(25);
     for (const t of AUTO_EDIT_TEMPLATES) {
+      // Every trend recipe says which trend it copies, how its hook lands and what the preview labels.
+      expect(t.trend, t.id).toBeTruthy();
+      expect(HOOK_STYLES, t.id).toContain(t.hookStyle);
+      if (t.transitions) expect(TRANSITION_STYLES, t.id).toContain(t.transitions.style);
+      expect(t.moments?.length, t.id).toBeGreaterThan(0);
+      for (const k of ["whoosh", "pop", "hit", "riser"] as const) if (t.sfx[k]) expect(findSfx(t.sfx[k]), `${t.id} ${k}`).not.toBeNull();
+    }
+    for (const t of ALL_AUTO_EDIT_TEMPLATES) {
       expect(isKnownTemplateId(t.captionTemplateId), t.id).toBe(true);
       expect(FONT_WHITELIST).toContain(t.hookTitle.fontFamily);
       expect(t.look.filter in FILTER_PRESETS, t.id).toBe(true);
@@ -55,8 +66,9 @@ describe("templates", () => {
     }
   });
 
-  it("falls back to Bold Talker for an unknown id", () => {
-    expect(resolveAutoEditTemplate("nope").id).toBe("bold-talker");
+  it("falls back to Premium Talker for an unknown id, and still resolves a legacy one", () => {
+    expect(resolveAutoEditTemplate("nope").id).toBe("premium-talker");
+    expect(resolveAutoEditTemplate("bold-talker").id).toBe("bold-talker");
   });
 });
 
@@ -354,7 +366,7 @@ describe("A+ options, tweaks and the edit map", async () => {
     expect(applyTweak("different_music", base, "bold-talker")!.options.musicSeed).toBe(1);
     expect(applyTweak("new_broll", base, "bold-talker")!.newBroll).toBe(true);
     expect(applyTweak("keep_order", base, "bold-talker")!.options.layers.hook).toBe(false);
-    expect(applyTweak("style", base, "bold-talker", "story-time")!.templateId).toBe("story-time");
+    expect(applyTweak("style", base, "bold-talker", "cinematic-story")!.templateId).toBe("cinematic-story");
     expect(applyTweak("style", base, "bold-talker", "nope")).toBeNull();
     expect(applyTweak("explode", base, "bold-talker")).toBeNull();
     expect(base.pace).toBe("balanced"); // input untouched

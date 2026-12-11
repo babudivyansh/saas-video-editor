@@ -81,7 +81,7 @@ async function handleGET(req: NextRequest) {
 
   if (!projectId) {
     return NextResponse.json({
-      templates: AUTO_EDIT_TEMPLATES.map((t) => ({ id: t.id, label: t.label, description: t.description })),
+      templates: AUTO_EDIT_TEMPLATES.map((t) => ({ id: t.id, label: t.label, description: t.description, ...(t.extraCredits ? { extraCredits: t.extraCredits } : {}) })),
       defaultTemplateId: DEFAULT_AUTO_EDIT_TEMPLATE_ID,
       credits: AUTO_EDIT_CREDITS,
       tweakCredits: AUTO_EDIT_TWEAK_CREDITS,

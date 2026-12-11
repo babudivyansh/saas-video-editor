@@ -4,7 +4,8 @@
 // hook title, zoom and look from the Auto Edit recipe (lib/auto-edit/templates)
 // — so the preview can't drift from the rendered video.
 
-import { AUTO_EDIT_TEMPLATES, type AutoEditTemplate } from "@/lib/auto-edit/templates";
+import { AUTO_EDIT_TEMPLATES, LEGACY_AUTO_EDIT_TEMPLATES, type AutoEditTemplate, type HookStyle, type TransitionStyle } from "@/lib/auto-edit/templates";
+import { templatePreview, type TemplatePreview } from "@/lib/auto-edit/previews";
 import { resolveCaptionTemplate } from "@clipiro/shared/caption-templates";
 
 export interface StyleLook {
@@ -18,6 +19,20 @@ export interface StyleLook {
   zoom: number;
   /** A CSS filter approximating the colour look. */
   grade: string;
+  /** Trend templates: the trend it copies, what it does, its signature moments. */
+  trend: string | null;
+  description: string;
+  moments: string[];
+  /** The animated preview: how the hook lands and what happens between shots. */
+  hook: HookStyle;
+  hookText: string;
+  hookColor: string;
+  hookBg: string | null;
+  transition: TransitionStyle | "punch" | "none";
+  /** The real edited sample (scripts/build-autopilot-previews.ts), when one has been rendered. */
+  preview: TemplatePreview | null;
+  /** AI credits on top of the edit's own (Behind the Head's cut-out). */
+  extraCredits: number;
 }
 
 /** The recipe's adjust + filter as a rough CSS filter for the preview. */
@@ -27,6 +42,18 @@ function gradeCss(t: AutoEditTemplate): string {
   if (a.warmth > 0.1) parts.push(`sepia(${Math.min(0.4, a.warmth)})`);
   return parts.join(" ");
 }
+
+/** The hook line the animated card shows (the caption under it shows the recipe's own sample). */
+const HOOK_TEXT: Record<HookStyle, string> = {
+  plain: "One tip",
+  pill: "The 3-step framework",
+  freezeSnap: "No excuses",
+  behindHead: "Stop",
+  textZoom: "read this slowly",
+  toggle: "New drop",
+  glitchTitle: "GG",
+  letterboxTitle: "Chapter one",
+};
 
 function lookFor(t: AutoEditTemplate): StyleLook {
   const cap = resolveCaptionTemplate(t.captionTemplateId);
@@ -46,6 +73,16 @@ function lookFor(t: AutoEditTemplate): StyleLook {
     title: { font: `'${t.hookTitle.fontFamily}', sans-serif`, color: t.hookTitle.color },
     zoom: t.zoom.scale,
     grade: gradeCss(t),
+    trend: t.trend ?? null,
+    description: t.description,
+    moments: t.moments ?? [],
+    hook: t.hookStyle ?? "plain",
+    hookText: HOOK_TEXT[t.hookStyle ?? "plain"],
+    hookColor: t.hookTitle.color,
+    hookBg: t.hookTitle.bgColor,
+    transition: t.transitions?.style ?? (t.zoom.perMinute > 0 ? "punch" : "none"),
+    preview: templatePreview(t.id),
+    extraCredits: t.extraCredits ?? 0,
   };
 }
 
@@ -58,10 +95,24 @@ const AUTO: StyleLook = {
   title: { font: "Geist, system-ui, sans-serif", color: "var(--fg)" },
   zoom: 1.15,
   grade: "none",
+  trend: null,
+  description: "Listens to your take first, then picks the style that fits it best.",
+  moments: [],
+  hook: "plain",
+  hookText: "",
+  hookColor: "var(--fg)",
+  hookBg: null,
+  transition: "none",
+  preview: null,
+  extraCredits: 0,
 };
 
+/** The picker: the 10 trend styles, then "Let AI choose". */
 export const STYLE_LOOKS: StyleLook[] = [...AUTO_EDIT_TEMPLATES.map(lookFor), AUTO];
 
+/** Styles no longer offered; an older edit made with one still shows its own name. */
+const LEGACY_LOOKS: StyleLook[] = LEGACY_AUTO_EDIT_TEMPLATES.map(lookFor);
+
 export function styleLook(id: string | null | undefined): StyleLook {
-  return STYLE_LOOKS.find((s) => s.id === id) ?? STYLE_LOOKS[0]!;
+  return STYLE_LOOKS.find((s) => s.id === id) ?? LEGACY_LOOKS.find((s) => s.id === id) ?? STYLE_LOOKS[0]!;
 }

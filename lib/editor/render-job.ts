@@ -179,6 +179,33 @@ export async function renderTimeline({ doc: rawDoc, userId, assetUrls, tag, outP
     await onProgress("downloading", pct);
   }
 
+  // Free-tier renders are watermarked + 720p-capped. Tier is re-derived
+  // here (not passed in the payload) so it's decided in one place and is
+  // correct even for jobs that sat in the queue across an upgrade.
+  const { getUserTier } = await import("@/lib/auth");
+  const tier = await getUserTier(userId);
+  await renderDocFromFiles({ doc, assets, tag, outPath, tempFiles, onProgress, quality, draft, watermark: tier === "free" });
+}
+
+/**
+ * The ffmpeg half of a render, from files already on disk: captions, text
+ * files, the filter graph and the run. renderTimeline() downloads the doc's
+ * assets and calls this; Autopilot's preview builder (scripts/) calls it with
+ * local sample files.
+ */
+export async function renderDocFromFiles({ doc: rawDoc, assets, tag, outPath, tempFiles, onProgress, quality = "1080p", draft = false, watermark }: {
+  doc: TimelineDoc;
+  assets: Map<string, ClipInput>;
+  tag: string;
+  outPath: string;
+  tempFiles: string[];
+  onProgress: RenderTimelineInput["onProgress"];
+  quality?: ExportQuality;
+  draft?: boolean;
+  watermark: boolean;
+}): Promise<void> {
+  const doc = exportView(rawDoc);
+  const tmp = os.tmpdir();
   // ── Build + run ffmpeg ──
   const textFiles = writeTextFiles(doc, tmp, tag);
   for (const p of textFiles.values()) tempFiles.push(p);
@@ -221,14 +248,9 @@ export async function renderTimeline({ doc: rawDoc, userId, assetUrls, tag, outP
     captionTemplateTracks.push({ track, assPath });
   });
 
-  // Free-tier renders are watermarked + 720p-capped. Tier is re-derived
-  // here (not passed in the payload) so it's decided in one place and is
-  // correct even for jobs that sat in the queue across an upgrade.
-  const { getUserTier } = await import("@/lib/auth");
-  const tier = await getUserTier(userId);
   const result = buildFilterGraph({
     doc, assets, textFiles, captionAssPath, captionTemplateTracks,
-    watermark: tier === "free",
+    watermark,
     scale: renderScale,
     outputPath: outPath,
   });

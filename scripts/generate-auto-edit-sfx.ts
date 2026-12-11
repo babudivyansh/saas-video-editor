@@ -27,6 +27,11 @@ const PACK: { id: string; kind: Kind; title: string; seconds: number; prompt: st
   { id: "pop-soft", kind: "pop", title: "Soft pop", seconds: 0.5, prompt: "Soft subtle UI pop click sound for a caption or title appearing, gentle, no reverb" },
   { id: "riser-tension", kind: "riser", title: "Tension riser", seconds: 2.5, prompt: "Cinematic tension riser building up for 2 seconds then stopping abruptly, no music, no drums" },
   { id: "hit-bass", kind: "hit", title: "Bass hit", seconds: 0.8, prompt: "Deep punchy bass impact hit sound effect for a zoom in, short decay, no music" },
+  // Trend template pack (2026-12-11): run with --only click-ui,glitch-hit,dhol-hit,flash-impact
+  { id: "click-ui", kind: "pop", title: "UI click", seconds: 0.4, prompt: "Crisp short smartphone UI toggle switch click sound effect, clean, no reverb, no music" },
+  { id: "glitch-hit", kind: "hit", title: "Glitch hit", seconds: 0.6, prompt: "Short digital glitch stutter hit sound effect for a video game edit, electronic, no music" },
+  { id: "dhol-hit", kind: "hit", title: "Dhol hit", seconds: 0.7, prompt: "Single punchy Indian dhol drum hit with a short decay, dry, no other instruments" },
+  { id: "flash-impact", kind: "hit", title: "Flash impact", seconds: 0.6, prompt: "Camera flash impact hit sound effect for a white flash cut, punchy, short, no music" },
 ];
 
 async function compose(prompt: string, seconds: number, out: string): Promise<void> {

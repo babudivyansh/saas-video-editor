@@ -14,7 +14,8 @@ export const AUTO_EDIT_APP_LAYERS = ["captions", "music", "broll", "graphics", "
 export const autoEditInfoSchema = z.object({
   /** False until Auto Edit launches (admins: always true). */
   live: z.boolean(),
-  templates: z.array(z.object({ id: z.string(), label: z.string(), description: z.string() })),
+  // extraCredits: a style's own paid model on top of the edit (Behind the Head's cut-out); absent on older servers.
+  templates: z.array(z.object({ id: z.string(), label: z.string(), description: z.string(), extraCredits: z.number().optional() })),
   defaultTemplateId: z.string(),
   /** AI credits per edit, on top of the Clip Minutes for the take. */
   credits: z.number().int().nonnegative(),

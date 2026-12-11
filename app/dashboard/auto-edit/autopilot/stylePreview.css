@@ -1,0 +1,278 @@
+/*
+ * Autopilot style cards in motion (trend templates, 2026-12-11).
+ *
+ * Until a real edited sample has been rendered for a style
+ * (scripts/build-autopilot-previews.ts), its card plays this sketch of the
+ * recipe over the user's own first frame: the hook landing in the first
+ * third, then the style's transition, then its punch-in. One 4.8 s loop.
+ *
+ *   .ap-play.ap-hook-<HookStyle>       how the hook lands
+ *   .ap-play.ap-tx-<transition|punch>  what happens between shots
+ *
+ * Sizes are container-relative (cqw) so the same card reads at 84 px and 320 px.
+ * Colours: rgb()/named only (scripts/check-theme-debt.mjs counts hex).
+ */
+
+.ap-play {
+  container-type: inline-size;
+}
+
+.ap-play .ap-cam,
+.ap-play .ap-cam-hook {
+  position: absolute;
+  inset: 0;
+}
+
+.ap-play .ap-hook {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  top: 20%;
+  z-index: 2;
+  text-align: center;
+  font-size: 10cqw;
+  font-weight: 800;
+  line-height: 1.05;
+  text-transform: uppercase;
+  text-shadow: 0 0.6cqw 1.6cqw rgb(0 0 0 / 0.55);
+  opacity: 0;
+  animation: ap-hook-pop 4.8s infinite both;
+}
+
+.ap-play .ap-fx {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ── Hook packs ───────────────────────────────────────────────────────── */
+
+@keyframes ap-hook-pop {
+  0% { opacity: 0; transform: scale(0.6); }
+  4% { opacity: 1; transform: scale(1.08); }
+  7%, 34% { opacity: 1; transform: scale(1); }
+  38%, 100% { opacity: 0; transform: scale(1); }
+}
+
+.ap-hook-pill .ap-hook {
+  left: 14%;
+  right: 14%;
+  padding: 1.5cqw 3cqw;
+  border-radius: 999px;
+  font-size: 7cqw;
+  text-transform: none;
+  text-shadow: none;
+}
+
+/* Velocity: a held, desaturated frame under the title, then a white flash snaps into speed. */
+.ap-hook-freezeSnap .ap-cam-hook { animation: ap-freeze 4.8s infinite both; }
+.ap-hook-freezeSnap .ap-hook { top: 40%; font-size: 13cqw; }
+@keyframes ap-freeze {
+  0%, 15% { filter: saturate(0.35) brightness(0.92); transform: scale(1.12); }
+  17% { filter: brightness(2.6); transform: scale(1.18); }
+  21%, 100% { filter: none; transform: scale(1); }
+}
+.ap-hook-freezeSnap .ap-fx { background: white; animation: ap-flash-early 4.8s infinite both; }
+@keyframes ap-flash-early {
+  0%, 15% { opacity: 0; }
+  17% { opacity: 0.9; }
+  21%, 100% { opacity: 0; }
+}
+
+/* Behind the Head: huge words, and the speaker (a masked copy of the frame) in front of them. */
+.ap-hook-behindHead .ap-hook { top: 16%; font-size: 21cqw; line-height: 0.9; z-index: 1; }
+.ap-hook-behindHead .ap-person {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  -webkit-mask-image: radial-gradient(ellipse 32% 40% at 50% 62%, black 72%, transparent 74%);
+  mask-image: radial-gradient(ellipse 32% 40% at 50% 62%, black 72%, transparent 74%);
+}
+
+/* Small Text Zoom: tiny, then fills the frame on the drop. */
+.ap-hook-textZoom .ap-hook { top: 42%; animation-name: ap-text-zoom; }
+@keyframes ap-text-zoom {
+  0% { opacity: 1; transform: scale(0.2); }
+  17% { opacity: 1; transform: scale(0.32); }
+  23% { opacity: 1; transform: scale(1.14); }
+  26%, 35% { opacity: 1; transform: scale(1); }
+  39%, 100% { opacity: 0; transform: scale(1); }
+}
+
+/* Toggle Reveal: the switch flips on, then the topic slides out of it. */
+.ap-toggle {
+  position: absolute;
+  left: 50%;
+  top: 11%;
+  z-index: 3;
+  width: 26%;
+  aspect-ratio: 2 / 1;
+  border-radius: 999px;
+  transform: translateX(-50%);
+  background: rgb(75 85 99);
+  animation: ap-toggle-track 4.8s infinite both;
+}
+.ap-toggle > span {
+  position: absolute;
+  top: 9%;
+  left: 5%;
+  width: 41%;
+  aspect-ratio: 1;
+  border-radius: 999px;
+  background: white;
+  animation: ap-toggle-knob 4.8s infinite both;
+}
+@keyframes ap-toggle-track {
+  0%, 9% { background: rgb(75 85 99); opacity: 1; }
+  11%, 34% { background: var(--emerald-bright); opacity: 1; }
+  38%, 100% { background: var(--emerald-bright); opacity: 0; }
+}
+@keyframes ap-toggle-knob {
+  0%, 9% { transform: translateX(0); }
+  11%, 100% { transform: translateX(110%); }
+}
+.ap-hook-toggle .ap-hook { top: 27%; font-size: 8cqw; animation-name: ap-hook-slide; }
+@keyframes ap-hook-slide {
+  0%, 12% { opacity: 0; transform: translateX(-12%); }
+  16%, 34% { opacity: 1; transform: translateX(0); }
+  38%, 100% { opacity: 0; transform: translateX(0); }
+}
+
+/* Glitch Gamer: red and cyan ghosts that jitter, over a glitching first shot. */
+.ap-hook-glitchTitle .ap-hook {
+  text-shadow: 0.8cqw 0 rgb(255 45 85 / 0.85), -0.8cqw 0 rgb(34 211 238 / 0.85);
+  animation-name: ap-hook-glitch;
+}
+@keyframes ap-hook-glitch {
+  0% { opacity: 1; transform: translateX(-3%); }
+  3% { transform: translateX(3%) skewX(8deg); }
+  6% { transform: translateX(-2%); }
+  9%, 34% { opacity: 1; transform: none; }
+  38%, 100% { opacity: 0; }
+}
+.ap-hook-glitchTitle .ap-cam-hook { animation: ap-cam-glitch 4.8s infinite both; }
+@keyframes ap-cam-glitch {
+  0% { filter: hue-rotate(80deg) saturate(1.8); transform: translateX(2%); }
+  4% { filter: hue-rotate(-60deg); transform: translateX(-2%); }
+  8%, 100% { filter: none; transform: none; }
+}
+
+/* Cinematic Story: cinema bars and a spaced-out film title. */
+.ap-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  height: 11%;
+  background: black;
+}
+.ap-bar-top { top: 0; }
+.ap-bar-bottom { bottom: 0; }
+.ap-hook-letterboxTitle .ap-hook {
+  top: 45%;
+  font-size: 7cqw;
+  font-weight: 600;
+  letter-spacing: 0.25em;
+  animation-name: ap-hook-fade;
+}
+@keyframes ap-hook-fade {
+  0% { opacity: 0; letter-spacing: 0.4em; }
+  10%, 34% { opacity: 1; letter-spacing: 0.25em; }
+  40%, 100% { opacity: 0; }
+}
+
+/* ── Transition packs (around 58% of the loop) ────────────────────────── */
+
+.ap-tx-flash .ap-fx { background: white; animation: ap-flash 4.8s infinite both; }
+.ap-tx-flash .ap-cam { animation: ap-shake 4.8s infinite both; }
+@keyframes ap-flash {
+  0%, 55% { opacity: 0; }
+  57% { opacity: 0.95; }
+  61%, 100% { opacity: 0; }
+}
+@keyframes ap-shake {
+  0%, 57% { transform: none; }
+  58% { transform: translate(2%, -1%) scale(var(--ap-zoom, 1.2)); }
+  60% { transform: translate(-2%, 1%) scale(var(--ap-zoom, 1.2)); }
+  62% { transform: translate(1%, 1%) scale(var(--ap-zoom, 1.2)); }
+  64%, 86% { transform: scale(var(--ap-zoom, 1.2)); }
+  88%, 100% { transform: none; }
+}
+
+.ap-tx-whip .ap-cam { animation: ap-whip 4.8s infinite both; }
+@keyframes ap-whip {
+  0%, 55% { transform: none; filter: none; }
+  57% { transform: translateX(-35%); filter: blur(5px); }
+  57.01% { transform: translateX(35%); filter: blur(5px); }
+  60% { transform: none; filter: none; }
+  62%, 86% { transform: scale(var(--ap-zoom, 1.18)); }
+  88%, 100% { transform: none; }
+}
+
+.ap-tx-glitch .ap-cam { animation: ap-glitch 4.8s infinite both; }
+.ap-tx-glitch .ap-fx {
+  background: repeating-linear-gradient(0deg, rgb(34 211 238 / 0.35) 0 2px, transparent 2px 7px);
+  animation: ap-glitch-lines 4.8s infinite both;
+}
+@keyframes ap-glitch {
+  0%, 55% { transform: none; filter: none; }
+  56% { transform: translateX(4%); filter: hue-rotate(90deg) saturate(2); }
+  58% { transform: translateX(-4%) scale(var(--ap-zoom, 1.2)); filter: hue-rotate(-70deg); }
+  60%, 86% { transform: scale(var(--ap-zoom, 1.2)); filter: none; }
+  88%, 100% { transform: none; }
+}
+@keyframes ap-glitch-lines {
+  0%, 55% { opacity: 0; }
+  56%, 59% { opacity: 1; }
+  61%, 100% { opacity: 0; }
+}
+
+.ap-tx-zoom .ap-cam { animation: ap-zoom 4.8s infinite both; }
+@keyframes ap-zoom {
+  0%, 55% { transform: none; }
+  58% { transform: scale(calc(var(--ap-zoom, 1.2) + 0.12)); }
+  61%, 86% { transform: scale(var(--ap-zoom, 1.2)); }
+  88%, 100% { transform: none; }
+}
+
+.ap-tx-dissolve .ap-cam { animation: ap-dissolve 4.8s infinite both; }
+@keyframes ap-dissolve {
+  0%, 52% { opacity: 1; transform: none; }
+  57% { opacity: 0.3; }
+  63% { opacity: 1; transform: scale(var(--ap-zoom, 1.08)); }
+  86% { transform: scale(var(--ap-zoom, 1.08)); }
+  90%, 100% { transform: none; }
+}
+
+.ap-tx-slide .ap-cam { animation: ap-slide 4.8s infinite both; }
+@keyframes ap-slide {
+  0%, 55% { transform: none; }
+  57.99% { transform: translateY(-100%); }
+  58% { transform: translateY(100%); }
+  61%, 100% { transform: none; }
+}
+
+.ap-tx-dip .ap-fx { background: black; animation: ap-dip 4.8s infinite both; }
+@keyframes ap-dip {
+  0%, 54% { opacity: 0; }
+  58% { opacity: 1; }
+  63%, 100% { opacity: 0; }
+}
+
+.ap-tx-punch .ap-cam { animation: ap-punch 4.8s infinite both; }
+@keyframes ap-punch {
+  0%, 59% { transform: none; }
+  60%, 86% { transform: scale(var(--ap-zoom, 1.15)); }
+  87%, 100% { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ap-play *,
+  .ap-play .ap-hook {
+    animation: none !important;
+  }
+  .ap-play .ap-hook { opacity: 1; transform: none; }
+  .ap-play .ap-fx { opacity: 0; }
+}

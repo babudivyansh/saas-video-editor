@@ -126,7 +126,7 @@ describe("chat revisions", () => {
   it("more / fewer zooms step the pace; a known style switches; an unknown one is ignored", () => {
     expect(applyRevision(r({ zooms: "more" }), base, "bold-talker")!.options.pace).toBe("fast");
     expect(applyRevision(r({ zooms: "fewer" }), base, "bold-talker")!.options.pace).toBe("calm");
-    expect(applyRevision(r({ style: "meme-edit" }), base, "bold-talker")!.templateId).toBe("meme-edit");
+    expect(applyRevision(r({ style: "glitch-gamer" }), base, "bold-talker")!.templateId).toBe("glitch-gamer");
     expect(applyRevision(r({ style: "nope" }), base, "bold-talker")).toBeNull();
   });
 

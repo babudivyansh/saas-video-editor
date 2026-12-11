@@ -86,22 +86,24 @@ beforeEach(() => {
 
 describe("POST /api/auto-edit", () => {
   it("charges minutes for the length + 5 credits under one refId and queues the edit", async () => {
-    const res = await post({ assetId: "a1", templateId: "story-time", instructions: "keep it calm" });
+    const res = await post({ assetId: "a1", templateId: "cinematic-story", instructions: "keep it calm" });
     expect(res.status).toBe(202);
     expect(await res.json()).toMatchObject({ projectId: "p1", minutesCharged: 2, creditsCharged: 5 });
     expect(spendMinutes).toHaveBeenCalledWith(expect.objectContaining({ amount: 2, refId: "auto-edit:p1" }));
     expect(spendCredits).toHaveBeenCalledWith(expect.objectContaining({ amount: 5, refId: "auto-edit:p1" }));
     const data = projectCreate.mock.calls[0]![0].data;
-    expect(data).toMatchObject({ productType: "editor", status: "processing", subtitlesStyle: { autoEdit: { templateId: "story-time" } }, instructions: "keep it calm" });
-    expect(enqueue.mock.calls[0]![1]).toMatchObject({ projectId: "p1", assetId: "a1", templateId: "story-time", instructions: "keep it calm" });
+    expect(data).toMatchObject({ productType: "editor", status: "processing", subtitlesStyle: { autoEdit: { templateId: "cinematic-story" } }, instructions: "keep it calm" });
+    expect(enqueue.mock.calls[0]![1]).toMatchObject({ projectId: "p1", assetId: "a1", templateId: "cinematic-story", instructions: "keep it calm" });
   });
 
-  it("passes 'auto' to the job (the AI picks after listening), defaults to Bold Talker, rejects an unknown template", async () => {
+  it("passes 'auto' to the job (the AI picks after listening), defaults to Premium Talker, rejects an unknown or legacy template", async () => {
     await post({ assetId: "a1", templateId: "auto" });
     expect(enqueue.mock.calls[0]![1]).toMatchObject({ templateId: "auto" });
     await post({ assetId: "a1" });
-    expect(enqueue.mock.calls[1]![1]).toMatchObject({ templateId: "bold-talker" });
+    expect(enqueue.mock.calls[1]![1]).toMatchObject({ templateId: "premium-talker" });
     expect((await post({ assetId: "a1", templateId: "nope" })).status).toBe(400);
+    // A legacy style still renders its old projects, but isn't offered for a new edit.
+    expect((await post({ assetId: "a1", templateId: "bold-talker" })).status).toBe(400);
   });
 
   it("refuses over-length takes before charging", async () => {
@@ -174,7 +176,7 @@ describe("GET /api/auto-edit", () => {
 
   it("lists the templates and prices", async () => {
     const body = await (await get()).json();
-    expect(body.templates).toHaveLength(15);
+    expect(body.templates).toHaveLength(10);
     expect(body.credits).toBe(5);
   });
 
