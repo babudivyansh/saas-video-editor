@@ -301,7 +301,7 @@ export const POST = withMobileAuth(async (req: NextRequest, auth) => {
       break;
     }
     case "ai-image":
-      result = await toolJob(await callWeb(webImage, req, { prompt: b.prompt, model: b.modelId, ratio: b.ratio, idempotencyKey: b.idempotencyKey }));
+      result = await toolJob(await callWeb(webImage, req, { prompt: b.prompt, model: b.modelId, ratio: b.ratio, ...(b.variations ? { variations: b.variations } : {}), idempotencyKey: b.idempotencyKey }));
       break;
     case "voiceover": {
       // A cloned voice ("clone:<id>") becomes the owner's ElevenLabs id here; the web route takes raw ids.

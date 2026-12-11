@@ -121,6 +121,7 @@ function ImageTab() {
   const [prompt, setPrompt] = useState("");
   const [modelId, setModelId] = useState(DEFAULT_IMAGE_MODEL_ID);
   const [ratio, setRatio] = useState<ImageRatio>("9:16");
+  const [count, setCount] = useState(1);
   const [enhancing, setEnhancing] = useState(false);
   const [presets, setPresets] = useState(false);
 
@@ -129,7 +130,8 @@ function ImageTab() {
   const ratios = model?.ratios ?? [];
   // Keep the size valid when switching to a model without it (the web snaps too).
   const shownRatio = ratios.includes(ratio) ? ratio : (ratios.includes("9:16") ? "9:16" : ratios[0]) ?? "1:1";
-  const job = useToolJob(model?.credits ?? 0);
+  // Each image in a run is charged (the web route multiplies the same way).
+  const job = useToolJob((model?.credits ?? 0) * count);
 
   const pickModel = (m: ImageModel) => {
     if (!planAtLeast(plan, m.minPlan)) return toast(`${m.name} needs the ${PLAN_LABEL[m.minPlan]} plan.`, "info");
@@ -149,11 +151,11 @@ function ImageTab() {
   };
 
   const generate = async () => {
-    const parsed = imageGenerateRequest.safeParse({ prompt, modelId, ratio: shownRatio });
+    const parsed = imageGenerateRequest.safeParse({ prompt, modelId, ratio: shownRatio, ...(count > 1 ? { variations: count } : {}) });
     if (!parsed.success) return toast(parsed.error.issues[0]?.message ?? "Check the prompt", "info");
     if (model && !planAtLeast(plan, model.minPlan)) return toast(`${model.name} needs the ${PLAN_LABEL[model.minPlan]} plan.`, "info");
     const done = await job.run(() => startJob({ type: "ai-image", ...parsed.data }));
-    if (done) toast("Image ready. Saved to Assets.", "success");
+    if (done) toast(count > 1 ? `${count} images ready. Saved to Assets.` : "Image ready. Saved to Assets.", "success");
   };
 
   return (
@@ -205,10 +207,24 @@ function ImageTab() {
           </View>
         ) : null}
 
+        <View style={{ gap: 10 }}>
+          <Text style={text.label}>How many</Text>
+          <View style={{ flexDirection: "row", gap: 8 }} accessibilityRole="radiogroup" accessibilityLabel="How many images">
+            {[1, 2, 3, 4].map((n) => {
+              const on = n === count;
+              return (
+                <Pressable key={n} onPress={() => setCount(n)} accessibilityRole="radio" aria-checked={on} accessibilityLabel={`${n} ${n === 1 ? "image" : "images"}`} style={[styles.size, on && styles.sizeOn]} testID={`count-${n}`}>
+                  <Text style={type(14, on ? "semibold" : "medium", { color: on ? colors.emeraldBright : colors.fgMuted })}>{n}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
         {job.progress != null ? <Working progress={job.progress} label={`Generating with ${model?.name ?? "the model"}…`} onCancel={job.cancel} cancelling={job.cancelling} /> : null}
         <Results kind="image" title="Latest results" />
       </ScrollView>
-      <ActionBar cost={model ? `${model.credits} credits` : "—"} label="Generate image" onPress={() => void generate()} loading={job.busy} disabled={!model} />
+      <ActionBar cost={model ? `${model.credits * count} credits` : "—"} label={count > 1 ? `Generate ${count} images` : "Generate image"} onPress={() => void generate()} loading={job.busy} disabled={!model} />
       {job.sheet}
 
       <BottomSheet visible={presets} onClose={() => setPresets(false)} title="Presets">

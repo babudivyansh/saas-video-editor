@@ -55,6 +55,7 @@ export const PURGED_USER_MODELS = [
   "Generation",
   "ApiKey",
   "BrandKit",
+  "ImageStyle", // Image Studio saved styles (may hold a face reference)
   "UserCaptionTemplate",
   "ClonedVoice",
   "Review",
@@ -194,6 +195,7 @@ function anonymiseOps(
     prisma.generation.deleteMany({ where }),
     prisma.apiKey.deleteMany({ where }),
     prisma.brandKit.deleteMany({ where }),
+    prisma.imageStyle.deleteMany({ where }),
     prisma.userCaptionTemplate.deleteMany({ where }),
     prisma.clonedVoice.deleteMany({ where }),
     prisma.reviewAttachment.deleteMany({ where }),

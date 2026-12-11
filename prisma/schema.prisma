@@ -212,6 +212,7 @@ model User {
   userEvents          UserEvent[]
   apiKeys             ApiKey[]
   brandKits           BrandKit[]
+  imageStyles         ImageStyle[]
   // Posts to social accounts (Social Studio, mobile Phase 11.3).
   socialPosts         ClipPublish[]
   assistantMessages   AssistantMessage[]
@@ -1629,6 +1630,23 @@ model ApiKey {
 // Reusable, account-level caption/subtitle style template — the same field
 // shape as Clip.subtitleStyleOverride, saved once and applied across
 // projects instead of re-styling every clip individually.
+// Image Studio saved styles and characters (app/api/tools/image-generator/styles):
+// a named look the generator reapplies, as words plus up to three of the
+// user's own image assets sent as references (a face keeps a character
+// consistent across images).
+model ImageStyle {
+  id                String   @id @default(cuid())
+  userId            String
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name              String
+  prompt            String   @default("")
+  referenceAssetIds String[] @default([])
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([userId, updatedAt])
+}
+
 model BrandKit {
   id             String   @id @default(cuid())
   userId         String

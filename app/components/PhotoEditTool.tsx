@@ -15,7 +15,7 @@ import { MaskCanvas, type MaskCanvasHandle } from "@/app/components/photo-edit/M
 import { ClipThumbnailPicker } from "@/app/components/photo-edit/ClipThumbnailPicker";
 import { registerAsset, type AssetRow } from "@/app/dashboard/editor/components/panels/shared/assetData";
 import { EDIT_MODELS, MAX_VARIATIONS, getEditModel } from "@/lib/models/editModels";
-import { quote, FREE_DAILY_EDITS, type PhotoEditAction } from "@/lib/photo-edit/pricing";
+import { quote, FREE_DAILY_EDITS, PHOTO_EDIT_ACTIONS, type PhotoEditAction } from "@/lib/photo-edit/pricing";
 import { EXPAND_RATIOS, type ExpandRatio } from "@/lib/photo-edit/ratios";
 import { downloadFile } from "@/lib/download-file";
 import { planTagLabel } from "@/lib/plans/tiers";
@@ -136,16 +136,22 @@ export default function PhotoEditTool() {
     return data.asset?.kind === "image" ? data.asset : null;
   }, [token]);
 
-  // ?asset=<id> (from the Library's "Edit with AI"), else the last session.
+  // ?asset=<id> (from the Library's "Edit with AI" and the Image Generator's
+  // result buttons, which may add &action=upscale|remove-bg|expand|erase),
+  // else the last session.
   const restored = useRef(false);
   useEffect(() => {
     if (!user || !token || restored.current) return;
     restored.current = true;
     const fromLibrary = params.get("asset");
+    const wantedAction = params.get("action");
     void (async () => {
       if (fromLibrary) {
         const a = await fetchAsset(fromLibrary);
-        if (a) startFrom(a); else setError("That image isn't in your Assets any more.");
+        if (a) {
+          startFrom(a);
+          if (wantedAction && (PHOTO_EDIT_ACTIONS as readonly string[]).includes(wantedAction)) setAction(wantedAction as PhotoEditAction);
+        } else setError("That image isn't in your Assets any more.");
         return;
       }
       let stored: StoredSession | null = null;
