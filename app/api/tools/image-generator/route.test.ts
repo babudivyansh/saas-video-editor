@@ -78,15 +78,21 @@ const freeTier429 = JSON.stringify({
 type JobView = { status: string; error?: string; meta?: { imageUrl?: string; images?: { url: string; assetId: string | null }[] } };
 const jobs = () => (globalThis as unknown as { __imageGenJobs: Map<string, JobView> }).__imageGenJobs;
 // Captured before fake timers: sharp (image prep) finishes on libuv's thread
-// pool, which only a real turn of the event loop lets through.
-const realSetImmediate = globalThis.setImmediate;
+// pool, which only real time lets through. A fixed number of loop turns was
+// enough locally but not on a slow CI runner, so this waits on the wall clock.
+const realSetTimeout = globalThis.setTimeout;
+const realNow = Date.now;
+// Room for that wait on a slow runner (the default is 5s).
+vi.setConfig({ testTimeout: 30_000 });
 async function settle(jobId: string): Promise<JobView> {
-  // fal is polled every few seconds: fake timers walk through that.
-  for (let i = 0; i < 400; i++) {
+  const deadline = realNow() + 20_000;
+  for (;;) {
     const j = jobs().get(jobId)!;
     if (j.status !== "processing") return j;
+    // fal is polled every few seconds: fake timers walk through that.
     await vi.advanceTimersByTimeAsync(500);
-    await new Promise((r) => realSetImmediate(r));
+    await new Promise((r) => realSetTimeout(r, 5));
+    if (realNow() > deadline) break;
   }
   throw new Error("job never finished");
 }
