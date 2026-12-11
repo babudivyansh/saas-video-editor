@@ -255,27 +255,29 @@ export const TOOL_CONTENT: Record<string, ToolContent> = {
 
   // ------------------------------------------------------------------- ai --
   "ai-image-generator": {
-    h1: "Generate images without nine subscriptions",
-    updatedAt: "2026-11-04",
-    metaTitle: "AI Image Generator — Nine Models, One Balance",
+    h1: "Generate images and thumbnails without nine subscriptions",
+    updatedAt: "2026-12-11",
+    metaTitle: "AI Image Generator & Thumbnail Maker — Nine Models",
     metaDescription:
-      "Generate images with Flux 2, Seedream 5.0, GPT Image 2, Ideogram 4, Nano Banana Pro, and more — all from one credit balance, no separate subscriptions.",
+      "Make images and click-ready thumbnails with Flux 2, Seedream 5.0, GPT Image 2, Nano Banana Pro and more. Add your face or a video frame, get four options at once.",
     definition:
-      "Clipiro's AI Image Generator is a text-to-image tool that runs nine models, including Flux 2, Seedream 5.0, GPT Image 2 and Ideogram 4, from one prompt box and one credit balance.",
-    lede: "Nine models behind one prompt box and one credit balance — Flux 2, Seedream 5.0, GPT Image 2, Ideogram 4 and more, with no separate plan for each.",
+      "Clipiro's AI Image Generator is a text-to-image and thumbnail tool that runs nine models, including Flux 2, Seedream 5.0 and GPT Image 2, from one credit balance and follows your own images.",
+    lede: "Nine models behind one prompt box and one credit balance. Guide them with your own images, make up to four options at once, or switch to Thumbnail Studio and turn a clip and a title into thumbnails people click.",
     steps: [
-      { title: "Write your prompt", body: "Describe the image. The built-in prompt enhancer will expand a short idea into something more specific, free of charge." },
-      { title: "Pick a model", body: "Different models suit different jobs — photoreal, illustration, text-in-image. Switch between them without leaving the page." },
-      { title: "Generate and reuse", body: "Every image is saved to your asset library, ready to drop into a video, thumbnail, or another tool." },
+      { title: "Describe it, or start from an idea", body: "Write a prompt in English, Hindi or any language, or pick an idea from the gallery. The free prompt enhancer turns a short idea into a detailed one." },
+      { title: "Guide it with your images", body: "Add a product shot, a pose, your face or a saved style. For thumbnails, pick one of your clips and its frame guides the design." },
+      { title: "Pick the best, then keep going", body: "Get up to four options, then edit, upscale, remove the background, send one to the video editor or set it as your clip's cover." },
     ],
     benefits: [
       { title: "One subscription, not nine", body: "Access models that would otherwise each need their own plan, all drawing from the same credit balance." },
-      { title: "Prompt enhancement is free", body: "The enhancer costs no credits, so you can iterate on the prompt before spending anything on a render." },
-      { title: "Goes straight into your videos", body: "Generated images land in your asset library and drop onto the editor timeline directly." },
+      { title: "Thumbnails from your own video", body: "Thumbnail Studio uses a frame from your clip and your face, adds a bold readable title, and sets the winner as the clip's cover in one click." },
+      { title: "Your look, every time", body: "Save a style or a character once and reuse it, and apply your brand kit's colours and logo to any image." },
     ],
     faqs: [
       { question: "Which models are available?", answer: "Gemini 2.5 Flash Image, Seedream 5.0, GPT Image 2, Flux 2, Nano Banana 2, Ideogram 4, Krea 2, and Qwen Image 2.0. Nano Banana Pro is Agency-only." },
-      { question: "How many credits does an image cost?", answer: "It depends on the model — cheaper models cost less per image. The pricing page lists the cost of every model, and the credit calculator estimates a monthly total from your expected usage." },
+      { question: "Can I use my own photos as a reference?", answer: "Yes. Add up to four images from your Assets (a product, a pose, a style) and, in Thumbnail Studio, your face and a frame from one of your clips. Ideogram 4 and Krea 2 work from text only; every other model can use images." },
+      { question: "How do thumbnails work?", answer: "Switch to Thumbnail, choose a clip (or an image), add your face and a short title, and pick a look such as Big reaction or Before / after. You get up to four thumbnails at YouTube (16:9) or Shorts (9:16) size, and can set any of them as the clip's cover." },
+      { question: "How many credits does an image cost?", answer: "It depends on the model, and each image in a run is charged, so four images cost four times one. The price is shown before you generate, and failed images are refunded." },
       COMMERCIAL_FAQ,
       CREDITS_FAQ,
     ],
