@@ -21,8 +21,10 @@ import { xVerticalVideoClips } from "./content/x-vertical-video-clips";
 import { youtubeShortsThumbnails } from "./content/youtube-shorts-thumbnails";
 import { aiVideoEditingByChat } from "./content/ai-video-editing-by-chat";
 import { clipiroAutopilot } from "./content/clipiro-autopilot";
+import { aiBRollForShortForm } from "./content/ai-b-roll-for-short-form";
 
 export const BLOG_POSTS: BlogPost[] = [
+  aiBRollForShortForm,
   clipiroAutopilot,
   aiVideoEditingByChat,
   // Time-limited (ended 30 Nov 2026).
