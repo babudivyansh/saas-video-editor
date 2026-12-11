@@ -3,12 +3,16 @@ import { AUTHORS } from "../authors";
 import { AUTOPILOT } from "@/lib/campaigns/autopilot";
 import { AUTO_EDIT_TEMPLATES, MAX_OWN_BROLL } from "@/lib/auto-edit/templates";
 
+// Launch-sensitive lines read the same switch as every other Autopilot surface,
+// so the post turns from "coming soon" into "available now" when #538 lands.
+const LIVE = AUTOPILOT.live;
+
 // ElevenLabs adding a video timeline and an agent that assembles the edit to
 // its Flows canvas (ElevenLabs blog, 7 Dec 2026), alongside Instagram's First
 // Draft (TechCrunch, 25 Aug) and YouTube's Gemini editing assistant for Shorts
 // (announced 23 Sep, TechCrunch: early 2027), tied to Clipiro Autopilot.
 //
-// Written as a COMING-SOON post: Autopilot is behind AUTO_EDIT_LIVE
+// Written before launch; the lines below that read LIVE follow AUTO_EDIT_LIVE
 // (lib/auto-edit/launch.ts, flipped by PR #538). Clipiro facts are from the
 // code: lib/auto-edit/billing.ts (3 min / 1 min on Free, 5 credits + Clip
 // Minutes for the source length, 2-credit tweaks, 3 Free edits a month, full
@@ -30,7 +34,7 @@ export const clipiroAutopilot: BlogPost = {
   title: "AI editors now cut the whole video. Meet Clipiro Autopilot",
   seoTitle: "Clipiro Autopilot: AI that edits your raw take",
   metaDescription:
-    "ElevenLabs, Instagram and YouTube are all building AI that assembles the edit. Here's what that means for creators, and how Clipiro Autopilot will do it.",
+    `ElevenLabs, Instagram and YouTube are all building AI that assembles the edit. Here's what that means for creators, and how Clipiro Autopilot ${LIVE ? "does" : "will do"} it.`,
   publishedAt: "2026-12-09",
   updatedAt: "2026-12-09",
   author: AUTHORS.founder,
@@ -67,7 +71,7 @@ export const clipiroAutopilot: BlogPost = {
         [
           "Clipiro Autopilot",
           `Cuts one raw take into a finished Reel, Short or YouTube video with captions, zooms, B-roll, music and colour, in ${styleCount} styles`,
-          "Coming soon",
+          LIVE ? "Available now on every plan" : "Coming soon",
         ],
       ],
       sources: [
@@ -89,8 +93,8 @@ export const clipiroAutopilot: BlogPost = {
       text: "An edit you can't inspect is an edit you can't trust. The useful version tells you what it will cut and add before it spends anything, and hands you a timeline you can change afterwards, not a flat video file.",
     },
     {
-      heading: "How Clipiro Autopilot will do it",
-      text: "Autopilot is Clipiro's new AI editor for exactly that job: one raw take in, a finished video out. It's coming soon to every plan, including the free one. Here's how it works.",
+      heading: LIVE ? "How Clipiro Autopilot does it" : "How Clipiro Autopilot will do it",
+      text: `Autopilot is Clipiro's new AI editor for exactly that job: one raw take in, a finished video out. ${LIVE ? "It's available now on every plan" : "It's coming soon to every plan"}, including the free one. Here's how it works.`,
     },
     {
       lead: "1. Drop your take.",
@@ -145,7 +149,7 @@ export const clipiroAutopilot: BlogPost = {
     {
       type: "callout",
       tone: "note",
-      title: "What it will cost",
+      title: LIVE ? "What it costs" : "What it will cost",
       text: "Each edit uses Clip Minutes for the length of your take plus 5 AI credits. Trying another change on the same take costs 2 credits, and an edit that fails is refunded in full. The free plan includes 3 Autopilot edits a month, watermarked at 720p.",
     },
     {
@@ -160,22 +164,25 @@ export const clipiroAutopilot: BlogPost = {
     },
     {
       type: "cta",
-      heading: "See Autopilot before it opens",
-      body: "Watch the styles and see what a finished edit looks like. Clipiro accounts get an email the day it opens.",
-      label: "Take a look",
-      href: AUTOPILOT.page,
+      heading: LIVE ? "Edit your next take with Autopilot" : "See Autopilot before it opens",
+      body: LIVE
+        ? "Drop in one raw take, approve the plan, and get back a finished video. The free plan includes 3 edits a month."
+        : "Watch the styles and see what a finished edit looks like. Clipiro accounts get an email the day it opens.",
+      label: LIVE ? AUTOPILOT.cta : "Take a look",
+      href: LIVE ? AUTOPILOT.href : AUTOPILOT.page,
     },
   ],
   faqs: [
     {
       question: "Can AI edit a video for me automatically?",
       answer:
-        "Yes, and it's getting common. ElevenLabs' Flows Agent can build a timeline from a description, Instagram's First Draft trims clips and removes pauses for Reels, and YouTube has announced a conversational editing assistant for Shorts. Clipiro Autopilot, coming soon, turns one raw take into a finished video with cuts, captions, B-roll, music and colour.",
+        `Yes, and it's getting common. ElevenLabs' Flows Agent can build a timeline from a description, Instagram's First Draft trims clips and removes pauses for Reels, and YouTube has announced a conversational editing assistant for Shorts. Clipiro Autopilot${LIVE ? "" : ", coming soon,"} turns one raw take into a finished video with cuts, captions, B-roll, music and colour.`,
     },
     {
       question: "When is Clipiro Autopilot available?",
-      answer:
-        "It's coming soon, on every plan including the free one. Clipiro accounts will get an email the day it opens, and you can see the styles and how it works on the Autopilot page now.",
+      answer: LIVE
+        ? "It's available now on every Clipiro plan, including the free one. Open Autopilot from your dashboard, or see the styles and how it works on the Autopilot page first."
+        : "It's coming soon, on every plan including the free one. Clipiro accounts will get an email the day it opens, and you can see the styles and how it works on the Autopilot page now.",
     },
     {
       question: "How long can a video be for Autopilot?",
