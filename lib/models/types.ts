@@ -52,6 +52,12 @@ interface ImageBaseEntry extends BaseModelEntry<ImageParam> {
    * they silently ignore an `aspect_ratio` key, or reject a ratio slug.
    */
   aspectRatioFormat?: "ratio" | "fal-image-size";
+  /**
+   * The Photo Edit model (lib/models/editModels.ts) that runs this model's
+   * family when the user adds reference images: text-to-image endpoints take
+   * no input image. Unset: the model can't use references.
+   */
+  editModelId?: string;
 }
 
 // Gemini has no FAL endpoint at all — it's called directly against Google's REST API.

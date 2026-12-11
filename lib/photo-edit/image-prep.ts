@@ -39,6 +39,27 @@ export async function prepareImage(input: Buffer): Promise<PreparedImage> {
   };
 }
 
+/**
+ * Crops an image to a "W:H" ratio around its most interesting area, when it is
+ * more than 3% off. Edit models given reference images sometimes keep the
+ * reference's shape; a thumbnail has to come out 16:9 (or 9:16) regardless.
+ * Unreadable bytes are returned untouched rather than failing a paid result.
+ */
+export async function fitToRatio(buf: Buffer, ratio: string | undefined): Promise<Buffer> {
+  const [rw, rh] = (ratio ?? "").split(":").map(Number);
+  if (!rw || !rh) return buf;
+  try {
+    const { width, height } = await sharp(buf).metadata();
+    if (!width || !height) return buf;
+    const target = rw / rh;
+    if (Math.abs(width / height - target) / target < 0.03) return buf;
+    const [w, h] = width / height > target ? [Math.round(height * target), height] : [width, Math.round(width / target)];
+    return await sharp(buf).resize(w, h, { fit: "cover", position: "attention" }).png().toBuffer();
+  } catch {
+    return buf;
+  }
+}
+
 /** The MIME type of a model's output, from its bytes (fal hands back PNG or JPEG depending on the model). */
 export async function sniffImageMime(buf: Buffer): Promise<"image/png" | "image/jpeg" | "image/webp"> {
   const { format } = await sharp(buf).metadata();

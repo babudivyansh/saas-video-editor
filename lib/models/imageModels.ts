@@ -18,9 +18,14 @@ import { ImageModelEntry } from "./types";
 // Krea, Ideogram and GPT Image silently ignored the chosen ratio (always square or
 // 4:3), Qwen got image_size "9:16" — not a valid preset — and Flux/Qwen/Seedream
 // were sent guidance/steps/negative-prompt fields their endpoints don't have.
+//
+// editModelId: the same family's edit endpoint, used when the user adds
+// reference images (a face, a video frame, a style). Ideogram and Krea have
+// none on fal, so they stay text-only.
 export const IMAGE_MODELS: readonly ImageModelEntry[] = [
   {
     id: "gemini-flash-2.0",
+    editModelId: "edit-gemini-flash",
     // Display name follows the model the route really calls
     // (gemini-2.5-flash-image); the id stays for stored selections/analytics.
     displayName: "Gemini 2.5 Flash Image",
@@ -39,6 +44,7 @@ export const IMAGE_MODELS: readonly ImageModelEntry[] = [
   },
   {
     id: "seedream-5.0",
+    editModelId: "edit-seedream-5",
     displayName: "Seedream 5.0",
     provider: "ByteDance",
     badge: "ByteDance",
@@ -58,6 +64,7 @@ export const IMAGE_MODELS: readonly ImageModelEntry[] = [
   },
   {
     id: "gpt-image-2",
+    editModelId: "edit-gpt-image-2",
     displayName: "GPT Image 2",
     provider: "OpenAI",
     badge: "OpenAI",
@@ -79,6 +86,7 @@ export const IMAGE_MODELS: readonly ImageModelEntry[] = [
   },
   {
     id: "flux-2",
+    editModelId: "edit-flux-kontext",
     displayName: "Flux 2",
     provider: "Black Forest Labs",
     badge: "Flux",
@@ -98,6 +106,7 @@ export const IMAGE_MODELS: readonly ImageModelEntry[] = [
   },
   {
     id: "nano-banana-2",
+    editModelId: "edit-nano-banana-2",
     displayName: "Nano Banana 2",
     provider: "Google",
     badge: "Google",
@@ -159,6 +168,7 @@ export const IMAGE_MODELS: readonly ImageModelEntry[] = [
   },
   {
     id: "nano-banana-pro",
+    editModelId: "edit-nano-banana-pro",
     displayName: "Nano Banana Pro",
     provider: "Google",
     badge: "Google",
@@ -178,6 +188,7 @@ export const IMAGE_MODELS: readonly ImageModelEntry[] = [
   },
   {
     id: "qwen-image-2.0",
+    editModelId: "edit-qwen-2",
     displayName: "Qwen Image 2.0",
     provider: "Alibaba",
     badge: "Qwen",

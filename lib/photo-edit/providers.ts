@@ -21,13 +21,18 @@ export async function geminiEdit(
   images: { buffer: Buffer; mimeType: string }[],
   prompt: string,
   signal?: AbortSignal,
-  opts: { onSubmitted?: (req: FalRequest) => void } = {},
+  opts: { onSubmitted?: (req: FalRequest) => void; aspectRatio?: string } = {},
 ): Promise<Buffer> {
   // Google refused our key (free-tier project: zero image quota, Sentry
   // CLIPIRO-WEB-12) or there is none: the same model runs on fal.
   const viaFal = async () => {
     const image_urls = await Promise.all(images.map((img) => falUpload(img.buffer, img.mimeType)));
-    const [out] = await falEdit(GEMINI_IMAGE_FAL_EDIT_ENDPOINT, { prompt, image_urls, num_images: 1, output_format: "png" }, ["images.0.url"], { signal, onSubmitted: opts.onSubmitted });
+    const [out] = await falEdit(
+      GEMINI_IMAGE_FAL_EDIT_ENDPOINT,
+      { prompt, image_urls, num_images: 1, output_format: "png", ...(opts.aspectRatio ? { aspect_ratio: opts.aspectRatio } : {}) },
+      ["images.0.url"],
+      { signal, onSubmitted: opts.onSubmitted },
+    );
     return out;
   };
   if (!geminiImageDirectAvailable() && env.FAL_KEY) return viaFal();
@@ -39,7 +44,10 @@ export async function geminiEdit(
         { text: prompt },
       ],
     }],
-    generationConfig: { responseModalities: ["IMAGE", "TEXT"] },
+    generationConfig: {
+      responseModalities: ["IMAGE", "TEXT"],
+      ...(opts.aspectRatio ? { imageConfig: { aspectRatio: opts.aspectRatio } } : {}),
+    },
   };
   // Retries 503s and short rate limits; a daily/free-tier quota is reported
   // once and refused (lib/gemini-image.ts).
