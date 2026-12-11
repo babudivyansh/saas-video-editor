@@ -215,6 +215,8 @@ export const imageGenerateRequest = z.object({
   prompt: z.string().trim().min(3, "Describe the image").max(MAX_PROMPT_CHARS),
   modelId: z.string(),
   ratio: imageRatioSchema,
+  /** Images in one run (Image Studio), 1-4; each is charged. Omitted = 1. */
+  variations: z.number().int().min(1).max(4).optional(),
 });
 export type ImageGenerateRequest = z.infer<typeof imageGenerateRequest>;
 
