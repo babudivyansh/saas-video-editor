@@ -76,8 +76,8 @@
     "lexical": "^0.47.0",
     "lucide-react": "^1.24.0",
     "next": "16.4.6",
-    "next-intl": "^4.13.2",
-    "nodemailer": "^10.2.1",
+    "next-intl": "^4.16.3",
+    "nodemailer": "^10.6.5",
     "onnxruntime-web": "1.31.1",
     "pdfkit": "^0.19.1",
     "pg": "^8.21.0",
@@ -110,7 +110,7 @@
   },
   "overrides": {
     "uuid": "^14.0.0",
-    "mysql2": "^3.26.0",
+    "mysql2": "^3.26.5",
     "@sentry/bundler-plugins": {
       "glob": "^14.0.2"
     },
@@ -119,6 +119,12 @@
     },
     "@prisma/config": {
       "effect": "^3.22.1"
+    },
+    "exceljs": {
+      "unzipper": "^0.12.5"
+    },
+    "archiver-utils": {
+      "glob": "^14.0.9"
     }
   }
 }
