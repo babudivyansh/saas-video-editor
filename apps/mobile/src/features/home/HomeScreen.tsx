@@ -53,12 +53,15 @@ export function HomeScreen() {
   };
 
   const stepBack = useStepBack();
+  const [pastHero, setPastHero] = useState(false);
 
   return (
     <View style={styles.root}>
     <Animated.View style={[styles.root, stepBack]}>
     <ScrollView
       style={styles.root}
+      onScroll={(e) => setPastHero(e.nativeEvent.contentOffset.y > HERO_GONE)}
+      scrollEventThrottle={100}
       contentContainerStyle={[styles.content, pad]}
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.emeraldBright} colors={[colors.emeraldBright]} progressBackgroundColor={colors.surface2} />
@@ -66,7 +69,7 @@ export function HomeScreen() {
     >
       <TopBar summary={summary.data} />
       <Enter i={1}>
-        <AutoClipHero />
+        <AutoClipHero scrolledPast={pastHero} />
       </Enter>
       {summary.data?.announcement ? <AnnouncementCard a={summary.data.announcement} /> : null}
       {summary.isPending ? (
@@ -131,11 +134,12 @@ function TopBar({ summary }: { summary?: HomeSummary }) {
   );
 }
 
-function AutoClipHero() {
+/** `scrolledPast`: it's off the top of the screen, so its photos can stop. */
+function AutoClipHero({ scrolledPast }: { scrolledPast: boolean }) {
   const toast = useToast();
   return (
     <View style={styles.hero}>
-      <PhotoColumns height={300} tile={120} gap={4} rounded={10} clock={homeClock} style={styles.heroPhotos} />
+      <PhotoColumns height={300} tile={120} gap={4} rounded={10} clock={homeClock} paused={scrolledPast} style={styles.heroPhotos} />
       <FillSvg>
         <Defs>
           {/* Design: linear-gradient(to top, surface1 35%, surface1 @ 20%) */}
@@ -333,6 +337,9 @@ function DashboardSkeleton() {
     </View>
   );
 }
+
+/** Scrolled this far (dp), the AutoClip card is out of sight. */
+const HERO_GONE = 380;
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },

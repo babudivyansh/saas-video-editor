@@ -238,7 +238,7 @@ Requirements: PRD §8.12 (MOTION). Demo: `design/motion/index.html`.
 - Tab bar hides while scrolling the editor timeline.
 - The photo wall draws each column's photos twice and moves by exactly one set, so the loop has no seam.
 
-Performance budget: no animation runs on the JS thread. Items animate on first load, not while scrolling. FlashList is used everywhere.
+Performance budget: a screen nobody is touching draws no frames (`adb shell dumpsys gfxinfo com.clipiro.app`); only the photo wall, and work or sound in progress, may loop. No animation runs on the JS thread. Items animate on first load, not while scrolling. FlashList is used everywhere.
 
 ## 7. New screen designs (done 2026-12-05)
 

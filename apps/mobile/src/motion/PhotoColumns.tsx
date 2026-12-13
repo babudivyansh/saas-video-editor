@@ -20,8 +20,8 @@ export const copiesFor = (height: number, set: number) => Math.ceil(height / set
  * second falls, the third climbs. Each column moves by exactly one set of
  * photos and starts again, so the loop has no seam. Decorative.
  */
-export function PhotoColumns({ height, tile, gap = 8, rounded = 14, clock = introClock, style }: { height: number; tile: number; gap?: number; rounded?: number; clock?: WallClock; style?: StyleProp<ViewStyle> }) {
-  const on = useLoopOn();
+export function PhotoColumns({ height, tile, gap = 8, rounded = 14, clock = introClock, paused = false, style }: { height: number; tile: number; gap?: number; rounded?: number; clock?: WallClock; /** Out of sight (scrolled past): hold still. */ paused?: boolean; style?: StyleProp<ViewStyle> }) {
+  const on = useLoopOn() && !paused;
   useEffect(() => (on ? clock.hold() : undefined), [on, clock]);
   return (
     <View style={[styles.wall, { height, gap, paddingHorizontal: gap }, style]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
