@@ -11,6 +11,8 @@ app's dependencies.
 | `graphics.ts` | Options in, one `index.html` out. Pure; escapes the transcript's text. |
 | `render.mjs` | Renders in one process, or split the way the Lambda adapter does it. |
 | `bench.mjs` | Time, size and transparency of each way to render. |
+| `samples.mjs` | The graphics the tests render. |
+| `aws-test/` | Runs them on real AWS Lambda from CloudShell (`run.sh`), then removes it all (`cleanup.sh`). `bundle.mjs` makes the folder to upload. |
 | `composite.ts` | Places the clips on the overlay lane with `renderDocFromFiles`. |
 
 ## Run it
@@ -62,7 +64,8 @@ Each clip is 2.5 s, 75 frames, 1080 px wide and 560 or 640 px tall.
 
 ## If this goes into Autopilot
 
-1. Deploy the HyperFrames Lambda stack and re-run `bench.mjs` against it.
+1. Run `aws-test/` for real Lambda times and cost. HyperFrames' own `lambda
+   destroy` leaves its S3 bucket behind; `cleanup.sh` removes it.
 2. Start the graphics as soon as the plan is ready, next to the B-roll, and
    cache by a hash of the options.
 3. On any failure or timeout, fall back to today's text clips.

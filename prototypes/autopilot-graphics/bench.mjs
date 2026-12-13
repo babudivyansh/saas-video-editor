@@ -5,16 +5,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { renderInProcess, renderSplit, writeProject } from "./render.mjs";
+import { SAMPLES } from "./samples.mjs";
 
 const OUT = path.resolve(process.argv[2] ?? path.join(os.tmpdir(), "autopilot-graphics"));
 fs.mkdirSync(OUT, { recursive: true });
 const ffmpeg = process.env.FFMPEG_PATH ?? "ffmpeg";
-
-export const SAMPLES = {
-  title: { kind: "title", text: "Nobody tells you this about growth", highlight: "growth", durationSec: 2.5, style: { accent: "#20D68A", fontFile: "Anton-400.ttf" } },
-  counter: { kind: "counter", text: "₹2,50,000", label: "in 30 days", durationSec: 2.5, style: { accent: "#FFD400", fontFile: "Montserrat-800.ttf" } },
-  hindi: { kind: "title", text: "ये गलती मत करना", highlight: "गलती", durationSec: 2.5, style: { accent: "#FF4D4D", fontFile: "Baloo2-800.ttf" } },
-};
 
 /** Alpha of the frame at 1.6 s, as fractions: fully clear / fully solid. */
 function alpha(file) {
