@@ -53,7 +53,7 @@ export async function describeOwnClips(assets: OwnAsset[], tmp: string): Promise
   if (!assets.length) return [];
   try {
     const frames = await Promise.all(assets.map(async (a, i) => {
-      const out = path.join(tmp, `own-${i}.jpg`);
+      const out = path.join(/*turbopackIgnore: true*/ tmp, `own-${i}.jpg`);
       const url = await getAssetReadUrl(a.s3Key, 600);
       await runFFmpegArgs(["-y", ...(a.kind === "video" ? ["-ss", String(Math.min(1, (a.duration ?? 2) / 2))] : []), ...ffmpegInputArgs(url), "-frames:v", "1", "-vf", "scale=-2:360", "-q:v", "5", out], 30_000);
       const data = fs.readFileSync(out).toString("base64");

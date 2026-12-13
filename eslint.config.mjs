@@ -24,6 +24,8 @@ const eslintConfig = defineConfig([
     // one-directory build ships minified JS (_internal/yt_dlp_ejs/…/lib.min.js)
     // that failed CI lint on Linux, where the installer actually runs.
     "vendor/**",
+    // The graphics worker's bundled Lambda package (gitignored build output).
+    "graphics-worker/.build/**",
     // Local agent worktrees: full repo copies (with their own .next builds)
     // that turn a local `npm run lint` into 100k+ phantom problems.
     ".claude/**",

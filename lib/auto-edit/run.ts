@@ -60,6 +60,7 @@ import { arrowSvg, dimSvg, lightLeakSvg, lowerBarSvg, renderSvgPng, ringSvg, tog
 import { falCancel, falPollUntilDone, falSubmit, extractResultUrl } from "@/lib/fal";
 import { downloadFalResult, stageForProvider } from "@/lib/editor/ai-jobs";
 import { detectMusicBeats } from "./beats";
+import { animatedGraphicsConfigured, animateGraphics } from "./graphics/render";
 import { applyTemplateOverride } from "./template-overrides";
 import { loadTemplateOverrides } from "./template-overrides-db";
 import { keptIndexes, scoreBroll } from "./broll-score";
@@ -316,7 +317,7 @@ async function addMusicBed(mood: AutoEditTemplate["music"]["mood"], wantBeats: b
   const track = pickMusicTrack(mood, seed);
   if (!track) return null;
   try {
-    const local = path.join(tmp, `${track.id}.mp3`);
+    const local = path.join(/*turbopackIgnore: true*/ tmp, `${track.id}.mp3`);
     await downloadFile(await getAssetReadUrl(track.s3Key, 600), local);
     const saved = await saveToolResult({
       userId,
@@ -343,7 +344,7 @@ async function addMusicBed(mood: AutoEditTemplate["music"]["mood"], wantBeats: b
  */
 async function addDrawnGraphic(name: string, ffmpegInput: string[], userId: string, tmp: string): Promise<string | null> {
   try {
-    const out = path.join(tmp, `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.png`);
+    const out = path.join(/*turbopackIgnore: true*/ tmp, `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.png`);
     await runFFmpegArgs(["-y", ...ffmpegInput, "-frames:v", "1", out], 30_000);
     const saved = await saveToolResult({
       userId,
@@ -405,7 +406,7 @@ async function addSfxByKind(ids: Partial<Record<SfxKind, string | null>>, userId
         out[kind] = { assetId: existing.id, durationSec: track.durationSec };
         continue;
       }
-      const local = path.join(tmp, `${track.id}.mp3`);
+      const local = path.join(/*turbopackIgnore: true*/ tmp, `${track.id}.mp3`);
       await downloadFile(await getAssetReadUrl(track.s3Key, 600), local);
       const saved = await saveToolResult({
         userId,
@@ -441,7 +442,7 @@ async function libraryImage(userId: string, name: string, make: (out: string) =>
       select: { id: true },
     });
     if (existing?.id) return existing.id;
-    const out = path.join(tmp, `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.png`);
+    const out = path.join(/*turbopackIgnore: true*/ tmp, `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.png`);
     await make(out);
     const saved = await saveToolResult({
       userId, toolSlug: "auto-edit", source: { filePath: out }, mimeType: "image/png", name: `${name}.png`,
@@ -573,6 +574,15 @@ async function addShapeAssets(template: AutoEditTemplate, userId: string, tmp: s
   };
 }
 
+/** The earlier runs' animated clips the user hasn't deleted since. */
+async function stillInLibrary(made: Record<string, string> | undefined, userId: string): Promise<Record<string, string>> {
+  const entries = Object.entries(made ?? {});
+  if (!entries.length) return {};
+  const found = await prisma.asset.findMany({ where: { id: { in: entries.map(([, id]) => id) }, userId, archivedAt: null }, select: { id: true } });
+  const ids = new Set(found.map((a) => a.id));
+  return Object.fromEntries(entries.filter(([, id]) => ids.has(id)));
+}
+
 /** Every asset the doc points at, presigned for the render. */
 async function docAssetUrls(doc: TimelineDoc, userId: string): Promise<Record<string, string>> {
   const ids = [...new Set([...doc.tracks.video, ...doc.tracks.overlay, ...doc.tracks.audio, ...doc.tracks.image].map((c) => c.assetId))];
@@ -609,7 +619,7 @@ async function downloadTake(assetId: string, userId: string, tmp: string): Promi
   const asset = await prisma.asset.findFirst({ where: { id: assetId, userId }, select: { s3Key: true, url: true, duration: true } });
   if (!asset) throw new AutoEditFailure("The uploaded video is no longer in your library.");
   const ext = path.extname(new URL(asset.url).pathname) || ".mp4";
-  const src = path.join(tmp, `src${ext}`);
+  const src = path.join(/*turbopackIgnore: true*/ tmp, `src${ext}`);
   if (!fs.existsSync(src)) await downloadFile(await getAssetReadUrl(asset.s3Key, 3600), src);
   return { src, assetDuration: asset.duration };
 }
@@ -884,10 +894,21 @@ export async function autoEditJob(payload: AutoEditPayload, ctx?: JobContext): P
       if (cutout) addBehindCutout(doc, cutout, newClipId);
       else dropBehind(doc);
     }
+    // Animated title and counters, where the graphics worker is set up.
+    const graphics = options.animatedText && animatedGraphicsConfigured()
+      ? await animateGraphics({
+        doc, hookStyle: template.hookStyle ?? "plain", accent: template.graphics.accent, totalSec: outSec, newId: newClipId, tmp,
+        made: await stillInLibrary(cached?.graphics, userId),
+        save: async (file, name, sec) => (await saveToolResult({
+          userId, toolSlug: "auto-edit", source: { filePath: file }, mimeType: "video/webm", name: `${name}.webm`,
+          durationMs: Math.round(sec * 1000), meta: { from: "auto-edit", projectId, graphic: true },
+        })).assetId ?? null,
+      })
+      : {};
     const docError = validateDoc(doc);
     if (docError) throw new Error(`Auto Edit doc failed validation: ${docError}`);
     if (doc.tracks.video.length === 0) throw new AutoEditFailure("There was nothing left to keep after removing the silences.");
-    const run: AutoEditRunCache = { words, durationSec, broll, analysis: analysis ?? null, ...(lineFixes.length ? { lineFixes } : {}) };
+    const run: AutoEditRunCache = { words, durationSec, broll, analysis: analysis ?? null, ...(lineFixes.length ? { lineFixes } : {}), graphics: { ...cached?.graphics, ...graphics } };
     const resultMeta = { options, hookSec, inSec: Math.round(durationSec * 10) / 10, outSec, run, tweakError: null, brandKit: brand?.name ?? null, postCopy: plan.post ?? null, moments };
     if (!tweak) {
       await prisma.project.update({

@@ -49,7 +49,7 @@ async function handlePOST(req: NextRequest) {
     return NextResponse.json({ error: "Unsupported source host" }, { status: 400 });
   }
 
-  const tmpPath = path.join(os.tmpdir(), `stock-${randomUUID()}.${KIND_EXT[kind]}`);
+  const tmpPath = path.join(/*turbopackIgnore: true*/ os.tmpdir(), `stock-${randomUUID()}.${KIND_EXT[kind]}`);
   try {
     // Cap enforced DURING the transfer (the size check below only ran after the
     // whole file had landed on disk), and every redirect hop must stay on an

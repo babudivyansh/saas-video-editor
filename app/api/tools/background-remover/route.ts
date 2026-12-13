@@ -100,7 +100,7 @@ async function handlePOST(req: NextRequest) {
   const jobId = randomUUID();
   // From the allow-listed MIME type, never the user's filename.
   const ext = IMAGE_EXT[file.type] ?? "png";
-  const inputPath = path.join(os.tmpdir(), `${jobId}-input.${ext}`);
+  const inputPath = path.join(/*turbopackIgnore: true*/ os.tmpdir(), `${jobId}-input.${ext}`);
   const outputPath = path.join(os.tmpdir(), `${jobId}-output.png`);
   const baseName = file.name.replace(/\.[^.]+$/, "");
   const downloadName = `${baseName}-no-bg.png`;

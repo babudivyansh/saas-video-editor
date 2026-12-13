@@ -203,7 +203,7 @@ export async function detectFacesWithGemini(videoPath: string, durationSec: numb
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "face-gemini-"));
   try {
     const frames = await mapLimit(times, EXTRACT_CONCURRENCY, async (t, i) => {
-      const out = path.join(tmp, `f${i}.jpg`);
+      const out = path.join(/*turbopackIgnore: true*/ tmp, `f${i}.jpg`);
       return (await extractFrame(videoPath, t, out)) ? { t, out } : null;
     });
     const ok = frames.filter((f): f is { t: number; out: string } => f !== null);

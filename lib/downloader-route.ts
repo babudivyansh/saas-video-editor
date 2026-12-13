@@ -212,8 +212,8 @@ export function createDownloaderRoute(cfg: DownloaderConfig) {
 
     const jobId = randomUUID();
     const ext = isAudio ? "mp3" : "mp4";
-    const outTemplate = path.join(os.tmpdir(), `${cfg.filePrefix}_${jobId}.%(ext)s`);
-    const finalPath = path.join(os.tmpdir(), `${cfg.filePrefix}_${jobId}.${ext}`);
+    const outTemplate = path.join(/*turbopackIgnore: true*/ os.tmpdir(), `${cfg.filePrefix}_${jobId}.%(ext)s`);
+    const finalPath = path.join(/*turbopackIgnore: true*/ os.tmpdir(), `${cfg.filePrefix}_${jobId}.${ext}`);
     const job: Job = {
       progress: 10,
       status: "processing",
@@ -231,7 +231,7 @@ export function createDownloaderRoute(cfg: DownloaderConfig) {
     const removeOutputs = () => {
       try {
         for (const f of fs.readdirSync(os.tmpdir())) {
-          if (f.startsWith(`${cfg.filePrefix}_${jobId}.`)) fs.promises.unlink(path.join(os.tmpdir(), f)).catch(() => {});
+          if (f.startsWith(`${cfg.filePrefix}_${jobId}.`)) fs.promises.unlink(path.join(/*turbopackIgnore: true*/ os.tmpdir(), f)).catch(() => {});
         }
       } catch { /* ignore cleanup errors */ }
     };
@@ -263,7 +263,7 @@ export function createDownloaderRoute(cfg: DownloaderConfig) {
           // yt-dlp picks the real extension via %(ext)s — find what it wrote.
           const produced = fs.readdirSync(os.tmpdir()).find((f) => f.startsWith(`${cfg.filePrefix}_${jobId}.`));
           if (!produced) throw new Error("Download produced no output file");
-          fs.renameSync(path.join(os.tmpdir(), produced), finalPath);
+          fs.renameSync(path.join(/*turbopackIgnore: true*/ os.tmpdir(), produced), finalPath);
         }
 
         job.progress = 100;

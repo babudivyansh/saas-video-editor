@@ -749,7 +749,7 @@ export function writeTextFiles(doc: TimelineDoc, dir: string, prefix: string): M
   const map = new Map<string, string>();
   doc.tracks.text.forEach((t, i) => {
     // Named by position, never by t.id: the id comes from the user's saved doc.
-    const p = path.join(dir, `${prefix}-text-${i}.txt`);
+    const p = path.join(/*turbopackIgnore: true*/ dir, `${prefix}-text-${i}.txt`);
     // drawtext renders the file contents literally; strip trailing newline noise
     const content = applyTextTransform(t.text.replace(/\r/g, ""), t.textTransform);
     fs.writeFileSync(p, content, "utf8");

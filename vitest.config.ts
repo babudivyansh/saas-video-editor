@@ -10,7 +10,7 @@ export default defineConfig({
     include: ["**/*.test.ts", "**/*.component.test.tsx"],
     // apps/* (the Android app) runs its own tests. .claude/** holds local
     // agent worktrees — full repo copies whose tests would run twice.
-    exclude: ["node_modules/**", ".next/**", "apps/**", ".claude/**"],
+    exclude: ["**/node_modules/**", ".next/**", "apps/**", ".claude/**"],
     setupFiles: ["./vitest.setup.ts"],
     coverage: {
       provider: "v8",
