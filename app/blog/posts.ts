@@ -22,8 +22,10 @@ import { youtubeShortsThumbnails } from "./content/youtube-shorts-thumbnails";
 import { aiVideoEditingByChat } from "./content/ai-video-editing-by-chat";
 import { clipiroAutopilot } from "./content/clipiro-autopilot";
 import { aiBRollForShortForm } from "./content/ai-b-roll-for-short-form";
+import { trendingReelsEditStyles } from "./content/trending-reels-edit-styles";
 
 export const BLOG_POSTS: BlogPost[] = [
+  trendingReelsEditStyles,
   aiBRollForShortForm,
   clipiroAutopilot,
   aiVideoEditingByChat,
