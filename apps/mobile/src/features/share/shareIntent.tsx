@@ -1,14 +1,15 @@
 // Share-to-Clipiro (AUTO-T3, UI/UX plan §4.6). Android's share sheet lists
-// Clipiro for one video or for text with a link (expo-share-intent, the
-// SDK 57 line). Whatever was shared waits here until someone is signed in,
+// Clipiro for one video or for text with a link (our own native module,
+// modules/share-intake, which copies the video off the main thread). Whatever was shared waits here until someone is signed in,
 // then opens AutoClip, which checks it with the same rules as picking it there
 // (file type and plan limits, or the app's link hosts, D3: no YouTube).
-// Cold start and warm start both arrive through the same hook.
+// A cold start is asked for on mount; a warm one announces itself.
 
 import { router, useRootNavigationState } from "expo-router";
-import { useShareIntent, type ShareIntent } from "expo-share-intent";
-import { useEffect } from "react";
+import { useEffect, useEffectEvent } from "react";
 import { create } from "zustand";
+import { useToast } from "@/components";
+import ShareIntake, { type Shared } from "../../../modules/share-intake";
 
 export type SharedInput =
   | { kind: "file"; uri: string; name: string; sizeBytes: number; mimeType: string; durationSec: number | null; width?: number; height?: number }
@@ -26,42 +27,60 @@ export const useSharedInput = create<{ pending: SharedInput | null; set: (s: Sha
 }));
 
 const URL_RE = /https?:\/\/\S+/i;
+/** Bigger than any plan takes: refused by AutoClip's own check, without copying it first. */
+const MAX_COPY_BYTES = 5 * 1024 ** 3;
 
-/** What a share intent means for AutoClip. */
-export function fromShareIntent(s: ShareIntent): SharedInput | null {
-  const file = s.files?.[0];
-  if (file) {
-    if (!file.mimeType?.startsWith("video/")) return { kind: "unsupported", message: "Share a video, or a link to one." };
+/** What a share means for AutoClip. */
+export function fromShared(s: Shared): SharedInput {
+  if (s.type === "error") {
     return {
-      kind: "file",
-      uri: file.path,
-      name: file.fileName || "video.mp4",
-      sizeBytes: file.size ?? 0,
-      mimeType: file.mimeType,
-      durationSec: file.duration ? file.duration / 1000 : null,
-      width: file.width || undefined,
-      height: file.height || undefined,
+      kind: "unsupported",
+      message: s.reason === "space" ? "Your phone is low on space. Free some up, then share the video again." : "We couldn’t open that file. Save it to your phone, then share it from there.",
     };
   }
-  const url = s.webUrl ?? URL_RE.exec(s.text ?? "")?.[0] ?? null;
-  if (url) return { kind: "link", url: url.replace(/[)\].,]+$/, ""), title: s.meta?.title ?? null };
-  if (s.text) return { kind: "unsupported", message: "That text has no link in it. Share a video, or a link to one." };
-  return null;
+  if (s.type === "file") {
+    if (!s.mimeType.startsWith("video/")) return { kind: "unsupported", message: "Share a video, or a link to one." };
+    return {
+      kind: "file",
+      uri: s.uri,
+      name: s.name || "video.mp4",
+      sizeBytes: s.sizeBytes,
+      mimeType: s.mimeType,
+      durationSec: s.durationMs ? s.durationMs / 1000 : null,
+      width: s.width || undefined,
+      height: s.height || undefined,
+    };
+  }
+  const url = URL_RE.exec(s.text ?? "")?.[0];
+  if (url) return { kind: "link", url: url.replace(/[)\].,]+$/, ""), title: s.title };
+  return { kind: "unsupported", message: "That text has no link in it. Share a video, or a link to one." };
 }
 
 /** Mounted once in the root layout. */
 export function ShareIntentHandler({ signedIn }: { signedIn: boolean }) {
-  const { hasShareIntent, shareIntent, resetShareIntent } = useShareIntent({ resetOnBackground: true });
+  const toast = useToast();
   const navReady = !!useRootNavigationState()?.key;
   const pending = useSharedInput((s) => s.pending);
 
-  // Keep what was shared (the intent itself is cleared), signed in or not.
+  // Keep what was shared, signed in or not.
+  const receive = useEffectEvent(async () => {
+    if (!ShareIntake) return;
+    // Copying a long video takes a few seconds: say so rather than look stuck.
+    const slow = setTimeout(() => toast("Getting your video…"), 700);
+    try {
+      const shared = await ShareIntake.take(MAX_COPY_BYTES);
+      if (shared) useSharedInput.getState().set(fromShared(shared));
+    } catch {
+      useSharedInput.getState().set(fromShared({ type: "error", reason: "unreadable" }));
+    } finally {
+      clearTimeout(slow);
+    }
+  });
   useEffect(() => {
-    if (!hasShareIntent) return;
-    const input = fromShareIntent(shareIntent);
-    if (input) useSharedInput.getState().set(input);
-    resetShareIntent();
-  }, [hasShareIntent, shareIntent, resetShareIntent]);
+    void receive();
+    const sub = ShareIntake?.addListener("onShared", () => void receive());
+    return () => sub?.remove();
+  }, []);
 
   // Signed out: the sign-in screens show first; this runs once signed in.
   useEffect(() => {

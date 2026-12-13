@@ -37,6 +37,9 @@ vi.mock("@/lib/email", () => ({
   sendNewsletterBroadcastEmail: (...a: unknown[]) => (sendNewsletterBroadcastEmail as unknown as (...x: unknown[]) => unknown)(...a),
 }));
 
+const pushAnnouncement = vi.fn(async (_a: { id: string }) => 1);
+vi.mock("@/lib/push", () => ({ pushAnnouncement: (a: { id: string }) => pushAnnouncement(a) }));
+
 const { GET } = await import("./route");
 
 function req(): NextRequest {
@@ -68,6 +71,7 @@ describe("GET /api/cron/feature-announcements", () => {
     expect(sendFeatureAnnouncementEmail).toHaveBeenCalledWith("u1@test.co", "u1", expect.objectContaining({ title: "New tool" }));
     expect(sendNewsletterBroadcastEmail).not.toHaveBeenCalled();
     expect(json.results[0]).toMatchObject({ announcementId: "a1", sent: 2, errors: 0 });
+    expect(pushAnnouncement).toHaveBeenCalledTimes(1); // phones that opted in (NOTIF-005)
   });
 
   it("routes a newsletter announcement to sendNewsletterBroadcastEmail instead", async () => {
@@ -75,6 +79,7 @@ describe("GET /api/cron/feature-announcements", () => {
     await GET(req());
     expect(sendNewsletterBroadcastEmail).toHaveBeenCalledTimes(2);
     expect(sendFeatureAnnouncementEmail).not.toHaveBeenCalled();
+    expect(pushAnnouncement).not.toHaveBeenCalled();
   });
 
   it("marks the announcement sentAt with the actual delivered count, not the attempted count", async () => {

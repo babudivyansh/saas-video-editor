@@ -276,6 +276,8 @@ export const pushPrefsSchema = z.object({
   planReminders: z.boolean().default(true),
   /** A big upload finished. */
   uploads: z.boolean().default(true),
+  /** New features (NOTIF-005). Off unless the person turns it on. */
+  announcements: z.boolean().default(false),
 });
 export type PushPrefs = z.infer<typeof pushPrefsSchema>;
 

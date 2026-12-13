@@ -6,6 +6,7 @@ import { env } from "@/lib/env";
 import { cronSecretMatches } from "@/lib/cron-auth";
 import { greetingName } from "@/lib/display-name";
 import { withCronTracking } from "@/lib/cron-tracking";
+import { pushAnnouncement } from "@/lib/push";
 
 // Daily cron — sends every published-but-unsent FeatureAnnouncement (see
 // app/api/admin/announcements) to all active users. Per-recipient opt-out is
@@ -60,6 +61,9 @@ async function handleGET(req: NextRequest) {
           logger.error("cron/feature-announcements", `send failed for ${u.id} on announcement ${a.id}`, e);
         }
       }
+
+      // Phones that asked for new-feature news (NOTIF-005); newsletters are email only.
+      if (a.audience !== "newsletter") await pushAnnouncement(a);
 
       // Marked sent even if some individual recipients errored — retrying the
       // whole announcement on the next run would re-mail everyone who DID

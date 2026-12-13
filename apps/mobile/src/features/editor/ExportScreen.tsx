@@ -1,4 +1,4 @@
-import { ApiError, EDITOR_EXPORT_CREDITS, EXPORT_4K_CREDITS, EXPORT_4K_MAX_SEC, EXPORT_4K_MIN_PLAN, EXPORT_FPS, PLAN_LABEL, exportResolution, planAtLeast, type ExportQuality, type Job, jobFinished } from "@clipiro/shared";
+import { ApiError, EDITOR_EXPORT_CREDITS, EXPORT_4K_CREDITS, EXPORT_4K_MAX_SEC, EXPORT_4K_MIN_PLAN, EXPORT_FPS, PLAN_LABEL, exportResolution, planAtLeast, type ExportQuality, type Job, jobFinished, captionsToSrt, captionsToVtt } from "@clipiro/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
@@ -15,7 +15,7 @@ import { pollMs } from "@/lib/poll";
 import { colors, radius, text, type } from "@/theme";
 import { assetKeys } from "../assets/queries";
 import { useCreateContext } from "../create/queries";
-import { GalleryDenied, saveVideoToGallery, shareVideo } from "../projects/clipFiles";
+import { GalleryDenied, saveVideoToGallery, shareTextFile, shareVideo } from "../projects/clipFiles";
 import { clock, durationOf, useEditor } from "./store";
 
 type Dest = "device" | "assets" | "post";
@@ -176,6 +176,18 @@ export function ExportScreen() {
     }
   };
 
+  // CAP-006: the edit's captions as a subtitle file, made on the phone (free, no render).
+  const shareCaptions = async (format: "srt" | "vtt") => {
+    const body = (format === "srt" ? captionsToSrt : captionsToVtt)(doc.tracks.caption);
+    if (!body) return toast("These captions are all hidden or empty.", "info");
+    try {
+      const name = title.replace(/[^\w\- ]+/g, "").trim() || "captions";
+      await shareTextFile(body, `${name}.${format}`, format === "srt" ? "application/x-subrip" : "text/vtt", `${title} captions`);
+    } catch (e) {
+      toast(apiErrorMessage(e), "error");
+    }
+  };
+
   if (!projectId || failed) {
     return (
       <View style={[styles.root, { paddingTop: insets.top + 12, paddingHorizontal: 16, gap: 12 }]}>
@@ -271,6 +283,17 @@ export function ExportScreen() {
           <Text style={[type(13, "regular", { color: colors.fgMuted }), { flex: 1 }]}>Estimated size</Text>
           <Text style={type(13, "semibold")}>~{estimateMB(duration, free) * (q === "4k" ? 4 : 1)} MB</Text>
         </View>
+
+        {doc.tracks.caption.length ? (
+          <View style={{ gap: 10 }}>
+            <Text style={text.label}>Caption file</Text>
+            <View style={{ flexDirection: "row", gap: 10 }}>
+              <Button label="Share .srt" icon="captions" iconPosition="start" variant="secondary" size="sm" style={{ flex: 1 }} onPress={() => void shareCaptions("srt")} accessibilityHint="For YouTube and most video editors" />
+              <Button label="Share .vtt" icon="captions" iconPosition="start" variant="secondary" size="sm" style={{ flex: 1 }} onPress={() => void shareCaptions("vtt")} accessibilityHint="For web players" />
+            </View>
+            <Text style={text.caption}>Free. The captions as a separate file, for platforms that take subtitles.</Text>
+          </View>
+        ) : null}
 
         {run ? <RunCard run={run} onShare={() => void share()} busy={busy} /> : null}
       </ScrollView>

@@ -3,13 +3,14 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import {
   Avatar,
   BrandMark,
   Button,
   Card,
   EmptyState,
+  FillSvg,
   Icon,
   IconButton,
   ProgressBar,
@@ -125,7 +126,7 @@ function AutoClipHero() {
           <Image key={p} source={sample(p)} style={styles.heroPhoto} contentFit="cover" />
         ))}
       </View>
-      <Svg style={[StyleSheet.absoluteFill, { pointerEvents: "none" }]} width="100%" height="100%" preserveAspectRatio="none">
+      <FillSvg>
         <Defs>
           {/* Design: linear-gradient(to top, surface1 35%, surface1 @ 20%) */}
           <LinearGradient id="hero" x1="0" y1="1" x2="0" y2="0">
@@ -134,7 +135,7 @@ function AutoClipHero() {
           </LinearGradient>
         </Defs>
         <Rect x="0" y="0" width="100%" height="100%" fill="url(#hero)" />
-      </Svg>
+      </FillSvg>
       <View style={styles.heroBody}>
         <Text style={type(12, "semibold", { color: colors.emeraldBright, tracking: 0.1 })}>AUTOCLIP</Text>
         <Text style={type(24, "bold", { tracking: -0.03, lineHeight: 1.1 })} accessibilityRole="header">

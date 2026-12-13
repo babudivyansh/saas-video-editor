@@ -56,10 +56,12 @@ export type Clip = z.infer<typeof clipSchema>;
 export const projectDetailSchema = projectSummarySchema.extend({ clips: z.array(clipSchema) });
 export type ProjectDetail = z.infer<typeof projectDetailSchema>;
 
-/** Projects-tab filter chips (decision 2026-10-02 A: shapes, not platforms). */
+/** Projects-tab filter chips (decision 2026-10-02 A: shapes, not platforms; the two statuses are PROJ-002). */
 export const PROJECT_FILTERS = [
   { id: "all", label: "All" },
   { id: "drafts", label: "Drafts" },
+  { id: "processing", label: "Processing" },
+  { id: "failed", label: "Failed" },
   { id: "vertical", label: "Shorts & Reels" },
   { id: "wide", label: "Videos" },
   { id: "square", label: "Square" },
@@ -106,12 +108,15 @@ export function scoreSpread(clips: Pick<Clip, "score">[]): number[] {
 // ── Mobile API (/api/mobile/v1/projects, /clips) ───────────────────────────
 
 /**
- * GET /projects?q=&sort=&drafts=1&cursor= — started AutoClip runs and editor
+ * GET /projects?q=&sort=&drafts=1&status=processing|failed&cursor= — started AutoClip runs and editor
  * projects. `total` counts every match, not just this page.
  */
 export const projectsPageSchema = z.object({ projects: z.array(projectSummarySchema), nextCursor: z.string().nullable(), total: z.number().int().nonnegative() });
 export const projectSortSchema = z.enum(["recent", "oldest", "name", "clips"]);
-export type ProjectListOptions = { q?: string; sort?: ProjectSort; drafts?: boolean; cursor?: string | null };
+/** "processing": still working (queued, analysing or rendering). */
+export const projectStatusFilterSchema = z.enum(["processing", "failed"]);
+export type ProjectStatusFilter = z.infer<typeof projectStatusFilterSchema>;
+export type ProjectListOptions = { q?: string; sort?: ProjectSort; drafts?: boolean; status?: ProjectStatusFilter; cursor?: string | null };
 /** GET /clips?aspect=&favorites=1&q=&cursor= — newest first. */
 export const clipsPageSchema = z.object({ clips: z.array(clipSchema), nextCursor: z.string().nullable(), total: z.number().int().nonnegative() });
 export type ClipListOptions = { aspect?: ClipAspect | null; favorites?: boolean; q?: string; cursor?: string | null };
@@ -158,6 +163,21 @@ export const clipPatchRequest = z
 /** GET /clips/:id/download — a signed link to save the MP4. */
 export const downloadLinkSchema = z.object({ url: z.string(), fileName: z.string(), expiresAt: z.string() });
 export type DownloadLink = z.infer<typeof downloadLinkSchema>;
+
+// ── Clip collections (PROJ-006) ────────────────────────────────────────────
+/** A named set of clips from any project (the web's ClipCollection). */
+export const clipCollectionSchema = z.object({ id: z.string(), name: z.string(), clipCount: z.number().int().nonnegative() });
+export type ClipCollection = z.infer<typeof clipCollectionSchema>;
+/** GET /collections — newest first, plus how many clips are starred. */
+export const collectionsResponse = z.object({ collections: z.array(clipCollectionSchema), favorites: z.number().int().nonnegative() });
+export type CollectionsResponse = z.infer<typeof collectionsResponse>;
+export const COLLECTION_NAME_MAX = 80;
+export const collectionNameRequest = z.object({ name: z.string().trim().min(1, "Give the collection a name").max(COLLECTION_NAME_MAX, `Keep the name under ${COLLECTION_NAME_MAX} characters`) });
+/** GET /collections/:id — its clips, newest addition first (up to 500). */
+export const collectionDetailSchema = z.object({ id: z.string(), name: z.string(), clips: z.array(clipSchema) });
+export type CollectionDetail = z.infer<typeof collectionDetailSchema>;
+/** POST (add) or DELETE (remove) /collections/:id/clips. */
+export const collectionClipsRequest = z.object({ clipIds: z.array(z.string().min(1).max(100)).min(1).max(100) });
 
 // ── Clip dubbing (TOOL-T1) ─────────────────────────────────────────────────
 

@@ -1,6 +1,7 @@
 import { Image } from "expo-image";
 import { StyleSheet, View } from "react-native";
-import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from "react-native-svg";
+import { Defs, LinearGradient, RadialGradient, Rect, Stop } from "react-native-svg";
+import { FillSvg } from "./FillSvg";
 import { colors } from "@/theme";
 
 // Staggered three-column wall of clip thumbnails behind Splash, onboarding
@@ -42,7 +43,7 @@ export function PhotoMosaic({
           </View>
         ))}
       </View>
-      <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" preserveAspectRatio="none">
+      <FillSvg>
         <Defs>
           {fade === "bottom" ? (
             // Design: rgba(bg,.55) 0% → 0 at 18% → 0 at 40% → solid bg at the bottom.
@@ -66,7 +67,7 @@ export function PhotoMosaic({
           )}
         </Defs>
         <Rect x="0" y="0" width="100%" height="100%" fill="url(#g)" />
-      </Svg>
+      </FillSvg>
     </View>
   );
 }

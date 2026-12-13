@@ -3,6 +3,7 @@ import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, View } from "
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, derived, radius, type } from "@/theme";
 import { IconButton } from "./IconButton";
+import { ToastOutlet } from "./Toast";
 
 // Sheet: radius 24 top corners, surface2, lineStrong top border, 40×4 handle
 // (design/screens/BN-EdCaptions.html panel). Built on Modal so it works with
@@ -38,6 +39,7 @@ export function BottomSheet({
           {children}
         </View>
       </KeyboardAvoidingView>
+      <ToastOutlet active={visible} />
     </Modal>
   );
 }

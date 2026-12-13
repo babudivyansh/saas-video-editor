@@ -54,7 +54,7 @@ export async function callWeb(
   headers.set("content-type", "application/json");
   const url = new URL(req.url);
   if (search) url.search = new URLSearchParams(search).toString();
-  const inner = new NextRequest(url, { method, headers, body: method === "GET" || method === "DELETE" ? undefined : JSON.stringify(body) });
+  const inner = new NextRequest(url, { method, headers, body: method === "GET" || body === undefined ? undefined : JSON.stringify(body) });
   const res = await handler(inner, params ? { params: Promise.resolve(params) } : undefined);
   const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   return { status: res.status, json };

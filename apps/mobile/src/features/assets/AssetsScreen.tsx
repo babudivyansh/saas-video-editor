@@ -275,6 +275,8 @@ export function AssetsScreen() {
             <AssetTile x={item} size={tile} onPress={() => setOpenId(item.id)} />
           </View>
         )}
+        // The header grows and shrinks with the filter; keeping "your place" would scroll its chips away.
+        maintainVisibleContentPosition={{ disabled: true }}
         ListHeaderComponent={header}
         ListFooterComponent={footer}
         onEndReached={() => list.hasNextPage && !list.isFetchingNextPage && void list.fetchNextPage()}

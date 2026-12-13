@@ -1,10 +1,11 @@
-import type { Prisma } from "@prisma/client";
-import type { BulkDeleteResult, Clip, ClipAspect, ClipDetail, DownloadLink, ProjectDetail, ProjectSort, ProjectSummary } from "@clipiro/shared";
+import { Prisma } from "@prisma/client";
+import type { BulkDeleteResult, Clip, ClipAspect, ClipDetail, CollectionDetail, DownloadLink, ProjectDetail, ProjectSort, ProjectStatusFilter, ProjectSummary } from "@clipiro/shared";
 import { prisma } from "@/lib/prisma";
 import { RESUMABLE_PRODUCT_TYPES, STARTED_SIGNALS } from "@/lib/project-activity";
 import { resignMediaUrl } from "@/lib/signed-media";
 import { clipsWithJobsInFlight } from "@/lib/clip-busy";
 import { invalidateDashboardSummary } from "@/lib/dashboard-summary-cache";
+import { currentClient } from "@/lib/request-client";
 import { parseS3Url } from "@/lib/s3-url";
 import { collectProjectMediaKeys, deleteUnreferencedKeys } from "@/lib/storage-cleanup";
 
@@ -91,6 +92,9 @@ async function toSummary(p: ProjectRow): Promise<ProjectSummary> {
 /** Real work only: the empty shells the app used to create are left out (lib/project-activity.ts). */
 const ownedProjects = (userId: string): Prisma.ProjectWhereInput => ({ userId, productType: { in: RESUMABLE_PRODUCT_TYPES }, OR: STARTED_SIGNALS });
 
+/** Project.status values with nothing left to run. */
+const SETTLED = ["draft", "failed", "completed", "ready"];
+
 const PROJECT_ORDER: Record<ProjectSort, Prisma.ProjectOrderByWithRelationInput[]> = {
   recent: [{ updatedAt: "desc" }, { id: "desc" }],
   oldest: [{ updatedAt: "asc" }, { id: "asc" }],
@@ -98,11 +102,13 @@ const PROJECT_ORDER: Record<ProjectSort, Prisma.ProjectOrderByWithRelationInput[
   clips: [{ clips: { _count: "desc" } }, { updatedAt: "desc" }, { id: "desc" }],
 };
 
-export async function listProjects(userId: string, o: { cursor?: string | null; q?: string | null; sort?: ProjectSort; drafts?: boolean } = {}) {
+export async function listProjects(userId: string, o: { cursor?: string | null; q?: string | null; sort?: ProjectSort; drafts?: boolean; status?: ProjectStatusFilter } = {}) {
   const q = o.q?.trim();
   const where: Prisma.ProjectWhereInput = {
     ...ownedProjects(userId),
     ...(o.drafts ? { productType: "editor", status: "draft" } : {}),
+    // The same split projectStatus() makes: whatever isn't a draft, failed or done is still working.
+    ...(o.status ? { status: o.status === "failed" ? "failed" : { notIn: SETTLED } } : {}),
     ...(q ? { title: { contains: q, mode: "insensitive" } } : {}),
   };
   const [rows, total] = await Promise.all([
@@ -211,6 +217,41 @@ export async function deleteClips(userId: string, ids: string[]): Promise<BulkDe
   void deleteUnreferencedKeys(keys, `bulk delete of ${count} clips`);
   await invalidateDashboardSummary(userId);
   return { deleted: count, skipped: clips.length - free.length };
+}
+
+/**
+ * A second, independent copy of an editor project (PROJ-004). The timeline
+ * names its files by Asset id, so nothing in storage is copied. The export
+ * isn't carried over: the copy starts as a draft. An AutoClip run has no
+ * timeline to copy; its clips are duplicated one by one on the web.
+ */
+export async function duplicateProject(userId: string, id: string): Promise<{ projectId: string } | "not-found" | "not-editor"> {
+  const p = await prisma.project.findFirst({ where: { id, userId }, select: { title: true, productType: true, editorDoc: true, sourceAssetId: true } });
+  if (!p) return "not-found";
+  if (p.productType !== "editor") return "not-editor";
+  const copy = await prisma.project.create({
+    data: {
+      userId,
+      client: currentClient(),
+      title: `${p.title.slice(0, 193)} (copy)`,
+      productType: "editor",
+      status: "draft",
+      editorDoc: p.editorDoc === null ? Prisma.DbNull : (p.editorDoc as Prisma.InputJsonValue),
+      sourceAssetId: p.sourceAssetId,
+    },
+    select: { id: true },
+  });
+  await invalidateDashboardSummary(userId);
+  return { projectId: copy.id };
+}
+
+/** A collection and its clips, newest addition first (PROJ-006). */
+export async function getCollection(userId: string, id: string): Promise<CollectionDetail | null> {
+  const c = await prisma.clipCollection.findFirst({
+    where: { id, userId },
+    select: { id: true, name: true, items: { where: { clip: { project: { userId } } }, orderBy: [{ addedAt: "desc" }, { clipId: "asc" }], take: 500, select: { clip: { select: clipSelect } } } },
+  });
+  return c ? { id: c.id, name: c.name, clips: await Promise.all(c.items.map((i) => toClip(i.clip))) } : null;
 }
 
 /** The caller's clip, with its project id (the web routes are nested under it). */

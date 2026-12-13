@@ -9,6 +9,11 @@ import {
   renameRequest,
   bulkDeleteRequest,
   bulkDeleteResponse,
+  clipCollectionSchema,
+  collectionClipsRequest,
+  collectionDetailSchema,
+  collectionNameRequest,
+  collectionsResponse,
   type ClipListOptions,
   type ProjectListOptions, clipDubSchema, clipDubsResponse, clipLayoutRequest, startDubRequest, type ClipLayout } from "../schemas/projects";
 import type { ApiClient } from "./client";
@@ -26,7 +31,7 @@ const qs = (p: Record<string, string | null | undefined | false>) => {
 export function projectsApi(api: ApiClient) {
   return {
     list: (o: ProjectListOptions = {}) =>
-      api.request(`/projects${qs({ q: o.q?.trim(), sort: o.sort, drafts: o.drafts && "1", cursor: o.cursor })}`, { schema: projectsPageSchema }),
+      api.request(`/projects${qs({ q: o.q?.trim(), sort: o.sort, drafts: o.drafts && "1", status: o.status, cursor: o.cursor })}`, { schema: projectsPageSchema }),
     get: (id: string) => api.request(`/projects/${encodeURIComponent(id)}`, { schema: projectDetailSchema }),
     /** Re-renders the clip in another layout (AUTO-T5): free, within the web's daily re-render limit. */
     setLayout: (clipId: string, layout: ClipLayout) =>
@@ -38,6 +43,8 @@ export function projectsApi(api: ApiClient) {
       api.request(`/clips/${encodeURIComponent(clipId)}/dubs`, { method: "POST", body: startDubRequest.parse({ targetLang }), schema: clipDubSchema }),
     rename: (id: string, b: z.input<typeof renameRequest>) =>
       api.request(`/projects/${encodeURIComponent(id)}`, { method: "PATCH", body: renameRequest.parse(b), schema: projectDetailSchema }),
+    /** A second, independent copy of an editor project (PROJ-004). */
+    duplicate: (id: string) => api.request(`/projects/${encodeURIComponent(id)}/duplicate`, { method: "POST", body: {}, schema: z.object({ projectId: z.string() }) }),
     remove: (id: string) => api.request(`/projects/${encodeURIComponent(id)}`, { method: "DELETE", schema: ok }),
     /** Several projects at once (up to MAX_BULK). */
     removeMany: (ids: string[]) => api.request("/projects/delete", { method: "POST", body: bulkDeleteRequest.parse({ ids }), schema: bulkDeleteResponse }),
@@ -50,6 +57,16 @@ export function projectsApi(api: ApiClient) {
     /** Several clips at once; ones still rendering are skipped (`skipped`). */
     removeClips: (ids: string[]) => api.request("/clips/delete", { method: "POST", body: bulkDeleteRequest.parse({ ids }), schema: bulkDeleteResponse }),
     retryClip: (id: string) => api.request(`/clips/${encodeURIComponent(id)}/retry`, { method: "POST", body: {}, schema: clipDetailSchema }),
+    // Collections (PROJ-006): the web's, so both show the same sets.
+    collections: () => api.request("/collections", { schema: collectionsResponse }),
+    collection: (id: string) => api.request(`/collections/${encodeURIComponent(id)}`, { schema: collectionDetailSchema }),
+    createCollection: (name: string) => api.request("/collections", { method: "POST", body: collectionNameRequest.parse({ name }), schema: clipCollectionSchema }),
+    renameCollection: (id: string, name: string) => api.request(`/collections/${encodeURIComponent(id)}`, { method: "PATCH", body: collectionNameRequest.parse({ name }), schema: ok }),
+    removeCollection: (id: string) => api.request(`/collections/${encodeURIComponent(id)}`, { method: "DELETE", schema: ok }),
+    addToCollection: (id: string, clipIds: string[]) =>
+      api.request(`/collections/${encodeURIComponent(id)}/clips`, { method: "POST", body: collectionClipsRequest.parse({ clipIds }), schema: ok }),
+    removeFromCollection: (id: string, clipIds: string[]) =>
+      api.request(`/collections/${encodeURIComponent(id)}/clips`, { method: "DELETE", body: collectionClipsRequest.parse({ clipIds }), schema: ok }),
     downloadLink: (id: string) => api.request(`/clips/${encodeURIComponent(id)}/download`, { schema: downloadLinkSchema }),
   };
 }

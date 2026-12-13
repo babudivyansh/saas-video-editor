@@ -499,7 +499,7 @@ function UploadCard({
           <Button label="Resume upload" variant="secondary" size="sm" fullWidth onPress={onResume} />
         </>
       ) : (
-        <Text style={type(11, "regular", { color: colors.fgSubtle })}>Keep Clipiro open until it’s done. If it stops, it picks up where it left off.</Text>
+        <Text style={type(11, "regular", { color: colors.fgSubtle })}>You can leave the app: it keeps uploading. If it stops, it picks up where it left off.</Text>
       )}
     </View>
   );

@@ -78,7 +78,45 @@ const INITIAL = { projects: PROJECTS, clips: CLIPS };
 /** Tests: undo every rename / delete / favourite. */
 export function resetProjectMocks() {
   PROJECTS = INITIAL.projects;
+  COLLECTIONS = INITIAL_COLLECTIONS;
   CLIPS = INITIAL.clips;
+}
+
+const INITIAL_COLLECTIONS = [{ id: "col_hooks", name: "Best hooks", clipIds: ["clp_1", "clp_3"] }];
+let COLLECTIONS = INITIAL_COLLECTIONS;
+const shown = (c: (typeof COLLECTIONS)[number]) => ({ id: c.id, name: c.name, clipCount: c.clipIds.length });
+export async function getCollections() {
+  const s = await respond("collections");
+  return { collections: s === "empty" ? [] : COLLECTIONS.map(shown), favorites: CLIPS.filter((c) => c.favorite).length };
+}
+export async function getCollection(id: string) {
+  await respond("collections");
+  const c = COLLECTIONS.find((x) => x.id === id);
+  if (!c) throw new ApiError("Collection not found", 404);
+  return { id: c.id, name: c.name, clips: CLIPS.filter((x) => c.clipIds.includes(x.id)) };
+}
+export async function createCollection(name: string) {
+  const c = { id: `col_${COLLECTIONS.length + 1}`, name, clipIds: [] as string[] };
+  COLLECTIONS = [c, ...COLLECTIONS];
+  return shown(c);
+}
+export async function renameCollection(id: string, name: string) {
+  COLLECTIONS = COLLECTIONS.map((c) => (c.id === id ? { ...c, name } : c));
+}
+export async function deleteCollection(id: string) {
+  COLLECTIONS = COLLECTIONS.filter((c) => c.id !== id);
+}
+export async function setInCollection(id: string, clipIds: string[], on: boolean) {
+  COLLECTIONS = COLLECTIONS.map((c) => (c.id === id ? { ...c, clipIds: on ? [...new Set([...c.clipIds, ...clipIds])] : c.clipIds.filter((x) => !clipIds.includes(x)) } : c));
+}
+
+/** POST /projects/:id/duplicate: an editor project's copy, as a draft. */
+export async function duplicateProject(id: string): Promise<string> {
+  const p = PROJECTS.find((x) => x.id === id);
+  if (!p) throw new ApiError("Project not found", 404);
+  const copy = { ...p, id: `${p.id}-copy`, title: `${p.title} (copy)`, status: "draft" as const, updatedAt: new Date().toISOString() };
+  PROJECTS = [copy, ...PROJECTS];
+  return copy.id;
 }
 
 export async function getProjects(): Promise<ProjectSummary[]> {

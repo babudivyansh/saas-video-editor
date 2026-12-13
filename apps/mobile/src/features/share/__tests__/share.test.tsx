@@ -3,14 +3,15 @@ import { resetMockScenarios, setMockDelay } from "@mocks/core";
 import { makeWrapper } from "@/test/providers";
 import { AutoClipScreen } from "../../create/AutoClipScreen";
 import { useAutoClipDraft } from "../../create/draft";
-import { ShareIntentHandler, fromShareIntent, useSharedInput } from "../shareIntent";
+import { ShareIntentHandler, fromShared, useSharedInput } from "../shareIntent";
 
 // AUTO-T3: Share-to-Clipiro opens AutoClip with the source filled in, once
 // someone is signed in; AutoClip checks it like a pick made there.
 
-declare const global: { __shareIntent?: unknown };
+declare const global: { __shared?: unknown; __onShared?: () => void };
 const MB = 1024 * 1024;
-const video = { path: "file:///cache/share/talk.mp4", mimeType: "video/mp4", fileName: "talk.mp4", size: 40 * MB, width: 1080, height: 1920, duration: 95_000 };
+const video = { type: "file" as const, uri: "file:///cache/share/talk.mp4", mimeType: "video/mp4", name: "talk.mp4", sizeBytes: 40 * MB, width: 1080, height: 1920, durationMs: 95_000 };
+const text = (t: string) => ({ type: "text" as const, text: t, title: null });
 
 function Home({ signedIn }: { signedIn: boolean }) {
   return <ShareIntentHandler signedIn={signedIn} />;
@@ -23,31 +24,33 @@ beforeEach(() => {
   resetMockScenarios();
   useAutoClipDraft.getState().reset();
   useSharedInput.getState().set(null);
-  global.__shareIntent = null;
+  global.__shared = null;
 });
 
 describe("what a share means", () => {
   it("reads a video, a link inside text, and refuses the rest", () => {
-    expect(fromShareIntent({ files: [video], text: null, webUrl: null, type: "media" } as never)).toEqual({
-      kind: "file", uri: video.path, name: "talk.mp4", sizeBytes: 40 * MB, mimeType: "video/mp4", durationSec: 95, width: 1080, height: 1920,
+    expect(fromShared(video)).toEqual({
+      kind: "file", uri: video.uri, name: "talk.mp4", sizeBytes: 40 * MB, mimeType: "video/mp4", durationSec: 95, width: 1080, height: 1920,
     });
-    expect(fromShareIntent({ files: null, text: "Watch this (https://vimeo.com/123).", webUrl: null, type: "text" } as never)).toEqual({ kind: "link", url: "https://vimeo.com/123", title: null });
-    expect(fromShareIntent({ files: [{ ...video, mimeType: "image/jpeg" }], text: null, webUrl: null, type: "media" } as never)).toMatchObject({ kind: "unsupported" });
-    expect(fromShareIntent({ files: null, text: "hello", webUrl: null, type: "text" } as never)).toMatchObject({ kind: "unsupported" });
+    expect(fromShared(text("Watch this (https://vimeo.com/123)."))).toEqual({ kind: "link", url: "https://vimeo.com/123", title: null });
+    expect(fromShared({ ...video, mimeType: "image/jpeg" })).toMatchObject({ kind: "unsupported" });
+    expect(fromShared(text("hello"))).toMatchObject({ kind: "unsupported" });
+    expect(fromShared({ type: "error", reason: "space" })).toMatchObject({ kind: "unsupported", message: expect.stringMatching(/low on space/) });
+    expect(fromShared({ type: "error", reason: "unreadable" })).toMatchObject({ kind: "unsupported", message: expect.stringMatching(/couldn’t open that file/) });
   });
 });
 
 describe("Share to Clipiro", () => {
   it("opens AutoClip with a shared video as the upload", async () => {
-    global.__shareIntent = { files: [video], text: null, webUrl: null, type: "media" };
+    global.__shared = video;
     const r = await open();
     await waitFor(() => expect(r.getPathname()).toBe("/create/autoclip"));
-    await waitFor(() => expect(useAutoClipDraft.getState().source).toMatchObject({ kind: "upload", fileName: "talk.mp4", durationSec: 95, uri: video.path }));
+    await waitFor(() => expect(useAutoClipDraft.getState().source).toMatchObject({ kind: "upload", fileName: "talk.mp4", durationSec: 95, uri: video.uri }));
     expect(useSharedInput.getState().pending).toBeNull();
   });
 
   it("fills in a shared link, and refuses YouTube with the app's message (D3)", async () => {
-    global.__shareIntent = { files: null, text: "https://vimeo.com/76979871", webUrl: "https://vimeo.com/76979871", type: "weburl" };
+    global.__shared = text("https://vimeo.com/76979871");
     const r = await open();
     await waitFor(() => expect(r.getPathname()).toBe("/create/autoclip"));
     await waitFor(() => expect(useAutoClipDraft.getState().source).toMatchObject({ kind: "link", url: "https://vimeo.com/76979871" }));
@@ -57,8 +60,16 @@ describe("Share to Clipiro", () => {
     expect(useAutoClipDraft.getState().source).toMatchObject({ url: "https://vimeo.com/76979871" });
   });
 
+  it("takes a share that arrives while the app is open", async () => {
+    const r = await open();
+    expect(r.getPathname()).toBe("/");
+    global.__shared = video;
+    await act(async () => global.__onShared!());
+    await waitFor(() => expect(r.getPathname()).toBe("/create/autoclip"));
+  });
+
   it("waits for sign-in before opening AutoClip", async () => {
-    global.__shareIntent = { files: [video], text: null, webUrl: null, type: "media" };
+    global.__shared = video;
     const r = await open(false);
     await waitFor(() => expect(useSharedInput.getState().pending).toMatchObject({ kind: "file" }));
     expect(r.getPathname()).toBe("/");

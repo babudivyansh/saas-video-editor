@@ -178,6 +178,12 @@ export function SettingsScreen() {
               "Push · 3 days before, and when it ends"
             )}
             {toggle(
+              "New features",
+              push.prefs.announcements,
+              (v) => void push.setPrefs({ announcements: v }),
+              "Push · when something new lands in Clipiro"
+            )}
+            {toggle(
               "Weekly summary",
               s.email.weeklySummary,
               (v) => set({ email: { ...s.email, weeklySummary: v } }),
