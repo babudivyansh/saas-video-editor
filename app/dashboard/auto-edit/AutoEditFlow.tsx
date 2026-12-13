@@ -251,6 +251,8 @@ export function AutoEditFlow() {
 
   // Phase 4: templates proven on real posts, and the Agency bulk list.
   const [topReach, setTopReach] = useState<string[]>([]);
+  // Whether this server can make animated titles (its switch is hidden otherwise).
+  const [animatedText, setAnimatedText] = useState(false);
   const [bulk, setBulk] = useState<PickerAsset[]>([]);
   const [pickerFor, setPickerFor] = useState<"source" | "bulk" | "broll" | "montage">("source");
   // Trend montage (Release 3): several clips cut to the beat in a format.
@@ -321,7 +323,10 @@ export function AutoEditFlow() {
     if (!auth) return;
     void fetch("/api/auto-edit", { headers: auth })
       .then((r) => (r.ok ? r.json() : null))
-      .then((b: { reach?: { top?: string[] } } | null) => setTopReach(b?.reach?.top ?? []))
+      .then((b: { reach?: { top?: string[] }; animatedText?: boolean } | null) => {
+        setTopReach(b?.reach?.top ?? []);
+        setAnimatedText(b?.animatedText === true);
+      })
       .catch(() => {});
   }, [auth]);
 
@@ -440,6 +445,7 @@ export function AutoEditFlow() {
     ownBroll.length ? `${ownBroll.length} own clip${ownBroll.length > 1 ? "s" : ""}` : null,
     options.quality === "4k" ? "4K" : null,
     options.fixLines ? "Slip fix" : null,
+    animatedText && !options.animatedText ? "Plain titles" : null,
     brandKitName && options.brandKit ? "Brand kit" : null,
     notes.trim() ? "Note" : null,
   ].filter((x): x is string => Boolean(x));
@@ -697,6 +703,11 @@ export function AutoEditFlow() {
                     <OptionRow title="Export in 4K" hint="Sharper on big screens. Takes longer to render." locked={canUse4k ? null : "Pro and Agency"} onUnlock={openPlans}>
                       <Switch label="Export in 4K" disabled={!canUse4k} checked={options.quality === "4k"} onChange={(on) => setOptions((o) => ({ ...o, quality: on ? "4k" : "1080p" }))} />
                     </OptionRow>
+                    {animatedText && (
+                      <OptionRow title="Animated titles" hint="Your opening title and big numbers move. Turn off to keep them as text you can edit by hand.">
+                        <Switch label="Animated titles" checked={options.animatedText} onChange={(on) => setOptions((o) => ({ ...o, animatedText: on }))} />
+                      </OptionRow>
+                    )}
                     <OptionRow title="Fix a slip in my voice" hint="Re-says a clearly wrong word or number in your own voice. The voice copy is deleted right after.">
                       <Switch label="Fix a slip in my voice" checked={options.fixLines} onChange={(on) => setOptions((o) => ({ ...o, fixLines: on }))} />
                     </OptionRow>

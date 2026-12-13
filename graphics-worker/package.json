@@ -1,0 +1,8 @@
+{
+  "name": "clipiro-graphics-worker",
+  "private": true,
+  "description": "AWS Lambda function that renders Autopilot's animated graphics. See README.md.",
+  "engines": { "node": ">=22.19.0" },
+  "dependencies": { "@hyperframes/producer": "0.10.39" },
+  "devDependencies": { "esbuild": "0.28.2" }
+}

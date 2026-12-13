@@ -112,6 +112,10 @@ const schema = z.object({
   // Unset = fallback is a no-op, existing ElevenLabs-only behavior unchanged.
   OPENAI_API_KEY: z.string().optional(),
   FAL_KEY: z.string().optional(),
+  // Autopilot's animated titles and counters: the name of the graphics worker's
+  // Lambda function (graphics-worker/README.md), called with the AWS keys above.
+  // Unset = Autopilot keeps its plain text titles and counters.
+  AUTOPILOT_GRAPHICS_FUNCTION: z.string().optional(),
   // PiAPI remove-subtitle: the Subtitle Remover's "Anywhere" mode (erases text
   // and fills the background). Unset = that mode is hidden and refused.
   PIAPI_API_KEY: z.string().optional(),

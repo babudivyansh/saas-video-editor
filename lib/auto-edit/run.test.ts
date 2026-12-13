@@ -63,6 +63,11 @@ vi.mock("./suggest", () => ({
   getCachedTake: vi.fn(async () => takeCache.value),
   setCachedTake: vi.fn(async () => { takeCache.writes++; }),
 }));
+const graphics = vi.hoisted(() => ({ on: false, calls: [] as { made: Record<string, string>; hookStyle: string }[] }));
+vi.mock("./graphics/render", () => ({
+  animatedGraphicsConfigured: () => graphics.on,
+  animateGraphics: vi.fn(async (a: { made: Record<string, string>; hookStyle: string }) => { graphics.calls.push(a); return { k1: "clip-1" }; }),
+}));
 vi.mock("./billing", () => ({
   refundAutoEdit: (...a: unknown[]) => refundAutoEdit(...a),
   autoEditRefId: (id: string) => `auto-edit:${id}`,
@@ -87,6 +92,8 @@ beforeEach(() => {
   refundAutoEdit.mockClear();
   transcribeCalls.mockClear();
   takeCache.value = null;
+  graphics.on = false;
+  graphics.calls = [];
   takeCache.writes = 0;
   notify.mockClear();
 });
@@ -126,6 +133,23 @@ describe("autoEditJob", () => {
 
 describe("autoEditJob — live feed and quick tweaks", () => {
   const meta = () => (s.style as { autoEdit: Record<string, unknown> }).autoEdit;
+
+  it("makes animated graphics only where the worker is set up and the option is on", async () => {
+    await autoEditJob(payload, { attempt: 1, isFinal: true });
+    graphics.on = true;
+    await autoEditJob({ ...payload, options: { animatedText: false } as never }, { attempt: 1, isFinal: true });
+    expect(graphics.calls).toHaveLength(0);
+    await autoEditJob({ ...payload, options: {} as never }, { attempt: 1, isFinal: true });
+    expect(graphics.calls).toHaveLength(1);
+    expect((meta().run as { graphics: unknown }).graphics).toEqual({ k1: "clip-1" });
+  });
+
+  it("hands a tweak the clips already made", async () => {
+    graphics.on = true;
+    await autoEditJob({ ...payload, options: {} as never }, { attempt: 1, isFinal: true });
+    await autoEditJob({ ...payload, refId: "auto-edit:p1:tweak-1", tweak: { n: 1, newBroll: false }, options: { pace: "calm" } as never }, { attempt: 1, isFinal: true });
+    expect(graphics.calls.map((c) => c.made)).toEqual([{}, { k1: "clip-1" }]);
+  });
 
   it("writes the live feed and caches the transcript for tweaks", async () => {
     await autoEditJob(payload, { attempt: 1, isFinal: false });
