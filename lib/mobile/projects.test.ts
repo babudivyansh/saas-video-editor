@@ -9,10 +9,13 @@ const clipFindMany = vi.fn();
 const clipFindFirst = vi.fn();
 const clipCount = vi.fn(async () => 2);
 const clipDeleteMany = vi.fn();
+const projectCreate = vi.fn(async (_a: { data: Record<string, unknown> }) => ({ id: "copy1" }));
+const collectionFindFirst = vi.fn();
 const dubs = vi.fn(async () => [] as { clipId: string }[]);
 vi.mock("@/lib/prisma", () => ({
   prisma: {
-    project: { findMany: projectFindMany, findFirst: projectFindFirst, count: projectCount, deleteMany: projectDeleteMany },
+    project: { findMany: projectFindMany, findFirst: projectFindFirst, count: projectCount, deleteMany: projectDeleteMany, create: projectCreate },
+    clipCollection: { findFirst: collectionFindFirst },
     clip: { findMany: clipFindMany, findFirst: clipFindFirst, count: clipCount, deleteMany: clipDeleteMany },
     clipDub: { findMany: dubs },
   },
@@ -24,7 +27,7 @@ const invalidateDashboardSummary = vi.fn(async () => {});
 vi.mock("@/lib/dashboard-summary-cache", () => ({ invalidateDashboardSummary }));
 vi.mock("@/lib/signed-media", () => ({ resignMediaUrl: vi.fn(async (u: string | null) => (u ? `${u}?signed` : null)) }));
 
-const { clipStatus, deleteClips, deleteProjects, draftStepsOf, getClipDetail, getDownloadLink, getProjectDetail, listClips, listProjects, projectStatus } = await import("./projects");
+const { clipStatus, deleteClips, deleteProjects, draftStepsOf, duplicateProject, getClipDetail, getCollection, getDownloadLink, getProjectDetail, listClips, listProjects, projectStatus } = await import("./projects");
 
 const run = (over: Record<string, unknown> = {}) => ({
   id: "p42",
@@ -54,6 +57,48 @@ const clipRow = (over: Record<string, unknown> = {}) => ({
 });
 
 beforeEach(() => vi.clearAllMocks());
+
+describe("status filter (PROJ-002)", () => {
+  it("counts everything unsettled as processing, the way projectStatus() does", async () => {
+    projectFindMany.mockResolvedValue([]);
+    await listProjects("u1", { status: "processing" });
+    const { notIn } = projectFindMany.mock.calls[0]![0].where.status as { notIn: string[] };
+    for (const s of ["draft", "failed", "completed", "ready"]) expect(notIn).toContain(s);
+    for (const s of ["queued", "analyzing", "rendering"]) expect(notIn).not.toContain(s);
+    await listProjects("u1", { status: "failed" });
+    expect(projectFindMany.mock.calls[1]![0].where).toMatchObject({ userId: "u1", status: "failed" });
+  });
+});
+
+describe("duplicateProject (PROJ-004)", () => {
+  it("copies the timeline into a new draft, without the export", async () => {
+    const doc = { tracks: { video: [{ assetId: "a1" }] } };
+    projectFindFirst.mockResolvedValue({ title: "x".repeat(200), productType: "editor", editorDoc: doc, sourceAssetId: "a1" });
+    expect(await duplicateProject("u1", "p1")).toEqual({ projectId: "copy1" });
+    expect(projectFindFirst.mock.calls[0]![0].where).toEqual({ id: "p1", userId: "u1" });
+    const { data } = projectCreate.mock.calls[0]![0];
+    expect(data).toMatchObject({ userId: "u1", productType: "editor", status: "draft", editorDoc: doc, sourceAssetId: "a1" });
+    expect((data.title as string).endsWith(" (copy)") && (data.title as string).length <= 200).toBe(true);
+    expect(data).not.toHaveProperty("videoUrl");
+  });
+  it("refuses an AutoClip run and someone else's project", async () => {
+    projectFindFirst.mockResolvedValueOnce({ title: "Run", productType: "auto-clip", editorDoc: null, sourceAssetId: null }).mockResolvedValueOnce(null);
+    expect(await duplicateProject("u1", "p1")).toBe("not-editor");
+    expect(await duplicateProject("u1", "theirs")).toBe("not-found");
+    expect(projectCreate).not.toHaveBeenCalled();
+  });
+});
+
+describe("getCollection (PROJ-006)", () => {
+  it("is the caller's only, with clips in the app's shape", async () => {
+    collectionFindFirst.mockResolvedValueOnce({ id: "k1", name: "Best hooks", items: [{ clip: clipRow() }] }).mockResolvedValueOnce(null);
+    expect(await getCollection("u1", "k1")).toMatchObject({ id: "k1", name: "Best hooks", clips: [{ id: "c1", rank: 1, favorite: true }] });
+    const a = collectionFindFirst.mock.calls[0]![0];
+    expect(a.where).toEqual({ id: "k1", userId: "u1" });
+    expect(a.select.items.where).toEqual({ clip: { project: { userId: "u1" } } });
+    expect(await getCollection("u1", "theirs")).toBeNull();
+  });
+});
 
 describe("status and draft progress", () => {
   it.each([

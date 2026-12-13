@@ -3,9 +3,9 @@ import { Image } from "expo-image";
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { useQueryClient } from "@tanstack/react-query";
-import { BottomSheet, Button, EmptyState, FilterPills, Header, Icon, IconButton, ScoreBadge, ScoreRing, SkeletonCard, StatusBadge, StatusBarScrim, TextField, useToast } from "@/components";
+import { BottomSheet, Button, EmptyState, FillSvg, FilterPills, Header, Icon, IconButton, ScoreBadge, ScoreRing, SkeletonCard, StatusBadge, StatusBarScrim, TextField, useToast } from "@/components";
 import { projects as projectsApi } from "@/lib/api";
 import { imageSource } from "@/lib/images";
 import { useScreenPadding } from "@/navigation/insets";
@@ -180,7 +180,7 @@ function TopClip({ clip, onPress }: { clip: Clip; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`Top clip: ${clip.title}, score ${clip.score}, ${mmss(clip.durationSec)}`} style={styles.hero}>
       <Image source={imageSource(clip.thumbnailUrl)} style={StyleSheet.absoluteFill} contentFit="cover" />
-      <Svg style={[StyleSheet.absoluteFill, { pointerEvents: "none" }]} width="100%" height="100%" preserveAspectRatio="none">
+      <FillSvg>
         <Defs>
           <LinearGradient id="top" x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0.3" stopColor={colors.bg} stopOpacity={0.2} />
@@ -188,7 +188,7 @@ function TopClip({ clip, onPress }: { clip: Clip; onPress: () => void }) {
           </LinearGradient>
         </Defs>
         <Rect x="0" y="0" width="100%" height="100%" fill="url(#top)" />
-      </Svg>
+      </FillSvg>
       <View style={styles.heroTop}>
         <View style={styles.onPhoto}>
           <StatusBadge label="Ready" tone="success" />
@@ -257,7 +257,7 @@ export function ClipGrid({ clips, onOpen, empty }: { clips: Clip[]; onOpen: (c: 
           style={[styles.tile, { width: tileW, height: Math.round((tileW * 14) / 9) }]}
         >
           <Image source={imageSource(c.thumbnailUrl)} style={StyleSheet.absoluteFill} contentFit="cover" />
-          <Svg style={[StyleSheet.absoluteFill, { pointerEvents: "none" }]} width="100%" height="100%" preserveAspectRatio="none">
+          <FillSvg>
             <Defs>
               <LinearGradient id={`g-${c.id}`} x1="0" y1="0" x2="0" y2="1">
                 <Stop offset="0.5" stopColor={colors.bg} stopOpacity={0} />
@@ -265,7 +265,7 @@ export function ClipGrid({ clips, onOpen, empty }: { clips: Clip[]; onOpen: (c: 
               </LinearGradient>
             </Defs>
             <Rect x="0" y="0" width="100%" height="100%" fill={`url(#g-${c.id})`} />
-          </Svg>
+          </FillSvg>
           <View style={styles.tileTop}>
             {c.score != null ? <ScoreBadge score={c.score} compact /> : <View />}
             {c.status === "rendering" || c.status === "queued" ? <View style={styles.onPhoto}><StatusBadge label="Rendering" tone="info" /></View> : c.status === "failed" ? <View style={styles.onPhoto}><StatusBadge label="Failed" tone="error" /></View> : c.favorite ? <Icon name="star" size={16} color={colors.warning} filled /> : null}

@@ -8,7 +8,7 @@ import { EDIT_ID, exportAsset, getEdit, getVoices, renderJob, startRender, runAi
 import { cancelToolJob, enhancePrompt, startToolJob, toolJob } from "@mocks/jobs";
 import { assistantReply, clearAssistant, getAssistantHistory, getHomeSummary, getTools } from "@mocks/home";
 import { captionIdeas, createPosts, deletePost, getPost, linkPost, listPosts, retryPost, updatePost } from "@mocks/social";
-import { deleteClips, deleteProjects, getClips, getProject, getProjects, renameProject, retryClip, setClipFavorite } from "@mocks/projects";
+import { createCollection, deleteClips, deleteCollection, deleteProjects, duplicateProject, getClips, getCollection, getCollections, getProject, getProjects, renameCollection, setInCollection, renameProject, retryClip, setClipFavorite } from "@mocks/projects";
 
 // The mock fixtures answering as /api/mobile/v1, behind the app's real API
 // client. Every screen test gets it (src/test/afterEnv.ts), so screens read
@@ -242,7 +242,9 @@ export const MOCK_ROUTES: Record<string, Route> = {
     const q = url.searchParams.get("q")?.toLowerCase() ?? "";
     const sort = (url.searchParams.get("sort") ?? "recent") as ProjectSort;
     const drafts = url.searchParams.get("drafts") === "1";
-    const list = sortProjects((await getProjects()).filter((p) => (!drafts || p.status === "draft") && (!q || p.title.toLowerCase().includes(q))), sort);
+    const status = url.searchParams.get("status");
+    const inStatus = (s: string) => !status || (status === "failed" ? s === "failed" : s === "processing" || s === "rendering");
+    const list = sortProjects((await getProjects()).filter((p) => inStatus(p.status) && (!drafts || p.status === "draft") && (!q || p.title.toLowerCase().includes(q))), sort);
     return ok(page(list, url, "projects"));
   },
   "GET /projects/:id/editor": async (url) => ok(await getEdit(idOf(url))),
@@ -309,6 +311,14 @@ export const MOCK_ROUTES: Record<string, Route> = {
     await deleteProjects(ids);
     return ok({ deleted: mine, skipped: 0 });
   },
+  "POST /projects/:id/duplicate": async (url) => [201, { projectId: await duplicateProject(idOf(url)) }],
+  "GET /collections": async () => ok(await getCollections()),
+  "POST /collections": async (_url, body) => [201, await createCollection(String(body.name))],
+  "GET /collections/:id": async (url) => ok(await getCollection(idOf(url))),
+  "PATCH /collections/:id": async (url, body) => (await renameCollection(idOf(url), String(body.name)), ok({ ok: true })),
+  "DELETE /collections/:id": async (url) => (await deleteCollection(idOf(url)), ok({ ok: true })),
+  "POST /collections/:id/clips": async (url, body) => (await setInCollection(idOf(url), body.clipIds as string[], true), ok({ ok: true })),
+  "DELETE /collections/:id/clips": async (url, body) => (await setInCollection(idOf(url), body.clipIds as string[], false), ok({ ok: true })),
   "GET /clips": async (url) => {
     const q = url.searchParams.get("q")?.toLowerCase() ?? "";
     const favorites = url.searchParams.get("favorites") === "1";

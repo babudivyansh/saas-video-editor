@@ -17,6 +17,7 @@ import { startEdit } from "../editor/open";
 import { mmss } from "./format";
 import { projectKeys, useClip } from "./queries";
 import { openReport } from "@/features/reports/ReportSheet";
+import { CollectionSheet } from "./CollectionSheet";
 import { DubList, DubSheet, useClipDubs } from "./DubSheet";
 import { track } from "@/lib/analytics";
 
@@ -34,6 +35,7 @@ export function ClipSheet({ clip, onClose }: { clip: Clip | null; onClose: () =>
   const [confirm, setConfirm] = useState(false);
   const [dubbing, setDubbing] = useState(false);
   const [layingOut, setLayingOut] = useState(false);
+  const [collecting, setCollecting] = useState(false);
   const [busy, setBusy] = useState<"retry" | "delete" | "download" | "share" | null>(null);
   const ready = clip?.status === "ready";
   const dubs = useClipDubs(ready ? clip!.id : null);
@@ -46,6 +48,7 @@ export function ClipSheet({ clip, onClose }: { clip: Clip | null; onClose: () =>
     setBusy(which);
     try {
       await fn();
+      void qc.invalidateQueries({ queryKey: projectKeys.collections }); // the clip may be open from one
       if (done) toast(done, "success");
       if (close) {
         setConfirm(false);
@@ -65,6 +68,7 @@ export function ClipSheet({ clip, onClose }: { clip: Clip | null; onClose: () =>
     patchClip({ favorite });
     try {
       await projects.updateClip(clip.id, { favorite });
+      void qc.invalidateQueries({ queryKey: projectKeys.collections });
     } catch (e) {
       patchClip({ favorite: !favorite });
       toast(apiErrorMessage(e), "error");
@@ -75,7 +79,7 @@ export function ClipSheet({ clip, onClose }: { clip: Clip | null; onClose: () =>
   const videoUrl = ready ? (detail.data?.videoUrl ?? null) : null;
   return (
     <>
-      <BottomSheet visible={!confirm && !dubbing && !layingOut} onClose={onClose} title={`#${clip.rank} · ${clip.title}`}>
+      <BottomSheet visible={!confirm && !dubbing && !layingOut && !collecting} onClose={onClose} title={`#${clip.rank} · ${clip.title}`} scroll>
         {videoUrl ? (
           <ClipPreview uri={videoUrl} aspect={clip.aspect} title={clip.title} />
         ) : (
@@ -151,6 +155,7 @@ export function ClipSheet({ clip, onClose }: { clip: Clip | null; onClose: () =>
           <Button label="Edit" icon="editor" iconPosition="start" variant="secondary" size="md" style={styles.cell} onPress={() => (onClose(), void startEdit({ from: "clip", clipId: clip.id }).then((err) => err && toast(err, "error")))} disabled={!ready} />
           <Button label="Dub" icon="globe" iconPosition="start" variant="secondary" size="md" style={styles.cell} disabled={!ready} onPress={() => setDubbing(true)} accessibilityHint="Dub this clip into another language" />
           <Button label="Layout" icon="crop" iconPosition="start" variant="secondary" size="md" style={styles.cell} disabled={clip.status === "queued" || clip.status === "rendering"} onPress={() => setLayingOut(true)} accessibilityHint="Re-render this clip in another layout" />
+          <Button label="Collect" icon="folder" iconPosition="start" variant="secondary" size="md" style={styles.cell} onPress={() => setCollecting(true)} accessibilityHint="Add this clip to a collection" />
         </View>
         {/* The clip's dubs live under it (TOOL-T1). */}
         <DubList dubs={dubs.data?.dubs ?? []} label={(code) => dubs.data?.languages.find((l) => l.code === code)?.label ?? code} />
@@ -160,6 +165,7 @@ export function ClipSheet({ clip, onClose }: { clip: Clip | null; onClose: () =>
         </View>
       </BottomSheet>
       <DubSheet clip={clip} visible={dubbing} onClose={() => setDubbing(false)} />
+      <CollectionSheet clipIds={[clip.id]} visible={collecting} onClose={() => setCollecting(false)} />
       <BottomSheet visible={layingOut} onClose={() => setLayingOut(false)} title="Change the layout">
         <Text style={type(13, "regular", { color: colors.fgMuted, lineHeight: 1.45 })}>
           The clip re-renders in the new layout, keeping its captions and cut. Free, up to 10 times a clip a day.
@@ -205,7 +211,8 @@ function ClipPreview({ uri, aspect, title }: { uri: string; aspect: Clip["aspect
   const ratio = aspect === "9:16" ? 9 / 16 : aspect === "16:9" ? 16 / 9 : aspect === "4:5" ? 4 / 5 : 1;
   return (
     <View style={[styles.preview, { aspectRatio: ratio, maxHeight: 420 }]} accessibilityLabel={`Preview of ${title}`}>
-      <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls fullscreenOptions={{ enable: true }} />
+      {/* A texture view scrolls and clips with the sheet; the default surface pokes out of it. */}
+      <VideoView surfaceType="textureView" player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls fullscreenOptions={{ enable: true }} />
     </View>
   );
 }

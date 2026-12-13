@@ -6,6 +6,7 @@ export { Checkbox } from "./Checkbox";
 export { Chip, FilterPills } from "./Chip";
 export { CreditsPill } from "./CreditsPill";
 export { EmptyState } from "./EmptyState";
+export { FillSvg } from "./FillSvg";
 export { Header } from "./Header";
 export { Icon, type IconName } from "./Icon";
 export { IconButton } from "./IconButton";

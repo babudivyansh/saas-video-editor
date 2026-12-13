@@ -40,6 +40,16 @@ export const PUSHED: Partial<Record<NotificationType, { pref: keyof PushPrefs | 
 
 export type PushInput = { userId: string; type: NotificationType; title: string; body?: string; href?: string };
 
+interface ExpoMessage {
+  to: string;
+  title: string;
+  body?: string;
+  sound: "default";
+  priority: "high" | "default";
+  channelId: string;
+  data: { type: string; href: string | null };
+}
+
 type ExpoTicket = { status: "ok"; id: string } | { status: "error"; message: string; details?: { error?: string } };
 
 const wants = (prefs: unknown, pref: keyof PushPrefs) => {
@@ -55,7 +65,7 @@ export async function sendPushes(inputs: PushInput[]): Promise<void> {
       where: { userId: { in: [...new Set(pushable.map((i) => i.userId))] }, provider: "expo" },
       select: { token: true, userId: true, pushPrefs: true },
     });
-    const messages = pushable.flatMap((i) => {
+    const messages = pushable.flatMap((i): ExpoMessage[] => {
       const rule = PUSHED[i.type]!;
       const href = appHref(i.href ?? null);
       return devices
@@ -64,38 +74,64 @@ export async function sendPushes(inputs: PushInput[]): Promise<void> {
           to: d.token,
           title: i.title,
           body: i.body,
-          sound: "default",
-          priority: "high",
+          sound: "default" as const,
+          priority: "high" as const,
           channelId: rule.channel,
           // Tapping it opens this screen in the app (null: just the app).
           data: { type: i.type, href },
         }));
     });
-    for (let start = 0; start < messages.length; start += BATCH) {
-      const batch = messages.slice(start, start + BATCH);
-      const res = await fetch(EXPO_PUSH_URL, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-          ...(env.EXPO_ACCESS_TOKEN ? { Authorization: `Bearer ${env.EXPO_ACCESS_TOKEN}` } : {}),
-        },
-        body: JSON.stringify(batch),
-        signal: AbortSignal.timeout(10_000),
-      });
-      if (!res.ok) {
-        logger.warn("push", `expo push request failed (${res.status})`, { count: batch.length });
-        continue;
-      }
-      const tickets = ((await res.json().catch(() => ({}))) as { data?: ExpoTicket[] }).data ?? [];
-      // A phone that uninstalled the app (or turned notifications off for
-      // good) answers DeviceNotRegistered: stop sending to it.
-      const gone = tickets.flatMap((t, n) => (t.status === "error" && t.details?.error === "DeviceNotRegistered" ? [batch[n]!.to] : []));
-      if (gone.length) await prisma.deviceToken.deleteMany({ where: { token: { in: gone } } });
-      const failed = tickets.filter((t) => t.status === "error" && t.details?.error !== "DeviceNotRegistered");
-      if (failed.length) logger.warn("push", `${failed.length} push(es) refused`, { reasons: [...new Set(failed.map((t) => (t.status === "error" ? (t.details?.error ?? t.message) : "")))] });
-    }
+    await deliver(messages);
   } catch (e) {
     logger.warn("push", "push send failed", { reason: (e as Error).message });
+  }
+}
+
+/**
+ * A feature announcement, to the phones whose owner turned on "New features"
+ * (NOTIF-005; off by default, so never-set means no). Called once per
+ * announcement by the feature-announcements cron, beside its email. Never
+ * throws; returns how many phones it went to.
+ */
+export async function pushAnnouncement(a: { title: string; body: string; ctaUrl: string | null }): Promise<number> {
+  try {
+    const devices = await prisma.deviceToken.findMany({
+      where: { provider: "expo", pushPrefs: { path: ["announcements"], equals: true }, user: { deactivatedAt: null, suspendedAt: null } },
+      select: { token: true },
+    });
+    const body = a.body.length > 170 ? `${a.body.slice(0, 169).trimEnd()}…` : a.body;
+    await deliver(devices.map((d) => ({ to: d.token, title: a.title, body, sound: "default", priority: "default", channelId: "news", data: { type: "announcement", href: appHref(a.ctaUrl) ?? "/home" } })));
+    return devices.length;
+  } catch (e) {
+    logger.warn("push", "announcement push failed", { reason: (e as Error).message });
+    return 0;
+  }
+}
+
+/** Sends messages to Expo in batches, and forgets phones that no longer exist. */
+async function deliver(messages: ExpoMessage[]): Promise<void> {
+  for (let start = 0; start < messages.length; start += BATCH) {
+    const batch = messages.slice(start, start + BATCH);
+    const res = await fetch(EXPO_PUSH_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        ...(env.EXPO_ACCESS_TOKEN ? { Authorization: `Bearer ${env.EXPO_ACCESS_TOKEN}` } : {}),
+      },
+      body: JSON.stringify(batch),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) {
+      logger.warn("push", `expo push request failed (${res.status})`, { count: batch.length });
+      continue;
+    }
+    const tickets = ((await res.json().catch(() => ({}))) as { data?: ExpoTicket[] }).data ?? [];
+    // A phone that uninstalled the app (or turned notifications off for
+    // good) answers DeviceNotRegistered: stop sending to it.
+    const gone = tickets.flatMap((t, n) => (t.status === "error" && t.details?.error === "DeviceNotRegistered" ? [batch[n]!.to] : []));
+    if (gone.length) await prisma.deviceToken.deleteMany({ where: { token: { in: gone } } });
+    const failed = tickets.filter((t) => t.status === "error" && t.details?.error !== "DeviceNotRegistered");
+    if (failed.length) logger.warn("push", `${failed.length} push(es) refused`, { reasons: [...new Set(failed.map((t) => (t.status === "error" ? (t.details?.error ?? t.message) : "")))] });
   }
 }

@@ -43,6 +43,28 @@
             "BROWSABLE",
             "DEFAULT"
           ]
+        },
+        {
+          "action": "SEND",
+          "data": [
+            {
+              "mimeType": "video/*"
+            }
+          ],
+          "category": [
+            "DEFAULT"
+          ]
+        },
+        {
+          "action": "SEND",
+          "data": [
+            {
+              "mimeType": "text/plain"
+            }
+          ],
+          "category": [
+            "DEFAULT"
+          ]
         }
       ]
     },
@@ -96,16 +118,6 @@
           "url": "https://sentry.io/",
           "project": "clipiro-android",
           "organization": "clipiro"
-        }
-      ],
-      [
-        "expo-share-intent",
-        {
-          "androidIntentFilters": [
-            "text/*",
-            "video/*"
-          ],
-          "disableIOS": true
         }
       ]
     ],

@@ -110,3 +110,20 @@ Preview build on the Pixel 7 emulator (Android 15) and the owner's phone, signed
 | 6 | Sign-up terms checkbox: the whole row (box and the Terms/Privacy links) was one checkbox, so TalkBack couldn't reach the links and a tap on the row's middle opened the Terms page instead of ticking the box (found by Maestro on the phone) | Major (a11y) | `components/Checkbox.tsx`: with a rich label the box is the checkbox (44 pt via hitSlop) and the label sits beside it; plain-text labels unchanged |
 
 Minor, not fixed: My Voices lists 24 narrators while the web catalogue has 222 ("Browse all" opens the full list; check that the first page is the right one); content scrolls visibly behind the transparent status bar on Home.
+
+### Sprint 12 device run (2026-12-13)
+
+Nothing Phone (2a) Plus, Android 17, USB. Development build against a local server with a throwaway database and a fake S3 (nothing real uploaded or spent), plus the preview (release) build.
+
+| Check | Result |
+|---|---|
+| Cold start (release build) | 1.12 s first launch, then 0.61–0.66 s to the first screen (target ≤ 2.5 s) |
+| Background upload | ✅ 135,714,351 bytes arrived whole with the app closed, the screen off and Doze forced. The service shows "Uploading … %" and stops after |
+| Upload after the app is killed | ✅ Resumes from the last finished part |
+| Share a link, a video (Google Photos), an image, YouTube, a file we can't read | ✅ Filled in, or a clear message. A 129 MB video is ready in under 2 s |
+| Share with the app closed (release build) | ✅ No crash. **Owed: finish it signed in** |
+| Save a clip to the gallery, share a clip's captions | ✅ DCIM; `.srt` opens in the share sheet |
+| Text at 1.3×, a 16:9 phone, a 750 dp wide screen | ✅ |
+| Every new screen of Sprint 12 | ✅ |
+
+**Owed:** a budget and a flagship phone, Android 10–12 gallery save, TalkBack walk-through, scrolling frame rate, facecam framing compared with the web, a save on 3 real web projects, a live upload checked in Content review, and reset-password links (needs `ANDROID_APP_CERT_SHA256`; the EAS upload key's SHA-256 is `31:6D:CE:9C:E5:03:59:05:75:CD:7E:A0:22:62:D4:40:7A:77:09:FD:14:18:4A:8E:D1:B7:FC:2E:6A:D0:B0:50`, and Play adds its own signing key's).

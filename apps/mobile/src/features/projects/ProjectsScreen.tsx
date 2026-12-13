@@ -1,16 +1,17 @@
-import { PROJECT_SORTS, draftProgress, type ProjectSort, type ProjectSummary } from "@clipiro/shared";
+import { PROJECT_SORTS, draftProgress, type ProjectSort, type ProjectStatusFilter, type ProjectSummary } from "@clipiro/shared";
 import { FlashList } from "@shopify/flash-list";
 import { useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
-import { router, type Href } from "expo-router";
+import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import {
   BottomSheet,
   Button,
   ConfirmSheet,
   EmptyState,
+  FillSvg,
   Header,
   Icon,
   IconButton,
@@ -63,7 +64,10 @@ export function ProjectsScreen() {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<ProjectSort>("recent");
   const q = useDebounced(query.trim());
-  const list = useProjectList({ q, sort });
+  // The Processing and Failed chips (PROJ-002) narrow this same list.
+  const { show } = useLocalSearchParams<{ show?: string }>();
+  const status: ProjectStatusFilter | undefined = show === "processing" || show === "failed" ? show : undefined;
+  const list = useProjectList({ q, sort, status });
   const drafts = useProjectList({ drafts: true });
   const [sheet, setSheet] = useState<"sort" | "actions" | "rename" | "delete" | null>(null);
   const [target, setTarget] = useState<ProjectSummary | null>(null);
@@ -113,13 +117,14 @@ export function ProjectsScreen() {
                 setQuery("");
               }}
             />
+            <IconButton icon="star" accessibilityLabel="Clip collections" onPress={() => router.push("/projects/collections")} />
             <IconButton icon="folder" accessibilityLabel="Assets" onPress={() => router.push("/projects/assets")} />
           </>
         }
       />
       {searching ? <TextField label="Search projects" hideLabel leadingIcon="search" value={query} onChangeText={setQuery} placeholder="Search projects" autoFocus returnKeyType="search" /> : null}
-      <ProjectChips value="all" />
-      {draft && !q && !firstLoad && !list.isError ? (
+      <ProjectChips value={status ?? "all"} />
+      {draft && !q && !status && !firstLoad && !list.isError ? (
         <Pressable
           onPress={() => router.push(projectHref(draft))}
           accessibilityRole="button"
@@ -149,12 +154,18 @@ export function ProjectsScreen() {
         </>
       ) : list.isError && !list.data ? (
         <EmptyState tone="error" title="Couldn’t load your projects" body={apiErrorMessage(list.error)} action={{ label: "Try again", onPress: () => list.refetch() }} />
+      ) : list.total === 0 && !q && status ? (
+        <EmptyState
+          icon={status === "failed" ? "check" : "clock"}
+          title={status === "failed" ? "Nothing failed" : "Nothing processing"}
+          body={status === "failed" ? "Runs that don’t finish show up here, with anything you paid refunded." : "Runs in progress show up here until their clips are ready."}
+        />
       ) : list.total === 0 && !q ? (
         <EmptyState icon="projects" title="No projects yet" body="Turn a long video into clips, or start a fresh edit." action={{ label: "Start with AutoClip", onPress: () => router.push("/create/autoclip") }} />
       ) : (
         <View style={styles.listHead}>
           <Text style={text.label} accessibilityRole="header">
-            {q ? `Results · ${list.total}` : `All projects · ${list.total}`}
+            {q ? `Results · ${list.total}` : `${status === "failed" ? "Failed" : status === "processing" ? "Processing" : "All projects"} · ${list.total}`}
           </Text>
           <Pressable onPress={() => setSheet("sort")} accessibilityRole="button" accessibilityLabel={`Sort: ${PROJECT_SORTS.find((s) => s.id === sort)?.label}`} style={styles.sortBtn}>
             <Text style={type(12, "regular", { color: colors.fgMuted })}>{PROJECT_SORTS.find((s) => s.id === sort)?.label}</Text>
@@ -178,6 +189,8 @@ export function ProjectsScreen() {
             <ProjectCard p={item} onLongPress={() => act(item)} />
           </View>
         )}
+        // The header grows and shrinks with the filter; keeping "your place" would scroll its chips away.
+        maintainVisibleContentPosition={{ disabled: true }}
         ListHeaderComponent={header}
         ListFooterComponent={list.isFetchingNextPage ? <ActivityIndicator color={colors.emeraldBright} style={{ marginVertical: 16 }} /> : null}
         onEndReached={() => list.hasNextPage && !list.isFetchingNextPage && void list.fetchNextPage()}
@@ -203,6 +216,18 @@ export function ProjectsScreen() {
         <View style={{ gap: 8 }}>
           <Button label="Open" variant="secondary" size="sm" fullWidth onPress={() => (setSheet(null), target && router.push(projectHref(target)))} />
           <Button label="Rename" icon="pencil" iconPosition="start" variant="secondary" size="sm" fullWidth onPress={() => setSheet("rename")} />
+          {target?.kind === "editor" ? (
+            <Button
+              label="Duplicate"
+              icon="plus"
+              iconPosition="start"
+              variant="secondary"
+              size="sm"
+              fullWidth
+              loading={busy}
+              onPress={() => run(() => projectsApi.duplicate(target.id), "Duplicated. The copy is at the top of your projects.")}
+            />
+          ) : null}
           <Button label="Delete" icon="trash" iconPosition="start" variant="danger" size="sm" fullWidth onPress={() => setSheet("delete")} />
         </View>
       </BottomSheet>
@@ -238,14 +263,14 @@ function ProjectCard({ p, onLongPress }: { p: ProjectSummary; onLongPress: () =>
       onLongPress={onLongPress}
       accessibilityRole="button"
       accessibilityLabel={`${p.title}. ${status.label}. ${meta(p)}`}
-      accessibilityHint="Long-press to rename or delete"
-      accessibilityActions={[{ name: "longpress", label: "Rename or delete" }]}
+      accessibilityHint="Long-press for more actions"
+      accessibilityActions={[{ name: "longpress", label: "More actions" }]}
       onAccessibilityAction={(e) => e.nativeEvent.actionName === "longpress" && onLongPress()}
       style={styles.card}
     >
       <View style={styles.cardThumb}>
         <Image source={imageSource(p.thumbnailUrl)} style={StyleSheet.absoluteFill} contentFit="cover" />
-        <Svg style={[StyleSheet.absoluteFill, { pointerEvents: "none" }]} width="100%" height="100%" preserveAspectRatio="none">
+        <FillSvg>
           <Defs>
             <LinearGradient id={`pc-${p.id}`} x1="0" y1="0" x2="0" y2="1">
               <Stop offset="0.55" stopColor={colors.bg} stopOpacity={0} />
@@ -253,7 +278,7 @@ function ProjectCard({ p, onLongPress }: { p: ProjectSummary; onLongPress: () =>
             </LinearGradient>
           </Defs>
           <Rect x="0" y="0" width="100%" height="100%" fill={`url(#pc-${p.id})`} />
-        </Svg>
+        </FillSvg>
         <View style={styles.badgeTL}>
           <StatusBadge label={status.label} tone={status.tone} />
         </View>

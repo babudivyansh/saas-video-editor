@@ -15,7 +15,7 @@ vi.mock("@/lib/social/oauth", () => ({ appUrl: () => "https://clipiro.com" }));
 const fetchMock = vi.fn();
 vi.stubGlobal("fetch", fetchMock);
 
-const { PUSHED, sendPushes } = await import("./push");
+const { PUSHED, pushAnnouncement, sendPushes } = await import("./push");
 const { PUSH_TYPES } = await import("./notify");
 
 const READY = { userId: "u1", type: "autoclip_render_complete" as const, title: "Your clips are ready 🎉", body: "12 clips finished rendering.", href: "/dashboard/create/auto-clip?project=p42" };
@@ -24,6 +24,20 @@ const sent = () => JSON.parse(fetchMock.mock.calls[0]![1].body as string) as Rec
 beforeEach(() => {
   vi.clearAllMocks();
   fetchMock.mockResolvedValue(new Response(JSON.stringify({ data: [{ status: "ok", id: "t1" }, { status: "ok", id: "t2" }] })));
+});
+
+describe("pushAnnouncement (NOTIF-005)", () => {
+  it("goes only to phones that turned it on, opening the app's screen", async () => {
+    findMany.mockResolvedValue([{ token: "ExponentPushToken[a]" }]);
+    expect(await pushAnnouncement({ title: "New voices", body: "x".repeat(300), ctaUrl: "/dashboard/tools/voiceover" })).toBe(1);
+    expect(findMany.mock.calls[0]![0].where).toEqual({ provider: "expo", pushPrefs: { path: ["announcements"], equals: true }, user: { deactivatedAt: null, suspendedAt: null } });
+    expect(sent()[0]).toMatchObject({ channelId: "news", title: "New voices", data: { type: "announcement", href: "/create/ai-media?tab=voiceover" } });
+    expect((sent()[0]!.body as string).length).toBeLessThanOrEqual(170);
+  });
+  it("never throws", async () => {
+    findMany.mockRejectedValueOnce(new Error("db down"));
+    expect(await pushAnnouncement({ title: "t", body: "b", ctaUrl: null })).toBe(0);
+  });
 });
 
 describe("sendPushes", () => {

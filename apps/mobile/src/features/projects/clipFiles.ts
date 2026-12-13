@@ -79,6 +79,14 @@ export async function shareVideo(url: string, name: string, title: string, mimeT
   await Sharing.shareAsync(await fetchVideoFile(url, name), { mimeType, dialogTitle: title });
 }
 
+/** Writes a small text file (subtitles) and opens Android's share sheet with it. */
+export async function shareTextFile(body: string, name: string, mimeType: string, title: string): Promise<void> {
+  const file = new File(Paths.cache, name);
+  if (file.exists) file.delete();
+  await file.write(body);
+  await Sharing.shareAsync(file.uri, { mimeType, dialogTitle: title });
+}
+
 /** Saves clips to the gallery, one at a time; `onEach` reports how many are done. */
 export async function saveClipsToGallery(clipIds: string[], onEach?: (done: number) => void): Promise<void> {
   let i = 0;

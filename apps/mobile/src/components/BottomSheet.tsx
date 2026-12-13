@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
-import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, derived, radius, type } from "@/theme";
 import { IconButton } from "./IconButton";
+import { ToastOutlet } from "./Toast";
 
 // Sheet: radius 24 top corners, surface2, lineStrong top border, 40×4 handle
 // (design/screens/BN-EdCaptions.html panel). Built on Modal so it works with
@@ -12,11 +13,14 @@ export function BottomSheet({
   visible,
   onClose,
   title,
+  scroll = false,
   children,
 }: {
   visible: boolean;
   onClose: () => void;
   title?: string;
+  /** For content that can outgrow a short phone (or large text): the body scrolls, the title and close button stay. */
+  scroll?: boolean;
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
@@ -35,9 +39,16 @@ export function BottomSheet({
               <IconButton icon="close" accessibilityLabel="Close" variant="plain" onPress={onClose} />
             </View>
           ) : null}
-          {children}
+          {scroll ? (
+            <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+              {children}
+            </ScrollView>
+          ) : (
+            children
+          )}
         </View>
       </KeyboardAvoidingView>
+      <ToastOutlet active={visible} />
     </Modal>
   );
 }
@@ -45,7 +56,10 @@ export function BottomSheet({
 const styles = StyleSheet.create({
   root: { flex: 1, justifyContent: "flex-end" },
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: derived.scrim },
+  body: { flexGrow: 0, flexShrink: 1 },
+  bodyContent: { gap: 12 },
   sheet: {
+    maxHeight: "94%",
     borderTopLeftRadius: radius.sheet,
     borderTopRightRadius: radius.sheet,
     backgroundColor: colors.surface2,

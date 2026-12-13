@@ -12,6 +12,7 @@ import { ClipsScreen } from "../ClipsScreen";
 import { DraftsScreen } from "../DraftsScreen";
 import { ProjectScreen } from "../ProjectScreen";
 import { ProjectsScreen } from "../ProjectsScreen";
+import { CollectionScreen, CollectionsScreen } from "../CollectionsScreen";
 import { useProjectList } from "../queries";
 
 const routes = {
@@ -20,6 +21,8 @@ const routes = {
   "projects/videos-reels-shorts": ClipsScreen,
   "projects/[projectId]": ProjectScreen,
   "projects/assets/index": () => null,
+  "projects/collections/index": CollectionsScreen,
+  "projects/collections/[id]": CollectionScreen,
   editor: () => null,
   composer: () => null,
   "create/autoclip": () => null,
@@ -99,6 +102,29 @@ describe("All projects", () => {
     expect(screen.queryByText("Summit at dawn")).toBeNull();
   });
 
+  it("narrows to what's processing or failed (PROJ-002)", async () => {
+    await open("/projects");
+    await screen.findByText("All projects · 14");
+    await fireEvent.press(screen.getByTestId("filter-failed"));
+    expect(await screen.findByText("Failed · 1")).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: /^Studio Q&A\. Failed/ })).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: /^Continue editing/ })).toBeNull();
+    await fireEvent.press(screen.getByTestId("filter-processing"));
+    expect(await screen.findByText("Processing · 2")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId("filter-all"));
+    expect(await screen.findByText("All projects · 14")).toBeOnTheScreen();
+  });
+
+  it("duplicates an editor project, and doesn't offer it for an AutoClip run (PROJ-004)", async () => {
+    await open("/projects");
+    await fireEvent(await screen.findByRole("button", { name: /^Summit sunrise\. Ready/ }), "longPress");
+    expect(screen.queryByRole("button", { name: "Duplicate" })).toBeNull();
+    await fireEvent(screen.getByRole("button", { name: /^Guest intro\. Draft/ }), "longPress");
+    await press("Duplicate");
+    expect(await screen.findByRole("button", { name: /^Guest intro \(copy\)\. Draft/ })).toBeOnTheScreen();
+    expect(screen.getByText("All projects · 15")).toBeOnTheScreen();
+  });
+
   it("guides a new account and recovers from errors", async () => {
     setMockScenario("projects", "empty");
     const { unmount } = await open("/projects");
@@ -171,6 +197,33 @@ describe("Clip views", () => {
     expect(server.to("POST", "/clips/delete")).toHaveLength(1);
     expect(server.to("POST", "/clips/delete")[0]!.body).toEqual({ ids: ["c1", "c2"] });
     server.restore();
+  });
+});
+
+describe("Collections (PROJ-006)", () => {
+  it("lists them, makes one and opens it", async () => {
+    const r = await open("/projects/collections");
+    expect(await screen.findByRole("button", { name: /^Best hooks/ })).toBeOnTheScreen();
+    await press("New collection");
+    await fireEvent.changeText(screen.getByLabelText("Name"), "Client picks");
+    await press("Save");
+    await fireEvent.press(await screen.findByRole("button", { name: /^Client picks/ }));
+    await waitFor(() => expect(r.getPathname()).toMatch(/^\/projects\/collections\/col_/));
+    expect(await screen.findByText("No clips in here yet")).toBeOnTheScreen();
+  });
+
+  it("takes a clip out, and deletes the collection but not its clips", async () => {
+    const r = await open("/projects/collections/col_hooks");
+    expect(await screen.findByText("2 clips")).toBeOnTheScreen();
+    await press("Collection options");
+    await press("Take clips out");
+    await press("Take out Nobody tells you this part");
+    expect(await screen.findByText("1 clip")).toBeOnTheScreen();
+    await press("Collection options");
+    await press("Delete collection");
+    await act(async () => press("Delete collection"));
+    await waitFor(() => expect(r.getPathname()).toBe("/projects/collections"));
+    expect(await screen.findByText("No collections yet")).toBeOnTheScreen();
   });
 });
 
@@ -281,6 +334,24 @@ describe("Project detail", () => {
     expect(MediaLibrary.requestPermissionsAsync).not.toHaveBeenCalled();
     await act(async () => press("Share"));
     expect(Sharing.shareAsync).toHaveBeenCalledWith(expect.stringMatching(/\.mp4$/), expect.objectContaining({ mimeType: "video/mp4" }));
+  });
+
+  it("adds a clip to a new collection from its sheet (PROJ-006)", async () => {
+    server.restore();
+    server = installFakeApi({
+      "GET /projects/:id": () => [200, detail],
+      "GET /collections": () => [200, { collections: [], favorites: 0 }],
+      "POST /collections": (b) => [201, { id: "col9", name: b.name, clipCount: 0 }],
+      "POST /collections/:id/clips": () => [200, { ok: true }],
+    });
+    await open("/projects/founders-pod-ep-42");
+    await screen.findByText("10 ready · 1 rendering · 1 failed");
+    await fireEvent.press(screen.getByRole("button", { name: /^The exact cold-email script/ }));
+    await press("Collect");
+    await fireEvent.changeText(await screen.findByLabelText("New collection"), "Best hooks");
+    await act(async () => press("Create and add"));
+    expect(await screen.findByText("Added to “Best hooks”.")).toBeOnTheScreen();
+    expect(server.to("POST", "/collections/col9/clips")[0]!.body).toEqual({ clipIds: [detail.clips.find((c) => c.title.startsWith("The exact cold"))!.id] });
   });
 
   it("says when the gallery refuses the file", async () => {

@@ -1,8 +1,8 @@
 import { Image } from "expo-image";
 import { router, type Href } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
-import { CreditsPill, Header, Icon, SectionHeader, StatusBarScrim, useToast, type IconName } from "@/components";
+import { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import { FillSvg, CreditsPill, Header, Icon, SectionHeader, StatusBarScrim, useToast, type IconName } from "@/components";
 import { sample, type SampleImage } from "@/lib/images";
 import { useScreenPadding } from "@/navigation/insets";
 import { colors, derived, radius, text, type } from "@/theme";
@@ -156,7 +156,7 @@ function BigCard({ title, body, icon, photo, href, onPress }: { title: string; b
 /** Top-to-bottom darkening over a photo. */
 function Fade({ id, from, to, start, color }: { id: string; from: number; to: number; start: number; color: string }) {
   return (
-    <Svg style={[StyleSheet.absoluteFill, { pointerEvents: "none" }]} width="100%" height="100%" preserveAspectRatio="none">
+    <FillSvg>
       <Defs>
         <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
           <Stop offset={start} stopColor={color} stopOpacity={from} />
@@ -164,7 +164,7 @@ function Fade({ id, from, to, start, color }: { id: string; from: number; to: nu
         </LinearGradient>
       </Defs>
       <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${id})`} />
-    </Svg>
+    </FillSvg>
   );
 }
 

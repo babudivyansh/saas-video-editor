@@ -7,9 +7,11 @@ import { projects } from "@/lib/api";
 // the counts and results cover everything, not just what's loaded.
 export const projectKeys = {
   all: ["projects"] as const,
-  list: (o: ProjectListOptions) => ["projects", "list", { q: o.q?.trim() ?? "", sort: o.sort ?? "recent", drafts: !!o.drafts }] as const,
+  list: (o: ProjectListOptions) => ["projects", "list", { q: o.q?.trim() ?? "", sort: o.sort ?? "recent", drafts: !!o.drafts, status: o.status ?? null }] as const,
   detail: (id: string) => ["projects", "detail", id] as const,
   clip: (id: string) => ["projects", "clip", id] as const,
+  collections: ["projects", "collections"] as const,
+  collection: (id: string) => ["projects", "collections", id] as const,
   clips: (o: ClipListOptions) => ["projects", "clips", { aspect: o.aspect ?? null, favorites: !!o.favorites, q: o.q?.trim() ?? "" }] as const,
 };
 
@@ -28,6 +30,8 @@ export function useProjectList(o: ProjectListOptions = {}) {
     getNextPageParam: (last) => last.nextCursor,
     // A new search or sort keeps the last results up until its answer lands.
     placeholderData: keepPreviousData,
+    // "Processing" empties itself as runs finish.
+    refetchInterval: o.status === "processing" ? POLL_MS * 3 : false,
   });
   return { ...q, items: q.data?.pages.flatMap((p) => p.projects) ?? [], total: q.data?.pages[0]?.total ?? 0 };
 }
@@ -51,6 +55,9 @@ export const useProject = (id: string) =>
     queryFn: () => projects.get(id),
     refetchInterval: (q) => (working(q.state.data) ? POLL_MS : false),
   });
+/** The person's clip collections (PROJ-006). */
+export const useCollections = (enabled = true) => useQuery({ queryKey: projectKeys.collections, queryFn: projects.collections, enabled });
+export const useCollection = (id: string) => useQuery({ queryKey: projectKeys.collection(id), queryFn: () => projects.collection(id), enabled: !!id });
 /** One clip with its signed video link and the AI's reasoning. */
 export const useClip = (id: string | null) =>
   useQuery({ queryKey: projectKeys.clip(id ?? ""), queryFn: () => projects.clip(id!), enabled: !!id, staleTime: 5 * 60 * 1000 });

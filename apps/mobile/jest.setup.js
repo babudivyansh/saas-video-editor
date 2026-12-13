@@ -60,7 +60,7 @@ jest.mock("expo-image-picker", () => ({ launchImageLibraryAsync: jest.fn(async (
 
 // expo-notifications (native). Tests set the permission answers they need.
 jest.mock("expo-notifications", () => ({
-  AndroidImportance: { HIGH: 4 },
+  AndroidImportance: { HIGH: 4, DEFAULT: 3 },
   setNotificationHandler: jest.fn(),
   setNotificationChannelAsync: jest.fn(async () => null),
   getPermissionsAsync: jest.fn(async () => ({ status: "undetermined", canAskAgain: true })),
@@ -121,16 +121,21 @@ jest.mock("expo-audio", () => {
   return { __player: player, createAudioPlayer: jest.fn(() => player) };
 });
 
-// expo-share-intent (native). Tests set what was shared with global.__shareIntent.
-jest.mock("expo-share-intent", () => {
-  const empty = { files: null, text: null, webUrl: null, type: null };
-  return {
-    useShareIntent: () => {
-      const s = global.__shareIntent ?? null;
-      return { isReady: true, hasShareIntent: !!s, shareIntent: s ?? empty, resetShareIntent: () => void (global.__shareIntent = null), error: null };
+// modules/share-intake (native). Tests set what was shared with global.__shared.
+jest.mock("./modules/share-intake", () => ({
+  __esModule: true,
+  default: {
+    take: async () => {
+      const s = global.__shared ?? null;
+      global.__shared = null;
+      return s;
     },
-  };
-});
+    addListener: (_e, fn) => {
+      global.__onShared = fn;
+      return { remove: () => {} };
+    },
+  },
+}));
 
 // expo-store-review (native): available, and asking does nothing.
 jest.mock("expo-store-review", () => ({

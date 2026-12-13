@@ -18,7 +18,7 @@ import { track } from "@/lib/analytics";
 
 const devices = notificationsApi(api);
 const PREFS_KEY = "clipiro.pushPrefs";
-export const DEFAULT_PUSH_PREFS: PushPrefs = { renderFinished: true, postPublished: true, lowBalance: true, planReminders: true, uploads: true };
+export const DEFAULT_PUSH_PREFS: PushPrefs = { renderFinished: true, postPublished: true, lowBalance: true, planReminders: true, uploads: true, announcements: false };
 
 /** "unavailable": this build can't get a push token (no EAS project / Firebase config). */
 export type PushPermission = "granted" | "undetermined" | "denied" | "unavailable";
@@ -58,6 +58,7 @@ async function ensureChannels() {
   await Notifications.setNotificationChannelAsync("clips", { name: "Clips ready", importance: AndroidImportance.HIGH });
   await Notifications.setNotificationChannelAsync("account", { name: "Account and billing", importance: AndroidImportance.HIGH });
   await Notifications.setNotificationChannelAsync("posts", { name: "Posts", importance: AndroidImportance.HIGH });
+  await Notifications.setNotificationChannelAsync("news", { name: "New features", importance: AndroidImportance.DEFAULT });
   channelsReady = true;
 }
 

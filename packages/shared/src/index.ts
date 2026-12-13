@@ -30,6 +30,7 @@ export * from "./editor/timeline-utils";
 export * from "./api/editor";
 export * from "./api/create";
 export * from "./editor/captions";
+export * from "./editor/srt";
 export * from "./captions/templates";
 export * from "./captions/emoji";
 export * from "./captions/style";

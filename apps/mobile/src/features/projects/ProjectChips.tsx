@@ -8,10 +8,16 @@ import { FilterPills } from "@/components";
 const HREF: Record<ProjectFilter, Href> = {
   all: "/projects",
   drafts: "/projects/drafts",
+  // The same list, narrowed by status (PROJ-002).
+  processing: { pathname: "/projects", params: { show: "processing" } },
+  failed: { pathname: "/projects", params: { show: "failed" } },
   vertical: { pathname: "/projects/videos-reels-shorts", params: { shape: "vertical" } },
   wide: { pathname: "/projects/videos-reels-shorts", params: { shape: "wide" } },
   square: { pathname: "/projects/videos-reels-shorts", params: { shape: "square" } },
 };
+
+/** The chips that show the Projects list itself, not another screen. */
+const ON_LIST: readonly ProjectFilter[] = ["all", "processing", "failed"];
 
 export function ProjectChips({ value }: { value: ProjectFilter }) {
   return (
@@ -21,8 +27,10 @@ export function ProjectChips({ value }: { value: ProjectFilter }) {
       value={value}
       onChange={(next) => {
         if (next === value) return;
-        if (next === "all") return router.dismissTo("/projects");
-        if (value === "all") router.push(HREF[next]);
+        const toList = ON_LIST.includes(next);
+        if (toList && ON_LIST.includes(value)) return router.setParams({ show: next === "all" ? "" : next });
+        if (toList) return router.dismissTo(next === "all" ? { pathname: "/projects", params: { show: "" } } : HREF[next]);
+        if (ON_LIST.includes(value)) router.push(HREF[next]);
         else router.replace(HREF[next]);
       }}
     />

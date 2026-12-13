@@ -3,9 +3,10 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import {
   EmptyState,
+  FillSvg,
   FilterPills,
   Header,
   Icon,
@@ -134,7 +135,7 @@ function RecommendedCard({ tool, onPress }: { tool: Tool; onPress: () => void })
       style={({ pressed }) => [styles.rec, pressed && { opacity: 0.85 }]}
     >
       {photo ? <Image source={sample(photo)} style={[StyleSheet.absoluteFill, { opacity: 0.5 }]} contentFit="cover" /> : null}
-      <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" preserveAspectRatio="none">
+      <FillSvg>
         <Defs>
           <LinearGradient id={`rec-${tool.id}`} x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0.2" stopColor={colors.bg} stopOpacity={0.1} />
@@ -142,7 +143,7 @@ function RecommendedCard({ tool, onPress }: { tool: Tool; onPress: () => void })
           </LinearGradient>
         </Defs>
         <Rect x="0" y="0" width="100%" height="100%" fill={`url(#rec-${tool.id})`} />
-      </Svg>
+      </FillSvg>
       <View style={styles.recTop}>
         <Icon name={TOOL_ICONS[tool.id] ?? "sparkle"} size={22} color={colors.emeraldBright} />
         <View style={styles.costPill}>

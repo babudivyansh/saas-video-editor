@@ -153,6 +153,8 @@ export function ClipsScreen() {
         numColumns={cols}
         extraData={picked}
         renderItem={({ item }) => <View style={styles.cell}>{tile(item)}</View>}
+        // The header grows and shrinks with the filter; keeping "your place" would scroll its chips away.
+        maintainVisibleContentPosition={{ disabled: true }}
         ListHeaderComponent={header}
         ListFooterComponent={clips.isFetchingNextPage ? <ActivityIndicator color={colors.emeraldBright} style={{ marginVertical: 16 }} /> : null}
         onEndReached={() => clips.hasNextPage && !clips.isFetchingNextPage && void clips.fetchNextPage()}
