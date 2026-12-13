@@ -40,9 +40,11 @@ that version, update it in `package.json` and `build.sh` with the new checksum.
 
 ## Numbers
 
-- HyperFrames' stack, measured on AWS 2026-12-13 (2 GB): 12-23 s and about
-  $0.001 per graphic.
-- This function in local Linux, the same day: 4-6 s per graphic.
+Measured on AWS (ap-south-1, 3008 MB), 2026-12-13, for a 2.5 s title:
+
+- 12 s warm, 15 s cold, four at once in 16 s. 791 MB of memory at most.
+- About $0.0006 each (13 s at $0.0000167 per GB-second), before the free allowance.
+- A whole real edit of a 26 s take, animated title included: 68 s.
 - An edit makes at most 4 graphics, at the same time. New AWS accounts may run
   only 10 functions at once; past that, edits fall back to plain text. Ask AWS
   for a higher "Concurrent executions" limit as use grows.
