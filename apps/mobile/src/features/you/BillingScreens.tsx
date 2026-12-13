@@ -3,7 +3,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { Press } from "@/motion/pieces";
 import { Button, ConfirmSheet, EmptyState, Icon, ListGroup, ListRow, ScoreRing, SkeletonCard, StatusBadge, useToast, type IconName } from "@/components";
 import { API_URL, me, tokenStore } from "@/lib/api";
 import { apiErrorMessage as errorMessage } from "@/lib/errors";
@@ -63,11 +64,11 @@ export function CreditsScreen() {
           : `Plan minutes and credits refill each month${a?.plan.renewsAt ? `, next on ${longDate(a.plan.renewsAt)}` : ""}. Unused credits roll over up to ${ROLLOVER_MULTIPLIER}× your allowance; pack credits never expire.`}
       </Text>
 
-      <Pressable onPress={() => setReferral(true)} accessibilityRole="button" style={({ pressed }) => [styles.referral, pressed && { opacity: 0.85 }]}>
+      <Press onPress={() => setReferral(true)} accessibilityRole="button" style={({ pressed }) => [styles.referral, pressed && { opacity: 0.85 }]}>
         <Icon name="gift" size={20} color={colors.emeraldBright} />
         <Text style={[type(15, "semibold"), { flex: 1 }]}>Earn {a?.referralPercent ?? 20}% recurring on referrals</Text>
         <Icon name="chevronRight" size={16} color={colors.fgMuted} />
-      </Pressable>
+      </Press>
 
       <Label>Recent activity</Label>
       {activity.isPending ? (
@@ -220,13 +221,13 @@ export function SubscriptionScreen() {
 
       {paid && a ? (
         a.plan.cancelAtPeriodEnd ? (
-          <Pressable onPress={() => setCancel(false)} disabled={busy} accessibilityRole="button" style={styles.textButton}>
+          <Press onPress={() => setCancel(false)} disabled={busy} accessibilityRole="button" style={styles.textButton}>
             <Text style={type(14, "semibold", { color: colors.emeraldBright })}>Keep my plan</Text>
-          </Pressable>
+          </Press>
         ) : (
-          <Pressable onPress={() => setCancelling(true)} accessibilityRole="button" style={styles.textButton}>
+          <Press onPress={() => setCancelling(true)} accessibilityRole="button" style={styles.textButton}>
             <Text style={type(14, "semibold", { color: colors.error })}>Cancel subscription</Text>
-          </Pressable>
+          </Press>
         )
       ) : null}
 

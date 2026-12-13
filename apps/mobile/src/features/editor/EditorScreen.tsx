@@ -1,8 +1,9 @@
 import { ApiError, EDITOR_ASPECTS } from "@clipiro/shared";
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useEffect } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Press } from "@/motion/pieces";
 import { Button, Chip, EmptyState, Icon, IconButton, useToast, type IconName } from "@/components";
 import { apiErrorMessage } from "@/lib/errors";
 import { colors, radius, text, type } from "@/theme";
@@ -127,9 +128,9 @@ export function EditorScreen() {
             <Text style={type(15, "semibold", { mono: true })}>{clock(playhead)}</Text>
             <Text style={type(11, "regular", { mono: true, color: colors.fgSubtle })}>/ {clock(total)}</Text>
           </View>
-          <Pressable onPress={togglePlay} accessibilityRole="button" accessibilityLabel={playing ? "Pause" : "Play"} style={({ pressed }) => [styles.play, pressed && { opacity: 0.85 }]}>
+          <Press onPress={togglePlay} accessibilityRole="button" accessibilityLabel={playing ? "Pause" : "Play"} style={({ pressed }) => [styles.play, pressed && { opacity: 0.85 }]}>
             <Icon name={playing ? "pause" : "play"} size={24} color={colors.bg} filled />
-          </Pressable>
+          </Press>
           <View style={styles.pair}>
             <Control icon="undo" label="Undo" disabled={!past.length} onPress={undo} />
             <Control icon="redo" label="Redo" disabled={!future.length} onPress={redo} />
@@ -138,7 +139,7 @@ export function EditorScreen() {
             <Control icon="split" label="Split at playhead" onPress={() => split() || toast("Put the playhead inside a clip, away from its edges, to split.", "info")} />
             <Control icon="trash" label="Delete selected clip" onPress={() => remove() || toast("Tap a clip on the timeline first.", "info")} />
           </View>
-          <Pressable
+          <Press
             onPress={() => void useEditor.getState().flush().then(() => router.push("/editor/export"))}
             accessibilityRole="button"
             accessibilityLabel="Export"
@@ -146,7 +147,7 @@ export function EditorScreen() {
           >
             <Icon name="download" size={18} color={colors.onPrimary} strokeWidth={2.2} />
             <Text style={type(15, "semibold", { color: colors.onPrimary })}>Export</Text>
-          </Pressable>
+          </Press>
         </View>
       </View>
 
@@ -167,7 +168,7 @@ export function EditorScreen() {
             {row.map((t) => {
               const on = t.label === "Captions" && doc.tracks.caption.length > 0;
               return (
-                <Pressable
+                <Press
                   key={t.label}
                   onPress={() => router.push(t.href)}
                   accessibilityRole="button"
@@ -180,7 +181,7 @@ export function EditorScreen() {
                   <Text style={type(11, "regular", { color: on ? colors.emeraldBright : colors.fgMuted })} numberOfLines={1} adjustsFontSizeToFit>
                     {t.label}
                   </Text>
-                </Pressable>
+                </Press>
               );
             })}
           </View>
@@ -192,7 +193,7 @@ export function EditorScreen() {
 
 function Control({ icon, label, onPress, disabled }: { icon: IconName; label: string; onPress: () => void; disabled?: boolean }) {
   return (
-    <Pressable
+    <Press
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
@@ -201,7 +202,7 @@ function Control({ icon, label, onPress, disabled }: { icon: IconName; label: st
       style={({ pressed }) => [styles.control, disabled && { opacity: 0.4 }, pressed && { backgroundColor: colors.surface3 }]}
     >
       <Icon name={icon} size={20} color={colors.fg} />
-    </Pressable>
+    </Press>
   );
 }
 

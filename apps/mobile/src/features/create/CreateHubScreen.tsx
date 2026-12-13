@@ -1,7 +1,8 @@
 import { Image } from "expo-image";
 import { router, type Href } from "expo-router";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import { Press } from "@/motion/pieces";
 import { FillSvg, CreditsPill, Header, Icon, SectionHeader, StatusBarScrim, useToast, type IconName } from "@/components";
 import { sample, type SampleImage } from "@/lib/images";
 import { useScreenPadding } from "@/navigation/insets";
@@ -47,7 +48,7 @@ export function CreateHubScreen() {
           actions={ctx.data ? <CreditsPill amount={ctx.data.clipMinutes} onPress={() => router.push("/you/credits")} /> : null}
         />
 
-        <Pressable
+        <Press
           onPress={() => router.push("/create/autoclip")}
           accessibilityRole="button"
           accessibilityLabel="AutoClip. Long video in, viral clips out"
@@ -69,7 +70,7 @@ export function CreateHubScreen() {
               <Icon name="arrowRight" size={20} color={colors.onPrimary} strokeWidth={2.4} />
             </View>
           </View>
-        </Pressable>
+        </Press>
 
         <View style={{ gap: 10 }}>
           <Text style={text.label} accessibilityRole="header">
@@ -77,7 +78,7 @@ export function CreateHubScreen() {
           </Text>
           <View style={styles.row}>
             {START.map((s) => (
-              <Pressable
+              <Press
                 key={s.key}
                 onPress={() => startFrom(s.key)}
                 accessibilityRole="button"
@@ -86,7 +87,7 @@ export function CreateHubScreen() {
               >
                 <Icon name={s.icon} size={22} color={colors.emeraldBright} />
                 <Text style={[type(12, "medium"), styles.center]}>{s.label}</Text>
-              </Pressable>
+              </Press>
             ))}
           </View>
         </View>
@@ -110,7 +111,7 @@ export function CreateHubScreen() {
             {[AI_TOOLS.slice(0, 3), AI_TOOLS.slice(3, 6), AI_TOOLS.slice(6, 9)].map((row, r) => (
               <View key={r} style={styles.row}>
                 {row.map((t) => (
-                  <Pressable
+                  <Press
                     key={t.id}
                     onPress={() => openTool(t.id) || toast(COMING_SOON, "info")}
                     accessibilityRole="button"
@@ -120,7 +121,7 @@ export function CreateHubScreen() {
                     <Icon name={t.icon} size={20} color={colors.emeraldBright} />
                     <Text style={[type(12, "medium", { lineHeight: 1.2 }), styles.center]}>{t.label}</Text>
                     <Text style={[type(11, "regular", { color: t.detail === "Pro" ? colors.warning : colors.fgSubtle }), styles.center]}>{t.detail}</Text>
-                  </Pressable>
+                  </Press>
                 ))}
               </View>
             ))}
@@ -134,7 +135,7 @@ export function CreateHubScreen() {
 
 function BigCard({ title, body, icon, photo, href, onPress }: { title: string; body: string; icon: IconName; photo: SampleImage; href?: Href; onPress?: () => void }) {
   return (
-    <Pressable
+    <Press
       onPress={onPress ?? (() => href && router.push(href))}
       accessibilityRole="button"
       accessibilityLabel={`${title}. ${body}`}
@@ -149,7 +150,7 @@ function BigCard({ title, body, icon, photo, href, onPress }: { title: string; b
         <Text style={type(15, "bold")}>{title}</Text>
         <Text style={type(12, "regular", { color: colors.fgMuted, lineHeight: 1.3 })}>{body}</Text>
       </View>
-    </Pressable>
+    </Press>
   );
 }
 

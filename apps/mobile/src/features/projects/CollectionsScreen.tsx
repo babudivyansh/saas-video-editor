@@ -7,6 +7,7 @@ import { BottomSheet, Button, ConfirmSheet, EmptyState, Header, Icon, IconButton
 import { projects } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/errors";
 import { useScreenPadding } from "@/navigation/insets";
+import { Enter } from "@/motion/pieces";
 import { colors, text } from "@/theme";
 import { ClipSheet } from "./ClipSheet";
 import { ClipGrid } from "./ProjectScreen";
@@ -68,6 +69,7 @@ export function CollectionsScreen() {
         ) : items.length === 0 ? (
           <EmptyState icon="star" title="No collections yet" body="Group your best clips from any project. Open a clip and tap Collect, or name a collection first." action={{ label: "New collection", onPress: () => setCreating(true) }} />
         ) : (
+          <Enter>
           <ListGroup>
             {items.map((c, i) => (
               <ListRow
@@ -80,6 +82,7 @@ export function CollectionsScreen() {
               />
             ))}
           </ListGroup>
+          </Enter>
         )}
       </ScrollView>
       <StatusBarScrim />

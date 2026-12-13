@@ -19,7 +19,8 @@ import {
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { Press } from "@/motion/pieces";
 import { BottomSheet, Button, FilterPills, Icon, OptionList, SegmentedControl, Stepper, TextField, Toggle } from "@/components";
 import { imageSource } from "@/lib/images";
 import { colors, radius, text, type } from "@/theme";
@@ -124,7 +125,7 @@ export function AssetSheet({
       ) : (
         <SheetBody>
           {assets.map((a) => (
-            <Pressable
+            <Press
               key={a.id}
               onPress={() => onPick(a)}
               accessibilityRole="button"
@@ -145,7 +146,7 @@ export function AssetSheet({
                 <Text style={type(12, "regular", { color: colors.fgMuted })}>{formatHours(a.durationSec)}</Text>
               </View>
               <Icon name="chevronRight" size={18} color={colors.fgMuted} />
-            </Pressable>
+            </Press>
           ))}
         </SheetBody>
       )}
@@ -242,7 +243,7 @@ export function CaptionSheet({
               {row.map((t) => {
                 const sel = t.id === value;
                 return (
-                  <Pressable
+                  <Press
                     key={t.id}
                     onPress={() => {
                       setLastOn(t.id);
@@ -274,7 +275,7 @@ export function CaptionSheet({
                         </Text>
                       ) : null}
                     </View>
-                  </Pressable>
+                  </Press>
                 );
               })}
               {row.length === 1 ? <View style={{ flex: 1 }} /> : null}
@@ -350,7 +351,7 @@ export function AdvancedSheet({ visible, plan, onClose }: { visible: boolean; pl
             <FilterPills accessibilityLabel="Speaker mode" options={SPEAKER} value={s.speakerMode} onChange={(speakerMode) => update({ speakerMode })} />
           </Field>
           {canPickFacecam ? (
-            <Pressable
+            <Press
               onPress={() => {
                 onClose();
                 router.push("/create/facecam");
@@ -364,7 +365,7 @@ export function AdvancedSheet({ visible, plan, onClose }: { visible: boolean; pl
                 <Text style={type(12, "regular", { color: colors.fgMuted })}>{facecamSummary(s.facecamBox)} · tap to adjust</Text>
               </View>
               <Icon name="chevronRight" size={18} color={colors.fgMuted} />
-            </Pressable>
+            </Press>
           ) : usesFacecam ? (
             <Text style={text.caption}>Gaming layouts are made for 9:16. At {s.aspectRatio} the clip shows the full frame.</Text>
           ) : null}

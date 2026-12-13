@@ -1,8 +1,9 @@
 import { FILE_TOOLS, fileToolCredits, planAtLeast, type FileToolId } from "@clipiro/shared";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Press } from "@/motion/pieces";
 import { BottomSheet, CreditsPill, EmptyState, Header, Icon, OptionList, Slider, StatusBarScrim, Toggle, useToast } from "@/components";
 import { colors, radius, text, type } from "@/theme";
 import { usePlayer } from "../assets/AudioRow";
@@ -133,7 +134,7 @@ function VoiceOptions(p: { voiceId: string | null; onVoice: (id: string) => void
     <View style={{ gap: 12 }}>
       <Text style={text.label}>New voice</Text>
       <View style={styles.row}>
-        <Pressable
+        <Press
           onPress={() => voice?.previewUrl && usePlayer.getState().toggle({ id: `voice:${voice.id}`, url: voice.previewUrl })}
           disabled={!voice?.previewUrl}
           accessibilityRole="button"
@@ -141,14 +142,14 @@ function VoiceOptions(p: { voiceId: string | null; onVoice: (id: string) => void
           style={styles.icon}
         >
           <Icon name={voice && playing === `voice:${voice.id}` ? "pause" : voice?.previewUrl ? "play" : "mic"} size={18} color={colors.emeraldBright} />
-        </Pressable>
-        <Pressable onPress={() => setPicking(true)} disabled={!list.length} accessibilityRole="button" accessibilityLabel={voice ? `Voice: ${voice.name}. Change` : "Choose a voice"} style={styles.pick}>
+        </Press>
+        <Press onPress={() => setPicking(true)} disabled={!list.length} accessibilityRole="button" accessibilityLabel={voice ? `Voice: ${voice.name}. Change` : "Choose a voice"} style={styles.pick}>
           <View style={{ flex: 1 }}>
             <Text style={type(15, "semibold")}>{voice?.name ?? (voices.isError ? "Voices aren’t available right now" : "Loading voices…")}</Text>
             {voice ? <Text style={type(12, "regular", { color: colors.fgMuted })}>{[voice.description, voice.accent].filter(Boolean).join(" · ")}</Text> : null}
           </View>
           <Icon name="chevronRight" size={18} color={colors.fgMuted} />
-        </Pressable>
+        </Press>
       </View>
       <View style={styles.optionRow}>
         <Text style={[type(14, "medium"), { flex: 1 }]}>Remove background noise</Text>

@@ -14,7 +14,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import {
   Avatar,
   BottomSheet,
@@ -33,6 +33,7 @@ import {
 import { social } from "@/lib/api";
 import { apiErrorMessage as errorMessage } from "@/lib/errors";
 import { imageSource } from "@/lib/images";
+import { Press } from "@/motion/pieces";
 import { colors, radius, statusTint, text, type } from "@/theme";
 import { useCreateContext } from "../create/queries";
 import { whenEdited } from "../projects/format";
@@ -130,7 +131,7 @@ export function AnalyticsOverviewScreen() {
           </Panel>
           <View style={s.grid}>
             {(accounts.data ?? []).map((a) => (
-              <Pressable
+              <Press
                 key={a.id}
                 onPress={() => (a.health === "reconnect" ? router.navigate("/social") : router.push("/social/insights/platform-analytics"))}
                 accessibilityRole="button"
@@ -145,7 +146,7 @@ export function AnalyticsOverviewScreen() {
                 </View>
                 <Text style={type(20, "bold")}>{compact(a.followers)}</Text>
                 {a.health === "reconnect" ? <StatusBadge label="Reconnect" tone="warning" /> : <StatusBadge label="Healthy" tone="success" />}
-              </Pressable>
+              </Press>
             ))}
           </View>
           <View style={s.grid}>
@@ -187,9 +188,9 @@ export function AnalyticsOverviewScreen() {
             <Panel title="Actions" style={{ flex: 1 }}>
               <View style={styles.actions}>
                 {ACTIONS.map((a) => (
-                  <Pressable key={a.label} onPress={a.onPress} accessibilityRole="button" accessibilityLabel={a.label} style={({ pressed }) => [styles.action, pressed && { backgroundColor: colors.surface3 }]}>
+                  <Press key={a.label} onPress={a.onPress} accessibilityRole="button" accessibilityLabel={a.label} style={({ pressed }) => [styles.action, pressed && { backgroundColor: colors.surface3 }]}>
                     <Icon name={a.icon} size={18} color={colors.emeraldBright} />
-                  </Pressable>
+                  </Press>
                 ))}
               </View>
             </Panel>
@@ -305,10 +306,10 @@ function ProviderSwitch({ providers, value, onChange }: { providers: readonly Pr
         const a = accounts.data?.find((x) => x.provider === p);
         const on = p === value;
         return (
-          <Pressable key={p} onPress={() => onChange(p)} accessibilityRole="radio" aria-checked={on} accessibilityLabel={PROVIDER_LABEL[p]} style={[styles.provider, on && styles.providerOn]}>
+          <Press key={p} onPress={() => onChange(p)} accessibilityRole="radio" aria-checked={on} accessibilityLabel={PROVIDER_LABEL[p]} style={[styles.provider, on && styles.providerOn]}>
             <Avatar name={a?.name ?? p} source={a?.avatarUrl ? imageSource(a.avatarUrl) : null} size={28} decorative />
             <Text style={type(13, on ? "semibold" : "medium")}>{PROVIDER_LABEL[p]}</Text>
-          </Pressable>
+          </Press>
         );
       })}
     </View>
@@ -427,16 +428,16 @@ export function CompetitorsScreen() {
                       {Math.abs(c.followerChange)}% followers
                     </Text>
                   </View>
-                  <Pressable onPress={() => setRemoving(c.id)} accessibilityRole="button" accessibilityLabel={`Stop tracking ${c.name}`} hitSlop={4} style={styles.more}>
+                  <Press onPress={() => setRemoving(c.id)} accessibilityRole="button" accessibilityLabel={`Stop tracking ${c.name}`} hitSlop={4} style={styles.more}>
                     <Icon name="close" size={16} color={colors.fgMuted} />
-                  </Pressable>
+                  </Press>
                 </View>
               ))}
               {total < max && q.data?.enabled !== false ? (
-                <Pressable onPress={() => setAdding(true)} accessibilityRole="button" accessibilityLabel="Add competitor" style={({ pressed }) => [styles.add, pressed && { backgroundColor: colors.surface2 }]}>
+                <Press onPress={() => setAdding(true)} accessibilityRole="button" accessibilityLabel="Add competitor" style={({ pressed }) => [styles.add, pressed && { backgroundColor: colors.surface2 }]}>
                   <Icon name="plus" size={16} color={colors.emeraldBright} />
                   <Text style={type(14, "semibold")}>Add competitor</Text>
-                </Pressable>
+                </Press>
               ) : null}
               <Text style={text.caption}>Track up to {max} public Instagram or YouTube accounts. Public stats only, refreshed daily.</Text>
             </>

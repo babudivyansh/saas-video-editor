@@ -1,7 +1,8 @@
 import { OTP_LENGTH, otpSchema, type ApiError } from "@clipiro/shared";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { Press } from "@/motion/pieces";
 import { Button, ErrorBanner, Icon, OtpInput, useToast } from "@/components";
 import { auth } from "@/lib/api";
 import { track } from "@/lib/analytics";
@@ -93,9 +94,9 @@ export function OtpScreen() {
             Resend in {mmss(left)}
           </Text>
         ) : (
-          <Pressable onPress={resend} accessibilityRole="button" accessibilityLabel="Resend code" style={styles.resendBtn}>
+          <Press onPress={resend} accessibilityRole="button" accessibilityLabel="Resend code" style={styles.resendBtn}>
             <Text style={type(14, "semibold", { color: colors.emeraldBright })}>Resend code</Text>
-          </Pressable>
+          </Press>
         )}
       </View>
       <Button label="Verify" icon="arrowRight" fullWidth loading={pending} onPress={() => verify()} />

@@ -26,7 +26,8 @@ import * as DocumentPicker from "expo-document-picker";
 import { Image } from "expo-image";
 import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Press } from "@/motion/pieces";
 import { BottomSheet, Button, Chip, EmptyState, FilterPills, Icon, OptionList, ProgressBar, Skeleton, Slider, TextField, useToast, type IconName } from "@/components";
 import { imageSource, sample, type SampleImage } from "@/lib/images";
 import { assets as assetsApi, editorTools } from "@/lib/api";
@@ -211,13 +212,13 @@ function UploadTab() {
 
   return (
     <>
-      <Pressable onPress={() => void pick()} accessibilityRole="button" accessibilityLabel="Choose videos, images or audio from this phone" style={styles.drop}>
+      <Press onPress={() => void pick()} accessibilityRole="button" accessibilityLabel="Choose videos, images or audio from this phone" style={styles.drop}>
         <View style={styles.dropIcon}>
           <Icon name="cloudUpload" size={22} color={colors.emeraldBright} />
         </View>
         <Text style={type(15, "bold")}>Choose files</Text>
         <Text style={[text.caption, { textAlign: "center" }]}>Videos, images or audio. They’re saved to Assets and added at the playhead as each one finishes.</Text>
-      </Pressable>
+      </Press>
       {queue.items.map((x) => (
         <View key={x.id} style={{ gap: 6 }}>
           <View style={styles.fieldRow}>
@@ -239,7 +240,7 @@ function UploadTab() {
 
 function MediaTile({ item, on, order, onPress }: { item: Tile; on: boolean; order: number; onPress: () => void }) {
   return (
-    <Pressable
+    <Press
       onPress={onPress}
       accessibilityRole="checkbox"
       aria-checked={on}
@@ -259,13 +260,13 @@ function MediaTile({ item, on, order, onPress }: { item: Tile; on: boolean; orde
           <Text style={type(11, "bold", { color: colors.bg })}>{order}</Text>
         </View>
       ) : null}
-    </Pressable>
+    </Press>
   );
 }
 
 function EmeraldButton({ label, icon, onPress, disabled }: { label: string; icon?: IconName; onPress: () => void; disabled?: boolean }) {
   return (
-    <Pressable
+    <Press
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
@@ -275,7 +276,7 @@ function EmeraldButton({ label, icon, onPress, disabled }: { label: string; icon
     >
       {icon ? <Icon name={icon} size={16} color={colors.bg} strokeWidth={2.4} /> : null}
       <Text style={type(14, "semibold", { color: colors.bg })}>{label}</Text>
-    </Pressable>
+    </Press>
   );
 }
 
@@ -314,7 +315,7 @@ export function CaptionsPanel() {
           const on = first.templateId === t.id;
           const photo: SampleImage = (["creator-smile", "founder-portrait", "creator-hat", "dj-neon", "creator-violet", "gym-lift"] as const)[i] ?? "creator-smile";
           return (
-            <Pressable
+            <Press
               key={t.id}
               onPress={() => style(on ? { templateId: undefined } : { templateId: t.id })}
               accessibilityRole="radio"
@@ -334,7 +335,7 @@ export function CaptionsPanel() {
               <Text style={type(11, "regular", { color: on ? colors.fg : colors.fgMuted })} numberOfLines={1}>
                 {t.name}
               </Text>
-            </Pressable>
+            </Press>
           );
         })}
       </View>
@@ -380,6 +381,8 @@ export function CaptionsPanel() {
 /** One caption line. Saved when you leave the field; changing it drops its word timings. */
 function CueEditor({ cue }: { cue: CaptionClip }) {
   const [value, setValue] = useState(cue.text);
+  // Lit while the playhead is on it, so you can follow along (MOTION-008).
+  const spoken = useEditor((s) => s.playhead >= cue.timelineStart && s.playhead < cue.timelineStart + cue.duration);
   const commit = () => {
     const text = value.trim();
     if (text === cue.text) return;
@@ -388,7 +391,7 @@ function CueEditor({ cue }: { cue: CaptionClip }) {
   return (
     <View style={{ gap: 4 }}>
       <Text style={type(11, "regular", { mono: true, color: colors.fgSubtle })}>{clock(cue.timelineStart, false)}</Text>
-      <TextInput value={value} onChangeText={setValue} onEndEditing={commit} accessibilityLabel={`Caption at ${clock(cue.timelineStart, false)}`} selectionColor={colors.emeraldBright} style={styles.line} />
+      <TextInput value={value} onChangeText={setValue} onEndEditing={commit} accessibilityLabel={`Caption at ${clock(cue.timelineStart, false)}`} selectionColor={colors.emeraldBright} style={[styles.line, spoken && styles.lineSpoken]} />
     </View>
   );
 }
@@ -479,9 +482,9 @@ function Track({ icon, title, value, onChange, onRemove }: { icon: IconName; tit
           </Text>
           <Text style={type(11, "regular", { mono: true, color: colors.fgMuted })}>{value}%</Text>
           {onRemove ? (
-            <Pressable onPress={onRemove} accessibilityRole="button" accessibilityLabel={`Remove ${title}`} hitSlop={10}>
+            <Press onPress={onRemove} accessibilityRole="button" accessibilityLabel={`Remove ${title}`} hitSlop={10}>
               <Icon name="close" size={14} color={colors.fgMuted} />
-            </Pressable>
+            </Press>
           ) : null}
         </View>
         <Slider label={`${title} volume`} value={value} onChange={onChange} step={5} formatValue={(v) => `${v} percent`} />
@@ -492,11 +495,11 @@ function Track({ icon, title, value, onChange, onRemove }: { icon: IconName; tit
 
 function ToolTile({ icon, title, detail, onPress }: { icon: IconName; title: string; detail: string; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${title}, ${detail}. Coming soon`} style={({ pressed }) => [styles.toolTile, pressed && { backgroundColor: colors.surface3 }]}>
+    <Press onPress={onPress} accessibilityRole="button" accessibilityLabel={`${title}, ${detail}. Coming soon`} style={({ pressed }) => [styles.toolTile, pressed && { backgroundColor: colors.surface3 }]}>
       <Icon name={icon} size={18} color={colors.emeraldBright} />
       <Text style={type(13, "semibold")}>{title}</Text>
       <Text style={type(11, "regular", { color: colors.fgMuted })}>{detail}</Text>
-    </Pressable>
+    </Press>
   );
 }
 
@@ -547,11 +550,11 @@ export function TextPanel() {
       ) : (
         <View style={styles.presetGrid}>
           {TEXT_PRESETS.map((p) => (
-            <Pressable key={p.label} onPress={() => add(p)} accessibilityRole="button" accessibilityLabel={`Add ${p.label}`} style={({ pressed }) => [styles.preset, pressed && { backgroundColor: colors.surface3 }]}>
+            <Press key={p.label} onPress={() => add(p)} accessibilityRole="button" accessibilityLabel={`Add ${p.label}`} style={({ pressed }) => [styles.preset, pressed && { backgroundColor: colors.surface3 }]}>
               <Text style={type(14, p.label === "Body Text" || p.label === "Caption" ? "medium" : "bold")} numberOfLines={1} adjustsFontSizeToFit>
                 {p.label}
               </Text>
-            </Pressable>
+            </Press>
           ))}
         </View>
       )}
@@ -563,9 +566,9 @@ export function TextPanel() {
           {SWATCHES.map((s) => {
             const on = s.color === (current?.color ?? color);
             return (
-              <Pressable key={s.name} onPress={() => (setColor(s.color), patch({ color: s.color }))} accessibilityRole="radio" aria-checked={on} accessibilityLabel={s.name} style={[styles.swatchRing, on && { borderColor: colors.fg }]}>
+              <Press key={s.name} onPress={() => (setColor(s.color), patch({ color: s.color }))} accessibilityRole="radio" aria-checked={on} accessibilityLabel={s.name} style={[styles.swatchRing, on && { borderColor: colors.fg }]}>
                 <View style={[styles.swatch, { backgroundColor: s.color }]} />
-              </Pressable>
+              </Press>
             );
           })}
         </View>
@@ -628,14 +631,14 @@ export function EffectsPanel() {
         {list.map((o, i) => {
           const on = o.id === current;
           return (
-            <Pressable key={o.id} onPress={() => apply(o.id, "clip")} accessibilityRole="radio" aria-checked={on} accessibilityLabel={o.label} style={styles.cell}>
+            <Press key={o.id} onPress={() => apply(o.id, "clip")} accessibilityRole="radio" aria-checked={on} accessibilityLabel={o.label} style={styles.cell}>
               <View style={[styles.lookThumb, on && styles.tileOn]}>
                 <Image source={sample(LOOK_PHOTOS[i % LOOK_PHOTOS.length] ?? "creator-smile")} style={StyleSheet.absoluteFill} contentFit="cover" />
               </View>
               <Text style={[type(12, on ? "semibold" : "regular", { color: on ? colors.fg : colors.fgMuted }), { textAlign: "center" }]} numberOfLines={2}>
                 {o.label}
               </Text>
-            </Pressable>
+            </Press>
           );
         })}
       </View>
@@ -765,6 +768,7 @@ const styles = StyleSheet.create({
   styleStrip: { flexDirection: "row", gap: 8 },
   styleItem: { flex: 1, gap: 4, alignItems: "center" },
   styleThumb: { width: "100%", aspectRatio: 0.8, borderRadius: 10, overflow: "hidden", alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: "transparent", backgroundColor: colors.surface3 },
+  lineSpoken: { borderColor: colors.emeraldBright, backgroundColor: colors.tint },
   line: { ...type(15), minHeight: 48, paddingHorizontal: 14, paddingVertical: 10, borderRadius: radius.field, backgroundColor: colors.surface1, borderWidth: 1, borderColor: colors.lineStrong },
   track: { flexDirection: "row", alignItems: "center", gap: 12 },
   trackIcon: { width: 36, height: 36, borderRadius: 10, backgroundColor: colors.tint, alignItems: "center", justifyContent: "center" },

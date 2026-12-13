@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text } from "react-native";
+import { StyleSheet, Text } from "react-native";
+import { Press } from "@/motion/pieces";
 import { colors, radius, type } from "@/theme";
 import { Icon } from "./Icon";
 
@@ -17,7 +18,7 @@ export function CreditsPill({
   const label = kind === "minutes" ? `${formatted} min` : `${formatted} cr`;
   const spoken = kind === "minutes" ? `${formatted} clip minutes left` : `${formatted} AI credits left`;
   return (
-    <Pressable
+    <Press
       onPress={onPress}
       disabled={!onPress}
       accessibilityRole={onPress ? "button" : "text"}
@@ -29,7 +30,7 @@ export function CreditsPill({
       <Text style={type(13, "semibold", { color: colors.emeraldBright })} numberOfLines={1}>
         {label}
       </Text>
-    </Pressable>
+    </Press>
   );
 }
 

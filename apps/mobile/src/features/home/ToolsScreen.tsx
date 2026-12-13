@@ -2,7 +2,7 @@ import type { Tool } from "@clipiro/shared";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import {
   EmptyState,
@@ -18,6 +18,7 @@ import {
 } from "@/components";
 import { sample } from "@/lib/images";
 import { useScreenPadding } from "@/navigation/insets";
+import { Press } from "@/motion/pieces";
 import { colors, radius, statusTint, text, type } from "@/theme";
 import { apiErrorMessage } from "@/lib/errors";
 import { useTools } from "./queries";
@@ -128,7 +129,7 @@ function RecommendedCard({ tool, onPress }: { tool: Tool; onPress: () => void })
   const photo = TOOL_PHOTOS[tool.id];
   const cost = costLabel(tool.cost);
   return (
-    <Pressable
+    <Press
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${tool.name}. ${tool.description}. ${cost}`}
@@ -161,7 +162,7 @@ function RecommendedCard({ tool, onPress }: { tool: Tool; onPress: () => void })
           {tool.description}
         </Text>
       </View>
-    </Pressable>
+    </Press>
   );
 }
 
@@ -187,7 +188,7 @@ function ToolCard({ tool, onPress }: { tool: Tool; onPress: () => void }) {
   const pro = tool.requiredTier === "pro";
   const soon = !hasScreen(tool.id);
   return (
-    <Pressable
+    <Press
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={[tool.name, cost, pro ? "Pro plan" : null].filter(Boolean).join(", ")}
@@ -206,7 +207,7 @@ function ToolCard({ tool, onPress }: { tool: Tool; onPress: () => void }) {
       </View>
       <Text style={type(14, "semibold", { lineHeight: 1.25 })}>{tool.name}</Text>
       <Text style={[type(11, "regular", { color: tool.cost.kind === "free" ? colors.emeraldBright : colors.fgMuted }), styles.pushDown]}>{cost}</Text>
-    </Pressable>
+    </Press>
   );
 }
 

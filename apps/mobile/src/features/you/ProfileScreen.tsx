@@ -2,7 +2,7 @@ import { PLANS, type Account } from "@clipiro/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { router, type Href } from "expo-router";
 import { useState } from "react";
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import {
   Avatar,
   BottomSheet,
@@ -24,6 +24,7 @@ import {
 import { imageSource } from "@/lib/images";
 import { useScreenPadding } from "@/navigation/insets";
 import { useSession } from "@/state/session";
+import { Press } from "@/motion/pieces";
 import { colors, radius, statusTint, text, type, withAlpha } from "@/theme";
 import { me } from "@/lib/api";
 import { apiErrorMessage as errorMessage } from "@/lib/errors";
@@ -137,7 +138,7 @@ export function ProfileScreen() {
             </View>
 
             <View style={styles.row}>
-              <Pressable
+              <Press
                 onPress={go("/you/subscription")}
                 accessibilityRole="button"
                 accessibilityLabel={`Plan: ${planName(a)}${termName(a) ? `, ${termName(a)}` : ""}. Manage`}
@@ -152,7 +153,7 @@ export function ProfileScreen() {
                 <Text style={type(12, "regular", { color: colors.fgMuted })}>
                   {termName(a) ? `${termName(a)} · Manage` : "Details"}
                 </Text>
-              </Pressable>
+              </Press>
               <View
                 style={[styles.half, styles.tile]}
                 accessible
@@ -195,7 +196,7 @@ export function ProfileScreen() {
                   white
                 />
               </View>
-              <Pressable
+              <Press
                 onPress={go("/you/credits")}
                 accessibilityRole="button"
                 style={styles.link}
@@ -204,7 +205,7 @@ export function ProfileScreen() {
                   View credits
                 </Text>
                 <Icon name="chevronRight" size={16} color={colors.emeraldBright} />
-              </Pressable>
+              </Press>
             </View>
 
             <Label>Your studio</Label>
@@ -269,7 +270,7 @@ export function ProfileScreen() {
               />
             </ListGroup>
 
-            <Pressable
+            <Press
               onPress={() => setLoggingOut(true)}
               accessibilityRole="button"
               style={({ pressed }) => [
@@ -279,7 +280,7 @@ export function ProfileScreen() {
             >
               <Icon name="logout" size={18} color={colors.error} />
               <Text style={type(15, "semibold", { color: colors.error })}>Log out</Text>
-            </Pressable>
+            </Press>
           </>
         )}
       </ScrollView>
@@ -351,7 +352,7 @@ function StudioTile({
   onPress: () => void;
 }) {
   return (
-    <Pressable
+    <Press
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
@@ -359,7 +360,7 @@ function StudioTile({
     >
       <Icon name={icon} size={20} color={colors.emeraldBright} />
       <Text style={[type(13, "semibold"), { textAlign: "center" }]}>{label}</Text>
-    </Pressable>
+    </Press>
   );
 }
 

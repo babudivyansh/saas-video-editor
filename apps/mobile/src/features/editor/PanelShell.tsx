@@ -1,8 +1,9 @@
 import { docDimensions } from "@clipiro/shared";
 import { router, type Href } from "expo-router";
 import type { ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Enter, Pop, Press } from "@/motion/pieces";
 import { Icon, IconButton, type IconName } from "@/components";
 import { colors, derived, radius, type } from "@/theme";
 import { EditorPreview } from "./EditorPreview";
@@ -66,7 +67,7 @@ export function PanelShell({ panel, children, footer }: { panel: PanelId; childr
         <Text style={[type(14, "semibold"), { flex: 1 }]} accessibilityRole="header">
           {TITLES[panel]}
         </Text>
-        <Pressable
+        <Press
           onPress={() => router.push("/editor/export")}
           accessibilityRole="button"
           accessibilityLabel="Export"
@@ -74,7 +75,7 @@ export function PanelShell({ panel, children, footer }: { panel: PanelId; childr
           style={({ pressed }) => [styles.export, pressed && { backgroundColor: colors.primaryPress }]}
         >
           <Text style={type(14, "semibold", { color: colors.onPrimary })}>Export</Text>
-        </Pressable>
+        </Press>
       </View>
 
       <View style={[styles.stage, { height: stageH }]}>
@@ -83,14 +84,14 @@ export function PanelShell({ panel, children, footer }: { panel: PanelId; childr
           <Text style={styles.timeChip}>
             {clock(playhead, false)} / {clock(durationOf(doc), false)}
           </Text>
-          <Pressable
+          <Press
             onPress={() => useEditor.getState().togglePlay()}
             accessibilityRole="button"
             accessibilityLabel={playing ? "Pause preview" : "Play preview"}
             style={styles.play}
           >
             <Icon name={playing ? "pause" : "play"} size={18} color={colors.bg} filled />
-          </Pressable>
+          </Press>
         </View>
       </View>
 
@@ -100,19 +101,20 @@ export function PanelShell({ panel, children, footer }: { panel: PanelId; childr
           {TABS.map((t) => {
             const on = t.id === panel;
             return (
-              <Pressable key={t.id} onPress={() => go(t.id)} accessibilityRole="tab" aria-selected={on} accessibilityLabel={t.label} style={styles.tab}>
-                <View style={[styles.tabIcon, on && { backgroundColor: colors.tint }]}>
+              <Press key={t.id} onPress={() => go(t.id)} accessibilityRole="tab" aria-selected={on} accessibilityLabel={t.label} style={styles.tab}>
+                <View style={styles.tabIcon}>
+                  {on ? <Pop style={styles.tabOn}>{null}</Pop> : null}
                   <Icon name={t.icon} size={18} color={on ? colors.emeraldBright : colors.fgMuted} />
                 </View>
                 <Text style={type(11, "regular", { color: on ? colors.emeraldBright : colors.fgMuted })} numberOfLines={1} adjustsFontSizeToFit>
                   {t.label}
                 </Text>
-              </Pressable>
+              </Press>
             );
           })}
         </ScrollView>
         <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.body, { paddingBottom: (footer ? 16 : 24) + (footer ? 0 : insets.bottom) }]} keyboardShouldPersistTaps="handled">
-          {children}
+          <Enter style={styles.contents}>{children}</Enter>
         </ScrollView>
         {footer ? <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>{footer}</View> : null}
       </View>
@@ -142,6 +144,8 @@ const styles = StyleSheet.create({
   tabs: { paddingHorizontal: 8, paddingTop: 6, paddingBottom: 8, gap: 4 },
   tab: { width: 56, alignItems: "center", gap: 4, minHeight: 44 },
   tabIcon: { width: 44, height: 32, borderRadius: 10, alignItems: "center", justifyContent: "center" },
-  body: { padding: 16, gap: 14 },
+  tabOn: { ...StyleSheet.absoluteFill, borderRadius: 10, backgroundColor: colors.tint },
+  body: { padding: 16 },
+  contents: { gap: 14 },
   footer: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.line },
 });

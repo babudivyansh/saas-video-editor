@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import {
   BottomSheet,
@@ -29,6 +29,8 @@ import { apiErrorMessage } from "@/lib/errors";
 import { imageSource } from "@/lib/images";
 import { useDebounced } from "@/lib/useDebounced";
 import { useScreenPadding } from "@/navigation/insets";
+import { Deal, ListMotionProvider, MovingCell } from "@/motion/list";
+import { Press } from "@/motion/pieces";
 import { colors, derived, radius, text, type } from "@/theme";
 import { mmss, whenEdited } from "./format";
 import { ProjectChips } from "./ProjectChips";
@@ -92,9 +94,10 @@ export function ProjectsScreen() {
     setBusy(true);
     try {
       await fn();
+      // Out of the way first, so the cards can be seen moving.
+      setSheet(null);
       await qc.invalidateQueries({ queryKey: projectKeys.all });
       toast(done, "success");
-      setSheet(null);
     } catch (e) {
       toast(apiErrorMessage(e), "error");
     } finally {
@@ -125,7 +128,7 @@ export function ProjectsScreen() {
       {searching ? <TextField label="Search projects" hideLabel leadingIcon="search" value={query} onChangeText={setQuery} placeholder="Search projects" autoFocus returnKeyType="search" /> : null}
       <ProjectChips value={status ?? "all"} />
       {draft && !q && !status && !firstLoad && !list.isError ? (
-        <Pressable
+        <Press
           onPress={() => router.push(projectHref(draft))}
           accessibilityRole="button"
           accessibilityLabel={`Continue editing ${draft.title}, ${draftProgress(draft.draftSteps ?? [])}% done`}
@@ -145,7 +148,7 @@ export function ProjectsScreen() {
             <ProgressBar value={draftProgress(draft.draftSteps ?? [])} height={5} label="Draft progress" />
           </View>
           <Icon name="chevronRight" size={18} color={colors.emeraldBright} />
-        </Pressable>
+        </Press>
       ) : null}
       {firstLoad ? (
         <>
@@ -167,10 +170,10 @@ export function ProjectsScreen() {
           <Text style={text.label} accessibilityRole="header">
             {q ? `Results · ${list.total}` : `${status === "failed" ? "Failed" : status === "processing" ? "Processing" : "All projects"} · ${list.total}`}
           </Text>
-          <Pressable onPress={() => setSheet("sort")} accessibilityRole="button" accessibilityLabel={`Sort: ${PROJECT_SORTS.find((s) => s.id === sort)?.label}`} style={styles.sortBtn}>
+          <Press onPress={() => setSheet("sort")} accessibilityRole="button" accessibilityLabel={`Sort: ${PROJECT_SORTS.find((s) => s.id === sort)?.label}`} style={styles.sortBtn}>
             <Text style={type(12, "regular", { color: colors.fgMuted })}>{PROJECT_SORTS.find((s) => s.id === sort)?.label}</Text>
             <Icon name="chevronDown" size={14} color={colors.fgMuted} />
-          </Pressable>
+          </Press>
         </View>
       )}
       {q && list.data && list.total === 0 ? <EmptyState icon="search" title={`No projects match “${q}”`} body="Try another name." /> : null}
@@ -179,15 +182,17 @@ export function ProjectsScreen() {
 
   return (
     <View style={styles.root}>
+      <ListMotionProvider ids={list.items.map((x) => x.id)}>
       <FlashList
         data={firstLoad || (list.isError && !list.data) ? [] : list.items}
+        CellRendererComponent={MovingCell}
         keyExtractor={(p) => p.id}
         key={cols}
         numColumns={cols}
-        renderItem={({ item }) => (
-          <View style={styles.cell}>
+        renderItem={({ item, index }) => (
+          <Deal i={index} style={styles.cell}>
             <ProjectCard p={item} onLongPress={() => act(item)} />
-          </View>
+          </Deal>
         )}
         // The header grows and shrinks with the filter; keeping "your place" would scroll its chips away.
         maintainVisibleContentPosition={{ disabled: true }}
@@ -199,6 +204,7 @@ export function ProjectsScreen() {
         contentContainerStyle={{ ...pad, paddingHorizontal: 11 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} {...refreshTint} />}
       />
+      </ListMotionProvider>
       <StatusBarScrim />
 
       <BottomSheet visible={sheet === "sort"} onClose={() => setSheet(null)} title="Sort by">
@@ -258,7 +264,7 @@ export function ProjectsScreen() {
 function ProjectCard({ p, onLongPress }: { p: ProjectSummary; onLongPress: () => void }) {
   const status = PROJECT_STATUS[p.status];
   return (
-    <Pressable
+    <Press
       onPress={() => router.push(projectHref(p))}
       onLongPress={onLongPress}
       accessibilityRole="button"
@@ -292,7 +298,7 @@ function ProjectCard({ p, onLongPress }: { p: ProjectSummary; onLongPress: () =>
           {meta(p)}
         </Text>
       </View>
-    </Pressable>
+    </Press>
   );
 }
 

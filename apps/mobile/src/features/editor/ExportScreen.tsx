@@ -3,8 +3,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Enter, Pop, Press, useCountUp } from "@/motion/pieces";
 import { Button, EmptyState, Header, Icon, ProgressBar, SegmentedControl, useToast, type IconName } from "@/components";
 import { editor, jobs } from "@/lib/api";
 import { track } from "@/lib/analytics";
@@ -270,10 +271,10 @@ export function ExportScreen() {
             {DESTS.map((d) => {
               const on = d.id === dest;
               return (
-                <Pressable key={d.id} onPress={() => setDest(d.id)} accessibilityRole="radio" aria-checked={on} accessibilityLabel={d.id === "post" ? "Post to social" : d.label} style={[styles.dest, on && styles.destOn]}>
+                <Press key={d.id} onPress={() => setDest(d.id)} accessibilityRole="radio" aria-checked={on} accessibilityLabel={d.id === "post" ? "Post to social" : d.label} style={[styles.dest, on && styles.destOn]}>
                   <Icon name={saved === d.id ? "check" : d.icon} size={20} color={on ? colors.emeraldBright : colors.fgMuted} />
                   <Text style={type(12, on ? "semibold" : "medium", { color: on ? colors.fg : colors.fgMuted })}>{d.label}</Text>
-                </Pressable>
+                </Press>
               );
             })}
           </View>
@@ -295,7 +296,11 @@ export function ExportScreen() {
           </View>
         ) : null}
 
-        {run ? <RunCard run={run} onShare={() => void share()} busy={busy} /> : null}
+        {run ? (
+          <Enter>
+            <RunCard run={run} onShare={() => void share()} busy={busy} />
+          </Enter>
+        ) : null}
       </ScrollView>
 
       <View style={[styles.bar, { paddingBottom: insets.bottom + 12 }]}>
@@ -330,15 +335,25 @@ function RunCard({ run, onShare, busy }: { run: Run; onShare: () => void; busy: 
     <View style={styles.render} accessibilityLiveRegion="polite">
       <View style={styles.renderHead}>
         <Text style={[type(14, "semibold"), { flex: 1 }]}>{run.stage === "done" ? "Your video is ready" : run.stage === "saving" ? "Saving your edit…" : "Rendering…"}</Text>
-        <Text style={type(13, "semibold", { color: colors.emeraldBright })}>{progress}%</Text>
+        {run.stage === "done" ? (
+          <Pop>
+            <Icon name="check" size={18} color={colors.emeraldBright} strokeWidth={2.6} />
+          </Pop>
+        ) : (
+          <Percent n={progress} />
+        )}
       </View>
-      <ProgressBar value={progress} label="Render progress" />
+      <ProgressBar value={progress} label="Render progress" live={run.stage !== "done"} />
       <Text style={type(12, "regular", { color: colors.fgMuted })}>
         {run.stage === "done" ? "Rendered on our servers. Save it, share it or post it." : "Rendering on our servers. You can leave this screen — we’ll notify you when it’s ready."}
       </Text>
       {run.stage === "done" ? <Button label="Share" icon="social" iconPosition="start" variant="secondary" size="md" loading={busy} onPress={onShare} /> : null}
     </View>
   );
+}
+
+function Percent({ n }: { n: number }) {
+  return <Text style={type(13, "semibold", { color: colors.emeraldBright })}>{useCountUp(n)}%</Text>;
 }
 
 function Spec({ label, value }: { label: string; value: string }) {

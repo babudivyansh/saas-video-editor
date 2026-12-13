@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { Press } from "@/motion/pieces";
 import { colors, text, type } from "@/theme";
 
 // 11px uppercase label with an optional emerald link on the right
@@ -16,14 +17,14 @@ export function SectionHeader({
         {title}
       </Text>
       {action && (
-        <Pressable
+        <Press
           onPress={action.onPress}
           accessibilityRole="link"
           accessibilityLabel={action.accessibilityLabel ?? action.label}
           style={styles.action}
         >
           <Text style={type(12, "medium", { color: colors.emeraldBright })}>{action.label}</Text>
-        </Pressable>
+        </Press>
       )}
     </View>
   );

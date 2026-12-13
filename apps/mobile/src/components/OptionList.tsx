@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { Enter, Pop, Press } from "@/motion/pieces";
 import { colors, radius, type } from "@/theme";
 import { Icon } from "./Icon";
 
@@ -18,11 +19,12 @@ export function OptionList<T extends string>({
 }) {
   return (
     <View style={styles.list} accessibilityRole="radiogroup" accessibilityLabel={accessibilityLabel}>
-      {options.map((o) => {
+      {options.map((o, i) => {
         const on = o.value === value;
         return (
-          <Pressable
-            key={o.value}
+          <Enter key={o.value} i={i + 2}>
+          <Press
+            to={0.98}
             onPress={() => onChange(o.value)}
             disabled={o.disabled}
             accessibilityRole="radio"
@@ -37,8 +39,9 @@ export function OptionList<T extends string>({
               {o.detail ? <Text style={type(12, "regular", { color: colors.fgMuted })}>{o.detail}</Text> : null}
             </View>
             {o.trailing ? <Text style={type(12, "semibold", { color: colors.warning })}>{o.trailing}</Text> : null}
-            <View style={[styles.radio, on && styles.radioOn]}>{on ? <Icon name="check" size={14} color={colors.bg} strokeWidth={2.6} /> : null}</View>
-          </Pressable>
+            <View style={[styles.radio, on && styles.radioOn]}>{on ? <Pop><Icon name="check" size={14} color={colors.bg} strokeWidth={2.6} /></Pop> : null}</View>
+          </Press>
+          </Enter>
         );
       })}
     </View>

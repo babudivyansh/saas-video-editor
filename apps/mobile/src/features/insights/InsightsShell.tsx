@@ -1,7 +1,8 @@
 import { RANGE_DAYS, rangeLabel, type Kpi } from "@clipiro/shared";
 import { router, type Href } from "expo-router";
 import { useState, type ReactNode } from "react";
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { RefreshControl, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { Press } from "@/motion/pieces";
 import { BottomSheet, EmptyState, Header, OptionList, SegmentedControl, SkeletonCard, StatusBarScrim } from "@/components";
 import { useScreenPadding } from "@/navigation/insets";
 import { colors, radius, text, type } from "@/theme";
@@ -46,9 +47,9 @@ export function InsightsShell({ tab, children, onRefresh }: { tab: Tab; children
           title="Insights"
           onBack={() => (router.canGoBack() ? router.back() : router.replace("/social"))}
           actions={
-            <Pressable onPress={() => setPicking(true)} accessibilityRole="button" accessibilityLabel={`Period: last ${range} days. Change`} style={styles.range}>
+            <Press onPress={() => setPicking(true)} accessibilityRole="button" accessibilityLabel={`Period: last ${range} days. Change`} style={styles.range}>
               <Text style={type(13, "semibold", { color: colors.bg })}>{rangeLabel(range)}</Text>
-            </Pressable>
+            </Press>
           }
         />
         <SegmentedControl accessibilityLabel="Insights" options={TABS} value={tab} onChange={(t) => t !== tab && router.replace(HREF[t])} />

@@ -11,7 +11,8 @@ import {
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { Press } from "@/motion/pieces";
 import { Avatar, BottomSheet, EmptyState, FilterPills, Icon, OptionList, SectionHeader, SkeletonCard, useToast } from "@/components";
 import { apiErrorMessage } from "@/lib/errors";
 import { imageSource } from "@/lib/images";
@@ -77,7 +78,7 @@ export function InsightsOverviewScreen() {
               <ShareBar parts={q.data.byPlatform.map((p) => ({ label: PROVIDER_LABEL[p.provider], percent: p.share, color: PROVIDER_COLOR[p.provider] }))} />
             </Panel>
             {q.data.topClip ? (
-              <Pressable
+              <Press
                 onPress={() => router.push("/social/insights/content-performance")}
                 accessibilityRole="button"
                 accessibilityLabel={`Top clip this period: ${q.data.topClip.title}, ${compact(q.data.topClip.views)} views on ${PROVIDER_LABEL[q.data.topClip.provider]}`}
@@ -95,11 +96,11 @@ export function InsightsOverviewScreen() {
                   </Text>
                 </View>
                 <Icon name="chevronRight" size={18} color={colors.fgMuted} />
-              </Pressable>
+              </Press>
             ) : null}
-            <Pressable onPress={() => router.push("/social/insights/account-analytics")} accessibilityRole="link" style={styles.crossLink}>
+            <Press onPress={() => router.push("/social/insights/account-analytics")} accessibilityRole="link" style={styles.crossLink}>
               <Text style={type(13, "medium", { color: colors.emeraldBright })}>Account analytics: audience, competitors, reports →</Text>
-            </Pressable>
+            </Press>
           </>
         )
       }
@@ -233,19 +234,19 @@ export function PlatformsScreen() {
               const a = accounts.data?.find((x) => x.provider === p);
               const on = p === current;
               return (
-                <Pressable key={p} onPress={() => setProvider(p)} accessibilityRole="radio" aria-checked={on} accessibilityLabel={PROVIDER_LABEL[p]} style={[styles.provider, on && styles.providerOn]}>
+                <Press key={p} onPress={() => setProvider(p)} accessibilityRole="radio" aria-checked={on} accessibilityLabel={PROVIDER_LABEL[p]} style={[styles.provider, on && styles.providerOn]}>
                   <Avatar name={a?.name ?? p} source={a?.avatarUrl ? imageSource(a.avatarUrl) : null} size={28} decorative />
                   <Text style={type(13, on ? "semibold" : "medium")}>{PROVIDER_LABEL[p]}</Text>
-                </Pressable>
+                </Press>
               );
             })}
           </View>
           {account?.health === "reconnect" ? (
-            <Pressable onPress={() => router.navigate("/social")} accessibilityRole="button" style={styles.warn}>
+            <Press onPress={() => router.navigate("/social")} accessibilityRole="button" style={styles.warn}>
               <Icon name="alert" size={16} color={colors.warning} />
               <Text style={[type(13, "regular"), { flex: 1 }]}>{PROVIDER_LABEL[current]} needs reconnecting. Numbers stop updating until you do.</Text>
               <Text style={type(13, "semibold", { color: colors.warning })}>Fix</Text>
-            </Pressable>
+            </Press>
           ) : null}
           {q.isPending ? (
             <Loading />

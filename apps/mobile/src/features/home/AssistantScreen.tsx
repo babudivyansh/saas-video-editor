@@ -5,8 +5,9 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import { fetch as streamFetch } from "expo/fetch";
 import { useRef, useState } from "react";
-import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from "react-native";
+import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Press } from "@/motion/pieces";
 import { ConfirmSheet, EmptyState, Header, Icon, IconButton, ScoreBadge, SkeletonCard, useToast } from "@/components";
 import { hitSlopFor } from "@/components/touch";
 import { assistant } from "@/lib/api";
@@ -145,11 +146,11 @@ export function AssistantScreen() {
         {messages.length === 0 ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} keyboardShouldPersistTaps="handled">
             {ASSISTANT_SUGGESTIONS.map((s) => (
-              <Pressable key={s} onPress={() => send(s)} accessibilityRole="button" accessibilityHint="Sends this message" hitSlop={hitSlopFor(44, 36)} style={({ pressed }) => [styles.suggestion, pressed && { backgroundColor: colors.surface3 }]}>
+              <Press key={s} onPress={() => send(s)} accessibilityRole="button" accessibilityHint="Sends this message" hitSlop={hitSlopFor(44, 36)} style={({ pressed }) => [styles.suggestion, pressed && { backgroundColor: colors.surface3 }]}>
                 <Text style={type(12)} numberOfLines={1}>
                   {s}
                 </Text>
-              </Pressable>
+              </Press>
             ))}
           </ScrollView>
         ) : null}
@@ -170,7 +171,7 @@ export function AssistantScreen() {
             multiline
             style={styles.input}
           />
-          <Pressable
+          <Press
             onPress={() => send(draft)}
             disabled={!draft.trim() || busy}
             accessibilityRole="button"
@@ -179,7 +180,7 @@ export function AssistantScreen() {
             style={({ pressed }) => [styles.send, (!draft.trim() || busy) && { opacity: 0.5 }, pressed && { backgroundColor: colors.primaryPress }]}
           >
             <Icon name="arrowRight" size={20} color={colors.onPrimary} strokeWidth={2.4} />
-          </Pressable>
+          </Press>
         </View>
       </View>
       <ConfirmSheet
@@ -201,10 +202,10 @@ function UserBubble({ m, onRetry }: { m: Local; onRetry: () => void }) {
         <Text style={type(14, "regular", { lineHeight: 1.5 })}>{m.text}</Text>
       </View>
       {m.status === "failed" ? (
-        <Pressable onPress={onRetry} accessibilityRole="button" accessibilityLabel="Message not sent. Try again" style={styles.retry}>
+        <Press onPress={onRetry} accessibilityRole="button" accessibilityLabel="Message not sent. Try again" style={styles.retry}>
           <Icon name="alert" size={14} color={colors.error} />
           <Text style={type(12, "medium", { color: colors.error })}>Not sent · Tap to retry</Text>
-        </Pressable>
+        </Press>
       ) : null}
     </View>
   );
@@ -244,7 +245,7 @@ function AssistantTurn({ id, text, cards, status }: { id?: string; text: string;
       <View style={styles.aiBody}>
         {/* Only the text is the long-press target: the cards keep their own buttons for TalkBack. */}
         {text ? (
-          <Pressable
+          <Press
             onLongPress={report}
             disabled={!report}
             accessibilityRole="text"
@@ -254,7 +255,7 @@ function AssistantTurn({ id, text, cards, status }: { id?: string; text: string;
             onAccessibilityAction={(e) => e.nativeEvent.actionName === "report" && report?.()}
           >
             <Rich text={text} />
-          </Pressable>
+          </Press>
         ) : null}
         {cards.map((c, i) => (
           <CardView key={i} card={c} />
@@ -286,9 +287,9 @@ function Actions({ items }: { items: { label: string; onPress: () => void }[] })
   return (
     <View style={styles.actions}>
       {items.map((a, i) => (
-        <Pressable key={a.label} onPress={a.onPress} accessibilityRole="button" style={({ pressed }) => [i === 0 ? styles.actionMain : styles.actionAlt, pressed && { opacity: 0.8 }]}>
+        <Press key={a.label} onPress={a.onPress} accessibilityRole="button" style={({ pressed }) => [i === 0 ? styles.actionMain : styles.actionAlt, pressed && { opacity: 0.8 }]}>
           <Text style={type(13, i === 0 ? "semibold" : "medium", { color: i === 0 ? colors.bg : colors.fg })}>{a.label}</Text>
-        </Pressable>
+        </Press>
       ))}
     </View>
   );
@@ -302,7 +303,7 @@ function HooksCard({ card }: { card: Extract<AssistantCard, { type: "hooks" }> }
       <Text style={type(13, "semibold")}>{card.projectTitle}</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
         {card.clips.map((c) => (
-          <Pressable
+          <Press
             key={c.id}
             onPress={() => router.push({ pathname: "/projects/[projectId]", params: { projectId: card.projectId, clip: c.id } })}
             accessibilityRole="button"
@@ -318,7 +319,7 @@ function HooksCard({ card }: { card: Extract<AssistantCard, { type: "hooks" }> }
             <View style={styles.clipTime}>
               <Text style={type(11, "regular", { mono: true })}>{formatDuration(c.durationSec)}</Text>
             </View>
-          </Pressable>
+          </Press>
         ))}
       </ScrollView>
       <Actions

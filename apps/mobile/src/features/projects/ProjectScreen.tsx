@@ -2,9 +2,11 @@ import { ApiError, SCORE_BUCKETS, scoreSpread, type Clip, type ProjectDetail } f
 import { Image } from "expo-image";
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
+import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { useQueryClient } from "@tanstack/react-query";
+import { Enter, Press, useCountUp, useFill } from "@/motion/pieces";
 import { BottomSheet, Button, EmptyState, FillSvg, FilterPills, Header, Icon, IconButton, ScoreBadge, ScoreRing, SkeletonCard, StatusBadge, StatusBarScrim, TextField, useToast } from "@/components";
 import { projects as projectsApi } from "@/lib/api";
 import { imageSource } from "@/lib/images";
@@ -135,14 +137,14 @@ export function ProjectScreen() {
           )
         ) : (
           <>
-            <View style={styles.row}>
+            <Enter style={styles.row}>
               {top ? <TopClip clip={top} onPress={() => setOpenId(top.id)} /> : null}
               <View style={styles.col}>
                 <Stats p={p!} />
                 <Spread clips={clips} />
               </View>
-            </View>
-            <View style={styles.actions}>
+            </Enter>
+            <Enter i={1} style={styles.actions}>
               <Button
                 label={saving ?? "Download all ready"}
                 onPress={saveAll}
@@ -151,7 +153,7 @@ export function ProjectScreen() {
                 style={{ flex: 1 }}
               />
               <IconButton icon="social" accessibilityLabel="Share the top clip" size={54} disabled={!top || sharing} onPress={shareTop} />
-            </View>
+            </Enter>
             <FilterPills accessibilityLabel="Show clips" options={FILTERS} value={filter} onChange={setFilter} />
             <ClipGrid clips={clips.filter((c) => keep(c, filter))} onOpen={(c) => setOpenId(c.id)} empty={filter === "starred" ? "Star clips to find them here." : "Nothing here right now."} />
           </>
@@ -178,7 +180,7 @@ export function ProjectScreen() {
 
 function TopClip({ clip, onPress }: { clip: Clip; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`Top clip: ${clip.title}, score ${clip.score}, ${mmss(clip.durationSec)}`} style={styles.hero}>
+    <Press onPress={onPress} accessibilityRole="button" accessibilityLabel={`Top clip: ${clip.title}, score ${clip.score}, ${mmss(clip.durationSec)}`} style={styles.hero}>
       <Image source={imageSource(clip.thumbnailUrl)} style={StyleSheet.absoluteFill} contentFit="cover" />
       <FillSvg>
         <Defs>
@@ -204,17 +206,18 @@ function TopClip({ clip, onPress }: { clip: Clip; onPress: () => void }) {
           {mmss(clip.durationSec)} · {clip.aspect}
         </Text>
       </View>
-    </Pressable>
+    </Press>
   );
 }
 
 function Stats({ p }: { p: ProjectDetail }) {
+  const total = useCountUp(p.clips.length, 150);
   const n = (s: Clip["status"]) => p.clips.filter((c) => c.status === s).length;
   const parts = [`${n("ready")} ready`, n("rendering") + n("queued") ? `${n("rendering") + n("queued")} rendering` : null, n("failed") ? `${n("failed")} failed` : null].filter(Boolean);
   return (
     <View style={styles.card}>
       <Text style={text.label}>Clips</Text>
-      <Text style={type(30, "heavy")}>{p.clips.length}</Text>
+      <Text style={type(30, "heavy")}>{total}</Text>
       <Text style={type(11, "regular", { color: colors.fgMuted })}>{parts.join(" · ")}</Text>
     </View>
   );
@@ -229,7 +232,7 @@ function Spread({ clips }: { clips: Clip[] }) {
       <View style={styles.bars}>
         {SCORE_BUCKETS.map((b, i) => (
           <View key={b.label} style={styles.barCol}>
-            <View style={[styles.bar, { height: Math.max(4, (70 * (counts[i] ?? 0)) / max), backgroundColor: i < 2 ? colors.emeraldBright : colors.surface3 }]} />
+            <SpreadBar i={i} height={Math.max(4, (70 * (counts[i] ?? 0)) / max)} color={i < 2 ? colors.emeraldBright : colors.surface3} />
             <Text style={type(11, "regular", { color: colors.fgSubtle })} maxFontSizeMultiplier={1.2}>
               {b.label}
             </Text>
@@ -240,6 +243,12 @@ function Spread({ clips }: { clips: Clip[] }) {
   );
 }
 
+function SpreadBar({ i, height, color }: { i: number; height: number; color: string }) {
+  const up = useFill(1, 200 + i * 70);
+  const grow = useAnimatedStyle(() => ({ transform: [{ scaleY: up.value }] }));
+  return <Animated.View style={[styles.bar, { height, backgroundColor: color, transformOrigin: "bottom" }, grow]} />;
+}
+
 export function ClipGrid({ clips, onOpen, empty }: { clips: Clip[]; onOpen: (c: Clip) => void; empty: string }) {
   // Pixel sizes: a % width + aspectRatio gives the tiles no height on Android.
   const width = useFrameWidth();
@@ -248,9 +257,9 @@ export function ClipGrid({ clips, onOpen, empty }: { clips: Clip[]; onOpen: (c: 
   if (!clips.length) return <Text style={[text.caption, { paddingVertical: 16 }]}>{empty}</Text>;
   return (
     <View style={styles.grid}>
-      {clips.map((c) => (
-        <Pressable
-          key={c.id}
+      {clips.map((c, i) => (
+        <Enter key={c.id} i={i + 1}>
+        <Press
           onPress={() => onOpen(c)}
           accessibilityRole="button"
           accessibilityLabel={`${c.title}${c.score != null ? `, score ${c.score}` : ""}, ${c.status}${c.favorite ? ", starred" : ""}`}
@@ -273,7 +282,8 @@ export function ClipGrid({ clips, onOpen, empty }: { clips: Clip[]; onOpen: (c: 
           <Text style={[styles.tileTitle, type(12, "semibold", { lineHeight: 1.25 })]} numberOfLines={2}>
             {c.title}
           </Text>
-        </Pressable>
+        </Press>
+        </Enter>
       ))}
     </View>
   );

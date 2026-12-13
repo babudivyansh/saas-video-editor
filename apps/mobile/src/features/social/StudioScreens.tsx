@@ -4,8 +4,9 @@ import * as Clipboard from "expo-clipboard";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Linking, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Press } from "@/motion/pieces";
 import { Avatar, BottomSheet, Button, ConfirmSheet, EmptyState, Header, Icon, IconButton, SegmentedControl, SkeletonCard, StatusBadge, StatusBarScrim, TextField, useToast } from "@/components";
 import { imageSource } from "@/lib/images";
 import { useScreenPadding } from "@/navigation/insets";
@@ -62,7 +63,7 @@ function Shell({ tab, children, onRefresh, locked = false }: { tab: Tab; childre
       <StatusBarScrim />
       {/* No "New post" on a plan that can't post: it only led to the upsell (Sprint 1 device run). */}
       {locked ? null : (
-      <Pressable
+      <Press
         onPress={() => newPost()}
         accessibilityRole="button"
         accessibilityLabel="New post"
@@ -70,7 +71,7 @@ function Shell({ tab, children, onRefresh, locked = false }: { tab: Tab; childre
       >
         <Icon name="plus" size={18} color={colors.onPrimary} strokeWidth={2.4} />
         <Text style={type(15, "semibold", { color: colors.onPrimary })}>New post</Text>
-      </Pressable>
+      </Press>
       )}
     </View>
   );
@@ -195,9 +196,9 @@ export function AccountsScreen() {
                   </View>
                   <View style={styles.cardRow}>
                     {bad ? (
-                      <Pressable onPress={() => setConnecting(a.provider)} accessibilityRole="button" accessibilityLabel={`Reconnect ${PROVIDER_LABEL[a.provider]}`} style={[styles.pill, styles.warnPill]}>
+                      <Press onPress={() => setConnecting(a.provider)} accessibilityRole="button" accessibilityLabel={`Reconnect ${PROVIDER_LABEL[a.provider]}`} style={[styles.pill, styles.warnPill]}>
                         <Text style={type(14, "semibold", { color: colors.warning })}>Reconnect</Text>
-                      </Pressable>
+                      </Press>
                     ) : (
                       <Button label="Sync now" variant="secondary" size="md" loading={syncing === a.id} onPress={() => sync(a.id)} style={{ flex: 1 }} accessibilityLabel={`Sync ${PROVIDER_LABEL[a.provider]} now`} />
                     )}
@@ -213,7 +214,7 @@ export function AccountsScreen() {
           </Text>
           <View style={styles.addRow}>
             {PROVIDERS.map((p) => (
-              <Pressable
+              <Press
                 key={p}
                 onPress={() => (available(p) ? setConnecting(p) : toast(`${PROVIDER_LABEL[p]} can’t be connected right now. Try again later.`, "info"))}
                 accessibilityRole="button"
@@ -223,7 +224,7 @@ export function AccountsScreen() {
               >
                 <Icon name="plus" size={18} color={colors.emeraldBright} />
                 <Text style={type(12, "medium")}>{PROVIDER_LABEL[p]}</Text>
-              </Pressable>
+              </Press>
             ))}
           </View>
         </>
@@ -319,7 +320,7 @@ export function CalendarScreen() {
               const on = d === selected;
               const first = ps[0];
               return (
-                <Pressable
+                <Press
                   key={c}
                   onPress={() => setSelected(d)}
                   accessibilityRole="button"
@@ -329,7 +330,7 @@ export function CalendarScreen() {
                 >
                   <Text style={type(13, on ? "bold" : "medium", { color: on ? colors.bg : isToday(d) ? colors.emeraldBright : colors.fg })}>{d}</Text>
                   {first?.thumbnailUrl ? <Image source={imageSource(first.thumbnailUrl)} style={styles.dayThumb} contentFit="cover" /> : first ? <View style={styles.dayDot} /> : null}
-                </Pressable>
+                </Press>
               );
             })}
           </View>
@@ -339,9 +340,9 @@ export function CalendarScreen() {
         <Text style={text.label} accessibilityRole="header">
           {sel.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} · {list.length} post{list.length === 1 ? "" : "s"}
         </Text>
-        <Pressable onPress={() => newPost(new Date(month.y, month.m, selected, 18))} accessibilityRole="button" accessibilityLabel="Add a post on this day" style={styles.link}>
+        <Press onPress={() => newPost(new Date(month.y, month.m, selected, 18))} accessibilityRole="button" accessibilityLabel="Add a post on this day" style={styles.link}>
           <Text style={type(13, "semibold", { color: colors.emeraldBright })}>+ Add</Text>
-        </Pressable>
+        </Press>
       </View>
       {posts.isError ? (
         <EmptyState tone="error" title="Couldn’t load your posts" body={apiErrorMessage(posts.error)} action={{ label: "Try again", onPress: () => posts.refetch() }} />
@@ -634,9 +635,9 @@ function PostRow({ p, time = false, action }: { p: SocialPost; time?: boolean; a
       <View style={{ alignItems: "flex-end", gap: 6 }}>
         <StatusBadge label={status.label} tone={status.tone} />
         {action ? (
-          <Pressable onPress={action.onPress} accessibilityRole="button" accessibilityLabel={`${action.label} ${p.title}`} style={styles.link}>
+          <Press onPress={action.onPress} accessibilityRole="button" accessibilityLabel={`${action.label} ${p.title}`} style={styles.link}>
             <Text style={type(13, "semibold", { color: colors.emeraldBright })}>{action.label}</Text>
-          </Pressable>
+          </Press>
         ) : null}
       </View>
     </View>

@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { Press } from "@/motion/pieces";
 import { colors, type } from "@/theme";
 import { Icon } from "./Icon";
 
@@ -47,7 +48,7 @@ export function Stepper({
 
 function StepButton({ icon, label, disabled, onPress }: { icon: "minus" | "plus"; label: string; disabled: boolean; onPress: () => void }) {
   return (
-    <Pressable
+    <Press
       onPress={onPress}
       disabled={disabled}
       accessibilityLabel={label}
@@ -57,7 +58,7 @@ function StepButton({ icon, label, disabled, onPress }: { icon: "minus" | "plus"
       style={({ pressed }) => [styles.btn, disabled && { opacity: 0.35 }, pressed && { backgroundColor: colors.surface3 }]}
     >
       <Icon name={icon} size={18} color={colors.fg} strokeWidth={2} />
-    </Pressable>
+    </Press>
   );
 }
 

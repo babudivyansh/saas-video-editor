@@ -1,6 +1,9 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useMotionOn } from "@/motion/config";
+import { Enter } from "@/motion/pieces";
 import { colors, derived, radius, type } from "@/theme";
 import { IconButton } from "./IconButton";
 import { ToastOutlet } from "./Toast";
@@ -25,11 +28,11 @@ export function BottomSheet({
 }) {
   const insets = useSafeAreaInsets();
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       {/* Lifts the sheet above the keyboard when it holds a text field. */}
       <KeyboardAvoidingView style={styles.root} behavior="padding">
         <Pressable style={styles.scrim} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close sheet" />
-        <View style={[styles.sheet, { paddingBottom: 16 + insets.bottom }]} accessibilityViewIsModal>
+        <Rising style={[styles.sheet, { paddingBottom: 16 + insets.bottom + OVERSHOOT }]}>
           <View style={styles.handle} />
           {title ? (
             <View style={styles.head}>
@@ -44,12 +47,32 @@ export function BottomSheet({
               {children}
             </ScrollView>
           ) : (
-            children
+            <Enter i={1} style={styles.follow}>
+              {children}
+            </Enter>
           )}
-        </View>
+        </Rising>
       </KeyboardAvoidingView>
       <ToastOutlet active={visible} />
     </Modal>
+  );
+}
+
+/** The sheet's bottom edge sits this far below the screen, so a spring past its mark shows no gap. */
+const OVERSHOOT = 40;
+
+/** Springs up from below each time the sheet opens (the Modal mounts it anew). */
+function Rising({ style, children }: { style: React.ComponentProps<typeof Animated.View>["style"]; children: ReactNode }) {
+  const on = useMotionOn();
+  const y = useSharedValue(on ? 420 : 0);
+  useEffect(() => {
+    y.set(on ? withSpring(0, { damping: 22, stiffness: 210, mass: 0.9 }) : 0);
+  }, [on, y]);
+  const up = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
+  return (
+    <Animated.View style={[style, up]} accessibilityViewIsModal>
+      {children}
+    </Animated.View>
   );
 }
 
@@ -58,7 +81,9 @@ const styles = StyleSheet.create({
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: derived.scrim },
   body: { flexGrow: 0, flexShrink: 1 },
   bodyContent: { gap: 12 },
+  follow: { gap: 12, flexShrink: 1 },
   sheet: {
+    marginBottom: -OVERSHOOT,
     maxHeight: "94%",
     borderTopLeftRadius: radius.sheet,
     borderTopRightRadius: radius.sheet,

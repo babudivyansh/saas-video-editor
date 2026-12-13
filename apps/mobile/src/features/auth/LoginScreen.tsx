@@ -1,7 +1,8 @@
 import { ApiError, fieldErrors, loginRequest } from "@clipiro/shared";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { Press } from "@/motion/pieces";
 import { Button, ConfirmSheet, ErrorBanner, GoogleButton, OrDivider, TextField } from "@/components";
 import { auth } from "@/lib/api";
 import { colors, type } from "@/theme";
@@ -82,9 +83,9 @@ export function LoginScreen() {
         error={errors.password ?? serverField.password}
         trailingAction={{ icon: showPw ? "eyeOff" : "eye", accessibilityLabel: showPw ? "Hide password" : "Show password", onPress: () => setShowPw((v) => !v) }}
       />
-      <Pressable onPress={() => router.push("/forgot-password")} accessibilityRole="link" accessibilityLabel="Forgot password?" style={styles.forgot}>
+      <Press onPress={() => router.push("/forgot-password")} accessibilityRole="link" accessibilityLabel="Forgot password?" style={styles.forgot}>
         <Text style={type(13, "semibold", { color: colors.emeraldBright })}>Forgot password?</Text>
-      </Pressable>
+      </Press>
       <Button label="Log in" icon="arrowRight" fullWidth loading={pending} onPress={submit} />
       <OrDivider />
       <GoogleButton onPress={() => google.run(continueWithGoogle)} loading={google.pending} />

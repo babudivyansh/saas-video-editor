@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { Press } from "@/motion/pieces";
 import { colors, derived, type } from "@/theme";
 import { Icon } from "./Icon";
 
@@ -30,7 +31,7 @@ export function Checkbox({
   if (typeof label !== "string") {
     return (
       <View style={[styles.row, disabled && { opacity: 0.4 }]}>
-        <Pressable
+        <Press
           onPress={() => onChange(!checked)}
           disabled={disabled}
           accessibilityRole="checkbox"
@@ -42,13 +43,13 @@ export function Checkbox({
           style={[styles.box, checked ? styles.on : styles.off]}
         >
           {checked && <Icon name="check" size={14} color={colors.bg} strokeWidth={3} />}
-        </Pressable>
+        </Press>
         <View style={styles.label}>{label}</View>
       </View>
     );
   }
   return (
-    <Pressable
+    <Press
       onPress={() => onChange(!checked)}
       disabled={disabled}
       accessibilityRole="checkbox"
@@ -62,7 +63,7 @@ export function Checkbox({
         {checked && <Icon name="check" size={14} color={colors.bg} strokeWidth={3} />}
       </View>
       <Text style={[type(14, "regular", { color: colors.fgMuted }), styles.label]}>{label}</Text>
-    </Pressable>
+    </Press>
   );
 }
 

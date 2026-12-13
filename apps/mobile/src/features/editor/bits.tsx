@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { Press } from "@/motion/pieces";
 import { Chip } from "@/components";
 import { colors, radius, statusTint, text, type } from "@/theme";
 
@@ -12,11 +13,11 @@ export function BoxTabs<T extends string>({ tabs, value, onChange, label }: { ta
       {tabs.map((t) => {
         const on = t.id === value;
         return (
-          <Pressable key={t.id} onPress={() => onChange(t.id)} accessibilityRole="tab" aria-selected={on} style={[styles.box, on && styles.boxOn]}>
+          <Press key={t.id} onPress={() => onChange(t.id)} accessibilityRole="tab" aria-selected={on} style={[styles.box, on && styles.boxOn]}>
             <Text style={type(14, on ? "semibold" : "medium", { color: on ? colors.emeraldBright : colors.fgMuted })} numberOfLines={1} adjustsFontSizeToFit>
               {t.label}
             </Text>
-          </Pressable>
+          </Press>
         );
       })}
     </View>
