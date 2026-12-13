@@ -245,7 +245,7 @@ Each requirement has an ID. Status: **E** = exists (needs device test), **G** = 
 | CAP-003 | Caption translation | E | P1 |
 | CAP-004 | Burned-in captions on export | E | P1 |
 | CAP-005 | Custom caption templates (Caption Studio: font, colours, highlight, position) synced with the web `UserCaptionTemplate` | G | P2 |
-| CAP-006 | SRT/VTT export | G (web has it) | P3 |
+| CAP-006 | SRT/VTT export | E (Sprint 12) | P3 |
 
 ### 8.6 AI tools (TOOL)
 
@@ -277,11 +277,11 @@ The per-tool inputs, outputs, credits, states and errors are in [ANDROID_FEATURE
 | ID | Requirement | Status | Priority |
 |---|---|---|---|
 | PROJ-001 | Projects list: search, sort, drafts, shape chips (Shorts & Reels / Videos / Square), bulk delete (≤50) | E | P0 |
-| PROJ-002 | Status filters: processing, failed | E (verify) | P1 |
+| PROJ-002 | Status filters: processing, failed | E (built in Sprint 12; it was missing) | P1 |
 | PROJ-003 | Rename project | G | P1 |
-| PROJ-004 | Duplicate project | G | P3 |
+| PROJ-004 | Duplicate project | E (editor projects; Sprint 12) | P3 |
 | PROJ-005 | Assets: folders, storage meter, audio, AI assets, upload queue, archive → delete | E | P0 |
-| PROJ-006 | Clip collections (web `ClipCollection`) | G | P3 |
+| PROJ-006 | Clip collections (web `ClipCollection`) | E (Sprint 12) | P3 |
 
 ### 8.9 Subscription and billing (BILL)
 
@@ -309,7 +309,7 @@ Policy research (2026-12-05, sources in [ANDROID_TESTING_AND_RELEASE.md](ANDROID
 | NOTIF-002 | Each push deep-links to its screen (`appHref`) | E | P0 |
 | NOTIF-003 | Per-type toggles (phone sends them with its token; the server respects them) | E | P0 |
 | NOTIF-004 | Low balance, renewal coming, plan expired, upload finished pushes | G | P1 |
-| NOTIF-005 | Product announcements push (opt-in, off by default) | G | P2 |
+| NOTIF-005 | Product announcements push (opt-in, off by default) | E (Sprint 12) | P2 |
 | NOTIF-006 | Android 13+ notification permission asked after the first Generate, not at launch | E (verify) | P0 |
 
 ### 8.11 Profile and settings (PROF)

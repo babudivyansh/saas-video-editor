@@ -79,7 +79,7 @@ export function ClipSheet({ clip, onClose }: { clip: Clip | null; onClose: () =>
   const videoUrl = ready ? (detail.data?.videoUrl ?? null) : null;
   return (
     <>
-      <BottomSheet visible={!confirm && !dubbing && !layingOut && !collecting} onClose={onClose} title={`#${clip.rank} · ${clip.title}`}>
+      <BottomSheet visible={!confirm && !dubbing && !layingOut && !collecting} onClose={onClose} title={`#${clip.rank} · ${clip.title}`} scroll>
         {videoUrl ? (
           <ClipPreview uri={videoUrl} aspect={clip.aspect} title={clip.title} />
         ) : (
@@ -211,7 +211,8 @@ function ClipPreview({ uri, aspect, title }: { uri: string; aspect: Clip["aspect
   const ratio = aspect === "9:16" ? 9 / 16 : aspect === "16:9" ? 16 / 9 : aspect === "4:5" ? 4 / 5 : 1;
   return (
     <View style={[styles.preview, { aspectRatio: ratio, maxHeight: 420 }]} accessibilityLabel={`Preview of ${title}`}>
-      <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls fullscreenOptions={{ enable: true }} />
+      {/* A texture view scrolls and clips with the sheet; the default surface pokes out of it. */}
+      <VideoView surfaceType="textureView" player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls fullscreenOptions={{ enable: true }} />
     </View>
   );
 }

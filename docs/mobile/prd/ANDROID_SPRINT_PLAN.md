@@ -321,6 +321,24 @@ The plan ended at Sprint 10. Chosen 2026-12-10: the remaining backlog (backgroun
 | P3: Instagram/Facebook posting | ✅ (code, off) | `lib/social/meta-publish.ts`: Instagram Reels (container from a presigned link → wait for FINISHED → `media_publish`) and Facebook Page videos (`/videos` with `file_url`). Behind **`META_PUBLISH_ENABLED=true`**, which also asks for `instagram_content_publish` + `pages_manage_posts` at connect. When on, Instagram/Facebook join `AUTO_PUBLISH_PROVIDERS` everywhere (scheduler, queue, web share panel and composer, the app); accounts tell clients `autoPost`. Meta's posting limit puts the post back and pauses that account 6 h; a missing scope asks for a reconnect. Off, nothing changes. **Owed: Meta App Review for both scopes (screencast, privacy policy), then set the env var; people reconnect Meta once** |
 | P3: Tablet layout | ✅ | At 600 dp and wider the app is one centred column (max 840 dp, root Stack `contentStyle`; the editor stays full width), the floating tab bar keeps a phone-like width (≤ 520 dp), and grids add columns (Assets/AI/clips 3 → up to 5, Projects 2 → 3, 16:9 clips 2 → 3). Android 16 ignores `"portrait"` on large screens, so landscape tablets get the same column. **Owed: a look on a tablet or the resizable emulator** |
 
+## Sprint 12: PRD gaps + the phone run (2026-12-13)
+
+### Sprint 12 status
+
+| Task | Status | Notes |
+|---|---|---|
+| PROJ-002 status filters | ✅ | **Processing** and **Failed** chips on Projects (`GET /projects?status=`). Processing re-checks every 15 s |
+| PROJ-004 duplicate | ✅ | Long-press an editor project → Duplicate: the timeline copied into a new draft (files are named by Asset id, so nothing in storage is copied). Not offered for AutoClip runs, which have no timeline |
+| PROJ-006 collections | ✅ | Projects → star: the web's clip collections (`/api/mobile/v1/collections` wraps its routes). Create, rename, delete, take clips out; a clip's sheet → **Collect** |
+| CAP-006 caption files | ✅ | Export → **Share .srt / .vtt**, made on the phone, free. `lib/editor/srt.ts` moved to `packages/shared` |
+| NOTIF-005 announcement pushes | ✅ | Settings → **New features** (off by default). The feature-announcements cron pushes to phones that turned it on, beside its email |
+| Share-to-Clipiro rebuilt | ✅ | `expo-share-intent` is gone. On a real phone it crashed when a shared file couldn't be looked up, never delivered a shared video (9.0.0, the latest), and copied it several times on the main thread. Our own `modules/share-intake` reads off the main thread, copies once, and answers errors with a message |
+| Native build | ✅ | EAS `development` + `preview` on SDK 58. Both local Kotlin modules compile. APK: target API 36, 16 KB aligned, no `READ_MEDIA_*` |
+
+**Found and fixed on the phone** (none visible to Jest): toasts drew behind open sheets, so "Saved" and every error went unseen; photo overlays stopped short of padded cards since RN 0.88 (`FillSvg`); filter chips scrolled away when the header grew; `callWeb` dropped the body of a DELETE; tall sheets couldn't scroll on a short phone; the clip video poked out of a scrolling sheet.
+
+**Still not built:** AUTO-018's hand-dragged crop (the web's renderer has no manual crop either, so it's server work first) and offline editing (P3).
+
 ---
 
 ## Every sprint, the same rhythm

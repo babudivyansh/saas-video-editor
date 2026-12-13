@@ -165,7 +165,7 @@ export function CollectionScreen() {
           <Button label="Delete collection" icon="trash" iconPosition="start" variant="danger" size="sm" fullWidth onPress={() => setSheet("delete")} />
         </View>
       </BottomSheet>
-      <BottomSheet visible={sheet === "remove"} onClose={() => setSheet(null)} title="Take clips out">
+      <BottomSheet visible={sheet === "remove"} onClose={() => setSheet(null)} title="Take clips out" scroll>
         <Text style={text.caption}>They stay in their projects.</Text>
         <ListGroup>
           {(c?.clips ?? []).map((x, i) => (

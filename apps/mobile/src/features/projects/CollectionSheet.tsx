@@ -35,7 +35,7 @@ export function CollectionSheet({ clipIds, visible, onClose }: { clipIds: string
 
   const items = list.data?.collections ?? [];
   return (
-    <BottomSheet visible={visible} onClose={onClose} title="Add to a collection">
+    <BottomSheet visible={visible} onClose={onClose} title="Add to a collection" scroll>
       {list.isPending ? (
         <ActivityIndicator color={colors.emeraldBright} style={{ marginVertical: 16 }} />
       ) : list.isError ? (
