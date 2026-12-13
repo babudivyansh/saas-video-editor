@@ -10,3 +10,6 @@ design-system/README.md text eol=lf
 *.woff -text
 *.ttf -text
 *.otf -text
+
+# Shell scripts run on Linux (AWS CloudShell), where CRLF breaks them.
+graphics-worker/*.sh text eol=lf

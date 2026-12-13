@@ -794,6 +794,8 @@ export interface AutoEditOptions {
   fixLines: boolean;
   /** Export quality: 4K on Pro and Agency (export-quality.ts rules); the start route downgrades otherwise. */
   quality: "1080p" | "4k";
+  /** The hook title and number counters as animated clips (graphics/render.ts); off = editable text. */
+  animatedText: boolean;
 }
 
 export const MAX_OWN_BROLL = 5;
@@ -812,6 +814,7 @@ export const DEFAULT_AUTO_EDIT_OPTIONS: AutoEditOptions = {
   ownBroll: [],
   fixLines: false,
   quality: "1080p",
+  animatedText: true,
 };
 
 /** Untrusted JSON (the API body, a stored run) → valid options. Unknown keys are dropped. */
@@ -837,6 +840,7 @@ export function parseAutoEditOptions(raw: unknown): AutoEditOptions {
       : [],
     fixLines: o.fixLines === true,
     quality: o.quality === "4k" ? "4k" : "1080p",
+    animatedText: o.animatedText !== false,
   };
 }
 

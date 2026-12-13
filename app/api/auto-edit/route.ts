@@ -21,6 +21,7 @@ import { progressStage } from "@/lib/auto-edit/run";
 import { startAutoEdit } from "@/lib/auto-edit/start-edit";
 import { getTemplateReach, topTemplates } from "@/lib/auto-edit/ranking";
 import { patchAutoEditMeta, publicAutoEditMeta, readAutoEditMeta } from "@/lib/auto-edit/meta";
+import { animatedGraphicsConfigured } from "@/lib/auto-edit/graphics/render";
 import { buildEditMap } from "@/lib/auto-edit/edit-map";
 import { AUTO_EDIT_COMING_SOON_MESSAGE, AUTO_EDIT_LIVE } from "@/lib/auto-edit/launch";
 
@@ -84,6 +85,8 @@ async function handleGET(req: NextRequest) {
       templates: AUTO_EDIT_TEMPLATES.map((t) => ({ id: t.id, label: t.label, description: t.description, ...(t.extraCredits ? { extraCredits: t.extraCredits } : {}) })),
       defaultTemplateId: DEFAULT_AUTO_EDIT_TEMPLATE_ID,
       credits: AUTO_EDIT_CREDITS,
+      // False until the graphics worker is set up: the picker then hides its switch.
+      animatedText: animatedGraphicsConfigured(),
       tweakCredits: AUTO_EDIT_TWEAK_CREDITS,
       videoShotCredits: AUTO_EDIT_VIDEO_SHOT_CREDITS,
       // Phase 4: how each template's posts actually did, and the proven best.
