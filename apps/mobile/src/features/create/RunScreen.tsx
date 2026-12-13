@@ -7,7 +7,9 @@ import { Button, EmptyState, Header, Icon, ProgressBar, SkeletonCard } from "@/c
 import { jobs } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/errors";
 import { openPushSettings, registerForPush, usePush } from "@/lib/push";
+import { Enter, Pop, useCountUp } from "@/motion/pieces";
 import { colors, radius, type } from "@/theme";
+import { ScanStrip } from "./ScanStrip";
 
 // An AutoClip run in progress: polls the job (GET /jobs/:id) until it's done
 // or failed. Not drawn in the designs; composed from the system. Leaving is
@@ -60,9 +62,9 @@ function RunState({ job, offline }: { job: Job; offline: boolean }) {
     const n = job.result?.clipCount ?? 0;
     return (
       <View style={[styles.card, styles.center]} accessibilityLiveRegion="polite">
-        <View style={styles.badge}>
+        <Pop style={styles.badge}>
           <Icon name="check" size={28} color={colors.emeraldBright} />
-        </View>
+        </Pop>
         <Text style={[type(22, "bold"), styles.text]} accessibilityRole="header">
           {n > 0 ? `${n} clip${n === 1 ? "" : "s"} ready` : "Your clips are ready"}
         </Text>
@@ -89,12 +91,15 @@ function RunState({ job, offline }: { job: Job; offline: boolean }) {
   return (
     <>
       <View style={styles.card} accessibilityLiveRegion="polite">
-        <Text style={type(12, "semibold", { color: colors.emeraldBright, tracking: 0.08 })}>{job.progress}%</Text>
-        <Text style={type(20, "bold")} accessibilityRole="header">
-          {stage.title}
-        </Text>
+        <ScanStrip running={!offline} />
+        <Percent n={job.progress} />
+        <Enter key={stage.title}>
+          <Text style={type(20, "bold")} accessibilityRole="header">
+            {stage.title}
+          </Text>
+        </Enter>
         <Text style={type(14, "regular", { color: colors.fgMuted, lineHeight: 1.5 })}>{stage.body}</Text>
-        <ProgressBar value={job.progress} height={8} label={`${stage.title}, ${job.progress}%`} />
+        <ProgressBar value={job.progress} height={8} label={`${stage.title}, ${job.progress}%`} live={!offline} />
         <Text style={type(12, "regular", { color: offline ? colors.warning : colors.fgSubtle })}>
           {offline ? "No connection. Showing the last update; it’ll refresh when you’re back online." : "Usually a few minutes. You can leave this screen; the run carries on."}
         </Text>
@@ -102,6 +107,10 @@ function RunState({ job, offline }: { job: Job; offline: boolean }) {
       <PushCard />
     </>
   );
+}
+
+function Percent({ n }: { n: number }) {
+  return <Text style={type(12, "semibold", { color: colors.emeraldBright, tracking: 0.08 })}>{useCountUp(n)}%</Text>;
 }
 
 /** Offers push for "clips ready" at the moment it's useful, instead of at launch. */

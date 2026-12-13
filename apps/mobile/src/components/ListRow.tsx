@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { Press } from "@/motion/pieces";
 import { colors, type } from "@/theme";
 import { Icon } from "./Icon";
 
@@ -58,14 +59,14 @@ export function ListRow({
     );
   }
   return (
-    <Pressable
+    <Press
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? [title, subtitle].filter(Boolean).join(", ")}
       style={({ pressed }) => [...rowStyle, pressed && { backgroundColor: colors.surface3 }]}
     >
       {content}
-    </Pressable>
+    </Press>
   );
 }
 

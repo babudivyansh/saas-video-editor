@@ -15,8 +15,9 @@ import {
 } from "@clipiro/shared";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Press } from "@/motion/pieces";
 import { BottomSheet, Button, Chip, CreditsPill, Header, Icon, OptionList, Skeleton, StatusBarScrim, UnderlineTabs, useToast } from "@/components";
 import { createTools } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/errors";
@@ -98,7 +99,7 @@ function TextArea({ label, value, onChange, max, placeholder, height = 96 }: { l
 
 function PillButton({ icon, label, onPress, loading }: { icon: "sparkle" | "presets"; label: string; onPress: () => void; loading?: boolean }) {
   return (
-    <Pressable
+    <Press
       onPress={onPress}
       disabled={loading}
       accessibilityRole="button"
@@ -108,7 +109,7 @@ function PillButton({ icon, label, onPress, loading }: { icon: "sparkle" | "pres
     >
       <Icon name={icon} size={16} color={colors.emeraldBright} />
       <Text style={type(13, "medium")}>{loading ? "Working…" : label}</Text>
-    </Pressable>
+    </Press>
   );
 }
 
@@ -198,9 +199,9 @@ function ImageTab() {
               {ratios.map((r) => {
                 const on = r === shownRatio;
                 return (
-                  <Pressable key={r} onPress={() => setRatio(r)} accessibilityRole="radio" aria-checked={on} style={[styles.size, on && styles.sizeOn]}>
+                  <Press key={r} onPress={() => setRatio(r)} accessibilityRole="radio" aria-checked={on} style={[styles.size, on && styles.sizeOn]}>
                     <Text style={type(14, on ? "semibold" : "medium", { color: on ? colors.emeraldBright : colors.fgMuted })}>{r}</Text>
-                  </Pressable>
+                  </Press>
                 );
               })}
             </ScrollView>
@@ -213,9 +214,9 @@ function ImageTab() {
             {[1, 2, 3, 4].map((n) => {
               const on = n === count;
               return (
-                <Pressable key={n} onPress={() => setCount(n)} accessibilityRole="radio" aria-checked={on} accessibilityLabel={`${n} ${n === 1 ? "image" : "images"}`} style={[styles.size, on && styles.sizeOn]} testID={`count-${n}`}>
+                <Press key={n} onPress={() => setCount(n)} accessibilityRole="radio" aria-checked={on} accessibilityLabel={`${n} ${n === 1 ? "image" : "images"}`} style={[styles.size, on && styles.sizeOn]} testID={`count-${n}`}>
                   <Text style={type(14, on ? "semibold" : "medium", { color: on ? colors.emeraldBright : colors.fgMuted })}>{n}</Text>
-                </Pressable>
+                </Press>
               );
             })}
           </View>
@@ -285,7 +286,7 @@ function VoiceoverTab({ initialVoice }: { initialVoice?: string }) {
             <Text style={text.caption}>Voiceover isn’t available right now. Try again later.</Text>
           ) : (
             <View style={styles.voiceRow}>
-              <Pressable
+              <Press
                 onPress={() => voice && preview(voice)}
                 disabled={!voice?.previewUrl}
                 accessibilityRole="button"
@@ -293,8 +294,8 @@ function VoiceoverTab({ initialVoice }: { initialVoice?: string }) {
                 style={styles.audioIcon}
               >
                 <Icon name={voice && playing === `voice:${voice.id}` ? "pause" : voice?.previewUrl ? "play" : "mic"} size={18} color={colors.emeraldBright} />
-              </Pressable>
-              <Pressable
+              </Press>
+              <Press
                 onPress={() => setPicking(true)}
                 disabled={!list.length}
                 accessibilityRole="button"
@@ -306,7 +307,7 @@ function VoiceoverTab({ initialVoice }: { initialVoice?: string }) {
                   {voice ? <Text style={type(12, "regular", { color: colors.fgMuted })}>{[voice.description, voice.accent].filter(Boolean).join(" · ")}</Text> : null}
                 </View>
                 <Icon name="chevronRight" size={18} color={colors.fgMuted} />
-              </Pressable>
+              </Press>
             </View>
           )}
         </View>

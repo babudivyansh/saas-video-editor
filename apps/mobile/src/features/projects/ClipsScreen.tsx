@@ -4,8 +4,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Deal, ListMotionProvider, MovingCell } from "@/motion/list";
+import { Enter, Pop, Press } from "@/motion/pieces";
 import { ConfirmSheet, EmptyState, Header, Icon, IconButton, SkeletonCard, StatusBarScrim, useToast, type IconName } from "@/components";
 import { projects as projectsApi } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/errors";
@@ -65,9 +67,9 @@ export function ClipsScreen() {
   const remove = () =>
     work("Deleting…", async () => {
       const { deleted, skipped } = await deleteInBatches(picked, projectsApi.removeClips);
-      await qc.invalidateQueries({ queryKey: projectKeys.all });
       setPicked([]);
       setConfirm(false);
+      await qc.invalidateQueries({ queryKey: projectKeys.all });
       return `${deleted} clip${deleted === 1 ? "" : "s"} deleted.${skipped ? ` ${skipped} still rendering — try again when they’re done.` : ""}`;
     });
 
@@ -119,9 +121,9 @@ export function ClipsScreen() {
           <Text style={text.label} accessibilityRole="header">
             {SHAPES[shape]} · {aspect} · {clips.total} clips
           </Text>
-          <Pressable onPress={() => setPicked(allPicked ? [] : all.map((c) => c.id))} accessibilityRole="button" style={styles.link}>
+          <Press onPress={() => setPicked(allPicked ? [] : all.map((c) => c.id))} accessibilityRole="button" style={styles.link}>
             <Text style={type(13, "medium", { color: colors.emeraldBright })}>{allPicked ? "Clear" : "Select all"}</Text>
-          </Pressable>
+          </Press>
         </View>
       )}
     </View>
@@ -130,7 +132,7 @@ export function ClipsScreen() {
   const tile = (c: Clip) => {
     const on = picked.includes(c.id);
     return (
-      <Pressable
+      <Press
         onPress={() => toggle(c.id)}
         accessibilityRole="checkbox"
         aria-checked={on}
@@ -138,21 +140,23 @@ export function ClipsScreen() {
         style={[styles.tile, { height: tileH }, on && styles.tileOn]}
       >
         <Image source={imageSource(c.thumbnailUrl)} style={StyleSheet.absoluteFill} contentFit="cover" />
-        <View style={[styles.check, on && styles.checkOn]}>{on ? <Icon name="check" size={14} color={colors.bg} strokeWidth={2.6} /> : null}</View>
+        <View style={[styles.check, on && styles.checkOn]}>{on ? <Pop><Icon name="check" size={14} color={colors.bg} strokeWidth={2.6} /></Pop> : null}</View>
         <Text style={styles.time}>{mmss(c.durationSec)}</Text>
-      </Pressable>
+      </Press>
     );
   };
 
   return (
     <View style={styles.root}>
+      <ListMotionProvider ids={all.map((x) => x.id)}>
       <FlashList
         key={cols}
         data={firstLoad || (clips.isError && !clips.data) ? [] : all}
+        CellRendererComponent={MovingCell}
         keyExtractor={(c) => c.id}
         numColumns={cols}
         extraData={picked}
-        renderItem={({ item }) => <View style={styles.cell}>{tile(item)}</View>}
+        renderItem={({ item, index }) => <Deal i={index} style={styles.cell}>{tile(item)}</Deal>}
         // The header grows and shrinks with the filter; keeping "your place" would scroll its chips away.
         maintainVisibleContentPosition={{ disabled: true }}
         ListHeaderComponent={header}
@@ -174,9 +178,10 @@ export function ClipsScreen() {
           />
         }
       />
+      </ListMotionProvider>
       <StatusBarScrim />
       {picked.length ? (
-        <View style={[styles.bar, { bottom: layout.tabBar.height + layout.tabBar.inset + insets.bottom + 12 }]}>
+        <Enter style={[styles.bar, { bottom: layout.tabBar.height + layout.tabBar.inset + insets.bottom + 12 }]}>
           <Text style={[type(14, "semibold"), { flex: 1 }]} accessibilityLiveRegion="polite">
             {busy ?? `${picked.length} selected`}
           </Text>
@@ -184,12 +189,12 @@ export function ClipsScreen() {
             <ActivityIndicator color={colors.emeraldBright} style={{ marginRight: 12 }} />
           ) : (
             ACTIONS.map((a) => (
-              <Pressable key={a.label} onPress={a.onPress} accessibilityRole="button" accessibilityLabel={`${a.label} ${picked.length} clips`} style={styles.barBtn}>
+              <Press key={a.label} onPress={a.onPress} accessibilityRole="button" accessibilityLabel={`${a.label} ${picked.length} clips`} style={styles.barBtn}>
                 <Icon name={a.icon} size={20} color={a.danger ? colors.error : colors.fg} />
-              </Pressable>
+              </Press>
             ))
           )}
-        </View>
+        </Enter>
       ) : null}
       <ConfirmSheet
         visible={confirm}

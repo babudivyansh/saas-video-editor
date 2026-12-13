@@ -7,7 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { router, type Href } from "expo-router";
 import { useState } from "react";
-import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { Linking, StyleSheet, Text, View } from "react-native";
 import {
   Button,
   EmptyState,
@@ -17,6 +17,7 @@ import {
   type IconName,
 } from "@/components";
 import { imageSource } from "@/lib/images";
+import { Press } from "@/motion/pieces";
 import { colors, radius, type } from "@/theme";
 import { notifications } from "@/lib/api";
 import { apiErrorMessage as errorMessage } from "@/lib/errors";
@@ -111,9 +112,9 @@ export function NotificationsScreen() {
       onRefresh={() => list.refetch()}
       actions={
         unread ? (
-          <Pressable onPress={readAll} accessibilityRole="button" style={styles.link}>
+          <Press onPress={readAll} accessibilityRole="button" style={styles.link}>
             <Text style={type(14, "semibold", { color: colors.emeraldBright })}>Mark all read</Text>
-          </Pressable>
+          </Press>
         ) : undefined
       }
     >
@@ -147,7 +148,7 @@ export function NotificationsScreen() {
                 {items.map((n, i) => {
                   const g = glyph(n.type);
                   return (
-                    <Pressable
+                    <Press
                       key={n.id}
                       onPress={() => open(n)}
                       accessibilityRole="button"
@@ -187,7 +188,7 @@ export function NotificationsScreen() {
                         </Text>
                         {n.readAt ? null : <View style={styles.dot} />}
                       </View>
-                    </Pressable>
+                    </Press>
                   );
                 })}
               </View>

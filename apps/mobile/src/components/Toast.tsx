@@ -1,11 +1,15 @@
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { AccessibilityInfo, Animated, StyleSheet, Text, View } from "react-native";
+import { AccessibilityInfo, StyleSheet, Text, View } from "react-native";
+import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useMotionOn } from "@/motion/config";
+import { Pop } from "@/motion/pieces";
 import { colors, layout, radius, type } from "@/theme";
 import { Icon, type IconName } from "./Icon";
 
 // Not in the designs: a surface3 pill above the floating tab bar, with a
 // status-coloured icon. Announced to TalkBack as it appears.
+const SHOW_MS = 3500;
 type Tone = "success" | "error" | "info";
 type ToastMsg = { id: number; text: string; tone: Tone };
 
@@ -52,7 +56,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     clearTimeout(timer.current);
     setMsg({ id: Date.now(), text, tone });
     AccessibilityInfo.announceForAccessibility(text);
-    timer.current = setTimeout(() => setMsg(null), 3500);
+    timer.current = setTimeout(() => setMsg(null), SHOW_MS);
   }, []);
 
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -67,18 +71,26 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
 function ToastView({ msg, inSheet = false }: { msg: ToastMsg; inSheet?: boolean }) {
   const insets = useSafeAreaInsets();
-  const [y] = useState(() => new Animated.Value(20));
+  const on = useMotionOn();
+  // Comes from its own edge: down from the top in a sheet, up from the bottom elsewhere.
+  const y = useSharedValue(on ? (inSheet ? -28 : 28) : 0);
+  const seen = useSharedValue(on ? 0 : 1);
   useEffect(() => {
-    Animated.spring(y, { toValue: 0, useNativeDriver: true, speed: 20 }).start();
-  }, [y]);
+    if (!on) return;
+    y.set(withSpring(0, { damping: 14, stiffness: 190, mass: 0.7 }));
+    seen.set(withSequence(withTiming(1, { duration: 140 }), withDelay(SHOW_MS - 400, withTiming(0, { duration: 220 }))));
+  }, [on, y, seen]);
+  const drop = useAnimatedStyle(() => ({ opacity: seen.value, transform: [{ translateY: y.value }] }));
   const icon = ICON[msg.tone];
   return (
     <View
       // A sheet's buttons are at the bottom: there it shows at the top.
       style={[styles.host, { pointerEvents: "none" }, inSheet ? { top: insets.top + 12 } : { bottom: insets.bottom + layout.tabBar.height + layout.tabBar.inset + 12 }]}
     >
-      <Animated.View style={[styles.toast, { transform: [{ translateY: y }] }]} accessibilityLiveRegion="polite">
-        <Icon name={icon.name} size={18} color={icon.color} strokeWidth={2.2} />
+      <Animated.View style={[styles.toast, drop]} accessibilityLiveRegion="polite">
+        <Pop i={1}>
+          <Icon name={icon.name} size={18} color={icon.color} strokeWidth={2.2} />
+        </Pop>
         <Text style={[type(14, "medium"), styles.text]}>{msg.text}</Text>
       </Animated.View>
     </View>

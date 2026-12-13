@@ -17,9 +17,10 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import { VideoView, useVideoPlayer } from "expo-video";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
+import { ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Press } from "@/motion/pieces";
 import { Button, FilterPills, Header, Icon, type IconName } from "@/components";
 import { colors, radius, text, type, withAlpha } from "@/theme";
 import { useAutoClipDraft } from "./draft";
@@ -178,9 +179,9 @@ function FirstFrame({ uri }: { uri: string }) {
 
 function Nudge({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.nudge, pressed && { backgroundColor: colors.surface3 }]}>
+    <Press onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.nudge, pressed && { backgroundColor: colors.surface3 }]}>
       <Icon name={icon} size={18} color={colors.fg} />
-    </Pressable>
+    </Press>
   );
 }
 

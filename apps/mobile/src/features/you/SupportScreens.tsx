@@ -1,7 +1,7 @@
 import { SUPPORT_TOPICS, contactRequest } from "@clipiro/shared";
 import Constants from "expo-constants";
 import { useMemo, useState } from "react";
-import { Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Linking, Platform, StyleSheet, Text, View } from "react-native";
 import {
   BottomSheet,
   BrandMark,
@@ -16,6 +16,7 @@ import {
 } from "@/components";
 import { me } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/errors";
+import { Press } from "@/motion/pieces";
 import { colors, radius, text, type } from "@/theme";
 import { IconChip, Label, Page } from "./bits";
 
@@ -158,7 +159,7 @@ export function HelpScreen() {
         {TOPICS.map((t) => {
           const on = topic === t.id;
           return (
-            <Pressable
+            <Press
               key={t.id}
               onPress={() => setTopic(on ? null : t.id)}
               accessibilityRole="button"
@@ -172,7 +173,7 @@ export function HelpScreen() {
             >
               <Icon name={t.icon} size={20} color={colors.emeraldBright} />
               <Text style={type(13, "semibold")}>{t.label}</Text>
-            </Pressable>
+            </Press>
           );
         })}
       </View>
@@ -188,7 +189,7 @@ export function HelpScreen() {
             const expanded = open === f.q;
             return (
               <View key={f.q} style={i > 0 && styles.divider}>
-                <Pressable
+                <Press
                   onPress={() => setOpen(expanded ? null : f.q)}
                   accessibilityRole="button"
                   aria-expanded={expanded}
@@ -201,7 +202,7 @@ export function HelpScreen() {
                     size={16}
                     color={expanded ? colors.emeraldBright : colors.fgMuted}
                   />
-                </Pressable>
+                </Press>
                 {expanded ? (
                   <Text
                     style={[

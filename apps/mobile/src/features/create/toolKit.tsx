@@ -4,8 +4,9 @@ import * as DocumentPicker from "expo-document-picker";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useState, type ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Press } from "@/motion/pieces";
 import { BottomSheet, Button, Icon, OptionList, ProgressBar, SectionHeader, Skeleton, useToast } from "@/components";
 import { assets, jobs } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/errors";
@@ -268,7 +269,7 @@ export function FileCard({ input, spec, label, disabled }: { input: ReturnType<t
           <Button label="Change" variant="ghost" size="md" onPress={input.choose} disabled={disabled} accessibilityLabel={label ? `Change ${label.toLowerCase()}` : "Change file"} />
         </View>
       ) : (
-        <Pressable
+        <Press
           onPress={input.choose}
           disabled={input.checking || disabled}
           accessibilityRole="button"
@@ -282,7 +283,7 @@ export function FileCard({ input, spec, label, disabled }: { input: ReturnType<t
           <Text style={[type(12, "regular", { color: colors.fgMuted }), { textAlign: "center" }]}>
             {spec.accepts.includes("image") ? "PNG, JPG, WEBP" : spec.accepts.includes("audio") && spec.accepts.includes("video") ? "MP3, WAV, M4A, MP4, MOV…" : spec.accepts.includes("audio") ? "MP3, WAV, M4A…" : "MP4, MOV…"} · up to {limits}
           </Text>
-        </Pressable>
+        </Press>
       )}
       {input.error ? (
         <Text style={type(12, "medium", { color: colors.error })} accessibilityLiveRegion="polite">
@@ -396,9 +397,9 @@ export function Results({ kind, title, source, empty }: { kind: AssetKind; title
           {items.slice(0, 5).map((m) => (
             <View key={m.id} style={styles.audioRow}>
               {kind === "audio" ? (
-                <Pressable onPress={() => usePlayer.getState().toggle(m)} accessibilityRole="button" accessibilityLabel={`${playing === m.id ? "Pause" : "Play"} ${m.name}`} style={styles.audioIcon}>
+                <Press onPress={() => usePlayer.getState().toggle(m)} accessibilityRole="button" accessibilityLabel={`${playing === m.id ? "Pause" : "Play"} ${m.name}`} style={styles.audioIcon}>
                   <Icon name={playing === m.id ? "pause" : "play"} size={18} color={colors.emeraldBright} />
-                </Pressable>
+                </Press>
               ) : (
                 <View style={styles.audioIcon}>
                   {m.thumbnailUrl ? <Image source={imageSource(m.thumbnailUrl)} style={StyleSheet.absoluteFill} contentFit="cover" /> : <Icon name="film" size={18} color={colors.emeraldBright} />}
@@ -425,22 +426,22 @@ export function Results({ kind, title, source, empty }: { kind: AssetKind; title
 /** One tap to the report sheet (Play's AI-generated content policy). */
 function ReportButton({ asset, inline = false }: { asset: Asset; inline?: boolean }) {
   return (
-    <Pressable
+    <Press
       onPress={() => openReport({ kind: "asset", id: asset.id, label: aiLabel(asset) })}
       accessibilityRole="button"
       accessibilityLabel={`Report ${asset.name}`}
       style={inline ? [styles.star, styles.starInline] : [styles.star, styles.report]}
     >
       <Icon name="flag" size={16} color={colors.fgMuted} />
-    </Pressable>
+    </Press>
   );
 }
 
 function Star({ on, onPress, inline = false }: { on: boolean; onPress: () => void; inline?: boolean }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={on ? "Remove from favourites" : "Add to favourites"} aria-selected={on} style={[styles.star, inline && styles.starInline]}>
+    <Press onPress={onPress} accessibilityRole="button" accessibilityLabel={on ? "Remove from favourites" : "Add to favourites"} aria-selected={on} style={[styles.star, inline && styles.starInline]}>
       <Icon name="star" size={18} color={on ? colors.warning : colors.fg} filled={on} />
-    </Pressable>
+    </Press>
   );
 }
 

@@ -1,8 +1,9 @@
 import type { Asset } from "@clipiro/shared";
 import { formatBytes } from "@clipiro/shared";
-import { AppState, Pressable, StyleSheet, Text, View } from "react-native";
+import { AppState, StyleSheet, Text, View } from "react-native";
 import { createAudioPlayer, type AudioPlayer } from "expo-audio";
 import { create } from "zustand";
+import { Press } from "@/motion/pieces";
 import { Avatar, Icon } from "@/components";
 import { colors, derived, radius, type } from "@/theme";
 import { mmss } from "../projects/format";
@@ -68,9 +69,9 @@ export function AudioRow({ asset, onMore, variant = "full" }: { asset: Asset; on
   const toggle = usePlayer((s) => s.toggle);
   const label = `${SOURCE_LABEL[asset.source]}${asset.madeWith ? ` · ${asset.madeWith}` : ""}`;
   const playBtn = (
-    <Pressable onPress={() => toggle(asset)} disabled={!asset.url} accessibilityRole="button" accessibilityLabel={`${playing ? "Pause" : "Play"} ${asset.name}`} style={styles.play}>
+    <Press onPress={() => toggle(asset)} disabled={!asset.url} accessibilityRole="button" accessibilityLabel={`${playing ? "Pause" : "Play"} ${asset.name}`} style={styles.play}>
       <Icon name={playing ? "pause" : "play"} size={18} color={colors.bg} filled />
-    </Pressable>
+    </Press>
   );
 
   if (variant === "compact")
@@ -98,9 +99,9 @@ export function AudioRow({ asset, onMore, variant = "full" }: { asset: Asset; on
         </View>
         {playBtn}
         {onMore ? (
-          <Pressable onPress={onMore} accessibilityRole="button" accessibilityLabel={`More for ${asset.name}`} style={styles.more}>
+          <Press onPress={onMore} accessibilityRole="button" accessibilityLabel={`More for ${asset.name}`} style={styles.more}>
             <Icon name="more" size={20} color={colors.fgMuted} strokeWidth={2.4} />
-          </Pressable>
+          </Press>
         ) : null}
       </View>
     );
@@ -125,9 +126,9 @@ export function AudioRow({ asset, onMore, variant = "full" }: { asset: Asset; on
         </Text>
       </View>
       {onMore ? (
-        <Pressable onPress={onMore} accessibilityRole="button" accessibilityLabel={`More for ${asset.name}`} style={styles.more}>
+        <Press onPress={onMore} accessibilityRole="button" accessibilityLabel={`More for ${asset.name}`} style={styles.more}>
           <Icon name="more" size={20} color={colors.fgMuted} strokeWidth={2.4} />
-        </Pressable>
+        </Press>
       ) : null}
     </View>
   );

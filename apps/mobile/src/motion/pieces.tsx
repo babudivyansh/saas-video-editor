@@ -140,3 +140,14 @@ export function usePulse(on: boolean, by = 0.06) {
   }, [on, by, s]);
   return useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
 }
+
+/** A light passing from left to right over its parent (the light is 30% as wide), again and again. */
+export function useSweep(running: boolean) {
+  const on = useLoopOn() && running;
+  const p = useSharedValue(0);
+  useEffect(() => {
+    p.set(0);
+    if (on) p.set(withRepeat(withTiming(1, { duration: 1700, easing: Easing.inOut(Easing.quad) }), -1));
+  }, [on, p]);
+  return useAnimatedStyle(() => ({ opacity: on ? 0.35 * Math.sin(Math.PI * p.value) : 0, transform: [{ translateX: `${-100 + p.value * 434}%` }] }));
+}

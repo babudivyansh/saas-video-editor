@@ -1,5 +1,6 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
+import { Press } from "@/motion/pieces";
 import { colors, radius, statusTint, type } from "@/theme";
 import { Icon } from "./Icon";
 
@@ -17,7 +18,7 @@ export function OrDivider() {
 /** Secondary pill with Google's four-colour G — the brand mark, so its own colours. */
 export function GoogleButton({ onPress, label = "Continue with Google", loading = false }: { onPress: () => void; label?: string; loading?: boolean }) {
   return (
-    <Pressable
+    <Press
       onPress={onPress}
       disabled={loading}
       accessibilityRole="button"
@@ -36,7 +37,7 @@ export function GoogleButton({ onPress, label = "Continue with Google", loading 
       </Svg>
       )}
       <Text style={type(15, "semibold")}>{label}</Text>
-    </Pressable>
+    </Press>
   );
 }
 
@@ -47,9 +48,9 @@ export function ErrorBanner({ message, onRetry }: { message: string; onRetry?: (
       <Icon name="alert" size={18} color={colors.error} />
       <Text style={[type(13, "regular", { color: colors.fg, lineHeight: 1.45 }), styles.bannerText]}>{message}</Text>
       {onRetry ? (
-        <Pressable onPress={onRetry} accessibilityRole="button" accessibilityLabel="Try again" style={styles.retry}>
+        <Press onPress={onRetry} accessibilityRole="button" accessibilityLabel="Try again" style={styles.retry}>
           <Text style={type(13, "semibold", { color: colors.emeraldBright })}>Try again</Text>
-        </Pressable>
+        </Press>
       ) : null}
     </View>
   );

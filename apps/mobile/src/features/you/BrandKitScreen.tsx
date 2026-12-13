@@ -8,7 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import * as DocumentPicker from "expo-document-picker";
 import { Image } from "expo-image";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import {
   BottomSheet,
   Button,
@@ -23,6 +23,7 @@ import {
   useToast,
 } from "@/components";
 import { imageSource, sample } from "@/lib/images";
+import { Press } from "@/motion/pieces";
 import { colors, derived, radius, type } from "@/theme";
 import { me } from "@/lib/api";
 import { apiErrorMessage as errorMessage } from "@/lib/errors";
@@ -135,7 +136,7 @@ export function BrandKitScreen() {
           <Label>Accent colour</Label>
           <View style={styles.swatches}>
             {BRAND_COLOR_FIELDS.map((f) => (
-              <Pressable
+              <Press
                 key={f.key}
                 onPress={() => {
                   setEditingColor(f.key);
@@ -150,12 +151,12 @@ export function BrandKitScreen() {
                 <View style={[styles.swatch, { backgroundColor: k[f.key] }]} />
                 <Text style={type(13, "regular", { color: colors.fgMuted })}>{f.label}</Text>
                 <Text style={type(12, "medium", { mono: true })}>{k[f.key]}</Text>
-              </Pressable>
+              </Press>
             ))}
           </View>
 
           <Label>Default caption style</Label>
-          <Pressable
+          <Press
             onPress={() => setPicking("style")}
             accessibilityRole="button"
             accessibilityLabel={`Default caption style: ${style?.name ?? "none"}. Change`}
@@ -179,7 +180,7 @@ export function BrandKitScreen() {
             <View style={styles.styleBadge}>
               <Text style={type(12, "semibold")}>{style?.name ?? "Choose a style"}</Text>
             </View>
-          </Pressable>
+          </Press>
 
           <ListGroup>
             <ListRow
@@ -204,7 +205,7 @@ export function BrandKitScreen() {
       >
         <View style={styles.presets}>
           {BRAND_COLOR_PRESETS.map((c) => (
-            <Pressable
+            <Press
               key={c}
               onPress={() => (setHexDraft(c), setHexError(undefined))}
               accessibilityRole="radio"

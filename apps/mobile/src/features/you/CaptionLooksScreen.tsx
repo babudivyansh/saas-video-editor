@@ -9,7 +9,8 @@ import { ApiError, CAPTION_STYLE_FONTS, CAPTION_TEMPLATE_CATALOG, type CaptionSt
 import { CAPTION_MOTIONS } from "@clipiro/shared/caption-templates";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Press } from "@/motion/pieces";
 import { BottomSheet, Button, ConfirmSheet, EmptyState, FilterPills, ListRow, SkeletonCard, StatusBadge, Stepper, TextField, Toggle, useToast } from "@/components";
 import { captionLooks } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/errors";
@@ -117,10 +118,10 @@ function LookSheet({ draft, onClose }: { draft: Draft; onClose: () => void }) {
       <BottomSheet visible={!picking && !deleting} onClose={onClose} title={cur.id ? "Edit look" : "New look"}>
         <ScrollView style={{ maxHeight: height * 0.7 }} contentContainerStyle={{ gap: 12, paddingBottom: 8 }} keyboardShouldPersistTaps="handled">
           <TextField label="Name" value={cur.name} onChangeText={(name) => setD({ ...cur, name })} maxLength={60} placeholder="e.g. Podcast yellow" error={error} />
-          <Pressable onPress={() => setPicking(true)} accessibilityRole="button" accessibilityLabel={`Template: ${templateName(cur.baseTemplateId)}. Change`} style={styles.pick}>
+          <Press onPress={() => setPicking(true)} accessibilityRole="button" accessibilityLabel={`Template: ${templateName(cur.baseTemplateId)}. Change`} style={styles.pick}>
             <Text style={[type(14, "medium"), { flex: 1 }]}>Template</Text>
             <Text style={type(14, "semibold", { color: colors.emeraldBright })}>{templateName(cur.baseTemplateId)}</Text>
-          </Pressable>
+          </Press>
           <Label>Font</Label>
           <FilterPills accessibilityLabel="Font" value={cur.style.font ?? ""} onChange={(font) => set({ font: font || undefined })} options={[{ value: "", label: "Template’s" }, ...CAPTION_STYLE_FONTS.map((f) => ({ value: f, label: f }))]} />
           <Label>Case</Label>
@@ -167,11 +168,11 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 function Swatches({ value, onChange, label }: { value: string | undefined; onChange: (v: string | undefined) => void; label: string }) {
   return (
     <View style={styles.swatches} accessibilityRole="radiogroup" accessibilityLabel={label}>
-      <Pressable onPress={() => onChange(undefined)} accessibilityRole="radio" aria-checked={value === undefined} accessibilityLabel={`${label}: the template’s own`} style={[styles.swatch, styles.auto, value === undefined && styles.on]}>
+      <Press onPress={() => onChange(undefined)} accessibilityRole="radio" aria-checked={value === undefined} accessibilityLabel={`${label}: the template’s own`} style={[styles.swatch, styles.auto, value === undefined && styles.on]}>
         <Text style={type(10, "bold", { color: colors.fgMuted })}>Auto</Text>
-      </Pressable>
+      </Press>
       {SWATCHES.map((c) => (
-        <Pressable key={c} onPress={() => onChange(c)} accessibilityRole="radio" aria-checked={value?.toUpperCase() === c} accessibilityLabel={`${label} ${c}`} style={[styles.swatch, { backgroundColor: c }, value?.toUpperCase() === c && styles.on]} />
+        <Press key={c} onPress={() => onChange(c)} accessibilityRole="radio" aria-checked={value?.toUpperCase() === c} accessibilityLabel={`${label} ${c}`} style={[styles.swatch, { backgroundColor: c }, value?.toUpperCase() === c && styles.on]} />
       ))}
     </View>
   );

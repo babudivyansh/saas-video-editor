@@ -2,7 +2,8 @@ import type { Asset } from "@clipiro/shared";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useState, type ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Press } from "@/motion/pieces";
 import { EmptyState, Header, IconButton, SectionHeader, SkeletonCard, StatusBarScrim } from "@/components";
 import { imageSource } from "@/lib/images";
 import { useScreenPadding } from "@/navigation/insets";
@@ -65,7 +66,7 @@ export function AiAssetsScreen() {
             {images.length ? (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                 {images.map((x) => (
-                  <Pressable
+                  <Press
                     key={x.id}
                     onPress={() => setOpenId(x.id)}
                     accessibilityRole="button"
@@ -76,7 +77,7 @@ export function AiAssetsScreen() {
                     <Text style={styles.model} numberOfLines={1}>
                       {x.madeWith}
                     </Text>
-                  </Pressable>
+                  </Press>
                 ))}
               </ScrollView>
             ) : (

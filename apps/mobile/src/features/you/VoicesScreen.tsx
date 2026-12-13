@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import * as DocumentPicker from "expo-document-picker";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import {
   Avatar,
   BottomSheet,
@@ -21,6 +21,7 @@ import { apiErrorMessage as errorMessage } from "@/lib/errors";
 import { imageSource } from "@/lib/images";
 import { usePlayer } from "../assets/AudioRow";
 import { uploadToAssets } from "../create/toolUpload";
+import { Press } from "@/motion/pieces";
 import { colors, radius, text, type } from "@/theme";
 import { Label, Page } from "./bits";
 import { useAccount, useClonedVoices, useVoiceLibrary, youKeys } from "./queries";
@@ -190,13 +191,13 @@ export function VoicesScreen() {
           {library.data ? `Voice library · ${library.data.length} narrators` : "Voice library"}
         </Label>
         {library.data && library.data.length > SHOWN ? (
-          <Pressable
+          <Press
             onPress={() => setBrowsing(true)}
             accessibilityRole="button"
             style={styles.link}
           >
             <Text style={type(13, "semibold", { color: colors.emeraldBright })}>Browse all</Text>
-          </Pressable>
+          </Press>
         ) : null}
       </View>
       {library.isPending ? (
@@ -371,7 +372,7 @@ function LibraryRow({
         </Text>
       </View>
       {v.previewUrl ? <PlayButton label={`${playing ? "Stop" : "Play"} a sample of ${v.name}`} playing={playing} onPress={onPlay} /> : null}
-      <Pressable
+      <Press
         onPress={() => {
           onUse?.();
           openVoiceover(v.id);
@@ -381,21 +382,21 @@ function LibraryRow({
         style={({ pressed }) => [styles.use, pressed && { backgroundColor: colors.surface3 }]}
       >
         <Text style={type(13, "semibold")}>Use</Text>
-      </Pressable>
+      </Press>
     </View>
   );
 }
 
 function PlayButton({ label, playing, onPress }: { label: string; playing: boolean; onPress: () => void }) {
   return (
-    <Pressable
+    <Press
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
       style={({ pressed }) => [styles.play, pressed && { backgroundColor: colors.primaryPress }]}
     >
       <Icon name={playing ? "pause" : "play"} size={14} color={colors.onPrimary} filled />
-    </Pressable>
+    </Press>
   );
 }
 

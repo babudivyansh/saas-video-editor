@@ -24,8 +24,9 @@ import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useEffect, useEffectEvent, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Press } from "@/motion/pieces";
 import { BottomSheet, Button, CreditsPill, EmptyState, Header, Icon, IconButton, OptionList, ProgressBar, SkeletonCard, StatusBarScrim, Stepper, useToast } from "@/components";
 import { track } from "@/lib/analytics";
 import { apiErrorMessage } from "@/lib/errors";
@@ -255,7 +256,7 @@ export function AutoClipScreen() {
               <SourceCard source={source} onChange={() => setSource(null)} />
             ) : (
               <View style={styles.row}>
-                <Pressable
+                <Press
                   onPress={() => setSheet("pick")}
                   accessibilityRole="button"
                   accessibilityLabel={`Upload video. MP4, MOV or WebM, up to ${formatBytes(limits.maxBytes)} and ${formatHours(limits.maxSourceSec)}`}
@@ -268,7 +269,7 @@ export function AutoClipScreen() {
                   <Text style={type(11, "regular", { color: colors.fgMuted })}>
                     MP4, MOV, WebM · {PLAN_LABEL[plan]} plan: up to {formatBytes(limits.maxBytes)}, {formatHours(limits.maxSourceSec)}
                   </Text>
-                </Pressable>
+                </Press>
                 <View style={styles.col}>
                   <SourceTile icon="link" title="Paste link" body="Twitch, Vimeo, Drive…" onPress={() => setSheet("link")} />
                   <SourceTile
@@ -300,7 +301,7 @@ export function AutoClipScreen() {
                   <Stepper label="Clips" value={settings.clipCount} min={1} max={MAX_CLIPS_PER_RUN} onChange={(clipCount) => update({ clipCount })} />
                 </View>
               </View>
-              <Pressable
+              <Press
                 onPress={() => setSheet("captions")}
                 accessibilityRole="button"
                 accessibilityLabel={`Captions, ${caption ? caption.name : "off"}. Tap to change`}
@@ -327,7 +328,7 @@ export function AutoClipScreen() {
                     <Text style={type(11, "semibold", { color: colors.warning })}>Needs {PLAN_LABEL[caption.tier]}</Text>
                   ) : null}
                 </View>
-              </Pressable>
+              </Press>
             </View>
             <View style={styles.row}>
               <SettingTile label="Ratio" onPress={() => setSheet("ratio")} a11y={`Ratio, ${settings.aspectRatio}. Tap to change`}>
@@ -417,22 +418,22 @@ export function AutoClipScreen() {
 
 function SourceTile({ icon, title, body, onPress }: { icon: "link" | "folder"; title: string; body: string; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${title}. ${body}`} style={({ pressed }) => [styles.card, styles.sourceTile, pressed && styles.pressed]}>
+    <Press onPress={onPress} accessibilityRole="button" accessibilityLabel={`${title}. ${body}`} style={({ pressed }) => [styles.card, styles.sourceTile, pressed && styles.pressed]}>
       <Icon name={icon} size={20} color={colors.emeraldBright} />
       <Text style={type(14, "semibold")}>{title}</Text>
       <Text style={type(11, "regular", { color: colors.fgMuted })} numberOfLines={2}>
         {body}
       </Text>
-    </Pressable>
+    </Press>
   );
 }
 
 function SettingTile({ label, a11y, onPress, children }: { label: string; a11y: string; onPress: () => void; children: React.ReactNode }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={a11y} style={({ pressed }) => [styles.card, styles.setting, { flex: 1 }, pressed && styles.pressed]}>
+    <Press onPress={onPress} accessibilityRole="button" accessibilityLabel={a11y} style={({ pressed }) => [styles.card, styles.setting, { flex: 1 }, pressed && styles.pressed]}>
       {label ? <Text style={text.label}>{label}</Text> : null}
       {children}
-    </Pressable>
+    </Press>
   );
 }
 
@@ -492,7 +493,7 @@ function UploadCard({
         </View>
         {status !== "starting" ? <IconButton icon="close" accessibilityLabel="Cancel upload" onPress={onCancel} /> : null}
       </View>
-      <ProgressBar value={pct} label={`Upload ${pct}% done`} color={status === "paused" ? colors.warning : colors.emeraldBright} />
+      <ProgressBar value={pct} label={`Upload ${pct}% done`} color={status === "paused" ? colors.warning : colors.emeraldBright} live={status !== "paused"} />
       {status === "paused" ? (
         <>
           {note ? <Text style={type(12, "regular", { color: colors.fgMuted })}>{note}</Text> : null}

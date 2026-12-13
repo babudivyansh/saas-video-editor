@@ -2,7 +2,9 @@ import { ASSET_SORTS, type AssetSort } from "@clipiro/shared";
 import { FlashList } from "@shopify/flash-list";
 import { router } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { Deal, ListMotionProvider, MovingCell } from "@/motion/list";
+import { Press } from "@/motion/pieces";
 import { BottomSheet, EmptyState, Header, IconButton, OptionList, SkeletonCard, StatusBarScrim, TextField } from "@/components";
 import { apiErrorMessage } from "@/lib/errors";
 import { useDebounced } from "@/lib/useDebounced";
@@ -64,9 +66,9 @@ export function AudioScreen() {
           <Text style={text.label} accessibilityRole="header">
             {audio.total} audio file{audio.total === 1 ? "" : "s"}
           </Text>
-          <Pressable onPress={() => setSorting(true)} accessibilityRole="button" accessibilityLabel={`Sort: ${ASSET_SORTS.find((s) => s.id === sort)?.label}`} hitSlop={6} style={styles.link}>
+          <Press onPress={() => setSorting(true)} accessibilityRole="button" accessibilityLabel={`Sort: ${ASSET_SORTS.find((s) => s.id === sort)?.label}`} hitSlop={6} style={styles.link}>
             <Text style={type(12, "regular", { color: colors.fgMuted })}>{ASSET_SORTS.find((s) => s.id === sort)?.label}</Text>
-          </Pressable>
+          </Press>
         </View>
       )}
     </View>
@@ -74,13 +76,15 @@ export function AudioScreen() {
 
   return (
     <View style={styles.root}>
+      <ListMotionProvider ids={audio.items.map((x) => x.id)}>
       <FlashList
         data={firstLoad || (audio.isError && !audio.data) ? [] : audio.items}
+        CellRendererComponent={MovingCell}
         keyExtractor={(x) => x.id}
-        renderItem={({ item }) => (
-          <View style={styles.cell}>
+        renderItem={({ item, index }) => (
+          <Deal i={index} style={styles.cell}>
             <AudioRow asset={item} onMore={() => setOpenId(item.id)} />
-          </View>
+          </Deal>
         )}
         ListHeaderComponent={header}
         ListFooterComponent={audio.isFetchingNextPage ? <ActivityIndicator color={colors.emeraldBright} style={{ marginVertical: 16 }} /> : null}
@@ -102,6 +106,7 @@ export function AudioScreen() {
           />
         }
       />
+      </ListMotionProvider>
       <StatusBarScrim />
       <AssetSheet asset={audio.items.find((x) => x.id === openId) ?? null} onClose={() => setOpenId(null)} />
       <BottomSheet visible={sorting} onClose={() => setSorting(false)} title="Sort by">

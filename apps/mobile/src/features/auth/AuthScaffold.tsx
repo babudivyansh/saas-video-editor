@@ -1,7 +1,8 @@
 import { router, type Href } from "expo-router";
 import type { ReactNode } from "react";
-import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Press } from "@/motion/pieces";
 import { IconButton, PhotoMosaic } from "@/components";
 import { Enter } from "@/motion";
 import { colors, derived, radius, type } from "@/theme";
@@ -49,9 +50,9 @@ export function FooterLink({ prompt, label, onPress }: { prompt?: string; label:
   return (
     <View style={styles.footer}>
       {prompt ? <Text style={type(14, "regular", { color: colors.fgMuted })}>{prompt} </Text> : null}
-      <Pressable onPress={onPress} accessibilityRole="link" accessibilityLabel={label} style={styles.footerLink}>
+      <Press onPress={onPress} accessibilityRole="link" accessibilityLabel={label} style={styles.footerLink}>
         <Text style={type(14, "semibold", { color: colors.emeraldBright })}>{label}</Text>
-      </Pressable>
+      </Press>
     </View>
   );
 }

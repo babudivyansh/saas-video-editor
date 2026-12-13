@@ -14,7 +14,7 @@ import * as DocumentPicker from "expo-document-picker";
 import { Image } from "expo-image";
 import { router, useCanGoBack, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import {
   BottomSheet,
   Button,
@@ -36,6 +36,8 @@ import { apiErrorMessage } from "@/lib/errors";
 import { imageSource } from "@/lib/images";
 import { useDebounced } from "@/lib/useDebounced";
 import { useScreenPadding } from "@/navigation/insets";
+import { Deal, ListMotionProvider, MovingCell } from "@/motion/list";
+import { Press } from "@/motion/pieces";
 import { colors, derived, radius, text, type } from "@/theme";
 import { mmss } from "../projects/format";
 import { AssetChips } from "./AssetChips";
@@ -154,10 +156,10 @@ export function AssetsScreen() {
                 setQuery("");
               }}
             />
-            <Pressable onPress={upload} accessibilityRole="button" accessibilityLabel="Upload" style={({ pressed }) => [styles.upload, pressed && { backgroundColor: colors.primaryPress }]}>
+            <Press onPress={upload} accessibilityRole="button" accessibilityLabel="Upload" style={({ pressed }) => [styles.upload, pressed && { backgroundColor: colors.primaryPress }]}>
               <Icon name="upload" size={16} color={colors.onPrimary} strokeWidth={2.2} />
               <Text style={type(14, "semibold", { color: colors.onPrimary })}>Upload</Text>
-            </Pressable>
+            </Press>
           </>
         }
       />
@@ -200,14 +202,14 @@ export function AssetsScreen() {
             <Text style={text.label} accessibilityRole="header">
               Folders
             </Text>
-            <Pressable onPress={() => setSheet("folder")} accessibilityRole="button" style={styles.link}>
+            <Press onPress={() => setSheet("folder")} accessibilityRole="button" style={styles.link}>
               <Text style={type(12, "medium", { color: colors.emeraldBright })}>New folder</Text>
-            </Pressable>
+            </Press>
           </View>
           {folders.data?.length ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
               {folders.data.map((f, i) => (
-                <Pressable
+                <Press
                   key={f.id}
                   onPress={() => setFolderId(f.id)}
                   accessibilityRole="button"
@@ -221,7 +223,7 @@ export function AssetsScreen() {
                   <Text style={type(11, "regular", { color: colors.fgMuted })}>
                     {f.fileCount} {f.fileCount === 1 ? "file" : "files"}
                   </Text>
-                </Pressable>
+                </Press>
               ))}
             </ScrollView>
           ) : (
@@ -242,9 +244,9 @@ export function AssetsScreen() {
             <Text style={text.label} accessibilityRole="header">
               {q ? `Results · ${list.total}` : `${folder ? "Files" : showArchived ? "Archived files" : "All files"} · ${sortLabel}`}
             </Text>
-            <Pressable onPress={() => setSheet("sort")} accessibilityRole="button" accessibilityLabel={`Sort: ${sortLabel}`} hitSlop={6} style={styles.sort}>
+            <Press onPress={() => setSheet("sort")} accessibilityRole="button" accessibilityLabel={`Sort: ${sortLabel}`} hitSlop={6} style={styles.sort}>
               <Text style={type(12, "medium")}>Sort</Text>
-            </Pressable>
+            </Press>
           </View>
           {list.total === 0 ? (
             <Text style={[text.caption, { paddingVertical: 16 }]}>{q ? `No files match “${q}”.` : showArchived ? "Nothing archived." : "No files here yet."}</Text>
@@ -265,15 +267,17 @@ export function AssetsScreen() {
 
   return (
     <View style={styles.root}>
+      <ListMotionProvider ids={list.items.map((x) => x.id)}>
       <FlashList
         data={firstLoad || (list.isError && !list.data) || emptyLibrary ? [] : list.items}
+        CellRendererComponent={MovingCell}
         keyExtractor={(x) => x.id}
         key={cols}
         numColumns={cols}
-        renderItem={({ item }) => (
-          <View style={styles.cell}>
+        renderItem={({ item, index }) => (
+          <Deal i={index} style={styles.cell}>
             <AssetTile x={item} size={tile} onPress={() => setOpenId(item.id)} />
-          </View>
+          </Deal>
         )}
         // The header grows and shrinks with the filter; keeping "your place" would scroll its chips away.
         maintainVisibleContentPosition={{ disabled: true }}
@@ -285,6 +289,7 @@ export function AssetsScreen() {
         contentContainerStyle={{ ...pad, paddingHorizontal: 12 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.emeraldBright} colors={[colors.emeraldBright]} progressBackgroundColor={colors.surface2} />}
       />
+      </ListMotionProvider>
       <StatusBarScrim />
       <AssetSheet asset={open} onClose={() => setOpenId(null)} />
       <BottomSheet visible={sheet === "sort"} onClose={() => setSheet(null)} title="Sort by">
@@ -300,7 +305,7 @@ export function AssetsScreen() {
 
 function AssetTile({ x, size, onPress }: { x: Asset; size: number; onPress: () => void }) {
   return (
-    <Pressable
+    <Press
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${x.name}, ${x.kind}${x.durationSec ? `, ${mmss(x.durationSec)}` : ""}${x.favorite ? ", starred" : ""}${x.status === "processing" ? ", processing" : ""}`}
@@ -336,7 +341,7 @@ function AssetTile({ x, size, onPress }: { x: Asset; size: number; onPress: () =
         {/* Videos uploaded from the phone can lack a duration: they said "Image" (Sprint 1 device run). */}
         <Text style={type(11, "regular", { mono: x.durationSec != null })}>{x.durationSec != null ? mmss(x.durationSec) : KIND_LABEL[x.kind]}</Text>
       </View>
-    </Pressable>
+    </Press>
   );
 }
 

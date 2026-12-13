@@ -17,8 +17,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Press } from "@/motion/pieces";
 import { Avatar, BottomSheet, Button, EmptyState, Header, Icon, OptionList, SegmentedControl, StatusBarScrim, TextField, useToast } from "@/components";
 import { assets, projects, social } from "@/lib/api";
 import { track } from "@/lib/analytics";
@@ -289,7 +290,7 @@ export function ComposerScreen() {
                   const stale = a.health === "reconnect";
                   const label = `${platformLabel(a.provider)}, ${a.name}${stale ? ", needs reconnecting" : isAutoPost(a.provider, a.autoPost) ? "" : ", you post it"}`;
                   return (
-                    <Pressable
+                    <Press
                       key={a.id}
                       onPress={() => toggle(a)}
                       accessibilityRole="checkbox"
@@ -306,7 +307,7 @@ export function ComposerScreen() {
                           <Text style={type(10, "semibold", { color: stale ? colors.warning : colors.fgMuted })}>{stale ? "Reconnect" : "You post"}</Text>
                         </View>
                       ) : null}
-                    </Pressable>
+                    </Press>
                   );
                 })}
               </View>
@@ -342,9 +343,9 @@ export function ComposerScreen() {
         {tags.length ? (
           <View style={styles.tags}>
             {tags.map((t) => (
-              <Pressable key={t} onPress={() => setTags((l) => l.filter((x) => x !== t))} accessibilityRole="button" accessibilityLabel={`Remove ${t}`} style={styles.tag}>
+              <Press key={t} onPress={() => setTags((l) => l.filter((x) => x !== t))} accessibilityRole="button" accessibilityLabel={`Remove ${t}`} style={styles.tag}>
                 <Text style={type(12, "medium", { color: colors.emeraldBright })}>{t}</Text>
-              </Pressable>
+              </Press>
             ))}
           </View>
         ) : null}
@@ -360,14 +361,14 @@ export function ComposerScreen() {
         {isEdit ? null : <SegmentedControl accessibilityLabel="When" options={best ? WHEN : WHEN.filter((w) => w.value !== "best")} value={when} onChange={setWhen} />}
         {when === "schedule" ? (
           <View style={styles.row}>
-            <Pressable onPress={() => setSheet("date")} accessibilityRole="button" accessibilityLabel={`Date: ${slot.toDateString()}. Change`} style={styles.pick}>
+            <Press onPress={() => setSheet("date")} accessibilityRole="button" accessibilityLabel={`Date: ${slot.toDateString()}. Change`} style={styles.pick}>
               <Icon name="calendar" size={16} color={colors.emeraldBright} />
               <Text style={type(14, "semibold")}>{dayLabel(slot.toISOString())}</Text>
-            </Pressable>
-            <Pressable onPress={() => setSheet("time")} accessibilityRole="button" accessibilityLabel={`Time: ${timeLabel(slot.toISOString())}. Change`} style={styles.pick}>
+            </Press>
+            <Press onPress={() => setSheet("time")} accessibilityRole="button" accessibilityLabel={`Time: ${timeLabel(slot.toISOString())}. Change`} style={styles.pick}>
               <Icon name="clock" size={16} color={colors.emeraldBright} />
               <Text style={type(14, "semibold")}>{timeLabel(slot.toISOString())}</Text>
-            </Pressable>
+            </Press>
           </View>
         ) : when === "best" && best && bestDate ? (
           <Text style={type(13, "regular", { color: colors.fgMuted })}>

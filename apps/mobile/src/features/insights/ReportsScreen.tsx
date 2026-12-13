@@ -14,7 +14,8 @@ import {
 } from "@clipiro/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Pressable, Share, StyleSheet, Text, View } from "react-native";
+import { Share, StyleSheet, Text, View } from "react-native";
+import { Press } from "@/motion/pieces";
 import { BottomSheet, Button, Checkbox, Chip, ConfirmSheet, EmptyState, Icon, SectionHeader, SegmentedControl, SkeletonCard, Stepper, StatusBadge, TextField, useToast } from "@/components";
 import { social } from "@/lib/api";
 import { apiErrorMessage as errorMessage } from "@/lib/errors";
@@ -190,9 +191,9 @@ export function ReportsScreen() {
                       Viewed {l.views} times · expires {day(l.expiresAt)}
                     </Text>
                   </View>
-                  <Pressable onPress={() => setRevoking(l.id)} accessibilityRole="button" accessibilityLabel={`Revoke ${l.name}`} style={styles.revoke}>
+                  <Press onPress={() => setRevoking(l.id)} accessibilityRole="button" accessibilityLabel={`Revoke ${l.name}`} style={styles.revoke}>
                     <Text style={type(13, "semibold", { color: colors.error })}>Revoke</Text>
-                  </Pressable>
+                  </Press>
                 </View>
               ))}
             </View>
@@ -269,9 +270,9 @@ function FileRow({ f, first, busy, onDownload }: { f: ReportFile; first: boolean
         </Text>
       </View>
       {f.status === "ready" ? (
-        <Pressable onPress={onDownload} disabled={busy} accessibilityRole="button" accessibilityLabel={`Download ${f.title}`} aria-busy={busy} style={[styles.download, busy && { opacity: 0.5 }]}>
+        <Press onPress={onDownload} disabled={busy} accessibilityRole="button" accessibilityLabel={`Download ${f.title}`} aria-busy={busy} style={[styles.download, busy && { opacity: 0.5 }]}>
           <Icon name="download" size={18} color={colors.fg} />
-        </Pressable>
+        </Press>
       ) : f.status === "running" ? (
         <StatusBadge label="Running" tone="warning" />
       ) : (

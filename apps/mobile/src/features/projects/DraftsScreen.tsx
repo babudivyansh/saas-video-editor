@@ -4,7 +4,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { Deal, ListMotionProvider, MovingCell } from "@/motion/list";
+import { Press } from "@/motion/pieces";
 import { Button, ConfirmSheet, EmptyState, Header, Icon, IconButton, ProgressBar, SkeletonCard, StatusBarScrim, useToast } from "@/components";
 import { projects as projectsApi } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/errors";
@@ -74,7 +76,7 @@ export function DraftsScreen() {
           <Text style={text.label} accessibilityRole="header">
             {drafts.total} draft{drafts.total === 1 ? "" : "s"}
           </Text>
-          <Pressable
+          <Press
             onPress={() => {
               setSelecting((s) => !s);
               setPicked([]);
@@ -83,7 +85,7 @@ export function DraftsScreen() {
             style={styles.link}
           >
             <Text style={type(13, "medium", { color: colors.emeraldBright })}>{selecting ? "Cancel" : "Select"}</Text>
-          </Pressable>
+          </Press>
         </View>
       )}
     </View>
@@ -93,7 +95,7 @@ export function DraftsScreen() {
     const pct = draftProgress(d.draftSteps ?? []);
     const on = picked.includes(d.id);
     return (
-      <Pressable
+      <Press
         onPress={() => (selecting ? toggle(d.id) : openEdit(d.id))}
         accessibilityRole={selecting ? "checkbox" : "button"}
         aria-checked={selecting ? on : undefined}
@@ -122,16 +124,18 @@ export function DraftsScreen() {
         ) : (
           <Button label="Resume" variant="secondary" size="md" onPress={() => openEdit(d.id)} />
         )}
-      </Pressable>
+      </Press>
     );
   };
 
   return (
     <View style={styles.root}>
+      <ListMotionProvider ids={drafts.items.map((x) => x.id)}>
       <FlashList
         data={firstLoad || (drafts.isError && !drafts.data) ? [] : drafts.items}
+        CellRendererComponent={MovingCell}
         keyExtractor={(d) => d.id}
-        renderItem={({ item }) => <View style={styles.cell}>{row(item)}</View>}
+        renderItem={({ item, index }) => <Deal i={index} style={styles.cell}>{row(item)}</Deal>}
         ListHeaderComponent={header}
         ListFooterComponent={
           <View style={styles.footer}>
@@ -145,6 +149,7 @@ export function DraftsScreen() {
         contentContainerStyle={{ ...pad, paddingHorizontal: 16 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.emeraldBright} colors={[colors.emeraldBright]} progressBackgroundColor={colors.surface2} />}
       />
+      </ListMotionProvider>
       <StatusBarScrim />
       <ConfirmSheet
         visible={confirm}
