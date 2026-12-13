@@ -53,7 +53,7 @@ export async function startUtility(req: NextRequest, userId: string, b: UtilityR
       const tmp = jobTempDir(b.tool);
       try {
         const input = await getAssetReadUrl(asset.s3Key, 3600);
-        const output = path.join(tmp.dir, `out.${spec.ext}`);
+        const output = path.join(/*turbopackIgnore: true*/ tmp.dir, `out.${spec.ext}`);
         const args =
           b.tool === "video-compressor" ? compressArgs(input, output, b.quality, b.resolution)
           : b.tool === "mp3-converter" ? mp3Args(input, output, b.quality)

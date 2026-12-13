@@ -65,7 +65,7 @@ async function detectTextInFrame(framePath: string): Promise<Box[]> {
 /** Bottom-third mode: sample frames, OCR them, and return the caption bands to patch. */
 export async function findCaptionBands(job: SubtitleJobContext, inputPath: string, durationSec: number, frame: FrameSize, workDir: string): Promise<PatchRegion[] | null> {
   fal.config({ credentials: env.FAL_KEY });
-  const framesDir = path.join(workDir, "frames");
+  const framesDir = path.join(/*turbopackIgnore: true*/ workDir, "frames");
   fs.mkdirSync(framesDir, { recursive: true });
 
   const sampleFps = sampleFpsFor(durationSec);
@@ -80,7 +80,7 @@ export async function findCaptionBands(job: SubtitleJobContext, inputPath: strin
 
   const frameFiles = fs.readdirSync(framesDir).filter((f) => f.endsWith(".png")).sort();
   if (frameFiles.length === 0) throw new Error("no frames could be read from this video");
-  const ocrSize = pngSize(fs.readFileSync(path.join(framesDir, frameFiles[0])));
+  const ocrSize = pngSize(fs.readFileSync(path.join(/*turbopackIgnore: true*/ framesDir, frameFiles[0])));
   if (!ocrSize) throw new Error("sampled frame unreadable");
   const scale = frame.w / ocrSize.w;
 
@@ -89,7 +89,7 @@ export async function findCaptionBands(job: SubtitleJobContext, inputPath: strin
   for (let i = 0; i < frameFiles.length; i += OCR_CONCURRENCY) {
     if (job.isCancelled()) return null;
     const batch = frameFiles.slice(i, i + OCR_CONCURRENCY);
-    const results = await Promise.allSettled(batch.map((f) => detectTextInFrame(path.join(framesDir, f))));
+    const results = await Promise.allSettled(batch.map((f) => detectTextInFrame(path.join(/*turbopackIgnore: true*/ framesDir, f))));
     results.forEach((r, j) => {
       const t = (i + j) * intervalSec;
       if (r.status === "fulfilled") {

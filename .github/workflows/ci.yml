@@ -97,6 +97,11 @@ jobs:
         env:
           NEXT_TELEMETRY_DISABLED: "1"
 
+      # A temp path the tracer reads as a wildcard copies the whole repo into
+      # .next/standalone, and the build prints nothing about it.
+      - name: Check standalone trace
+        run: npm run check:trace
+
   e2e:
     runs-on: ubuntu-latest
 

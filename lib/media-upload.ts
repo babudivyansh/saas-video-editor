@@ -20,7 +20,7 @@ export async function saveMediaUpload(
   fallbackExt: string,
   suffix = "input",
 ): Promise<{ inputPath: string; durationSec: number } | NextResponse> {
-  const inputPath = path.join(os.tmpdir(), `${jobId}-${suffix}.${safeMediaExtension(file.name, fallbackExt)}`);
+  const inputPath = path.join(/*turbopackIgnore: true*/ os.tmpdir(), `${jobId}-${suffix}.${safeMediaExtension(file.name, fallbackExt)}`);
   fs.writeFileSync(inputPath, Buffer.from(await file.arrayBuffer()));
   const probe = await probeUploadedMedia(inputPath);
   if (!probe.safe) {
