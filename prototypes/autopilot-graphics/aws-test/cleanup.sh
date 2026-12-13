@@ -34,6 +34,8 @@ if [ -f .sam-bucket-is-ours ]; then
   fi
   rm .sam-bucket-is-ours
 fi
+# Lambda makes this log group itself, so deleting the stack leaves it.
+aws logs delete-log-group --log-group-name /aws/lambda/hyperframes-render 2>/dev/null && echo "Removed the Lambda log"
 aws budgets delete-budget --account-id "$ACCOUNT" --budget-name "$STACK" 2>/dev/null && echo "Removed the budget alert"
 rm -rf .hyperframes /tmp/clipiro-graphics-tools
 
