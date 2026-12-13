@@ -12,6 +12,7 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { Arrive } from "@/motion/page";
 import { Press } from "@/motion/pieces";
 import { Avatar, BottomSheet, EmptyState, FilterPills, Icon, OptionList, SectionHeader, SkeletonCard, useToast } from "@/components";
 import { apiErrorMessage } from "@/lib/errors";
@@ -63,14 +64,14 @@ export function InsightsOverviewScreen() {
           <Failed error={q.error} retry={() => q.refetch()} />
         ) : (
           <>
-            <View style={s.grid}>
+            <Arrive style={s.grid}>
               <KpiTile label="Total views" value={compact(q.data.totals.views.value ?? 0)} kpi={q.data.totals.views} />
               <KpiTile label="Followers" value={compact(q.data.totals.followers.value ?? 0)} kpi={q.data.totals.followers} />
-            </View>
-            <View style={s.grid}>
+            </Arrive>
+            <Arrive style={s.grid}>
               <KpiTile label="Engagement" value={`${q.data.totals.engagementRate.value}%`} hint="typical 4–6%" />
               <KpiTile label="Clips posted" value={String(q.data.totals.clipsPosted.value ?? 0)} hint="this period" />
-            </View>
+            </Arrive>
             <Panel title="Views over time" note={q.data.sample ? "Sample data" : `Last ${range} days`}>
               <AreaChart values={q.data.series.map((p) => p.value)} labels={axis(q.data.series)} label={`Views a day over the last ${range} days, ${describeTrend(q.data.series.map((p) => p.value), compact)}`} />
             </Panel>
@@ -78,7 +79,7 @@ export function InsightsOverviewScreen() {
               <ShareBar parts={q.data.byPlatform.map((p) => ({ label: PROVIDER_LABEL[p.provider], percent: p.share, color: PROVIDER_COLOR[p.provider] }))} />
             </Panel>
             {q.data.topClip ? (
-              <Press
+              <Arrive><Press
                 onPress={() => router.push("/social/insights/content-performance")}
                 accessibilityRole="button"
                 accessibilityLabel={`Top clip this period: ${q.data.topClip.title}, ${compact(q.data.topClip.views)} views on ${PROVIDER_LABEL[q.data.topClip.provider]}`}
@@ -96,11 +97,11 @@ export function InsightsOverviewScreen() {
                   </Text>
                 </View>
                 <Icon name="chevronRight" size={18} color={colors.fgMuted} />
-              </Press>
+              </Press></Arrive>
             ) : null}
-            <Press onPress={() => router.push("/social/insights/account-analytics")} accessibilityRole="link" style={styles.crossLink}>
+            <Arrive><Press onPress={() => router.push("/social/insights/account-analytics")} accessibilityRole="link" style={styles.crossLink}>
               <Text style={type(13, "medium", { color: colors.emeraldBright })}>Account analytics: audience, competitors, reports →</Text>
-            </Press>
+            </Press></Arrive>
           </>
         )
       }
@@ -159,14 +160,14 @@ export function ContentScreen() {
             <EmptyState icon="projects" title="No posts in this period" body="Post clips to a connected account and they'll be ranked here." />
           ) : (
             <>
-              <View style={s.grid}>
+              <Arrive style={s.grid}>
                 <KpiTile label="Avg views" value={q.data.avgViews != null ? compact(q.data.avgViews) : "—"} />
                 <KpiTile label="Avg watch" value={q.data.avgWatchPercent != null ? `${q.data.avgWatchPercent}%` : "—"} />
                 <KpiTile label="Best time" value={q.data.bestTime ?? "—"} />
-              </View>
+              </Arrive>
               <SectionHeader title={`Top content · ${sortLabel(sort)}`} action={{ label: exporting ? "Exporting…" : "Export CSV", onPress: exportCsv }} />
               {sortContent(q.data.posts, sort).map((p, i) => (
-                <View key={p.id} style={styles.post} accessible accessibilityLabel={`${i + 1}. ${p.title}, ${PROVIDER_LABEL[p.provider]} ${p.format}. ${compact(p.views)} views, ${compact(p.likes)} likes, ${p.comments} comments, ${p.shares} shares`}>
+                <Arrive key={p.id} style={styles.post} accessible accessibilityLabel={`${i + 1}. ${p.title}, ${PROVIDER_LABEL[p.provider]} ${p.format}. ${compact(p.views)} views, ${compact(p.likes)} likes, ${p.comments} comments, ${p.shares} shares`}>
                   <Text style={[type(14, "semibold", { color: colors.emeraldBright }), { width: 14 }]}>{i + 1}</Text>
                   <Image source={imageSource(p.thumbnailUrl)} style={styles.postThumb} contentFit="cover" />
                   <View style={{ flex: 1, gap: 4 }}>
@@ -184,7 +185,7 @@ export function ContentScreen() {
                     </Text>
                   </View>
                   <Text style={type(16, "bold")}>{compact(p[sort])}</Text>
-                </View>
+                </Arrive>
               ))}
             </>
           )}
@@ -229,7 +230,7 @@ export function PlatformsScreen() {
     <InsightsShell tab="platforms" onRefresh={() => q.refetch()}>
       {() => (
         <>
-          <View style={styles.providers} accessibilityRole="radiogroup" accessibilityLabel="Platform">
+          <Arrive style={styles.providers} accessibilityRole="radiogroup" accessibilityLabel="Platform">
             {connected.map((p) => {
               const a = accounts.data?.find((x) => x.provider === p);
               const on = p === current;
@@ -240,13 +241,13 @@ export function PlatformsScreen() {
                 </Press>
               );
             })}
-          </View>
+          </Arrive>
           {account?.health === "reconnect" ? (
-            <Press onPress={() => router.navigate("/social")} accessibilityRole="button" style={styles.warn}>
+            <Arrive><Press onPress={() => router.navigate("/social")} accessibilityRole="button" style={styles.warn}>
               <Icon name="alert" size={16} color={colors.warning} />
               <Text style={[type(13, "regular"), { flex: 1 }]}>{PROVIDER_LABEL[current]} needs reconnecting. Numbers stop updating until you do.</Text>
               <Text style={type(13, "semibold", { color: colors.warning })}>Fix</Text>
-            </Press>
+            </Press></Arrive>
           ) : null}
           {q.isPending ? (
             <Loading />
@@ -254,14 +255,14 @@ export function PlatformsScreen() {
             <Failed error={q.error} retry={() => q.refetch()} />
           ) : (
             <>
-              <View style={s.grid}>
+              <Arrive style={s.grid}>
                 <KpiTile label="Followers" value={compact(q.data.followers.value ?? 0)} kpi={q.data.followers} />
                 <KpiTile label="Views" value={compact(q.data.views.value ?? 0)} kpi={q.data.views} />
-              </View>
-              <View style={s.grid}>
+              </Arrive>
+              <Arrive style={s.grid}>
                 <KpiTile label="Engagement" value={`${q.data.engagementRate.value}%`} />
                 <KpiTile label="Watch time" value={`${compact(q.data.watchTimeHours.value ?? 0)} h`} unavailable={watch} />
-              </View>
+              </Arrive>
               <Panel title="Follower growth" note={`Last ${range} days`}>
                 <AreaChart values={q.data.growth.map((g) => g.value)} height={100} label={`${PROVIDER_LABEL[current]} followers over the last ${range} days, ${describeTrend(q.data.growth.map((g) => g.value), compact)}`} />
               </Panel>

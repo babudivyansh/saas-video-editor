@@ -15,6 +15,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Share, StyleSheet, Text, View } from "react-native";
+import { Arrive } from "@/motion/page";
 import { Press } from "@/motion/pieces";
 import { BottomSheet, Button, Checkbox, Chip, ConfirmSheet, EmptyState, Icon, SectionHeader, SegmentedControl, SkeletonCard, Stepper, StatusBadge, TextField, useToast } from "@/components";
 import { social } from "@/lib/api";
@@ -135,18 +136,18 @@ export function ReportsScreen() {
 
   return (
     <AnalyticsShell tab="reports" onRefresh={() => q.refetch()}>
-      <Button label="New report" icon="plus" iconPosition="start" onPress={openReport} fullWidth />
+      <Arrive><Button label="New report" icon="plus" iconPosition="start" onPress={openReport} fullWidth /></Arrive>
       {q.isPending ? (
         <SkeletonCard lines={4} />
       ) : q.isError ? (
         <EmptyState tone="error" title="Couldn’t load reports" body={errorMessage(q.error)} action={{ label: "Try again", onPress: () => q.refetch() }} />
       ) : (
         <>
-          <Text style={text.label} accessibilityRole="header">
+          <Arrive><Text style={text.label} accessibilityRole="header">
             Saved reports
-          </Text>
+          </Text></Arrive>
           {q.data.saved.length ? (
-            <View style={styles.list}>
+            <Arrive style={styles.list}>
               {q.data.saved.map((r, i) => (
                 <View key={r.id} style={[styles.row, i > 0 && styles.divider]} accessible accessibilityLabel={`${r.name}, ${r.format.toUpperCase()}, ${r.schedule === "none" ? "manual" : r.schedule}`}>
                   <FileBadge format={r.format} />
@@ -159,27 +160,27 @@ export function ReportsScreen() {
                   <StatusBadge label={r.schedule === "none" ? "Manual" : r.schedule === "weekly" ? "Weekly" : "Monthly"} tone={r.schedule === "none" ? "neutral" : "info"} dot={false} />
                 </View>
               ))}
-            </View>
+            </Arrive>
           ) : (
-            <Text style={text.caption}>No saved reports yet.</Text>
+            <Arrive><Text style={text.caption}>No saved reports yet.</Text></Arrive>
           )}
 
-          <Text style={text.label} accessibilityRole="header">
+          <Arrive><Text style={text.label} accessibilityRole="header">
             Recent files
-          </Text>
+          </Text></Arrive>
           {q.data.files.length ? (
-            <View style={styles.list}>
+            <Arrive style={styles.list}>
               {q.data.files.map((f, i) => (
                 <FileRow key={f.id} f={f} first={i === 0} busy={downloading === f.id} onDownload={() => void download(f.id)} />
               ))}
-            </View>
+            </Arrive>
           ) : (
-            <Text style={text.caption}>Reports you generate show up here.</Text>
+            <Arrive><Text style={text.caption}>Reports you generate show up here.</Text></Arrive>
           )}
 
           <SectionHeader title="Share links" action={{ label: "New link", onPress: openLink }} />
           {q.data.links.length ? (
-            <View style={styles.list}>
+            <Arrive style={styles.list}>
               {q.data.links.map((l, i) => (
                 <View key={l.id} style={[styles.row, i > 0 && styles.divider]}>
                   <View style={styles.linkIcon}>
@@ -196,11 +197,11 @@ export function ReportsScreen() {
                   </Press>
                 </View>
               ))}
-            </View>
+            </Arrive>
           ) : (
-            <Text style={text.caption}>No active links.</Text>
+            <Arrive><Text style={text.caption}>No active links.</Text></Arrive>
           )}
-          <Text style={text.caption}>Scheduled reports are emailed to you. Share links are read-only and can be revoked any time.</Text>
+          <Arrive><Text style={text.caption}>Scheduled reports are emailed to you. Share links are read-only and can be revoked any time.</Text></Arrive>
         </>
       )}
 

@@ -7,7 +7,8 @@ import { fetch as streamFetch } from "expo/fetch";
 import { useRef, useState } from "react";
 import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Press } from "@/motion/pieces";
+import { Arrive, Dots } from "@/motion/page";
+import { Enter, Pop, Press } from "@/motion/pieces";
 import { ConfirmSheet, EmptyState, Header, Icon, IconButton, ScoreBadge, SkeletonCard, useToast } from "@/components";
 import { hitSlopFor } from "@/components/touch";
 import { assistant } from "@/lib/api";
@@ -50,6 +51,8 @@ export function AssistantScreen() {
   const [clearing, setClearing] = useState(false);
   const scroll = useRef<ScrollViewInstance>(null);
   const seq = useRef(0);
+  // One message at a time. A ref, not `live`: Enter can fire twice before the screen updates, and each send uses up one of the day's messages.
+  const sending = useRef(false);
 
   const saved = history.data?.messages ?? [];
   const messages: Local[] = [...saved, ...local];
@@ -58,7 +61,8 @@ export function AssistantScreen() {
 
   const send = async (raw: string, retryId?: string) => {
     const parsed = assistantSendRequest.safeParse({ text: raw });
-    if (!parsed.success || busy) return;
+    if (!parsed.success || sending.current) return;
+    sending.current = true;
     const id = retryId ?? `local_${++seq.current}`;
     setLocal((m) =>
       retryId
@@ -85,6 +89,7 @@ export function AssistantScreen() {
       setLocal((m) => m.map((x) => (x.id === id ? { ...x, status: "failed" } : x)));
       toast(apiErrorMessage(e), "error");
     } finally {
+      sending.current = false;
       setLive(null);
     }
   };
@@ -130,12 +135,12 @@ export function AssistantScreen() {
         ) : (
           <>
             {messages[0] ? <Text style={[type(11, "regular", { color: colors.fgSubtle }), styles.center]}>{dayLabel(messages[0].createdAt)}</Text> : null}
-            {messages.map((m) => (m.role === "user" ? <UserBubble key={m.id} m={m} onRetry={() => send(m.text, m.id)} /> : <AssistantTurn key={m.id} id={m.id.startsWith("err_") ? undefined : m.id} text={m.text} cards={m.cards ?? []} />))}
+            {messages.map((m, i) => (m.role === "user" ? <UserBubble key={m.id} m={m} fresh={i >= saved.length} onRetry={() => send(m.text, m.id)} /> : <AssistantTurn key={m.id} id={m.id.startsWith("err_") ? undefined : m.id} text={m.text} cards={m.cards ?? []} />))}
           </>
         )}
         {live ? (
           live.text || live.cards.length ? (
-            <AssistantTurn text={live.text} cards={live.cards} status={live.status} />
+            <AssistantTurn live text={live.text} cards={live.cards} status={live.status} />
           ) : (
             <Typing label={live.status} />
           )
@@ -195,9 +200,11 @@ export function AssistantScreen() {
   );
 }
 
-function UserBubble({ m, onRetry }: { m: Local; onRetry: () => void }) {
+/** `fresh`: sent just now, so it pops up from the box it was typed in. Older ones are simply there. */
+function UserBubble({ m, fresh, onRetry }: { m: Local; fresh: boolean; onRetry: () => void }) {
+  const Box = fresh ? Pop : View;
   return (
-    <View style={styles.userCol}>
+    <Box style={styles.userCol}>
       <View style={[styles.userBubble, m.status === "sending" && { opacity: 0.7 }]}>
         <Text style={type(14, "regular", { lineHeight: 1.5 })}>{m.text}</Text>
       </View>
@@ -207,7 +214,7 @@ function UserBubble({ m, onRetry }: { m: Local; onRetry: () => void }) {
           <Text style={type(12, "medium", { color: colors.error })}>Not sent · Tap to retry</Text>
         </Press>
       ) : null}
-    </View>
+    </Box>
   );
 }
 
@@ -237,7 +244,7 @@ function Rich({ text }: { text: string }) {
 }
 
 /** `id` is set once the reply is saved: then a long-press (or TalkBack's actions menu) reports it. */
-function AssistantTurn({ id, text, cards, status }: { id?: string; text: string; cards: AssistantCard[]; status?: string | null }) {
+function AssistantTurn({ id, text, cards, status, live = false }: { id?: string; text: string; cards: AssistantCard[]; status?: string | null; /** Being written right now: its cards rise in as they come. */ live?: boolean }) {
   const report = id ? () => openReport({ kind: "reply", id, label: "Reply" }) : undefined;
   return (
     <View style={styles.aiRow}>
@@ -257,9 +264,15 @@ function AssistantTurn({ id, text, cards, status }: { id?: string; text: string;
             <Rich text={text} />
           </Press>
         ) : null}
-        {cards.map((c, i) => (
-          <CardView key={i} card={c} />
-        ))}
+        {cards.map((c, i) =>
+          live ? (
+            <Enter key={i}>
+              <CardView card={c} />
+            </Enter>
+          ) : (
+            <CardView key={i} card={c} />
+          ),
+        )}
         {status ? (
           <Text style={textStyles.caption} accessibilityLiveRegion="polite">
             {status}
@@ -414,15 +427,11 @@ function AutoClipCard({ card }: { card: Extract<AssistantCard, { type: "autoclip
 
 function Typing({ label }: { label: string | null }) {
   return (
-    <View style={[styles.aiRow, { alignItems: "center" }]} accessible accessibilityLabel={label ?? "Clipiro AI is typing"} accessibilityLiveRegion="polite">
+    <Arrive style={[styles.aiRow, { alignItems: "center" }]} accessible accessibilityLabel={label ?? "Clipiro AI is typing"} accessibilityLiveRegion="polite">
       <AiAvatar />
-      <View style={styles.dots}>
-        {[colors.emeraldBright, colors.fgMuted, colors.fgSubtle].map((c) => (
-          <View key={c} style={[styles.typingDot, { backgroundColor: c }]} />
-        ))}
-      </View>
+      <Dots colors={[colors.emeraldBright, colors.fgMuted, colors.fgSubtle]} style={styles.dots} dotStyle={styles.typingDot} />
       {label ? <Text style={textStyles.caption}>{label}</Text> : null}
-    </View>
+    </Arrive>
   );
 }
 

@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref } from "react";
-import { Pressable, type PressableProps, type StyleProp, type View, type ViewStyle } from "react-native";
+import { createContext, useEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref } from "react";
+import { Pressable, type PressableProps, type StyleProp, type View, type ViewProps, type ViewStyle } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming } from "react-native-reanimated";
 import { MAX_STAGGER, MS, useLoopOn, useMotionOn } from "./config";
 
@@ -23,11 +23,20 @@ function useArrival(to: (on: 1) => number, delay: number) {
 const rise = (to: number) => withTiming(to, { duration: MS.enter, easing: Easing.out(Easing.cubic) });
 const spring = (to: number) => withSpring(to, { damping: 13, stiffness: 170, mass: 0.7 });
 
+/** True inside something that's already arriving, so its parts don't arrive twice. */
+export const Inside = createContext(false);
+
 /** Rises into place as it first appears; `i` is its turn. */
-export function Enter({ i = 0, style, children }: { i?: number; style?: StyleProp<ViewStyle>; children: ReactNode }) {
+export function Enter({ i = 0, style, children, ...rest }: Omit<ViewProps, "style"> & { i?: number; style?: StyleProp<ViewStyle>; children?: ReactNode }) {
   const p = useArrival(rise, wait(i));
   const arriving = useAnimatedStyle(() => ({ opacity: p.value, transform: [{ translateY: 22 * (1 - p.value) }] }));
-  return <Animated.View style={[style, arriving]}>{children}</Animated.View>;
+  return (
+    <Inside value={true}>
+      <Animated.View {...rest} style={[style, arriving]}>
+        {children}
+      </Animated.View>
+    </Inside>
+  );
 }
 
 /** Pops into place with a little overshoot: scores, badges, small cards. */

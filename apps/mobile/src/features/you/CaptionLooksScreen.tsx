@@ -10,6 +10,7 @@ import { CAPTION_MOTIONS } from "@clipiro/shared/caption-templates";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Arrive } from "@/motion/page";
 import { Press } from "@/motion/pieces";
 import { BottomSheet, Button, ConfirmSheet, EmptyState, FilterPills, ListRow, SkeletonCard, StatusBadge, Stepper, TextField, Toggle, useToast } from "@/components";
 import { captionLooks } from "@/lib/api";
@@ -43,11 +44,11 @@ export function CaptionLooksScreen() {
         <EmptyState tone="error" title="Couldn’t load your looks" body={apiErrorMessage(looks.error)} action={{ label: "Try again", onPress: () => looks.refetch() }} />
       ) : (
         <>
-          <Text style={text.caption}>
+          <Arrive><Text style={text.caption}>
             Your saved caption styles, the same as Caption Studio’s “My templates” on clipiro.com. Your plan keeps {looks.data.limit}.
-          </Text>
+          </Text></Arrive>
           {items.length ? (
-            <View style={styles.list}>
+            <Arrive style={styles.list}>
               {items.map((l) => (
                 <ListRow
                   key={l.id}
@@ -58,11 +59,11 @@ export function CaptionLooksScreen() {
                   onPress={() => setDraft({ id: l.id, name: l.name, baseTemplateId: l.baseTemplateId, style: l.style, isDefault: l.isDefault })}
                 />
               ))}
-            </View>
+            </Arrive>
           ) : (
             <EmptyState icon="captions" title="No looks yet" body="Save a caption style once and use it again on the web and in the editor." />
           )}
-          <Button label={full ? `Your plan keeps ${looks.data.limit}` : "New look"} icon="plus" iconPosition="start" variant="secondary" disabled={full} onPress={() => setDraft(blank())} />
+          <Arrive><Button label={full ? `Your plan keeps ${looks.data.limit}` : "New look"} icon="plus" iconPosition="start" variant="secondary" disabled={full} onPress={() => setDraft(blank())} /></Arrive>
         </>
       )}
       {draft ? <LookSheet key={draft.id ?? "new"} draft={draft} onClose={() => setDraft(null)} /> : null}

@@ -8,6 +8,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Arrive } from "@/motion/page";
 import { Button, EmptyState, FilterPills, Header, OptionList, useToast } from "@/components";
 import { assets } from "@/lib/api";
 import { startJob } from "@/lib/startJob";
@@ -35,7 +36,9 @@ export function UtilityScreen() {
   const back = () => (router.canGoBack() ? router.back() : router.replace("/create"));
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
-      <Header title={isUtility(tool) ? TOOLS[tool].name : "Tool"} subtitle={isUtility(tool) ? "Free" : undefined} onBack={back} />
+      <View style={styles.top}>
+        <Header title={isUtility(tool) ? TOOLS[tool].name : "Tool"} subtitle={isUtility(tool) ? "Free" : undefined} onBack={back} />
+      </View>
       {isUtility(tool) ? <UtilityBody key={tool} tool={tool} /> : <EmptyState icon="sparkle" title="This tool isn’t in the app" body="Find it on clipiro.com." action={{ label: "Back to Create", onPress: () => router.replace("/create") }} />}
     </View>
   );
@@ -86,18 +89,18 @@ function UtilityBody({ tool }: { tool: UtilityTool }) {
   return (
     <>
       <ScrollView contentContainerStyle={styles.body}>
-        <Text style={text.caption}>{t.intro}</Text>
+        <Arrive><Text style={text.caption}>{t.intro}</Text></Arrive>
         <FileCard input={input} spec={spec} disabled={job.busy} />
         {tool === "video-compressor" ? (
           <>
-            <Text style={text.label}>Size</Text>
+            <Arrive><Text style={text.label}>Size</Text></Arrive>
             <FilterPills accessibilityLabel="Size" value={quality} onChange={setQuality} options={COMPRESS_QUALITIES.map((q) => ({ value: q, label: LABEL[q]! }))} />
-            <Text style={text.label}>Most height</Text>
+            <Arrive><Text style={text.label}>Most height</Text></Arrive>
             <FilterPills accessibilityLabel="Most height" value={resolution} onChange={setResolution} options={COMPRESS_RESOLUTIONS.map((r) => ({ value: r, label: LABEL[r] ?? r }))} />
           </>
         ) : tool === "mp3-converter" ? (
           <>
-            <Text style={text.label}>Quality</Text>
+            <Arrive><Text style={text.label}>Quality</Text></Arrive>
             <FilterPills accessibilityLabel="Quality" value={quality} onChange={setQuality} options={MP3_QUALITIES.map((q) => ({ value: q, label: LABEL[q === "minimum" ? q : `mp3-${q}`]! }))} />
           </>
         ) : (
@@ -105,12 +108,12 @@ function UtilityBody({ tool }: { tool: UtilityTool }) {
         )}
         {input.uploading != null ? <Working progress={Math.round(input.uploading * 100)} label="Uploading to Assets…" /> : job.progress != null ? <Working progress={job.progress} label={`${t.name}…`} /> : null}
         {result ? (
-          <View style={{ flexDirection: "row", gap: 8 }}>
+          <Arrive style={{ flexDirection: "row", gap: 8 }}>
             <Button label="Save" icon="download" iconPosition="start" variant="secondary" size="md" style={{ flex: 1 }} loading={busy === "save"} onPress={() => void act("save", () => saveVideoToGallery(result.url, result.name), "Saved to your gallery.")} />
             <Button label="Share" icon="social" iconPosition="start" variant="secondary" size="md" style={{ flex: 1 }} loading={busy === "share"} onPress={() => void act("share", () => shareVideo(result.url, result.name, t.name, t.mime))} />
-          </View>
+          </Arrive>
         ) : null}
-        <Text style={[text.caption, { color: colors.fgSubtle }]}>Free, within a daily limit. The result is saved to Assets.</Text>
+        <Arrive><Text style={[text.caption, { color: colors.fgSubtle }]}>Free, within a daily limit. The result is saved to Assets.</Text></Arrive>
       </ScrollView>
       <ActionBar cost="Free" label={t.name} onPress={() => void run()} loading={job.busy} disabled={!input.source} />
       {input.sheet}
@@ -121,5 +124,6 @@ function UtilityBody({ tool }: { tool: UtilityTool }) {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
+  top: { paddingHorizontal: 16, paddingTop: 12 },
   body: { padding: 16, gap: 12, paddingBottom: 140 },
 });

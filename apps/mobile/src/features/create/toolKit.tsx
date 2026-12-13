@@ -6,6 +6,7 @@ import { router } from "expo-router";
 import { useState, type ReactNode } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Arrive, Wipe } from "@/motion/page";
 import { Press } from "@/motion/pieces";
 import { BottomSheet, Button, Icon, OptionList, ProgressBar, SectionHeader, Skeleton, useToast } from "@/components";
 import { assets, jobs } from "@/lib/api";
@@ -128,12 +129,12 @@ function ShortfallSheet({ shortfall, onClose }: { shortfall: Shortfall | null; o
 
 export function Working({ progress, label, onCancel, cancelling = false }: { progress: number; label: string; onCancel?: () => void; cancelling?: boolean }) {
   return (
-    <View style={styles.working} accessibilityLiveRegion="polite">
+    <Arrive style={styles.working} accessibilityLiveRegion="polite">
       <Text style={type(14, "semibold")}>{label}</Text>
-      <ProgressBar value={progress} label={`${label} progress`} />
+      <ProgressBar value={progress} label={`${label} progress`} live />
       <Text style={text.caption}>It’s saved to Assets when it’s done, so you can leave this screen.</Text>
       {onCancel ? <Button label="Cancel" variant="ghost" size="sm" loading={cancelling} onPress={onCancel} accessibilityHint="Stops it and refunds your credits" /> : null}
-    </View>
+    </Arrive>
   );
 }
 
@@ -384,9 +385,14 @@ export function Results({ kind, title, source, empty }: { kind: AssetKind; title
         <Text style={[text.caption, { paddingVertical: 12 }]}>{empty ?? `Your ${kind === "image" ? "images" : kind === "video" ? "videos" : "audio"} will show up here, and in Assets.`}</Text>
       ) : kind === "image" ? (
         <View style={styles.wrapGrid}>
-          {items.slice(0, 6).map((m) => (
+          {items.slice(0, 6).map((m, i) => (
             <View key={m.id} style={styles.imageCard} accessible accessibilityLabel={`Generated image: ${m.name}`}>
-              {m.thumbnailUrl ?? m.url ? <Image source={imageSource((m.thumbnailUrl ?? m.url)!)} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
+              {/* A new picture is uncovered from the top (MOTION-009). */}
+              {m.thumbnailUrl ?? m.url ? (
+                <Wipe from="top" size={IMAGE_H} i={i} style={StyleSheet.absoluteFill}>
+                  <Image source={imageSource((m.thumbnailUrl ?? m.url)!)} style={StyleSheet.absoluteFill} contentFit="cover" />
+                </Wipe>
+              ) : null}
               <Star on={m.favorite} onPress={() => void toggle(m)} />
               <ReportButton asset={m} />
             </View>
@@ -395,7 +401,7 @@ export function Results({ kind, title, source, empty }: { kind: AssetKind; title
       ) : (
         <View style={{ gap: 8 }}>
           {items.slice(0, 5).map((m) => (
-            <View key={m.id} style={styles.audioRow}>
+            <Arrive key={m.id} style={styles.audioRow}>
               {kind === "audio" ? (
                 <Press onPress={() => usePlayer.getState().toggle(m)} accessibilityRole="button" accessibilityLabel={`${playing === m.id ? "Pause" : "Play"} ${m.name}`} style={styles.audioIcon}>
                   <Icon name={playing === m.id ? "pause" : "play"} size={18} color={colors.emeraldBright} />
@@ -415,7 +421,7 @@ export function Results({ kind, title, source, empty }: { kind: AssetKind; title
               </View>
               <ReportButton asset={m} inline />
               <Star on={m.favorite} onPress={() => void toggle(m)} inline />
-            </View>
+            </Arrive>
           ))}
         </View>
       )}
@@ -445,12 +451,14 @@ function Star({ on, onPress, inline = false }: { on: boolean; onPress: () => voi
   );
 }
 
+const IMAGE_H = 200;
+
 const styles = StyleSheet.create({
   grid: { flexDirection: "row", gap: 10 },
   /** Top-left on an image; in a row the inline style wins. */
   report: { left: 6, top: 6, right: undefined, bottom: undefined },
   wrapGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  imageCard: { width: "48.5%", height: 200, borderRadius: radius.tile, overflow: "hidden", backgroundColor: colors.surface3 },
+  imageCard: { width: "48.5%", height: IMAGE_H, borderRadius: radius.tile, overflow: "hidden", backgroundColor: colors.surface3 },
   star: {
     position: "absolute",
     right: 6,

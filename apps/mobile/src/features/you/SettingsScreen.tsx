@@ -17,6 +17,7 @@ import {
 } from "@/components";
 import { openPushSettings, usePush } from "@/lib/push";
 import { useSession } from "@/state/session";
+import { Arrive } from "@/motion/page";
 import { colors, type } from "@/theme";
 import { me } from "@/lib/api";
 import { apiErrorMessage as errorMessage } from "@/lib/errors";
@@ -197,16 +198,16 @@ export function SettingsScreen() {
             )}
           </ListGroup>
           {push.permission === "denied" ? (
-            <Text style={[type(12, "regular", { color: colors.fgSubtle, lineHeight: 1.45 }), styles.note]}>
+            <Arrive><Text style={[type(12, "regular", { color: colors.fgSubtle, lineHeight: 1.45 }), styles.note]}>
               Notifications are off for Clipiro in Android settings.{" "}
               <Text style={{ color: colors.emeraldBright }} onPress={openPushSettings} accessibilityRole="link">
                 Turn them on
               </Text>
-            </Text>
+            </Text></Arrive>
           ) : push.permission === "unavailable" ? (
-            <Text style={[type(12, "regular", { color: colors.fgSubtle, lineHeight: 1.45 }), styles.note]}>
+            <Arrive><Text style={[type(12, "regular", { color: colors.fgSubtle, lineHeight: 1.45 }), styles.note]}>
               Push notifications aren’t available in this build of the app.
-            </Text>
+            </Text></Arrive>
           ) : null}
         </>
       )}

@@ -26,6 +26,7 @@ import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useEffect, useEffectEvent, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Arrive } from "@/motion/page";
 import { Press } from "@/motion/pieces";
 import { BottomSheet, Button, CreditsPill, EmptyState, Header, Icon, IconButton, OptionList, ProgressBar, SkeletonCard, StatusBarScrim, Stepper, useToast } from "@/components";
 import { track } from "@/lib/analytics";
@@ -255,7 +256,7 @@ export function AutoClipScreen() {
             ) : source ? (
               <SourceCard source={source} onChange={() => setSource(null)} />
             ) : (
-              <View style={styles.row}>
+              <Arrive style={styles.row}>
                 <Press
                   onPress={() => setSheet("pick")}
                   accessibilityRole="button"
@@ -279,18 +280,18 @@ export function AutoClipScreen() {
                     onPress={() => setSheet("assets")}
                   />
                 </View>
-              </View>
+              </Arrive>
             )}
             {fileError ? (
-              <Text style={type(12, "medium", { color: colors.error })} accessibilityLiveRegion="polite">
+              <Arrive><Text style={type(12, "medium", { color: colors.error })} accessibilityLiveRegion="polite">
                 {fileError}
-              </Text>
+              </Text></Arrive>
             ) : null}
 
-            <Text style={text.label} accessibilityRole="header">
+            <Arrive><Text style={text.label} accessibilityRole="header">
               Settings
-            </Text>
-            <View style={styles.row}>
+            </Text></Arrive>
+            <Arrive style={styles.row}>
               <View style={styles.col}>
                 <SettingTile label="Clip length" onPress={() => setSheet("length")} a11y={`Clip length, ${length.label}. Tap to change`}>
                   <Text style={type(24, "bold")}>{length.label}</Text>
@@ -329,8 +330,8 @@ export function AutoClipScreen() {
                   ) : null}
                 </View>
               </Press>
-            </View>
-            <View style={styles.row}>
+            </Arrive>
+            <Arrive style={styles.row}>
               <SettingTile label="Ratio" onPress={() => setSheet("ratio")} a11y={`Ratio, ${settings.aspectRatio}. Tap to change`}>
                 <View style={styles.ratioRow}>
                   <RatioGlyph ratio={settings.aspectRatio} />
@@ -345,7 +346,7 @@ export function AutoClipScreen() {
                 </View>
                 <Text style={type(11, "regular", { color: colors.fgMuted })}>Reframe, zoom, speaker mode, silences</Text>
               </SettingTile>
-            </View>
+            </Arrive>
           </>
         )}
       </ScrollView>

@@ -2,6 +2,7 @@ import { RANGE_DAYS, rangeLabel, type Kpi } from "@clipiro/shared";
 import { router, type Href } from "expo-router";
 import { useState, type ReactNode } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { Arrive, CountText } from "@/motion/page";
 import { Press } from "@/motion/pieces";
 import { BottomSheet, EmptyState, Header, OptionList, SegmentedControl, SkeletonCard, StatusBarScrim } from "@/components";
 import { useScreenPadding } from "@/navigation/insets";
@@ -114,12 +115,12 @@ export function SocialUpsell({ about = "insights" }: { about?: "insights" | "stu
 export function KpiTile({ label, value, kpi, hint, unavailable }: { label: string; value: string; kpi?: Kpi; hint?: string; unavailable?: string | null }) {
   const d = kpi?.delta;
   return (
-    <View style={styles.kpi} accessible accessibilityLabel={`${label}: ${unavailable ? "not available" : value}${d != null ? `, ${d >= 0 ? "up" : "down"} ${Math.abs(d)}%` : ""}${unavailable ? `. ${unavailable}` : ""}`}>
+    <Arrive style={styles.kpi} accessible accessibilityLabel={`${label}: ${unavailable ? "not available" : value}${d != null ? `, ${d >= 0 ? "up" : "down"} ${Math.abs(d)}%` : ""}${unavailable ? `. ${unavailable}` : ""}`}>
       <Text style={text.label} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
         {label}
       </Text>
       <Text style={type(28, "heavy", { tracking: -0.02, color: unavailable ? colors.fgSubtle : colors.fg })} numberOfLines={1} adjustsFontSizeToFit>
-        {unavailable ? "—" : value}
+        {unavailable ? "—" : <CountText value={value} />}
       </Text>
       {unavailable ? (
         <Text style={type(11, "regular", { color: colors.fgSubtle })} numberOfLines={2}>
@@ -133,13 +134,13 @@ export function KpiTile({ label, value, kpi, hint, unavailable }: { label: strin
       ) : hint ? (
         <Text style={type(12, "regular", { color: colors.fgMuted })}>{hint}</Text>
       ) : null}
-    </View>
+    </Arrive>
   );
 }
 
 export function Panel({ title, note, children, style }: { title?: string; note?: string; children: ReactNode; style?: StyleProp<ViewStyle> }) {
   return (
-    <View style={[styles.panel, style]}>
+    <Arrive style={[styles.panel, style]}>
       {title ? (
         <View style={styles.panelHead}>
           <Text style={[type(15, "bold"), { flex: 1 }]} accessibilityRole="header">
@@ -149,7 +150,7 @@ export function Panel({ title, note, children, style }: { title?: string; note?:
         </View>
       ) : null}
       {children}
-    </View>
+    </Arrive>
   );
 }
 

@@ -2,6 +2,7 @@ import { Image } from "expo-image";
 import { router, type Href } from "expo-router";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import { Arrive } from "@/motion/page";
 import { Press } from "@/motion/pieces";
 import { FillSvg, CreditsPill, Header, Icon, SectionHeader, StatusBarScrim, useToast, type IconName } from "@/components";
 import { sample, type SampleImage } from "@/lib/images";
@@ -48,7 +49,7 @@ export function CreateHubScreen() {
           actions={ctx.data ? <CreditsPill amount={ctx.data.clipMinutes} onPress={() => router.push("/you/credits")} /> : null}
         />
 
-        <Press
+        <Arrive><Press
           onPress={() => router.push("/create/autoclip")}
           accessibilityRole="button"
           accessibilityLabel="AutoClip. Long video in, viral clips out"
@@ -70,9 +71,9 @@ export function CreateHubScreen() {
               <Icon name="arrowRight" size={20} color={colors.onPrimary} strokeWidth={2.4} />
             </View>
           </View>
-        </Press>
+        </Press></Arrive>
 
-        <View style={{ gap: 10 }}>
+        <Arrive style={{ gap: 10 }}>
           <Text style={text.label} accessibilityRole="header">
             Start from
           </Text>
@@ -90,9 +91,9 @@ export function CreateHubScreen() {
               </Press>
             ))}
           </View>
-        </View>
+        </Arrive>
 
-        <View style={{ gap: 10 }}>
+        <Arrive style={{ gap: 10 }}>
           <Text style={text.label} accessibilityRole="header">
             Create & edit
           </Text>
@@ -103,9 +104,9 @@ export function CreateHubScreen() {
           <View style={styles.row}>
             <BigCard title="Auto Edit" body="Raw take in, finished edit out" icon="magic" photo="founder-portrait" href="/create/auto-edit" />
           </View>
-        </View>
+        </Arrive>
 
-        <View style={{ gap: 2 }}>
+        <Arrive style={{ gap: 2 }}>
           <SectionHeader title="AI tools" action={{ label: "All tools →", accessibilityLabel: "All tools", onPress: () => router.push("/home/recommended-tools") }} />
           <View style={styles.grid}>
             {[AI_TOOLS.slice(0, 3), AI_TOOLS.slice(3, 6), AI_TOOLS.slice(6, 9)].map((row, r) => (
@@ -126,7 +127,7 @@ export function CreateHubScreen() {
               </View>
             ))}
           </View>
-        </View>
+        </Arrive>
       </ScrollView>
       <StatusBarScrim />
     </View>
