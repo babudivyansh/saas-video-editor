@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Arrive } from "@/motion/page";
 import { Press } from "@/motion/pieces";
 import { BottomSheet, CreditsPill, EmptyState, Header, Icon, OptionList, Slider, StatusBarScrim, Toggle, useToast } from "@/components";
 import { colors, radius, text, type } from "@/theme";
@@ -99,23 +100,23 @@ function ToolBody({ tool }: { tool: FileToolId }) {
   return (
     <>
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-        <Text style={text.caption}>{INTRO[tool]}</Text>
+        <Arrive><Text style={text.caption}>{INTRO[tool]}</Text></Arrive>
         {locked ? <PlanGate name={spec.name} minPlan={spec.minPlan} /> : null}
         <FileCard input={input} spec={fileSpec} label={tool === "face-swap" ? "Face" : undefined} disabled={job.busy} />
         {tool === "face-swap" ? <FileCard input={target} spec={fileSpec} label="Photo to put it on" disabled={job.busy} /> : null}
         {tool === "face-swap" ? (
-          <View style={styles.optionRow}>
+          <Arrive style={styles.optionRow}>
             <Text style={[type(13, "regular", { color: colors.fgMuted }), { flex: 1 }]}>
               I have permission to use the faces in both photos, and I won’t use the result to deceive or impersonate anyone.
             </Text>
             <Toggle value={consent} onValueChange={setConsent} accessibilityLabel="I have permission to use both faces" />
-          </View>
+          </Arrive>
         ) : null}
         {tool === "voice-changer" ? (
           <VoiceOptions voiceId={voice?.id ?? null} onVoice={setVoiceId} removeNoise={removeNoise} onRemoveNoise={setRemoveNoise} speed={speed} onSpeed={setSpeed} />
         ) : null}
         {uploading != null ? <Working progress={Math.round(uploading * 100)} label="Uploading to Assets…" /> : job.progress != null ? <Working progress={job.progress} label={`${spec.name}…`} onCancel={job.cancel} cancelling={job.cancelling} /> : null}
-        <Text style={text.caption}>You get: {spec.output}</Text>
+        <Arrive><Text style={text.caption}>You get: {spec.output}</Text></Arrive>
         <Results kind={RESULT_KIND[tool]} source={tool} title="Latest results" empty={`What ${spec.name} makes shows up here, and in Assets.`} />
       </ScrollView>
       <ActionBar cost={ready ? `${cost} credit${cost === 1 ? "" : "s"}` : price} label={spec.name} onPress={() => void run()} loading={job.busy} disabled={!ready || locked || (tool === "voice-changer" && !voice)} />

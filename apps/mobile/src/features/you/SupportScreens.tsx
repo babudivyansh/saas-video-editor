@@ -16,6 +16,7 @@ import {
 } from "@/components";
 import { me } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/errors";
+import { Arrive } from "@/motion/page";
 import { Press } from "@/motion/pieces";
 import { colors, radius, text, type } from "@/theme";
 import { IconChip, Label, Page } from "./bits";
@@ -155,7 +156,7 @@ export function HelpScreen() {
         onChangeText={setQuery}
         returnKeyType="search"
       />
-      <View style={styles.topics}>
+      <Arrive style={styles.topics}>
         {TOPICS.map((t) => {
           const on = topic === t.id;
           return (
@@ -176,15 +177,15 @@ export function HelpScreen() {
             </Press>
           );
         })}
-      </View>
+      </Arrive>
 
       <Label>Questions</Label>
       {shown.length === 0 ? (
-        <Text style={[text.caption, { paddingVertical: 8 }]}>
+        <Arrive><Text style={[text.caption, { paddingVertical: 8 }]}>
           No answers match that. Email us and we’ll help.
-        </Text>
+        </Text></Arrive>
       ) : (
-        <View style={styles.faq}>
+        <Arrive style={styles.faq}>
           {shown.map((f, i) => {
             const expanded = open === f.q;
             return (
@@ -216,7 +217,7 @@ export function HelpScreen() {
               </View>
             );
           })}
-        </View>
+        </Arrive>
       )}
 
       <Label>Contact us</Label>
@@ -310,13 +311,13 @@ export function LegalScreen() {
           onPress={() => setLicenses(true)}
         />
       </ListGroup>
-      <View style={styles.footer}>
+      <Arrive style={styles.footer}>
         <BrandMark />
         <Text style={type(12, "regular", { mono: true, color: colors.fgMuted })}>
           Clipiro for Android · v{APP_VERSION}
         </Text>
         <Text style={text.caption}>© 2026 Clipiro</Text>
-      </View>
+      </Arrive>
       <BottomSheet
         visible={licenses}
         onClose={() => setLicenses(false)}

@@ -20,6 +20,7 @@ import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Arrive } from "@/motion/page";
 import { Press } from "@/motion/pieces";
 import { Button, FilterPills, Header, Icon, type IconName } from "@/components";
 import { colors, radius, text, type, withAlpha } from "@/theme";
@@ -96,9 +97,11 @@ export function FacecamScreen() {
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
-      <Header title="Facecam position" subtitle="Drag the box over your webcam" onBack={leave} />
+      <View style={styles.top}>
+        <Header title="Facecam position" subtitle="Drag the box over your webcam" onBack={leave} />
+      </View>
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
-        <View style={[styles.frame, { aspectRatio: aspect }]} onLayout={onLayout} accessibilityLabel="Video frame" accessible={false}>
+        <Arrive style={[styles.frame, { aspectRatio: aspect }]} onLayout={onLayout} accessibilityLabel="Video frame" accessible={false}>
           {fileUri ? <FirstFrame uri={fileUri} /> : thumb ? <Image source={{ uri: thumb }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
           {box && frame.w ? (
             <GestureDetector gesture={drag("move")}>
@@ -119,12 +122,12 @@ export function FacecamScreen() {
               <Text style={[text.caption, { textAlign: "center" }]}>Pick a corner below to place it yourself.</Text>
             </View>
           ) : null}
-        </View>
-        <Text style={text.caption}>
+        </Arrive>
+        <Arrive><Text style={text.caption}>
           {fileUri ? "First frame of your video" : thumb ? "Your video’s thumbnail" : "No preview for links until they’re imported. The box still works."}
-        </Text>
+        </Text></Arrive>
 
-        <View style={{ gap: 6 }}>
+        <Arrive style={{ gap: 6 }}>
           <Text style={type(13, "medium", { color: colors.fgMuted })}>Corner</Text>
           <FilterPills
             accessibilityLabel="Facecam corner"
@@ -132,10 +135,10 @@ export function FacecamScreen() {
             value={corner ?? ("" as never)}
             onChange={(v) => setBox(CORNERS.find((c) => c.value === v)!.box)}
           />
-        </View>
+        </Arrive>
 
         {box ? (
-          <View style={{ gap: 6 }}>
+          <Arrive style={{ gap: 6 }}>
             <Text style={type(13, "medium", { color: colors.fgMuted })}>Nudge</Text>
             <View style={styles.nudges}>
               <Nudge icon="arrowLeft" label="Move left" onPress={() => nudge(-STEP, 0)} />
@@ -146,24 +149,24 @@ export function FacecamScreen() {
               <Nudge icon="plus" label="Bigger" onPress={() => nudge(0, 0, STEP, STEP)} />
             </View>
             <Text style={text.caption}>Nudge buttons for TalkBack and fine moves.</Text>
-          </View>
+          </Arrive>
         ) : null}
 
-        <View style={styles.preview}>
+        <Arrive style={styles.preview}>
           <Icon name="info" size={16} color={colors.info} />
           <Text style={[text.caption, { flex: 1 }]}>
             {settings.speakerMode === "gaming_pip"
               ? "Game + cam: the game fills the frame and your webcam floats in a corner."
               : "Facecam + game: your webcam goes on top, the game below."}
           </Text>
-        </View>
+        </Arrive>
 
-        <View style={styles.actions}>
+        <Arrive style={styles.actions}>
           <Button label="Auto-detect" variant="secondary" size="md" onPress={() => setBox(null)} disabled={!box} />
           <View style={{ flex: 1 }}>
             <Button label="Use this position" size="md" onPress={save} />
           </View>
-        </View>
+        </Arrive>
       </ScrollView>
     </View>
   );
@@ -187,6 +190,7 @@ function Nudge({ icon, label, onPress }: { icon: IconName; label: string; onPres
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
+  top: { paddingHorizontal: 16, paddingTop: 12 },
   content: { paddingHorizontal: 16, paddingTop: 8, gap: 16 },
   frame: { width: "100%", borderRadius: radius.tile, overflow: "hidden", backgroundColor: colors.surface3, borderWidth: 1, borderColor: colors.line },
   box: { position: "absolute", borderWidth: 2, borderColor: colors.emeraldBright, backgroundColor: colors.tint, borderRadius: 6, alignItems: "flex-start" },

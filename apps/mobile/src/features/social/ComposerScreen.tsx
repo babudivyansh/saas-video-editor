@@ -19,7 +19,8 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Press } from "@/motion/pieces";
+import { Arrive } from "@/motion/page";
+import { Pop, Press } from "@/motion/pieces";
 import { Avatar, BottomSheet, Button, EmptyState, Header, Icon, OptionList, SegmentedControl, StatusBarScrim, TextField, useToast } from "@/components";
 import { assets, projects, social } from "@/lib/api";
 import { track } from "@/lib/analytics";
@@ -251,16 +252,16 @@ export function ComposerScreen() {
         ) : editing.isError ? (
           <EmptyState tone="error" title="Couldn’t open this post" body={apiErrorMessage(editing.error)} action={{ label: "Back", onPress: close }} />
         ) : !chosen ? (
-          <View style={styles.noClip}>
+          <Arrive style={styles.noClip}>
             <Text style={type(15, "bold")}>Nothing ready to post yet</Text>
             <Text style={text.caption}>Run AutoClip, or export from the editor and save it to Assets, then come back to post.</Text>
             <View style={styles.row}>
               <Button label="Start AutoClip" variant="secondary" size="sm" onPress={() => (close(), router.push("/create/autoclip"))} />
               {videos.data?.length ? <Button label="Pick from Assets" variant="secondary" size="sm" onPress={() => (setSourceTab("assets"), setSheet("source"))} /> : null}
             </View>
-          </View>
+          </Arrive>
         ) : (
-          <View style={styles.clip}>
+          <Arrive style={styles.clip}>
             <View style={styles.clipThumb}>
               {chosen.thumbnailUrl ? <Image source={imageSource(chosen.thumbnailUrl)} style={StyleSheet.absoluteFill} contentFit="cover" /> : <Icon name="play" size={28} color={colors.fgSubtle} />}
               {chosen.durationSec != null ? <Text style={styles.dur}>{mmss(chosen.durationSec)}</Text> : null}
@@ -272,19 +273,19 @@ export function ComposerScreen() {
               <Text style={type(12, "regular", { color: colors.fgMuted })}>{chosen.detail}</Text>
               {isEdit ? null : <Button label="Change video" variant="secondary" size="md" onPress={() => setSheet("source")} style={{ alignSelf: "flex-start" }} />}
             </View>
-          </View>
+          </Arrive>
         )}
 
         {isEdit ? null : (
           <>
-            <Text style={text.label}>Post to</Text>
+            <Arrive><Text style={text.label}>Post to</Text></Arrive>
             {postable.length === 0 && !accounts.isPending ? (
-              <View style={styles.noClip}>
+              <Arrive style={styles.noClip}>
                 <Text style={text.caption}>Connect YouTube, Instagram or Facebook to post.</Text>
                 <Button label="Connect an account" variant="secondary" size="sm" onPress={() => (close(), router.push("/social"))} />
-              </View>
+              </Arrive>
             ) : (
-              <View style={styles.targets}>
+              <Arrive style={styles.targets}>
                 {postable.map((a) => {
                   const on = selected.includes(a.id);
                   const stale = a.health === "reconnect";
@@ -301,7 +302,11 @@ export function ComposerScreen() {
                     >
                       <Avatar name={a.name} source={a.avatarUrl ? imageSource(a.avatarUrl) : null} size={28} decorative />
                       <Text style={type(13, on ? "semibold" : "medium")}>{platformLabel(a.provider)}</Text>
-                      {on ? <Icon name="check" size={14} color={colors.emeraldBright} strokeWidth={2.4} /> : null}
+                      {on ? (
+                        <Pop>
+                          <Icon name="check" size={14} color={colors.emeraldBright} strokeWidth={2.4} />
+                        </Pop>
+                      ) : null}
                       {stale || !isAutoPost(a.provider, a.autoPost) ? (
                         <View style={styles.soon}>
                           <Text style={type(10, "semibold", { color: stale ? colors.warning : colors.fgMuted })}>{stale ? "Reconnect" : "You post"}</Text>
@@ -310,19 +315,19 @@ export function ComposerScreen() {
                     </Press>
                   );
                 })}
-              </View>
+              </Arrive>
             )}
             {selectedAccounts.some((a) => !isAutoPost(a.provider, a.autoPost)) ? (
-              <Text style={type(12, "regular", { color: colors.fgMuted })}>
+              <Arrive><Text style={type(12, "regular", { color: colors.fgMuted })}>
                 {`Clipiro can’t post to ${[...new Set(selectedAccounts.filter((a) => !isAutoPost(a.provider, a.autoPost)).map((a) => platformLabel(a.provider)))].join(" or ")} for you yet. At the time, we’ll remind you; you share the video, then paste its link.`}
-              </Text>
+              </Text></Arrive>
             ) : null}
           </>
         )}
 
         {hasYouTube ? <TextField label="YouTube title" value={title} onChangeText={setTitle} placeholder={chosen?.title ?? "Title"} maxLength={POST_TITLE_MAX} /> : null}
 
-        <Text style={text.label}>Caption</Text>
+        <Arrive><Text style={text.label}>Caption</Text></Arrive>
         <TextInput
           value={caption}
           onChangeText={setCaption}
@@ -333,34 +338,36 @@ export function ComposerScreen() {
           multiline
           style={styles.caption}
         />
-        <Text style={type(11, "regular", { color: caption.length > limit ? colors.error : caption.length > limit * 0.9 ? colors.warning : colors.fgSubtle })}>
+        <Arrive><Text style={type(11, "regular", { color: caption.length > limit ? colors.error : caption.length > limit * 0.9 ? colors.warning : colors.fgSubtle })}>
           {caption.length.toLocaleString("en-US")} / {limit.toLocaleString("en-US")}
-        </Text>
-        <View style={styles.row}>
+        </Text></Arrive>
+        <Arrive style={styles.row}>
           <Button label="Write with AI" icon="sparkle" iconPosition="start" variant="secondary" size="md" onPress={ai} disabled={!chosen || postable.length === 0} />
           <Button label="Hashtags" icon="text" iconPosition="start" variant="secondary" size="md" onPress={() => setSheet("tags")} />
-        </View>
+        </Arrive>
         {tags.length ? (
-          <View style={styles.tags}>
+          <Arrive style={styles.tags}>
             {tags.map((t) => (
-              <Press key={t} onPress={() => setTags((l) => l.filter((x) => x !== t))} accessibilityRole="button" accessibilityLabel={`Remove ${t}`} style={styles.tag}>
+              <Pop key={t}>
+              <Press onPress={() => setTags((l) => l.filter((x) => x !== t))} accessibilityRole="button" accessibilityLabel={`Remove ${t}`} style={styles.tag}>
                 <Text style={type(12, "medium", { color: colors.emeraldBright })}>{t}</Text>
               </Press>
+              </Pop>
             ))}
-          </View>
+          </Arrive>
         ) : null}
 
         {hasYouTube ? (
           <>
-            <Text style={text.label}>On YouTube</Text>
+            <Arrive><Text style={text.label}>On YouTube</Text></Arrive>
             <SegmentedControl accessibilityLabel="Visibility" options={PRIVACY} value={privacy} onChange={setPrivacy} />
           </>
         ) : null}
 
-        <Text style={text.label}>When</Text>
+        <Arrive><Text style={text.label}>When</Text></Arrive>
         {isEdit ? null : <SegmentedControl accessibilityLabel="When" options={best ? WHEN : WHEN.filter((w) => w.value !== "best")} value={when} onChange={setWhen} />}
         {when === "schedule" ? (
-          <View style={styles.row}>
+          <Arrive style={styles.row}>
             <Press onPress={() => setSheet("date")} accessibilityRole="button" accessibilityLabel={`Date: ${slot.toDateString()}. Change`} style={styles.pick}>
               <Icon name="calendar" size={16} color={colors.emeraldBright} />
               <Text style={type(14, "semibold")}>{dayLabel(slot.toISOString())}</Text>
@@ -369,17 +376,17 @@ export function ComposerScreen() {
               <Icon name="clock" size={16} color={colors.emeraldBright} />
               <Text style={type(14, "semibold")}>{timeLabel(slot.toISOString())}</Text>
             </Press>
-          </View>
+          </Arrive>
         ) : when === "best" && best && bestDate ? (
-          <Text style={type(13, "regular", { color: colors.fgMuted })}>
+          <Arrive><Text style={type(13, "regular", { color: colors.fgMuted })}>
             Your audience is most active {DAYS_SHORT[best.day]} around {BLOCK_LABELS[best.block]}. We’ll post {dayLabel(bestDate.toISOString())} at {timeLabel(bestDate.toISOString())}.
-          </Text>
+          </Text></Arrive>
         ) : null}
-        {when !== "now" && hasYouTube ? <Text style={text.caption}>YouTube posts go out within 10 minutes of the time.</Text> : null}
+        {when !== "now" && hasYouTube ? <Arrive><Text style={text.caption}>YouTube posts go out within 10 minutes of the time.</Text></Arrive> : null}
         {error ? (
-          <Text style={type(13, "medium", { color: colors.error })} accessibilityLiveRegion="polite">
+          <Arrive><Text style={type(13, "medium", { color: colors.error })} accessibilityLiveRegion="polite">
             {error}
-          </Text>
+          </Text></Arrive>
         ) : null}
       </ScrollView>
 

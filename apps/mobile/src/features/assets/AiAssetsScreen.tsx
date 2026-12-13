@@ -3,6 +3,7 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useState, type ReactNode } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Arrive } from "@/motion/page";
 import { Press } from "@/motion/pieces";
 import { EmptyState, Header, IconButton, SectionHeader, SkeletonCard, StatusBarScrim } from "@/components";
 import { imageSource } from "@/lib/images";
@@ -51,7 +52,7 @@ export function AiAssetsScreen() {
           <EmptyState icon="sparkle" title="Nothing generated yet" body="Images, voiceovers and cleaned-up audio from AI Media land here." action={{ label: "Open AI Media", onPress: () => router.push("/create/ai-media") }} />
         ) : (
           <>
-            <View style={styles.row}>
+            <Arrive style={styles.row}>
               {counts.map(([label, n]) => (
                 <View key={label} style={styles.count} accessible accessibilityLabel={`${n} ${label}`}>
                   <Text style={text.label} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
@@ -60,7 +61,7 @@ export function AiAssetsScreen() {
                   <Text style={type(26, "bold")}>{n}</Text>
                 </View>
               ))}
-            </View>
+            </Arrive>
 
             <SectionHeader title="AI images" action={{ label: "Generate", onPress: () => router.push({ pathname: "/create/ai-media", params: { tab: "image" } }) }} />
             {images.length ? (
@@ -81,7 +82,7 @@ export function AiAssetsScreen() {
                 ))}
               </ScrollView>
             ) : (
-              <Text style={text.caption}>No images yet.</Text>
+              <Arrive><Text style={text.caption}>No images yet.</Text></Arrive>
             )}
 
             <SectionHeader title="Voiceovers" action={{ label: "My voices", onPress: () => router.push("/you/my-voices") }} />

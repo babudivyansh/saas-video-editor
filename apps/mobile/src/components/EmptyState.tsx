@@ -1,4 +1,6 @@
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text } from "react-native";
+import { Arrive } from "@/motion/page";
+import { Pop } from "@/motion/pieces";
 import { colors, radius, type } from "@/theme";
 import { Button } from "./Button";
 import { Icon, type IconName } from "./Icon";
@@ -21,10 +23,10 @@ export function EmptyState({
 }) {
   const accent = tone === "error" ? colors.error : colors.emeraldBright;
   return (
-    <View style={styles.wrap} accessibilityLiveRegion={tone === "error" ? "polite" : "none"}>
-      <View style={[styles.iconTile, tone === "error" && styles.errorTile]}>
+    <Arrive style={styles.wrap} accessibilityLiveRegion={tone === "error" ? "polite" : "none"}>
+      <Pop i={1} style={[styles.iconTile, tone === "error" && styles.errorTile]}>
         <Icon name={tone === "error" ? "alert" : icon} size={26} color={accent} />
-      </View>
+      </Pop>
       <Text style={[type(17, "bold"), styles.center]} accessibilityRole="header">
         {title}
       </Text>
@@ -39,7 +41,7 @@ export function EmptyState({
           style={styles.action}
         />
       ) : null}
-    </View>
+    </Arrive>
   );
 }
 

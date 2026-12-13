@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { Arrive } from "@/motion/page";
 import { Press } from "@/motion/pieces";
 import { colors, type } from "@/theme";
 import { Icon } from "./Icon";
@@ -71,7 +72,7 @@ export function ListRow({
 }
 
 export function ListGroup({ children }: { children: ReactNode }) {
-  return <View style={styles.group}>{children}</View>;
+  return <Arrive style={styles.group}>{children}</Arrive>;
 }
 
 const styles = StyleSheet.create({

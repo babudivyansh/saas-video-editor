@@ -12,6 +12,7 @@ import { Image } from "expo-image";
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Arrive, Wipe } from "@/motion/page";
 import { Button, Chip, Header, useToast } from "@/components";
 import { assets } from "@/lib/api";
 import { imageSource } from "@/lib/images";
@@ -87,10 +88,12 @@ export function PhotoEditorScreen() {
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
-      <Header title="AI Photo Editor" subtitle="Edit a photo by describing the change" onBack={() => (router.canGoBack() ? router.back() : router.replace("/create"))} />
+      <View style={styles.top}>
+        <Header title="AI Photo Editor" subtitle="Edit a photo by describing the change" onBack={() => (router.canGoBack() ? router.back() : router.replace("/create"))} />
+      </View>
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         {result ? (
-          <View style={{ gap: 8 }}>
+          <Arrive style={{ gap: 8 }}>
             <View style={styles.pair}>
               {result.before ? <Shot label="BEFORE" uri={result.before} /> : null}
               <Shot label="AFTER" uri={result.after} />
@@ -100,10 +103,10 @@ export function PhotoEditorScreen() {
               <Button label="Share" icon="social" iconPosition="start" variant="secondary" size="md" style={{ flex: 1 }} loading={busy === "share"} onPress={() => void act("share", () => shareVideo(result.after, result.name, "Edited photo", "image/png"))} />
               <Button label="Report" icon="flag" iconPosition="start" variant="ghost" size="md" onPress={() => openReport({ kind: "asset", id: result.assetId, label: "AI image" })} />
             </View>
-          </View>
+          </Arrive>
         ) : null}
         <FileCard input={input} spec={SPEC} disabled={job.busy} />
-        <Text style={text.label}>Describe the change</Text>
+        <Arrive><Text style={text.label}>Describe the change</Text></Arrive>
         <TextInput
           value={preset?.prompt ?? prompt}
           onChangeText={(t) => (setPreset(null), setPrompt(t))}
@@ -115,13 +118,13 @@ export function PhotoEditorScreen() {
           editable={!preset || preset.action === "edit"}
           style={styles.prompt}
         />
-        <View style={styles.chips} accessibilityLabel="Quick edits">
+        <Arrive style={styles.chips} accessibilityLabel="Quick edits">
           {PRESETS.map((p) => (
             <Chip key={p.id} label={p.label} selected={preset?.id === p.id} onPress={() => setPreset(preset?.id === p.id ? null : p)} />
           ))}
-        </View>
-        {locked ? <Text style={type(13, "regular", { color: colors.warning })}>Upscaling is on {PLAN_LABEL.creator} and up.</Text> : null}
-        <Text style={text.caption}>{action === "edit" ? "Model: Auto (Gemini 2.5 Flash Image)." : preset?.label}. Refunded if it fails.</Text>
+        </Arrive>
+        {locked ? <Arrive><Text style={type(13, "regular", { color: colors.warning })}>Upscaling is on {PLAN_LABEL.creator} and up.</Text></Arrive> : null}
+        <Arrive><Text style={text.caption}>{action === "edit" ? "Model: Auto (Gemini 2.5 Flash Image)" : preset?.label}. Refunded if it fails.</Text></Arrive>
         {input.uploading != null ? <Working progress={Math.round(input.uploading * 100)} label="Uploading to Assets…" /> : job.progress != null ? <Working progress={job.progress} label="Editing your photo…" onCancel={job.cancel} cancelling={job.cancelling} /> : null}
         <Results kind="image" source="photo-edit" title="Latest edits" empty="Your edits show up here, and in AI Assets." />
       </ScrollView>
@@ -132,10 +135,17 @@ export function PhotoEditorScreen() {
   );
 }
 
+/** The edited one is uncovered from the top, beside the original. */
 function Shot({ label, uri }: { label: string; uri: string }) {
+  const [h, setH] = useState(0);
+  const photo = <Image source={imageSource(uri)} style={StyleSheet.absoluteFill} contentFit="cover" />;
   return (
-    <View style={styles.shot} accessible accessibilityLabel={label === "AFTER" ? "Edited photo" : "Original photo"}>
-      <Image source={imageSource(uri)} style={StyleSheet.absoluteFill} contentFit="cover" />
+    <View style={styles.shot} onLayout={(e) => setH(e.nativeEvent.layout.height)} accessible accessibilityLabel={label === "AFTER" ? "Edited photo" : "Original photo"}>
+      {label !== "AFTER" ? photo : h ? (
+        <Wipe key={uri} from="top" size={h} style={StyleSheet.absoluteFill}>
+          {photo}
+        </Wipe>
+      ) : null}
       <Text style={styles.tag}>{label}</Text>
     </View>
   );
@@ -143,6 +153,7 @@ function Shot({ label, uri }: { label: string; uri: string }) {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
+  top: { paddingHorizontal: 16, paddingTop: 12 },
   body: { padding: 16, gap: 12, paddingBottom: 140 },
   pair: { flexDirection: "row", gap: 8 },
   shot: { flex: 1, aspectRatio: 3 / 4, borderRadius: radius.tile, overflow: "hidden", backgroundColor: colors.surface3 },

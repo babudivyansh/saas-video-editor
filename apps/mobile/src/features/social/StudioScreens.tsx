@@ -6,7 +6,8 @@ import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Linking, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Press } from "@/motion/pieces";
+import { Arrive, SlideIn } from "@/motion/page";
+import { Pop, Press } from "@/motion/pieces";
 import { Avatar, BottomSheet, Button, ConfirmSheet, EmptyState, Header, Icon, IconButton, SegmentedControl, SkeletonCard, StatusBadge, StatusBarScrim, TextField, useToast } from "@/components";
 import { imageSource } from "@/lib/images";
 import { useScreenPadding } from "@/navigation/insets";
@@ -177,7 +178,7 @@ export function AccountsScreen() {
             accounts.data.map((a) => {
               const bad = a.health === "reconnect";
               return (
-                <View key={a.id} style={styles.card}>
+                <Arrive key={a.id} style={styles.card}>
                   <View style={styles.cardHead}>
                     <Avatar name={a.name} source={a.avatarUrl ? imageSource(a.avatarUrl) : null} size={44} decorative />
                     <View style={{ flex: 1 }}>
@@ -205,14 +206,14 @@ export function AccountsScreen() {
                     <Button label="Analytics" variant="secondary" size="md" onPress={() => router.push("/social/insights/platform-analytics")} style={{ flex: 1 }} accessibilityLabel={`${PROVIDER_LABEL[a.provider]} analytics`} />
                     <IconButton icon="close" accessibilityLabel={`Disconnect ${PROVIDER_LABEL[a.provider]}`} onPress={() => setRemoving(a)} />
                   </View>
-                </View>
+                </Arrive>
               );
             })
           )}
-          <Text style={text.label} accessibilityRole="header">
+          <Arrive><Text style={text.label} accessibilityRole="header">
             {accounts.data.length ? "Add another account" : "Connect an account"}
-          </Text>
-          <View style={styles.addRow}>
+          </Text></Arrive>
+          <Arrive style={styles.addRow}>
             {PROVIDERS.map((p) => (
               <Press
                 key={p}
@@ -226,7 +227,7 @@ export function AccountsScreen() {
                 <Text style={type(12, "medium")}>{PROVIDER_LABEL[p]}</Text>
               </Press>
             ))}
-          </View>
+          </Arrive>
         </>
       )}
       <BottomSheet visible={!!connecting} onClose={() => !busy && setConnecting(null)} title={`Connect ${connecting ? PROVIDER_LABEL[connecting] : ""}`}>
@@ -263,7 +264,7 @@ const ON_CALENDAR = new Set<PostStatus>(["scheduled", "posting", "posted", "your
 export function CalendarScreen() {
   const width = useFrameWidth();
   const [today] = useState(() => new Date());
-  const [month, setMonth] = useState(() => ({ y: today.getFullYear(), m: today.getMonth() }));
+  const [month, setMonth] = useState(() => ({ y: today.getFullYear(), m: today.getMonth(), from: 0 as -1 | 0 | 1 }));
   const [selected, setSelected] = useState(() => today.getDate());
   const [open, setOpen] = useState<SocialPost | null>(null);
   const posts = usePosts(monthRange(month.y, month.m));
@@ -277,9 +278,9 @@ export function CalendarScreen() {
     byDay.set(k, [...(byDay.get(k) ?? []), p]);
   }
   const dayPosts = (d: number) => (byDay.get(dayKey(new Date(month.y, month.m, d))) ?? []).sort((a, b) => a.scheduledAt!.localeCompare(b.scheduledAt!));
-  const shift = (n: number) => {
+  const shift = (n: -1 | 1) => {
     const d = new Date(month.y, month.m + n, 1);
-    setMonth({ y: d.getFullYear(), m: d.getMonth() });
+    setMonth({ y: d.getFullYear(), m: d.getMonth(), from: n });
     setSelected(1);
   };
   const title = new Date(month.y, month.m, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" });
@@ -296,14 +297,15 @@ export function CalendarScreen() {
   }
   return (
     <Shell tab="calendar" onRefresh={() => posts.refetch()}>
-      <View style={styles.monthHead}>
+      <Arrive style={styles.monthHead}>
         <IconButton icon="back" accessibilityLabel="Previous month" onPress={() => shift(-1)} />
         <Text style={[type(17, "bold"), { flex: 1, textAlign: "center" }]} accessibilityRole="header">
           {title}
         </Text>
         <IconButton icon="arrowRight" accessibilityLabel="Next month" onPress={() => shift(1)} />
-      </View>
-      <View style={styles.calendar}>
+      </Arrive>
+      <Arrive>
+      <SlideIn key={`${month.y}-${month.m}`} from={month.from} style={styles.calendar}>
         <View style={styles.week}>
           {DOW.map((d, i) => (
             <Text key={i} style={[type(11, "regular", { color: colors.fgSubtle }), { width: cell, textAlign: "center" }]}>
@@ -329,27 +331,28 @@ export function CalendarScreen() {
                   style={[styles.day, { width: cell, minHeight: Math.max(48, cell + 8) }, on && styles.dayOn]}
                 >
                   <Text style={type(13, on ? "bold" : "medium", { color: on ? colors.bg : isToday(d) ? colors.emeraldBright : colors.fg })}>{d}</Text>
-                  {first?.thumbnailUrl ? <Image source={imageSource(first.thumbnailUrl)} style={styles.dayThumb} contentFit="cover" /> : first ? <View style={styles.dayDot} /> : null}
+                  {first?.thumbnailUrl ? <Pop><Image source={imageSource(first.thumbnailUrl)} style={styles.dayThumb} contentFit="cover" /></Pop> : first ? <Pop style={styles.dayDot}>{null}</Pop> : null}
                 </Press>
               );
             })}
           </View>
         ))}
-      </View>
-      <View style={styles.dayHead}>
+      </SlideIn>
+      </Arrive>
+      <Arrive style={styles.dayHead}>
         <Text style={text.label} accessibilityRole="header">
           {sel.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} · {list.length} post{list.length === 1 ? "" : "s"}
         </Text>
         <Press onPress={() => newPost(new Date(month.y, month.m, selected, 18))} accessibilityRole="button" accessibilityLabel="Add a post on this day" style={styles.link}>
           <Text style={type(13, "semibold", { color: colors.emeraldBright })}>+ Add</Text>
         </Press>
-      </View>
+      </Arrive>
       {posts.isError ? (
         <EmptyState tone="error" title="Couldn’t load your posts" body={apiErrorMessage(posts.error)} action={{ label: "Try again", onPress: () => posts.refetch() }} />
       ) : list.length ? (
         list.map((p) => <PostRow key={p.id} p={p} time action={{ label: "Open", onPress: () => setOpen(p) }} />)
       ) : (
-        <Text style={[text.caption, { paddingVertical: 12 }]}>Nothing planned. Tap + Add to schedule a video.</Text>
+        <Arrive><Text style={[text.caption, { paddingVertical: 12 }]}>Nothing planned. Tap + Add to schedule a video.</Text></Arrive>
       )}
       <PostSheet post={open} onClose={() => setOpen(null)} />
     </Shell>
@@ -422,7 +425,7 @@ export function ScheduledScreen() {
         <EmptyState icon="calendar" title="Nothing scheduled yet" body="Pick a clip or a video from Assets and post it now or later." action={{ label: "New post", onPress: () => newPost() }} />
       ) : (
         <>
-          <View style={styles.counts}>
+          <Arrive style={styles.counts}>
             {(
               [
                 ["Scheduled", count("scheduled")],
@@ -435,17 +438,17 @@ export function ScheduledScreen() {
                 <Text style={type(26, "bold")}>{n}</Text>
               </View>
             ))}
-          </View>
+          </Arrive>
           {groups.map(([label, ps]) =>
             ps.length ? (
-              <View key={label} style={{ gap: 10 }}>
+              <Arrive key={label} style={{ gap: 10 }}>
                 <Text style={text.label} accessibilityRole="header">
                   {label}
                 </Text>
                 {ps.map((p) => (
                   <PostRow key={p.id} p={p} action={rowAction(p, () => setOpen(p), () => void retry(p))} />
                 ))}
-              </View>
+              </Arrive>
             ) : null,
           )}
         </>
@@ -618,7 +621,7 @@ function PostRow({ p, time = false, action }: { p: SocialPost; time?: boolean; a
   const meta = p.scheduledAt ? `${name} · ${p.status === "scheduled" ? timeLabel(p.scheduledAt) : day}` : name;
   const status = STATUS[p.status];
   return (
-    <View style={styles.post} accessible={!action} accessibilityLabel={`${p.title}, ${meta}, ${status.label}${p.failureReason ? `. ${p.failureReason}` : ""}`}>
+    <Arrive style={styles.post} accessible={!action} accessibilityLabel={`${p.title}, ${meta}, ${status.label}${p.failureReason ? `. ${p.failureReason}` : ""}`}>
       {time && p.scheduledAt ? <Text style={[type(12, "medium", { mono: true, color: colors.emeraldBright }), { width: 70 }]}>{timeLabel(p.scheduledAt)}</Text> : null}
       {p.thumbnailUrl ? <Image source={imageSource(p.thumbnailUrl)} style={styles.postThumb} contentFit="cover" /> : <View style={[styles.postThumb, styles.thumbEmpty]} />}
       <View style={{ flex: 1, gap: 4 }}>
@@ -640,7 +643,7 @@ function PostRow({ p, time = false, action }: { p: SocialPost; time?: boolean; a
           </Press>
         ) : null}
       </View>
-    </View>
+    </Arrive>
   );
 }
 

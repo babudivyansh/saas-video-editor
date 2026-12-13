@@ -1,4 +1,4 @@
-import { fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
+import { act, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
 import { resetMockScenarios, setMockDelay, setMockScenario } from "@mocks/core";
 import { getTools, mockAnnouncement, useUpAssistant } from "@mocks/home";
 import * as Clipboard from "expo-clipboard";
@@ -215,6 +215,20 @@ describe("Assistant", () => {
     await fireEvent.press(retry);
     expect(await screen.findByText("Here’s one you can post as it is.")).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: "Message not sent. Try again" })).toBeNull();
+  });
+
+  it("sends once when Enter fires twice", async () => {
+    await open("/assistant");
+    await screen.findByText(/have the strongest hooks/);
+    const box = screen.getByLabelText("Message Clipiro AI");
+    await fireEvent.changeText(box, "Write a caption");
+    await act(async () => {
+      // Both before the screen has had a chance to update.
+      box.props.onSubmitEditing();
+      box.props.onSubmitEditing();
+    });
+    expect(await screen.findByText("Here’s one you can post as it is.")).toBeOnTheScreen();
+    expect(screen.getAllByText("Write a caption")).toHaveLength(1);
   });
 
   it("says when today's messages are used up", async () => {

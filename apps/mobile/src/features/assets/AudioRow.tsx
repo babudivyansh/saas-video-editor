@@ -3,6 +3,7 @@ import { formatBytes } from "@clipiro/shared";
 import { AppState, StyleSheet, Text, View } from "react-native";
 import { createAudioPlayer, type AudioPlayer } from "expo-audio";
 import { create } from "zustand";
+import { Wave } from "@/motion/page";
 import { Press } from "@/motion/pieces";
 import { Avatar, Icon } from "@/components";
 import { colors, derived, radius, type } from "@/theme";
@@ -63,6 +64,7 @@ const SOURCE_LABEL: Record<Asset["source"], string> = {
 };
 
 const WAVE = [30, 60, 45, 80, 50, 70, 40, 90, 55, 65, 35, 75, 50, 85, 45, 60, 30, 70, 50, 80, 40, 65];
+const MINI_WAVE = WAVE.slice(0, 10);
 
 export function AudioRow({ asset, onMore, variant = "full" }: { asset: Asset; onMore?: () => void; variant?: "full" | "compact" }) {
   const playing = usePlayer((s) => s.playing === asset.id);
@@ -92,11 +94,7 @@ export function AudioRow({ asset, onMore, variant = "full" }: { asset: Asset; on
             {asset.source === "voiceover" ? asset.madeWith : SOURCE_LABEL[asset.source]} · {mmss(asset.durationSec ?? 0)}
           </Text>
         </View>
-        <View style={styles.miniWave} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          {WAVE.slice(0, 10).map((h, i) => (
-            <View key={i} style={[styles.miniBar, { height: `${h}%`, backgroundColor: playing ? colors.emeraldBright : derived.track }]} />
-          ))}
-        </View>
+        <Wave bars={MINI_WAVE} playing={playing} style={styles.miniWave} barStyle={[styles.miniBar, { backgroundColor: playing ? colors.emeraldBright : derived.track }]} />
         {playBtn}
         {onMore ? (
           <Press onPress={onMore} accessibilityRole="button" accessibilityLabel={`More for ${asset.name}`} style={styles.more}>
@@ -116,11 +114,7 @@ export function AudioRow({ asset, onMore, variant = "full" }: { asset: Asset; on
           </Text>
           <Text style={type(12, "regular", { mono: true, color: colors.fgMuted })}>{mmss(asset.durationSec ?? 0)}</Text>
         </View>
-        <View style={styles.wave} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          {WAVE.map((h, i) => (
-            <View key={i} style={[styles.bar, { height: `${h}%`, backgroundColor: playing ? colors.emeraldBright : derived.track }]} />
-          ))}
-        </View>
+        <Wave bars={WAVE} playing={playing} style={styles.wave} barStyle={[styles.bar, { backgroundColor: playing ? colors.emeraldBright : derived.track }]} />
         <Text style={type(11, "regular", { color: colors.fgMuted })}>
           {label} · {formatBytes(asset.sizeBytes)}
         </Text>

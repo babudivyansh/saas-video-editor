@@ -17,6 +17,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Arrive } from "@/motion/page";
 import { Press } from "@/motion/pieces";
 import { BottomSheet, Button, Chip, CreditsPill, Header, Icon, OptionList, Skeleton, StatusBarScrim, UnderlineTabs, useToast } from "@/components";
 import { createTools } from "@/lib/api";
@@ -163,12 +164,12 @@ function ImageTab() {
     <>
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         <TextArea label="Prompt" value={prompt} onChange={setPrompt} max={MAX_PROMPT_CHARS} placeholder="A photographer on a misty mountain summit at sunrise, cinematic, 35mm" />
-        <View style={styles.pills}>
+        <Arrive style={styles.pills}>
           <PillButton icon="sparkle" label="Prompt generator" onPress={enhance} loading={enhancing} />
           <PillButton icon="presets" label="Presets" onPress={() => setPresets(true)} />
-        </View>
+        </Arrive>
 
-        <View style={{ gap: 10 }}>
+        <Arrive style={{ gap: 10 }}>
           <Text style={text.label}>Model</Text>
           {models.isPending ? (
             <Skeleton height={36} rounded={18} />
@@ -190,10 +191,10 @@ function ImageTab() {
               })}
             </ScrollView>
           )}
-        </View>
+        </Arrive>
 
         {ratios.length ? (
-          <View style={{ gap: 10 }}>
+          <Arrive style={{ gap: 10 }}>
             <Text style={text.label}>Size</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} accessibilityLabel="Size">
               {ratios.map((r) => {
@@ -205,10 +206,10 @@ function ImageTab() {
                 );
               })}
             </ScrollView>
-          </View>
+          </Arrive>
         ) : null}
 
-        <View style={{ gap: 10 }}>
+        <Arrive style={{ gap: 10 }}>
           <Text style={text.label}>How many</Text>
           <View style={{ flexDirection: "row", gap: 8 }} accessibilityRole="radiogroup" accessibilityLabel="How many images">
             {[1, 2, 3, 4].map((n) => {
@@ -220,7 +221,7 @@ function ImageTab() {
               );
             })}
           </View>
-        </View>
+        </Arrive>
 
         {job.progress != null ? <Working progress={job.progress} label={`Generating with ${model?.name ?? "the model"}…`} onCancel={job.cancel} cancelling={job.cancelling} /> : null}
         <Results kind="image" title="Latest results" />
@@ -280,7 +281,7 @@ function VoiceoverTab({ initialVoice }: { initialVoice?: string }) {
     <>
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         <TextArea label="Script" value={script} onChange={setScript} max={VOICEOVER_MAX_CHARS} placeholder="Type what the voice should say…" height={140} />
-        <View style={{ gap: 10 }}>
+        <Arrive style={{ gap: 10 }}>
           <Text style={text.label}>Voice</Text>
           {unavailable ? (
             <Text style={text.caption}>Voiceover isn’t available right now. Try again later.</Text>
@@ -310,7 +311,7 @@ function VoiceoverTab({ initialVoice }: { initialVoice?: string }) {
               </Press>
             </View>
           )}
-        </View>
+        </Arrive>
         {job.progress != null ? <Working progress={job.progress} label={`Recording with ${voice?.name ?? "the voice"}…`} onCancel={job.cancel} cancelling={job.cancelling} /> : null}
         <Results kind="audio" title="Latest audio" />
       </ScrollView>
@@ -357,10 +358,10 @@ function AudioTab({ tool }: { tool: AudioToolId }) {
   return (
     <>
       <ScrollView contentContainerStyle={styles.body}>
-        <Text style={text.caption}>{tool === "enhance" ? "Removes background noise and room echo from a voice recording." : "Splits the vocals out of a song and keeps the music."}</Text>
+        <Arrive><Text style={text.caption}>{tool === "enhance" ? "Removes background noise and room echo from a voice recording." : "Splits the vocals out of a song and keeps the music."}</Text></Arrive>
         <FileCard input={input} spec={fileSpec} disabled={job.busy} />
         {input.uploading != null ? <Working progress={Math.round(input.uploading * 100)} label="Uploading to Assets…" /> : job.progress != null ? <Working progress={job.progress} label={`${spec.name}…`} onCancel={job.cancel} cancelling={job.cancelling} /> : null}
-        <Text style={text.caption}>You get: {spec.output}</Text>
+        <Arrive><Text style={text.caption}>You get: {spec.output}</Text></Arrive>
         <Results kind="audio" title="Latest audio" />
       </ScrollView>
       <ActionBar

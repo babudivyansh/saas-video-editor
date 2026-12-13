@@ -33,6 +33,7 @@ import {
 import { social } from "@/lib/api";
 import { apiErrorMessage as errorMessage } from "@/lib/errors";
 import { imageSource } from "@/lib/images";
+import { Arrive } from "@/motion/page";
 import { Press } from "@/motion/pieces";
 import { colors, radius, statusTint, text, type } from "@/theme";
 import { useCreateContext } from "../create/queries";
@@ -129,7 +130,7 @@ export function AnalyticsOverviewScreen() {
             </Text>
             <AreaChart values={q.data.followerSeries.map((p) => p.value)} height={90} label={`Followers over 30 days, ${describeTrend(q.data.followerSeries.map((p) => p.value), compact)}`} />
           </Panel>
-          <View style={s.grid}>
+          <Arrive style={s.grid}>
             {(accounts.data ?? []).map((a) => (
               <Press
                 key={a.id}
@@ -148,16 +149,16 @@ export function AnalyticsOverviewScreen() {
                 {a.health === "reconnect" ? <StatusBadge label="Reconnect" tone="warning" /> : <StatusBadge label="Healthy" tone="success" />}
               </Press>
             ))}
-          </View>
-          <View style={s.grid}>
+          </Arrive>
+          <Arrive style={s.grid}>
             <KpiTile label="Total views" value={compact(q.data.views.value ?? 0)} kpi={q.data.views} />
             <KpiTile label="Engagement" value={`${q.data.engagementRate.value}%`} hint="typical 4–6%" />
-          </View>
-          <View style={s.grid}>
+          </Arrive>
+          <Arrive style={s.grid}>
             <KpiTile label="Interactions" value={compact(q.data.interactions.value ?? 0)} kpi={q.data.interactions} />
             <KpiTile label="Share" value={`${q.data.topShare.percent}%`} hint={PROVIDER_LABEL[q.data.topShare.provider]} />
-          </View>
-          <View style={styles.summary}>
+          </Arrive>
+          <Arrive style={styles.summary}>
             <View style={styles.summaryHead}>
               <Icon name="sparkle" size={16} color={colors.emeraldBright} />
               <Text style={type(15, "bold")} accessibilityRole="header">
@@ -177,8 +178,8 @@ export function AnalyticsOverviewScreen() {
                 <Button label={`Generate · ${WEEKLY_SUMMARY_CREDITS} cr`} onPress={generate} loading={generating} fullWidth />
               </>
             )}
-          </View>
-          <View style={s.grid}>
+          </Arrive>
+          <Arrive style={s.grid}>
             <Panel title="Account health" style={{ flex: 1 }}>
               <View style={styles.rowStart}>
                 <ScoreRing value={q.data.healthScore ?? 0} size={56} label={`Account health ${q.data.healthScore} of 100`} />
@@ -194,7 +195,7 @@ export function AnalyticsOverviewScreen() {
                 ))}
               </View>
             </Panel>
-          </View>
+          </Arrive>
         </>
       )}
       <BottomSheet visible={exportPick} onClose={() => setExportPick(false)} title="Export which account?">
@@ -409,12 +410,12 @@ export function CompetitorsScreen() {
                   <Text style={text.caption}>Add a competitor on {PROVIDER_LABEL[provider]} to compare.</Text>
                 )}
               </Panel>
-              {q.data && !q.data.enabled ? <Text style={text.caption}>Competitor tracking isn’t available right now. Accounts you track keep their history.</Text> : null}
-              <Text style={text.label} accessibilityRole="header">
+              {q.data && !q.data.enabled ? <Arrive><Text style={text.caption}>Competitor tracking isn’t available right now. Accounts you track keep their history.</Text></Arrive> : null}
+              <Arrive><Text style={text.label} accessibilityRole="header">
                 Tracked · {total} of {max}
-              </Text>
+              </Text></Arrive>
               {(q.data?.competitors ?? []).map((c) => (
-                <View key={c.id} style={styles.tracked}>
+                <Arrive key={c.id} style={styles.tracked}>
                   <Avatar name={c.name} source={c.avatarUrl ? imageSource(c.avatarUrl) : null} size={40} decorative />
                   <View style={{ flex: 1 }}>
                     <Text style={type(15, "semibold")}>{c.name}</Text>
@@ -431,15 +432,15 @@ export function CompetitorsScreen() {
                   <Press onPress={() => setRemoving(c.id)} accessibilityRole="button" accessibilityLabel={`Stop tracking ${c.name}`} hitSlop={4} style={styles.more}>
                     <Icon name="close" size={16} color={colors.fgMuted} />
                   </Press>
-                </View>
+                </Arrive>
               ))}
               {total < max && q.data?.enabled !== false ? (
-                <Press onPress={() => setAdding(true)} accessibilityRole="button" accessibilityLabel="Add competitor" style={({ pressed }) => [styles.add, pressed && { backgroundColor: colors.surface2 }]}>
+                <Arrive><Press onPress={() => setAdding(true)} accessibilityRole="button" accessibilityLabel="Add competitor" style={({ pressed }) => [styles.add, pressed && { backgroundColor: colors.surface2 }]}>
                   <Icon name="plus" size={16} color={colors.emeraldBright} />
                   <Text style={type(14, "semibold")}>Add competitor</Text>
-                </Press>
+                </Press></Arrive>
               ) : null}
-              <Text style={text.caption}>Track up to {max} public Instagram or YouTube accounts. Public stats only, refreshed daily.</Text>
+              <Arrive><Text style={text.caption}>Track up to {max} public Instagram or YouTube accounts. Public stats only, refreshed daily.</Text></Arrive>
             </>
           )}
         </>

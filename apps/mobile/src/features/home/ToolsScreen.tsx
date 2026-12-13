@@ -18,6 +18,7 @@ import {
 } from "@/components";
 import { sample } from "@/lib/images";
 import { useScreenPadding } from "@/navigation/insets";
+import { Arrive } from "@/motion/page";
 import { Press } from "@/motion/pieces";
 import { colors, radius, statusTint, text, type } from "@/theme";
 import { apiErrorMessage } from "@/lib/errors";
@@ -87,7 +88,7 @@ export function ToolsScreen() {
         ) : (
           <>
             {browsing && recommended.length ? (
-              <View style={{ gap: 10 }}>
+              <Arrive style={{ gap: 10 }}>
                 <Text style={text.label} accessibilityRole="header">
                   Recommended for you
                 </Text>
@@ -96,7 +97,7 @@ export function ToolsScreen() {
                     <RecommendedCard key={t.id} tool={t} onPress={() => open(t)} />
                   ))}
                 </ScrollView>
-              </View>
+              </Arrive>
             ) : null}
             <FilterPills options={FILTERS} value={filter} onChange={setFilter} accessibilityLabel="Filter tools" />
             {list.length ? (

@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text } from "react-native";
+import { Arrive } from "@/motion/page";
 import { Press } from "@/motion/pieces";
 import { colors, text, type } from "@/theme";
 
@@ -12,7 +13,7 @@ export function SectionHeader({
   action?: { label: string; onPress: () => void; accessibilityLabel?: string };
 }) {
   return (
-    <View style={styles.row}>
+    <Arrive style={styles.row}>
       <Text style={text.label} accessibilityRole="header">
         {title}
       </Text>
@@ -26,7 +27,7 @@ export function SectionHeader({
           <Text style={type(12, "medium", { color: colors.emeraldBright })}>{action.label}</Text>
         </Press>
       )}
-    </View>
+    </Arrive>
   );
 }
 

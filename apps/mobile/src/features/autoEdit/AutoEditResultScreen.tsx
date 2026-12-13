@@ -10,10 +10,13 @@ import { useVideoPlayer, VideoView } from "expo-video";
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Arrive } from "@/motion/page";
 import { Button, EmptyState, Header, ProgressBar, SkeletonCard, useToast } from "@/components";
 import { autoEdit } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/errors";
 import { colors, radius, text, type } from "@/theme";
+import { Enter } from "@/motion/pieces";
+import { ScanStrip } from "../create/ScanStrip";
 import { openEdit } from "../editor/open";
 import { fileErrorMessage } from "../projects/ClipSheet";
 import { saveVideoToGallery, shareVideo } from "../projects/clipFiles";
@@ -57,7 +60,9 @@ export function AutoEditResultScreen() {
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
-      <Header title={s?.title ?? "Auto Edit"} subtitle="Auto Edit" onBack={back} />
+      <View style={styles.top}>
+        <Header title={s?.title ?? "Auto Edit"} subtitle="Auto Edit" onBack={back} />
+      </View>
       {status.isPending ? (
         <View style={styles.body}>
           <SkeletonCard lines={3} />
@@ -69,21 +74,24 @@ export function AutoEditResultScreen() {
       ) : (
         <ScrollView contentContainerStyle={styles.body}>
           {s!.status === "processing" ? (
-            <View style={styles.working} accessibilityLiveRegion="polite">
-              <Text style={type(15, "semibold")}>{STAGE[s!.stage] ?? "Editing"}…</Text>
-              <ProgressBar value={s!.progress} label="Auto Edit progress" />
+            <Arrive style={styles.working} accessibilityLiveRegion="polite">
+              <ScanStrip running={!status.isRefetchError} />
+              <Enter key={s!.stage}>
+                <Text style={type(15, "semibold")}>{STAGE[s!.stage] ?? "Editing"}…</Text>
+              </Enter>
+              <ProgressBar value={s!.progress} label="Auto Edit progress" live={!status.isRefetchError} />
               <Text style={text.caption}>A few minutes. You can leave: it keeps going and shows up in Projects.</Text>
-            </View>
+            </Arrive>
           ) : null}
           {s!.videoUrl || s!.draftUrl ? <Preview uri={(s!.videoUrl ?? s!.draftUrl)!} draft={!s!.videoUrl} /> : null}
           {s!.status === "completed" && s!.videoUrl ? (
-            <View style={{ gap: 8 }}>
+            <Arrive style={{ gap: 8 }}>
               <Button label="Open in editor" icon="editor" iconPosition="start" fullWidth onPress={() => openEdit(s!.projectId)} />
               <View style={{ flexDirection: "row", gap: 8 }}>
                 <Button label="Save" icon="download" iconPosition="start" variant="secondary" size="md" style={{ flex: 1 }} loading={busy === "save"} onPress={() => void act("save", () => saveVideoToGallery(s!.videoUrl!, `${s!.title}.mp4`), "Saved to your gallery.")} />
                 <Button label="Share" icon="social" iconPosition="start" variant="secondary" size="md" style={{ flex: 1 }} loading={busy === "share"} onPress={() => void act("share", () => shareVideo(s!.videoUrl!, `${s!.title}.mp4`, s!.title))} />
               </View>
-            </View>
+            </Arrive>
           ) : null}
         </ScrollView>
       )}
@@ -96,17 +104,18 @@ function Preview({ uri, draft }: { uri: string; draft: boolean }) {
     p.loop = true;
   });
   return (
-    <View style={{ gap: 6 }}>
+    <Arrive style={{ gap: 6 }}>
       <View style={styles.preview}>
         <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls />
       </View>
       {draft ? <Text style={text.caption}>Quick draft. The full-quality video replaces it when it’s ready.</Text> : null}
-    </View>
+    </Arrive>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
+  top: { paddingHorizontal: 16, paddingTop: 12 },
   body: { padding: 16, gap: 16, paddingBottom: 120 },
   working: { gap: 10, padding: 14, borderRadius: radius.tile, backgroundColor: colors.tint, borderWidth: 1, borderColor: colors.tintBorder },
   preview: { height: 440, borderRadius: radius.tile, overflow: "hidden", backgroundColor: colors.bg },

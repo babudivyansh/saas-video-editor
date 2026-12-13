@@ -1,6 +1,9 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import Svg, { Defs, LinearGradient, Path, Stop } from "react-native-svg";
+import { Wipe } from "@/motion/page";
+import { Enter, useFill } from "@/motion/pieces";
 import { colors, derived, radius, type, withAlpha } from "@/theme";
 
 // Small, dependency-free charts drawn with react-native-svg
@@ -29,6 +32,7 @@ export function AreaChart({ values, height = 120, labels, label }: { values: num
     <View accessible accessibilityRole="image" accessibilityLabel={label}>
       <View style={{ height }} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
         {w > 0 && values.length ? (
+          <Wipe from="left" size={w}>
           <Svg width={w} height={height}>
             <Defs>
               <LinearGradient id="area" x1="0" y1="0" x2="0" y2="1">
@@ -39,6 +43,7 @@ export function AreaChart({ values, height = 120, labels, label }: { values: num
             <Path d={area} fill="url(#area)" />
             <Path d={line} stroke={colors.emeraldBright} strokeWidth={2.5} fill="none" strokeLinejoin="round" strokeLinecap="round" />
           </Svg>
+          </Wipe>
         ) : null}
       </View>
       {labels ? (
@@ -54,15 +59,32 @@ export function AreaChart({ values, height = 120, labels, label }: { values: num
   );
 }
 
+/** Slides its row in from the left edge of its own track. */
+function Filling({ style, label, children }: { style: object; label: string; children: ReactNode }) {
+  const p = useFill(100);
+  const slide = useAnimatedStyle(() => ({ transform: [{ translateX: `${p.value - 100}%` }] }));
+  return (
+    <View style={{ overflow: "hidden", borderRadius: radius.pill }} accessible accessibilityRole="image" accessibilityLabel={label}>
+      <Animated.View style={[style, slide]}>{children}</Animated.View>
+    </View>
+  );
+}
+
+function Fill({ i, width }: { i: number; width: `${number}%` }) {
+  const p = useFill(100, 150 + i * 60);
+  const slide = useAnimatedStyle(() => ({ transform: [{ translateX: `${p.value - 100}%` }] }));
+  return <Animated.View style={[styles.fill, { width }, slide]} />;
+}
+
 /** One bar split into coloured shares (views by platform). */
 export function ShareBar({ parts }: { parts: { label: string; percent: number; color: string }[] }) {
   return (
     <View style={{ gap: 10 }}>
-      <View style={styles.share} accessible accessibilityRole="image" accessibilityLabel={parts.map((p) => `${p.label} ${p.percent}%`).join(", ")}>
+      <Filling style={styles.share} label={parts.map((p) => `${p.label} ${p.percent}%`).join(", ")}>
         {parts.map((p) => (
           <View key={p.label} style={{ flex: p.percent, backgroundColor: p.color }} />
         ))}
-      </View>
+      </Filling>
       <View style={styles.legend}>
         {parts.map((p) => (
           <View key={p.label} style={styles.legendItem}>
@@ -90,14 +112,14 @@ export function PercentBars({ rows, bars = true, stacked = false }: { rows: { la
               <Text style={type(11, "regular", { mono: true, color: colors.fgMuted })}>{r.percent}%</Text>
             </View>
             <View style={styles.track}>
-              <View style={[styles.fill, { width: `${(r.percent / max) * 100}%` }]} />
+              <Fill i={i} width={`${(r.percent / max) * 100}%`} />
             </View>
           </View>
         ) : bars ? (
           <View key={r.label} style={styles.barRow} accessible accessibilityLabel={`${r.label}: ${r.percent}%`}>
             <Text style={[type(12, "regular", { color: colors.fgMuted }), { width: 48 }]}>{r.label}</Text>
             <View style={styles.track}>
-              <View style={[styles.fill, { width: `${(r.percent / max) * 100}%` }]} />
+              <Fill i={i} width={`${(r.percent / max) * 100}%`} />
             </View>
             <Text style={[type(11, "regular", { mono: true }), { width: 34, textAlign: "right" }]}>{r.percent}%</Text>
           </View>
@@ -147,7 +169,7 @@ export function Heatmap({ grid, best, label }: { grid: number[][]; best: { day: 
         ))}
       </View>
       {grid.map((row, d) => (
-        <View key={d} style={styles.heatRow}>
+        <Enter key={d} i={d} style={styles.heatRow}>
           <Text style={[type(10, "regular", { color: colors.fgSubtle }), { width: 16 }]}>{DAYS[d]}</Text>
           {row.map((v, b) => (
             <View
@@ -160,7 +182,7 @@ export function Heatmap({ grid, best, label }: { grid: number[][]; best: { day: 
               ]}
             />
           ))}
-        </View>
+        </Enter>
       ))}
     </View>
   );

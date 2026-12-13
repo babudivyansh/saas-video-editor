@@ -4,6 +4,7 @@ import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { Arrive } from "@/motion/page";
 import { Press } from "@/motion/pieces";
 import { Button, ConfirmSheet, EmptyState, Icon, ListGroup, ListRow, ScoreRing, SkeletonCard, StatusBadge, useToast, type IconName } from "@/components";
 import { API_URL, me, tokenStore } from "@/lib/api";
@@ -53,22 +54,22 @@ export function CreditsScreen() {
       ) : account.isError || !a ? (
         <EmptyState tone="error" title="Couldn’t load your balance" body={errorMessage(account.error)} action={{ label: "Try again", onPress: () => account.refetch() }} />
       ) : (
-        <View style={styles.row}>
+        <Arrive style={styles.row}>
           <BalanceRing icon="clock" value={a.clipMinutes.remaining} max={Math.max(a.clipMinutes.allowance, a.clipMinutes.remaining)} label="Clip minutes" color={colors.emeraldBright} />
           <BalanceRing icon="bolt" value={a.aiCredits.remaining} max={Math.max(a.aiCredits.allowance * ROLLOVER_MULTIPLIER, a.aiCredits.remaining) || 1} label="AI credits" color={colors.info} />
-        </View>
+        </Arrive>
       )}
-      <Text style={text.caption}>
+      <Arrive><Text style={text.caption}>
         {a?.plan.tier === "free"
           ? "Your monthly allowance refills each month."
           : `Plan minutes and credits refill each month${a?.plan.renewsAt ? `, next on ${longDate(a.plan.renewsAt)}` : ""}. Unused credits roll over up to ${ROLLOVER_MULTIPLIER}× your allowance; pack credits never expire.`}
-      </Text>
+      </Text></Arrive>
 
-      <Press onPress={() => setReferral(true)} accessibilityRole="button" style={({ pressed }) => [styles.referral, pressed && { opacity: 0.85 }]}>
+      <Arrive><Press onPress={() => setReferral(true)} accessibilityRole="button" style={({ pressed }) => [styles.referral, pressed && { opacity: 0.85 }]}>
         <Icon name="gift" size={20} color={colors.emeraldBright} />
         <Text style={[type(15, "semibold"), { flex: 1 }]}>Earn {a?.referralPercent ?? 20}% recurring on referrals</Text>
         <Icon name="chevronRight" size={16} color={colors.fgMuted} />
-      </Press>
+      </Press></Arrive>
 
       <Label>Recent activity</Label>
       {activity.isPending ? (
@@ -76,7 +77,7 @@ export function CreditsScreen() {
       ) : activity.isError ? (
         <EmptyState tone="error" title="Couldn’t load your activity" body={errorMessage(activity.error)} action={{ label: "Try again", onPress: () => activity.refetch() }} />
       ) : activity.data.length === 0 ? (
-        <Text style={[text.caption, { paddingVertical: 8 }]}>No activity yet. Credits and minutes you spend or earn show up here.</Text>
+        <Arrive><Text style={[text.caption, { paddingVertical: 8 }]}>No activity yet. Credits and minutes you spend or earn show up here.</Text></Arrive>
       ) : (
         <>
           <ListGroup>
@@ -96,7 +97,7 @@ export function CreditsScreen() {
             })}
           </ListGroup>
           {activity.hasNextPage ? (
-            <Button label="Show older" variant="secondary" size="sm" fullWidth loading={activity.isFetchingNextPage} onPress={() => void activity.fetchNextPage()} />
+            <Arrive><Button label="Show older" variant="secondary" size="sm" fullWidth loading={activity.isFetchingNextPage} onPress={() => void activity.fetchNextPage()} /></Arrive>
           ) : null}
         </>
       )}
@@ -196,15 +197,15 @@ export function SubscriptionScreen() {
         <EmptyState tone="error" title="Couldn’t load your plan" body={errorMessage(account.error)} action={{ label: "Try again", onPress: () => account.refetch() }} />
       ) : (
         <>
-          <View style={styles.current} accessible>
+          <Arrive style={styles.current} accessible>
             <Text style={type(12, "regular", { color: colors.fgMuted })}>Your plan</Text>
             <Text style={type(20, "bold")}>{[planName(a), termName(a)].filter(Boolean).join(" · ")}</Text>
             <Text style={type(12, "regular", { color: a.plan.cancelAtPeriodEnd ? colors.warning : colors.fgMuted })}>
               {!paid ? "Starter plan" : a.plan.cancelAtPeriodEnd ? `Ends on ${ends} · then you move to Starter` : `Renews on ${ends}`}
             </Text>
-          </View>
+          </Arrive>
           {includes.length ? (
-            <View style={styles.plan}>
+            <Arrive style={styles.plan}>
               <Text style={type(15, "bold")}>What’s included</Text>
               <View style={{ gap: 6 }}>
                 {includes.map((b) => (
@@ -214,20 +215,20 @@ export function SubscriptionScreen() {
                   </View>
                 ))}
               </View>
-            </View>
+            </Arrive>
           ) : null}
         </>
       )}
 
       {paid && a ? (
         a.plan.cancelAtPeriodEnd ? (
-          <Press onPress={() => setCancel(false)} disabled={busy} accessibilityRole="button" style={styles.textButton}>
+          <Arrive><Press onPress={() => setCancel(false)} disabled={busy} accessibilityRole="button" style={styles.textButton}>
             <Text style={type(14, "semibold", { color: colors.emeraldBright })}>Keep my plan</Text>
-          </Press>
+          </Press></Arrive>
         ) : (
-          <Press onPress={() => setCancelling(true)} accessibilityRole="button" style={styles.textButton}>
+          <Arrive><Press onPress={() => setCancelling(true)} accessibilityRole="button" style={styles.textButton}>
             <Text style={type(14, "semibold", { color: colors.error })}>Cancel subscription</Text>
-          </Press>
+          </Press></Arrive>
         )
       ) : null}
 
@@ -237,7 +238,7 @@ export function SubscriptionScreen() {
       ) : invoices.isError ? (
         <EmptyState tone="error" title="Couldn’t load your invoices" body={errorMessage(invoices.error)} action={{ label: "Try again", onPress: () => invoices.refetch() }} />
       ) : invoices.data.length === 0 ? (
-        <Text style={[text.caption, { paddingVertical: 8 }]}>No purchases yet.</Text>
+        <Arrive><Text style={[text.caption, { paddingVertical: 8 }]}>No purchases yet.</Text></Arrive>
       ) : (
         <ListGroup>
           {invoices.data.map((inv, i) => (

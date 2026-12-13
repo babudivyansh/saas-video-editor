@@ -21,6 +21,7 @@ import { apiErrorMessage as errorMessage } from "@/lib/errors";
 import { imageSource } from "@/lib/images";
 import { usePlayer } from "../assets/AudioRow";
 import { uploadToAssets } from "../create/toolUpload";
+import { Arrive } from "@/motion/page";
 import { Press } from "@/motion/pieces";
 import { colors, radius, text, type } from "@/theme";
 import { Label, Page } from "./bits";
@@ -100,7 +101,7 @@ export function VoicesScreen() {
         />
       ) : (
         clones.data.voices.map((v) => (
-          <View key={v.id} style={styles.clone}>
+          <Arrive key={v.id} style={styles.clone}>
             <View style={styles.cloneHead}>
               <Avatar
                 name={v.name}
@@ -142,11 +143,11 @@ export function VoicesScreen() {
                 onPress={() => openVoiceover(v.id)}
               />
             </View>
-          </View>
+          </Arrive>
         ))
       )}
 
-      <View style={styles.cloneNew}>
+      <Arrive style={styles.cloneNew}>
         <View style={styles.micTile}>
           <Icon name="mic" size={22} color={colors.emeraldBright} />
         </View>
@@ -184,9 +185,9 @@ export function VoicesScreen() {
           />
         </View>
         {cloning ? <Text style={text.caption}>{`${count} of ${max} cloned voices`}</Text> : null}
-      </View>
+      </Arrive>
 
-      <View style={styles.libraryHead}>
+      <Arrive style={styles.libraryHead}>
         <Label>
           {library.data ? `Voice library · ${library.data.length} narrators` : "Voice library"}
         </Label>
@@ -199,7 +200,7 @@ export function VoicesScreen() {
             <Text style={type(13, "semibold", { color: colors.emeraldBright })}>Browse all</Text>
           </Press>
         ) : null}
-      </View>
+      </Arrive>
       {library.isPending ? (
         <SkeletonCard lines={4} />
       ) : library.isError ? (
@@ -210,7 +211,7 @@ export function VoicesScreen() {
           action={{ label: "Try again", onPress: () => library.refetch() }}
         />
       ) : (
-        <View style={styles.list}>
+        <Arrive style={styles.list}>
           {(library.data ?? []).slice(0, SHOWN).map((v, i) => (
             <LibraryRow
               key={v.id}
@@ -220,7 +221,7 @@ export function VoicesScreen() {
               onPlay={() => play(v)}
             />
           ))}
-        </View>
+        </Arrive>
       )}
 
       <BottomSheet visible={browsing} onClose={() => setBrowsing(false)} title="Voice library">

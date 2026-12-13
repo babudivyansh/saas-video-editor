@@ -24,6 +24,7 @@ import {
 import { imageSource } from "@/lib/images";
 import { useScreenPadding } from "@/navigation/insets";
 import { useSession } from "@/state/session";
+import { Arrive } from "@/motion/page";
 import { Press } from "@/motion/pieces";
 import { colors, radius, statusTint, text, type, withAlpha } from "@/theme";
 import { me } from "@/lib/api";
@@ -105,7 +106,7 @@ export function ProfileScreen() {
           />
         ) : (
           <>
-            <View style={styles.card}>
+            <Arrive style={styles.card}>
               <Avatar
                 name={a.user.name}
                 source={a.user.avatarUrl ? imageSource(a.user.avatarUrl) : null}
@@ -135,9 +136,9 @@ export function ProfileScreen() {
                   setEditing(true);
                 }}
               />
-            </View>
+            </Arrive>
 
-            <View style={styles.row}>
+            <Arrive style={styles.row}>
               <Press
                 onPress={go("/you/subscription")}
                 accessibilityRole="button"
@@ -178,9 +179,9 @@ export function ProfileScreen() {
                   {n(a.creator.xp)} / {n(a.creator.nextLevelXp)} XP
                 </Text>
               </View>
-            </View>
+            </Arrive>
 
-            <View style={styles.balances}>
+            <Arrive style={styles.balances}>
               <View style={styles.row}>
                 <Balance
                   label="Clip minutes"
@@ -206,17 +207,17 @@ export function ProfileScreen() {
                 </Text>
                 <Icon name="chevronRight" size={16} color={colors.emeraldBright} />
               </Press>
-            </View>
+            </Arrive>
 
             <Label>Your studio</Label>
-            <View style={styles.row}>
+            <Arrive style={styles.row}>
               <StudioTile icon="mic" label="My Voices" onPress={go("/you/my-voices")} />
               <StudioTile icon="folder" label="My Assets" onPress={go("/projects/assets")} />
               <StudioTile icon="palette" label="Brand Kit" onPress={go("/you/brand-kit")} />
-            </View>
-            <View style={styles.row}>
+            </Arrive>
+            <Arrive style={styles.row}>
               <StudioTile icon="captions" label="Caption looks" onPress={go("/you/caption-looks")} />
-            </View>
+            </Arrive>
 
             <Label>Account</Label>
             <ListGroup>
@@ -270,7 +271,7 @@ export function ProfileScreen() {
               />
             </ListGroup>
 
-            <Press
+            <Arrive><Press
               onPress={() => setLoggingOut(true)}
               accessibilityRole="button"
               style={({ pressed }) => [
@@ -280,7 +281,7 @@ export function ProfileScreen() {
             >
               <Icon name="logout" size={18} color={colors.error} />
               <Text style={type(15, "semibold", { color: colors.error })}>Log out</Text>
-            </Press>
+            </Press></Arrive>
           </>
         )}
       </ScrollView>

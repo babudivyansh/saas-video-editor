@@ -17,6 +17,7 @@ import {
   type IconName,
 } from "@/components";
 import { imageSource } from "@/lib/images";
+import { Arrive } from "@/motion/page";
 import { Press } from "@/motion/pieces";
 import { colors, radius, type } from "@/theme";
 import { notifications } from "@/lib/api";
@@ -142,7 +143,7 @@ export function NotificationsScreen() {
       ) : (
         groups.map(([label, items]) =>
           items.length ? (
-            <View key={label} style={{ gap: 10 }}>
+            <Arrive key={label} style={{ gap: 10 }}>
               <Label>{label}</Label>
               <View style={styles.group}>
                 {items.map((n, i) => {
@@ -192,21 +193,21 @@ export function NotificationsScreen() {
                   );
                 })}
               </View>
-            </View>
+            </Arrive>
           ) : null
         )
       )}
       {list.hasNextPage ? (
-        <Button label="Show older" variant="secondary" size="sm" fullWidth loading={list.isFetchingNextPage} onPress={() => void list.fetchNextPage()} />
+        <Arrive><Button label="Show older" variant="secondary" size="sm" fullWidth loading={list.isFetchingNextPage} onPress={() => void list.fetchNextPage()} /></Arrive>
       ) : null}
-      <Button
+      <Arrive><Button
         label="Notification settings"
         icon="gear"
         variant="secondary"
         size="lg"
         fullWidth
         onPress={() => router.push("/you/settings")}
-      />
+      /></Arrive>
     </Page>
   );
 }

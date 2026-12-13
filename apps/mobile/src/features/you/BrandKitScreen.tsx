@@ -23,6 +23,7 @@ import {
   useToast,
 } from "@/components";
 import { imageSource, sample } from "@/lib/images";
+import { Arrive } from "@/motion/page";
 import { Press } from "@/motion/pieces";
 import { colors, derived, radius, type } from "@/theme";
 import { me } from "@/lib/api";
@@ -104,7 +105,7 @@ export function BrandKitScreen() {
         />
       ) : (
         <>
-          <View style={styles.logoCard}>
+          <Arrive style={styles.logoCard}>
             <View style={styles.logo}>
               {k.logoUrl ? (
                 <Image
@@ -131,10 +132,10 @@ export function BrandKitScreen() {
               loading={logoBusy}
               accessibilityLabel={k.logoUrl ? "Replace logo" : "Add logo"}
             />
-          </View>
+          </Arrive>
 
           <Label>Accent colour</Label>
-          <View style={styles.swatches}>
+          <Arrive style={styles.swatches}>
             {BRAND_COLOR_FIELDS.map((f) => (
               <Press
                 key={f.key}
@@ -153,10 +154,10 @@ export function BrandKitScreen() {
                 <Text style={type(12, "medium", { mono: true })}>{k[f.key]}</Text>
               </Press>
             ))}
-          </View>
+          </Arrive>
 
           <Label>Default caption style</Label>
-          <Press
+          <Arrive><Press
             onPress={() => setPicking("style")}
             accessibilityRole="button"
             accessibilityLabel={`Default caption style: ${style?.name ?? "none"}. Change`}
@@ -180,7 +181,7 @@ export function BrandKitScreen() {
             <View style={styles.styleBadge}>
               <Text style={type(12, "semibold")}>{style?.name ?? "Choose a style"}</Text>
             </View>
-          </Press>
+          </Press></Arrive>
 
           <ListGroup>
             <ListRow
