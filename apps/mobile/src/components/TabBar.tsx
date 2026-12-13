@@ -1,4 +1,7 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import Animated, { FadeIn, LinearTransition } from "react-native-reanimated";
+import { useAppActive, useMotionOn } from "@/motion/config";
+import { Press, usePulse } from "@/motion/pieces";
 import { TAB_BAR_MAX_WIDTH, useFrameWidth } from "@/navigation/frame";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, elevation, layout, radius, type } from "@/theme";
@@ -20,6 +23,8 @@ const TABS: { key: TabKey; label: string; icon: IconName }[] = [
 // Presentational: Phase 3 plugs it into Expo Router's tab navigator.
 export function TabBar({ active, onSelect }: { active: TabKey; onSelect: (key: TabKey) => void }) {
   const insets = useSafeAreaInsets();
+  const on = useMotionOn();
+  const breathe = usePulse(useAppActive() && on);
   // On a tablet the pill keeps a phone-like width, centred in the column.
   const frame = useFrameWidth();
   const side = Math.max(layout.tabBar.inset, (frame - TAB_BAR_MAX_WIDTH) / 2);
@@ -33,8 +38,9 @@ export function TabBar({ active, onSelect }: { active: TabKey; onSelect: (key: T
         const selected = t.key === active;
         if (t.key === "create") {
           return (
-            <Pressable
-              key={t.key}
+            <Animated.View key={t.key} style={breathe}>
+            <Press
+              to={0.88}
               onPress={() => onSelect(t.key)}
               accessibilityRole="tab"
               accessibilityLabel="Create"
@@ -42,12 +48,15 @@ export function TabBar({ active, onSelect }: { active: TabKey; onSelect: (key: T
               style={({ pressed }) => [styles.create, pressed && { backgroundColor: colors.emerald }]}
             >
               <Icon name="plus" size={24} color={colors.bg} strokeWidth={2.6} />
-            </Pressable>
+            </Press>
+            </Animated.View>
           );
         }
         return (
-          <Pressable
-            key={t.key}
+          // The highlighted pill slides and stretches to the tab that was picked.
+          <Animated.View key={t.key} layout={on ? LinearTransition.springify().damping(18).stiffness(200) : undefined}>
+          <Press
+            to={0.9}
             onPress={() => onSelect(t.key)}
             accessibilityRole="tab"
             accessibilityLabel={t.label}
@@ -56,11 +65,12 @@ export function TabBar({ active, onSelect }: { active: TabKey; onSelect: (key: T
           >
             <Icon name={t.icon} size={selected ? 19 : 21} color={selected ? colors.emeraldBright : colors.fgMuted} strokeWidth={selected ? 2 : 1.8} />
             {selected && (
-              <Text style={type(13, "semibold", { color: colors.emeraldBright })} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+              <Animated.Text entering={on ? FadeIn.duration(260) : undefined} style={type(13, "semibold", { color: colors.emeraldBright })} numberOfLines={1} maxFontSizeMultiplier={1.3}>
                 {t.label}
-              </Text>
+              </Animated.Text>
             )}
-          </Pressable>
+          </Press>
+          </Animated.View>
         );
       })}
     </View>

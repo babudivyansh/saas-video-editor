@@ -339,6 +339,16 @@ The plan ended at Sprint 10. Chosen 2026-12-10: the remaining backlog (backgroun
 
 **Still not built:** AUTO-018's hand-dragged crop (the web's renderer has no manual crop either, so it's server work first) and offline editing (P3).
 
+## Sprints 13–15: Motion (demo approved 2026-12-13; Sprint 13 built, 14 and 15 to do)
+
+Requirements: PRD §8.12. Nothing here needs a new library or a native build: Reanimated 4 is in the app, so it can ship as an EAS Update to builds that carry Sprint 12.
+
+| Sprint | What | Done when |
+|---|---|---|
+| **13: Onboarding + Home** | Motion tokens and shared helpers; the moving photo wall; splash, four onboarding pages, sign-in; Home entrances and counts; every Home section opens in detail (4 new screens); press feedback everywhere | It matches the demo on a phone; holds 60 fps on a mid-range phone; "Remove animations" respected |
+| **14: Core work** | Tabs, filters, sheets, messages, loading; Projects, Clips, Assets, Collections; AutoClip upload and run; editor panels and export | Same, plus no dropped frames while scrolling 100 clips |
+| **15: The rest** | Tools, Autopilot, Social, You, Assistant; a pass on a budget phone to trim what's too heavy | Every screen in `SCREENS.md` ticked |
+
 ---
 
 ## Every sprint, the same rhythm

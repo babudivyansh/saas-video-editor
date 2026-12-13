@@ -10,7 +10,6 @@ export default function Screen() {
       body="Upload a file or paste a video link. Clipiro reads the transcript, spots the hooks and cuts ready-to-post clips."
       cta="Next"
       next="/onboarding/create"
-      photoOpacity={0.2}
       hero={<GenerateHero />}
     />
   );

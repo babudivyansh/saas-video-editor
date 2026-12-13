@@ -114,7 +114,7 @@ export function scoreSpread(clips: Pick<Clip, "score">[]): number[] {
 export const projectsPageSchema = z.object({ projects: z.array(projectSummarySchema), nextCursor: z.string().nullable(), total: z.number().int().nonnegative() });
 export const projectSortSchema = z.enum(["recent", "oldest", "name", "clips"]);
 /** "processing": still working (queued, analysing or rendering). */
-export const projectStatusFilterSchema = z.enum(["processing", "failed"]);
+export const projectStatusFilterSchema = z.enum(["processing", "failed", "active"]);
 export type ProjectStatusFilter = z.infer<typeof projectStatusFilterSchema>;
 export type ProjectListOptions = { q?: string; sort?: ProjectSort; drafts?: boolean; status?: ProjectStatusFilter; cursor?: string | null };
 /** GET /clips?aspect=&favorites=1&q=&cursor= — newest first. */

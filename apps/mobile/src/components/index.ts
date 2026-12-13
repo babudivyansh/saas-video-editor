@@ -25,7 +25,7 @@ export { Toggle } from "./Toggle";
 export { ErrorBanner, GoogleButton, OrDivider } from "./AuthBits";
 export { BrandMark } from "./BrandMark";
 export { OtpInput } from "./OtpInput";
-export { PhotoMosaic } from "./PhotoMosaic";
+export { PhotoFade, PhotoMosaic } from "./PhotoMosaic";
 export { StatusBarScrim } from "./StatusBarScrim";
 export { OptionList } from "./OptionList";
 export { Stepper } from "./Stepper";

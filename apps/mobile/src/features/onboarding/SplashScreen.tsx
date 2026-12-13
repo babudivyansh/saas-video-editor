@@ -1,11 +1,13 @@
 import { router } from "expo-router";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import { BrandMark, PhotoMosaic } from "@/components";
+import { Pop } from "@/motion";
 import { colors, derived, radius } from "@/theme";
 
 // design/screens/Main.html: full-screen photo wall (30%, darkened centre)
 // with the logo card. The whole screen continues to onboarding.
 export function SplashScreen() {
+  const { height } = useWindowDimensions();
   return (
     <Pressable
       style={styles.root}
@@ -13,11 +15,11 @@ export function SplashScreen() {
       accessibilityRole="button"
       accessibilityLabel="Clipiro. Continue"
     >
-      <PhotoMosaic height={2000} tile={250} opacity={0.3} fade="radial" />
+      <PhotoMosaic height={height + 60} tile={250} opacity={0.5} fade="radial" />
       <View style={styles.center}>
-        <View style={styles.card}>
+        <Pop style={styles.card}>
           <BrandMark size="lg" />
-        </View>
+        </Pop>
       </View>
     </Pressable>
   );

@@ -1,11 +1,14 @@
 import { StyleSheet, Text, View } from "react-native";
+import Animated, { useAnimatedProps } from "react-native-reanimated";
 import Svg, { Circle } from "react-native-svg";
+import { useFill } from "@/motion/pieces";
 import { colors, type } from "@/theme";
 import { Icon, type IconName } from "./Icon";
 
 // 48-unit viewBox, r=20, stroke 4, round cap, starting at 12 o'clock
 // (design/screens/BN-Social.html health ring, BN-Credits.html balance rings).
 // Shows the number, or an icon (the "icon variant").
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const R = 20;
 const C = 2 * Math.PI * R;
 
@@ -27,6 +30,8 @@ export function ScoreRing({
   label: string;
 }) {
   const pct = Math.max(0, Math.min(1, value / max));
+  const filled = useFill(pct);
+  const arc = useAnimatedProps(() => ({ strokeDashoffset: C * (1 - filled.value) }));
   return (
     <View
       style={{ width: size, height: size }}
@@ -37,7 +42,8 @@ export function ScoreRing({
     >
       <Svg width={size} height={size} viewBox="0 0 48 48" style={{ transform: [{ rotate: "-90deg" }] }}>
         <Circle cx={24} cy={24} r={R} fill="none" stroke={colors.surface3} strokeWidth={4} />
-        <Circle
+        <AnimatedCircle
+          animatedProps={arc}
           cx={24}
           cy={24}
           r={R}
@@ -46,7 +52,6 @@ export function ScoreRing({
           strokeWidth={4}
           strokeLinecap="round"
           strokeDasharray={`${C}`}
-          strokeDashoffset={C * (1 - pct)}
         />
       </Svg>
       <View style={[styles.center, { pointerEvents: "none" }]}>

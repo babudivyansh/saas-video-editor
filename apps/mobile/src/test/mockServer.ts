@@ -140,6 +140,27 @@ export const MOCK_ROUTES: Record<string, Route> = {
   },
   "PATCH /me": async (_url, body) => ok(await updateName(String(body.name ?? ""))),
   "GET /me/activity": async () => ok({ items: await getActivity(), nextCursor: null }),
+  "GET /me/usage": async () => {
+    const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
+    return ok({
+      days: [6, 5, 4, 3, 2, 1, 0].map((ago) => ({ date: day(ago), minutes: ago === 1 ? 42 : 0, credits: ago === 0 ? 30 : 0 })),
+      creditsByTool: [{ label: "AI image", credits: 20 }, { label: "Voiceover", credits: 10 }],
+    });
+  },
+  "GET /me/level": async () =>
+    ok({
+      level: "Pro Creator",
+      xp: 640,
+      nextLevelXp: 1000,
+      nextLevel: "Elite Creator",
+      tasks: [
+        { id: "first-clip", title: "Make your first clip", xp: 100, done: true },
+        { id: "track-account", title: "Track a social account", xp: 50, done: false },
+        { id: "join-community", title: "Join the community", xp: 25, done: false },
+      ],
+    }),
+  "GET /me/referral": async () => ok({ percent: 10, link: null, signups: 0, paying: 0 }),
+  "POST /me/referral": async () => ok({ percent: 10, link: "https://clipiro.com/r/maya", signups: 0, paying: 0 }),
   "GET /me/settings": async () => ok(await getSettings()),
   "PATCH /me/settings": async (_url, body) => ok(await saveSettings(body)),
   "POST /me/step-up-code": async () => ok({ ok: true }),
@@ -243,7 +264,7 @@ export const MOCK_ROUTES: Record<string, Route> = {
     const sort = (url.searchParams.get("sort") ?? "recent") as ProjectSort;
     const drafts = url.searchParams.get("drafts") === "1";
     const status = url.searchParams.get("status");
-    const inStatus = (s: string) => !status || (status === "failed" ? s === "failed" : s === "processing" || s === "rendering");
+    const inStatus = (s: string) => !status || (status === "failed" ? s === "failed" : (status === "active" && s === "draft") || s === "processing" || s === "rendering");
     const list = sortProjects((await getProjects()).filter((p) => inStatus(p.status) && (!drafts || p.status === "draft") && (!q || p.title.toLowerCase().includes(q))), sort);
     return ok(page(list, url, "projects"));
   },

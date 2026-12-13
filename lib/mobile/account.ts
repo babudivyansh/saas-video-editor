@@ -9,10 +9,13 @@ import {
   type Account,
   type AccountSettings,
   type Activity,
+  type CreatorLevel,
   type ActivityPage,
   type HomeSummary,
   type PlansResponse,
+  type Referral,
   type Tool,
+  type Usage,
 } from "@clipiro/shared";
 import { listSessions } from "@/lib/auth";
 import { mobileLinkHosts } from "@/lib/mobile/link-hosts";
@@ -20,8 +23,9 @@ import { cheapestImageCost } from "@/lib/plans/display";
 import { effectivePlan } from "@/lib/plans/effective-plan";
 import { getPublicPlans } from "@/lib/plans/public";
 import { FREE_TIER_MONTHLY_BONUS_CREDITS, FREE_TIER_MONTHLY_BONUS_MINUTES, STORAGE_LIMIT_GB, TIER_MAX_AUTOCLIP_SOURCE_SECONDS } from "@/lib/plans/tiers";
+import { env } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
-import { RANKS, TOTAL_XP, earnedXpFor, xpToLevel } from "@/lib/quest-config";
+import { QUEST_DEFINITIONS, RANKS, TOTAL_XP, earnedXpFor, xpToLevel } from "@/lib/quest-config";
 import { startedResumableWhere } from "@/lib/project-activity";
 import { resignMediaUrl } from "@/lib/signed-media";
 import { resignOwnedMediaUrl } from "@/lib/source-url";
@@ -223,6 +227,78 @@ export async function buildActivity(userId: string, cursor: string | null): Prom
       return { id: `${r.unit === "credits" ? "c" : "m"}_${r.id}`, label, kind, delta: r.delta, unit: r.unit, at: r.createdAt.toISOString() };
     }),
     nextCursor: rows.length > ACTIVITY_PAGE ? page[page.length - 1]!.createdAt.toISOString() : null,
+  };
+}
+
+/** YYYY-MM-DD of a moment in a time zone; UTC when the zone isn't one. */
+function dayIn(tz: string) {
+  try {
+    const f = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" });
+    return (d: Date) => f.format(d);
+  } catch {
+    return (d: Date) => d.toISOString().slice(0, 10);
+  }
+}
+
+const DAY_MS = 86_400_000;
+
+/**
+ * Minutes and credits spent per day over the last week, and where the last
+ * 30 days' credits went. A refund cancels its spend in the split by tool
+ * (same tool, so it nets out); days show what was spent that day.
+ */
+export async function buildUsage(userId: string, tz: string, now = new Date()): Promise<Usage> {
+  const day = dayIn(tz);
+  const month = new Date(now.getTime() - 30 * DAY_MS);
+  const week = new Date(now.getTime() - 7 * DAY_MS);
+  const [credits, minutes] = await Promise.all([
+    prisma.creditTransaction.findMany({ where: { userId, createdAt: { gte: month }, OR: [{ reason: { startsWith: "spend:" } }, { reason: { startsWith: "refund:" } }] }, select: { delta: true, reason: true, createdAt: true } }),
+    prisma.minuteTransaction.findMany({ where: { userId, createdAt: { gte: week }, delta: { lt: 0 } }, select: { delta: true, createdAt: true } }),
+  ]);
+  const days = Array.from({ length: 7 }, (_, i) => ({ date: day(new Date(now.getTime() - (6 - i) * DAY_MS)), minutes: 0, credits: 0 }));
+  const at = new Map(days.map((d) => [d.date, d]));
+  for (const m of minutes) {
+    const d = at.get(day(m.createdAt));
+    if (d) d.minutes += -m.delta;
+  }
+  const tools = new Map<string, number>();
+  for (const c of credits) {
+    const d = c.delta < 0 ? at.get(day(c.createdAt)) : undefined;
+    if (d) d.credits += -c.delta;
+    const { label } = describeReason(c.reason.replace(/^refund:(.*?)(-(failed|stranded|cancelled|partial))?$/, "spend:$1"), null);
+    tools.set(label, (tools.get(label) ?? 0) - c.delta);
+  }
+  return {
+    days,
+    creditsByTool: [...tools].filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([label, n]) => ({ label, credits: n })),
+  };
+}
+
+/** The app shows no upgrade prompts (BILL-003), so that task is left out; its XP still counts. */
+const HIDDEN_QUESTS = new Set<string>(["upgraded-plan"]);
+
+export async function buildLevel(userId: string): Promise<CreatorLevel> {
+  const done = new Set((await prisma.userQuest.findMany({ where: { userId }, select: { questId: true } })).map((q) => q.questId));
+  const xp = earnedXpFor(done);
+  const next = RANKS.find((r) => r.minXp > xp);
+  return {
+    level: xpToLevel(xp),
+    xp,
+    nextLevelXp: next?.minXp ?? TOTAL_XP,
+    nextLevel: next?.level ?? null,
+    tasks: QUEST_DEFINITIONS.filter((q) => !HIDDEN_QUESTS.has(q.id)).map((q) => ({ id: q.id, title: q.title, xp: q.xp, done: done.has(q.id) })),
+  };
+}
+
+/** The person's referral link and how many signed up through it. */
+export async function buildReferral(userId: string): Promise<Referral> {
+  const a = await prisma.affiliate.findUnique({ where: { userId }, select: { code: true, status: true, commissionRate: true, referrals: { select: { status: true } } } });
+  const base = env.NEXT_PUBLIC_APP_URL ?? "https://clipiro.com";
+  return {
+    percent: Math.round((a?.commissionRate ?? DEFAULT_REFERRAL_PERCENT / 100) * 100),
+    link: a && a.status === "active" ? `${base}/register?ref=${a.code}` : null,
+    signups: a?.referrals.length ?? 0,
+    paying: a?.referrals.filter((r) => r.status === "converted").length ?? 0,
   };
 }
 

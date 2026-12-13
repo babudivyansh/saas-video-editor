@@ -1,7 +1,10 @@
 import { Image } from "expo-image";
+import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { Icon, ProgressBar, ScoreBadge, type IconName } from "@/components";
 import { colors, derived, radius, text, type } from "@/theme";
+import { Enter, Float, Pop, useCountUp, useFill, useWordBeat } from "@/motion";
 import { heroCard } from "./OnboardingPage";
 
 // The illustration on each onboarding page, laid over the photo wall.
@@ -20,20 +23,27 @@ const img = {
 export function WelcomeHero() {
   return (
     <View style={[styles.abs, { top: 372, left: 24, right: 24 }, styles.twoCols]}>
-      <StatCard label="Source" value="1 video" note="58 min podcast" />
-      <StatCard label="Output" value="12 clips" note="Ready to post" />
+      <StatCard i={1} label="Source" value="1 video" note="58 min podcast" />
+      <StatCard i={3} label="Output" value={12} show={(n) => `${n} clips`} note="Ready to post" />
     </View>
   );
 }
 
-function StatCard({ label, value, note }: { label: string; value: string; note: string }) {
+/** Pops in; a number counts up to itself (`show` writes it out). */
+function StatCard({ i, label, value, show = String, note }: { i: number; label: string; value: string | number; show?: (n: number) => string; note: string }) {
+  const n = useCountUp(typeof value === "number" ? value : 0, 350);
+  const final = typeof value === "number" ? show(value) : value;
   return (
-    <View style={[styles.stat, heroCard]} accessible accessibilityLabel={`${label}: ${value}, ${note}`}>
+    <Pop i={i} style={[styles.stat, heroCard]} accessible accessibilityLabel={`${label}: ${final}, ${note}`}>
       <Text style={text.label}>{label}</Text>
-      <Text style={type(24, "bold", { tracking: -0.02 })}>{value}</Text>
+      <Text style={type(24, "bold", { tracking: -0.02 })}>{typeof value === "number" ? show(n) : value}</Text>
       <Text style={type(11, "regular", { color: colors.emeraldBright })}>{note}</Text>
-    </View>
+    </Pop>
   );
+}
+
+function CountingBadge({ score }: { score: number }) {
+  return <ScoreBadge score={useCountUp(score, 450)} compact />;
 }
 
 // ── 2. Generate: a project with ranked clips ─────────────────────────────
@@ -45,8 +55,9 @@ const CLIPS = [
 
 export function GenerateHero() {
   return (
+    <Enter style={[styles.abs, { top: 96, left: 24, right: 24 }]}>
     <View
-      style={[styles.abs, { top: 96, left: 24, right: 24 }, styles.card, heroCard]}
+      style={[styles.card, heroCard]}
       accessible
       accessibilityLabel="Sample project Founders Pod episode 42, AutoClip, 3 of 12 clips ready, top hook scores 92, 88 and 81"
     >
@@ -61,60 +72,68 @@ export function GenerateHero() {
       </View>
       <ProgressBar value={25} label="3 of 12 clips ready" />
       <View style={styles.clips}>
-        {CLIPS.map((c) => (
-          <View key={c.score} style={styles.clip}>
+        {CLIPS.map((c, i) => (
+          <Pop key={c.score} i={2 + i * 2} style={styles.clip}>
             <Image source={c.src} style={StyleSheet.absoluteFill} contentFit="cover" />
             <View style={styles.clipScore}>
-              <ScoreBadge score={c.score} compact />
+              <CountingBadge score={c.score} />
             </View>
             <View style={styles.clipLen}>
               <Text style={type(11, "medium", { mono: true })}>{c.len}</Text>
             </View>
-          </View>
+          </Pop>
         ))}
       </View>
       <Text style={type(11, "regular", { color: colors.fgSubtle })}>Badge = hook score. Sample data.</Text>
     </View>
+    </Enter>
   );
 }
 
 // ── 3. Create: a vertical clip with captions + feature chips ──────────────
+const CAPTION = ["ONE", "MORE", "REP"];
+
 export function CreateHero() {
+  // The spoken word is the lit one, round and round; it rests on the last.
+  const said = useWordBeat(CAPTION.length);
   return (
     <>
-      <View
+      <Pop
         style={[styles.abs, styles.phone, heroCard]}
         accessible
         accessibilityLabel="Sample vertical clip with the caption One more rep"
       >
         <Image source={img.gym} style={StyleSheet.absoluteFill} contentFit="cover" />
         <View style={styles.caption}>
-          <Text style={styles.captionWord} maxFontSizeMultiplier={1}>ONE MORE </Text>
-          <View style={styles.captionHighlight}>
-            <Text style={[styles.captionWord, { color: colors.bg }]} maxFontSizeMultiplier={1}>
-              REP
-            </Text>
-          </View>
+          {CAPTION.map((w, i) => (
+            <View key={w} style={[styles.captionBox, i === said && styles.captionHighlight]}>
+              <Text style={[styles.captionWord, i === said && { color: colors.bg }]} maxFontSizeMultiplier={1}>
+                {w}
+              </Text>
+            </View>
+          ))}
         </View>
-      </View>
+      </Pop>
       {/* The chips and the burned-in caption are part of the illustration (pinned
           to the photo card), so they don’t grow with the font scale — scaled up
           they cover each other. Their text is still read via accessibilityLabel. */}
-      <FeatureChip icon="captions" label="Captions" style={{ left: 20, top: 150 }} />
-      <FeatureChip icon="crop" label="9:16 reframe" style={{ right: 20, top: 250 }} />
-      <FeatureChip icon="wand" label="Brand kit" style={{ left: 28, top: 360 }} />
+      <FeatureChip i={2} icon="captions" label="Captions" style={{ left: 20, top: 150 }} />
+      <FeatureChip i={4} icon="crop" label="9:16 reframe" style={{ right: 20, top: 250 }} />
+      <FeatureChip i={6} icon="wand" label="Brand kit" style={{ left: 28, top: 305 }} />
     </>
   );
 }
 
-function FeatureChip({ icon, label, style }: { icon: IconName; label: string; style: object }) {
+function FeatureChip({ i, icon, label, style }: { i: number; icon: IconName; label: string; style: object }) {
   return (
-    <View style={[styles.abs, styles.chip, style]} accessible accessibilityLabel={label}>
+    <Float i={i} style={[styles.abs, style]}>
+    <Pop i={i} style={styles.chip} accessible accessibilityLabel={label}>
       <Icon name={icon} size={14} color={colors.emeraldBright} />
       <Text style={type(12, "semibold")} maxFontSizeMultiplier={1}>
         {label}
       </Text>
-    </View>
+    </Pop>
+    </Float>
   );
 }
 
@@ -125,9 +144,10 @@ export function GrowHero() {
   return (
     <View style={[styles.abs, { top: 96, left: 24, right: 24, gap: 10 }]}>
       <View style={styles.twoCols}>
-        <StatCard label="Views" value="48.2k" note="+18% this week" />
-        <StatCard label="Published" value="24" note="3 platforms" />
+        <StatCard i={0} label="Views" value={482} show={(n) => `${(n / 10).toFixed(1)}k`} note="+18% this week" />
+        <StatCard i={1} label="Published" value={24} note="3 platforms" />
       </View>
+      <Enter i={2}>
       <View
         style={[styles.card, heroCard, { gap: 14 }]}
         accessible
@@ -139,12 +159,21 @@ export function GrowHero() {
         </View>
         <View style={styles.bars}>
           {BARS.map((h, i) => (
-            <View key={i} style={[styles.bar, { height: `${h}%`, backgroundColor: i >= 5 ? colors.emeraldBright : colors.surface3 }]} />
+            <Bar key={i} i={i} height={h} color={i >= 5 ? colors.emeraldBright : colors.surface3} />
           ))}
         </View>
       </View>
+      </Enter>
     </View>
   );
+}
+
+/** Grows up from the baseline, each a beat after the last. */
+function Bar({ i, height, color }: { i: number; height: number; color: string }) {
+  const [h] = useState(height);
+  const up = useFill(1, 260 + i * 70);
+  const grow = useAnimatedStyle(() => ({ transform: [{ scaleY: up.value }] }));
+  return <Animated.View style={[styles.bar, { height: `${h}%`, backgroundColor: color, transformOrigin: "bottom" }, grow]} />;
 }
 
 const styles = StyleSheet.create({
@@ -161,7 +190,8 @@ const styles = StyleSheet.create({
   phone: { left: "50%", marginLeft: -110, top: 60, width: 220, height: 391, borderRadius: radius.card, overflow: "hidden" },
   caption: { position: "absolute", left: 0, right: 0, bottom: 64, flexDirection: "row", justifyContent: "center", alignItems: "center" },
   captionWord: { ...type(22, "heavy", { tracking: -0.01 }), textShadowColor: derived.scrim, textShadowRadius: 10, textShadowOffset: { width: 0, height: 2 } },
-  captionHighlight: { backgroundColor: colors.emeraldBright, paddingHorizontal: 6, borderRadius: 6 },
+  captionBox: { paddingHorizontal: 6, borderRadius: 6 },
+  captionHighlight: { backgroundColor: colors.emeraldBright },
   chip: {
     flexDirection: "row",
     alignItems: "center",

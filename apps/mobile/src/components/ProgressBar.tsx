@@ -1,4 +1,6 @@
 import { StyleSheet, View } from "react-native";
+import Animated, { useAnimatedStyle } from "react-native-reanimated";
+import { useFill } from "@/motion/pieces";
 import { colors, radius } from "@/theme";
 
 // 4–8px rounded bar on surface3. Emerald for progress; the designs use
@@ -17,6 +19,9 @@ export function ProgressBar({
   label: string;
 }) {
   const pct = Math.max(0, Math.min(100, (value / max) * 100));
+  // The full-width fill slides in from the left: a transform, so no layout per frame.
+  const filled = useFill(pct);
+  const slide = useAnimatedStyle(() => ({ transform: [{ translateX: `${filled.value - 100}%` }] }));
   return (
     <View
       style={[styles.track, { height }]}
@@ -25,12 +30,12 @@ export function ProgressBar({
       accessibilityLabel={label}
       accessibilityValue={{ min: 0, max: 100, now: Math.round(pct) }}
     >
-      <View style={[styles.fill, { width: `${pct}%`, backgroundColor: color }]} />
+      <Animated.View style={[styles.fill, { backgroundColor: color }, slide]} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   track: { borderRadius: radius.pill, backgroundColor: colors.surface3, overflow: "hidden", alignSelf: "stretch" },
-  fill: { height: "100%", borderRadius: radius.pill },
+  fill: { width: "100%", height: "100%", borderRadius: radius.pill },
 });
