@@ -46,9 +46,9 @@ function lastTouched(p: string, st: fs.Stats): number {
   let newest = st.mtimeMs;
   if (st.isDirectory()) {
     try {
-      for (const child of fs.readdirSync(p)) {
+      for (const child of fs.readdirSync(/*turbopackIgnore: true*/ p)) {
         try {
-          newest = Math.max(newest, fs.statSync(path.join(p, child)).mtimeMs);
+          newest = Math.max(newest, fs.statSync(path.join(/*turbopackIgnore: true*/ p, child)).mtimeMs);
         } catch { /* vanished meanwhile */ }
       }
     } catch { /* unreadable: judge by the directory itself */ }
@@ -66,10 +66,10 @@ function sizeOf(p: string, st: fs.Stats): number {
   if (!st.isDirectory()) return st.size;
   let total = 0;
   try {
-    for (const child of fs.readdirSync(p)) {
+    for (const child of fs.readdirSync(/*turbopackIgnore: true*/ p)) {
       try {
-        const cp = path.join(p, child);
-        total += sizeOf(cp, fs.statSync(cp));
+        const cp = path.join(/*turbopackIgnore: true*/ p, child);
+        total += sizeOf(cp, fs.statSync(/*turbopackIgnore: true*/ cp));
       } catch { /* vanished meanwhile */ }
     }
   } catch { /* unreadable */ }
@@ -83,7 +83,7 @@ export function sweepAppTempFiles(opts: { dir?: string; maxAgeMs?: number; now?:
 
   let names: string[];
   try {
-    names = fs.readdirSync(dir);
+    names = fs.readdirSync(/*turbopackIgnore: true*/ dir);
   } catch (err) {
     logger.warn("tmp-sweep", `cannot read ${dir}`, err);
     return result;
@@ -91,13 +91,13 @@ export function sweepAppTempFiles(opts: { dir?: string; maxAgeMs?: number; now?:
 
   for (const name of names) {
     if (!isAppTempName(name)) continue;
-    const p = path.join(dir, name);
+    const p = path.join(/*turbopackIgnore: true*/ dir, name);
     try {
-      const st = fs.lstatSync(p);
+      const st = fs.lstatSync(/*turbopackIgnore: true*/ p);
       if (st.isSymbolicLink()) continue;
       if (lastTouched(p, st) >= cutoff) continue;
       const bytes = sizeOf(p, st);
-      fs.rmSync(p, { recursive: true, force: true });
+      fs.rmSync(/*turbopackIgnore: true*/ p, { recursive: true, force: true });
       result.removed++;
       result.freedBytes += bytes;
     } catch {

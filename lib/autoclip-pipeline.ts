@@ -2052,7 +2052,7 @@ export async function renderClipFile(
   const { projectId, clip, videoPath, tmp, watermark } = args;
   const target: RenderTarget = args.target ?? "cpu";
   const clipPath = args.outPath;
-  const base = path.join(tmp, `${projectId}-clip${clip.index}-${clip.id}`);
+  const base = path.join(/*turbopackIgnore: true*/ tmp, `${projectId}-clip${clip.index}-${clip.id}`);
   const assPath = `${base}.ass`;
   const brollPath = `${base}-broll.mp4`;
   const scriptPath = `${base}.filter`;
@@ -2425,8 +2425,8 @@ async function renderOneClip(
   // multi-gigabyte files into the shared temp root with no way to tell them
   // apart from anything else's.
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), `autoclip-${clip.id}-`));
-  const clipPath = path.join(tmp, `${projectId}-clip${clip.index}-${clip.id}.mp4`);
-  const thumbPath = path.join(tmp, `${projectId}-clip${clip.index}-${clip.id}.jpg`);
+  const clipPath = path.join(/*turbopackIgnore: true*/ tmp, `${projectId}-clip${clip.index}-${clip.id}.mp4`);
+  const thumbPath = path.join(/*turbopackIgnore: true*/ tmp, `${projectId}-clip${clip.index}-${clip.id}.jpg`);
 
   try {
     await prisma.clip.update({ where: { id: clip.id }, data: { status: "rendering", progress: 5 } });

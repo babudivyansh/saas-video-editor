@@ -169,7 +169,7 @@ export async function renderTimeline({ doc: rawDoc, userId, assetUrls, tag, outP
   for (let i = 0; i < entries.length; i++) {
     const [assetId, url] = entries[i];
     const ext = path.extname(new URL(url).pathname) || ".mp4";
-    const localPath = path.join(tmp, `${tag}-${assetId}${ext}`);
+    const localPath = path.join(/*turbopackIgnore: true*/ tmp, `${tag}-${assetId}${ext}`);
     await downloadFile(url, localPath);
     tempFiles.push(localPath);
     const isImage = imageAssetIds.has(assetId);
