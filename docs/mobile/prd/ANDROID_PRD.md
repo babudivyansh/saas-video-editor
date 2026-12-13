@@ -323,6 +323,37 @@ Policy research (2026-12-05, sources in [ANDROID_TESTING_AND_RELEASE.md](ANDROID
 | PROF-005 | Storage use | E | P1 |
 | PROF-006 | Light theme | D6 | P3 |
 
+### 8.12 Motion (MOTION) — added 2026-12-13, **waiting for approval of the demo**
+
+Asked for by the owner: motion in every feature, onboarding first. Today only skeletons, toggles, toasts and slide-up modals move. Demo of everything below: `design/motion/index.html` (open it in a browser). Sprints 13–15 of the sprint plan build it.
+
+| ID | Requirement | State | Pri |
+|---|---|---|---|
+| MOTION-001 | The splash's photo wall never stops: column 1 moves up, column 2 down, column 3 up, in an endless loop with no jump. The same wall carries on behind all four onboarding pages and the sign-in screens | G | P0 |
+| MOTION-002 | Onboarding: the logo card shrinks into the header; each page's hero builds itself (cards pop in, scores count up, caption words light up, bars grow); the step dots stretch | G | P0 |
+| MOTION-003 | Home: the AutoClip card uses the same three moving columns; sections arrive one after another; numbers count up; rings and bars fill | G | P0 |
+| MOTION-004 | **Every Home section opens in detail**: the card grows into its detail screen and shrinks back on Back. New detail screens: Clip minutes, Active projects, Creator level, Earn credits. Existing screens reused: AutoClip, AI credits, Clips, each tool | G | P0 |
+| MOTION-005 | Shared pieces, so every screen gets them: press feedback on every button, card and chip; gliding tab and filter highlight; sheets that spring up with their rows following; messages that drop in; placeholders that melt into content | G | P0 |
+| MOTION-006 | Lists and grids (Projects, Clips, Assets, Collections): cards deal in on first load only, never again while scrolling; duplicate slides out of the original; delete closes the gap | G | P1 |
+| MOTION-007 | AutoClip: the upload bar, the run's scanning light, clips arriving with their scores | G | P1 |
+| MOTION-008 | Editor: panel changes, cue highlight, export progress. The timeline itself stays as it is | G | P1 |
+| MOTION-009 | Tools: image results wipe in, voice waveforms move, before/after slides | G | P1 |
+| MOTION-010 | Social, You, Assistant: posting, calendar changes, charts drawing, replies typing in | G | P2 |
+| MOTION-011 | Limits: only position, size and opacity move, on the UI thread (Reanimated 4, already installed). Taps answer in under 100 ms, screens open in 350–450 ms, nothing blocks a tap. Loops stop when the screen is hidden, the app is in the background, or battery saver is on. With Android's "Remove animations" on, screens fade and the wall stands still | G | P0 |
+
+**What each Home section opens**
+
+| Section | Opens | Data |
+|---|---|---|
+| AutoClip | AutoClip setup | exists |
+| Clip minutes | **New:** ring, minutes used per day, what used them | `/me` + `/me/activity`; a 7-day total per day is a small server addition |
+| AI credits | Credits screen, plus use by tool | `/me/activity`; the split by tool is a small server addition |
+| Total clips | Clips screen; a clip opens its sheet | exists |
+| Active projects | **New:** rendering first with live progress, then drafts | `/projects?status=processing` + `?drafts=1` (Sprint 12) |
+| Creator level | **New:** level ring and the real tasks that give XP (`lib/quest-config.ts`). "Upgrade your plan" is left out: the app has no upgrade prompts (BILL-003) | small server addition |
+| Each tool | That tool's screen | exists |
+| Earn credits | **New:** how the referral programme works, and the share link. Today it says "coming soon" | the web's affiliate data, through a new route |
+
 ## 9. Non-functional requirements
 
 These are summarised here. Targets are in [ANDROID_TESTING_AND_RELEASE.md](ANDROID_TESTING_AND_RELEASE.md) §4. **All performance numbers are proposed targets. Nothing has been measured yet.**

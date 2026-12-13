@@ -219,15 +219,26 @@ flowchart LR
   R[AI result] --> M[⋯ menu] --> RS[Report sheet] --> P[POST /reports] --> Q[Admin content review]
 ```
 
-## 6. Motion and feel (existing; keep it)
+## 6. Motion and feel (revised 2026-12-13)
 
-- Reanimated 4 transitions.
-- Sheets snap.
+Requirements: PRD §8.12 (MOTION). Demo: `design/motion/index.html`.
+
+| Token | Value | Used for |
+|---|---|---|
+| `press` | scale 0.96, 120 ms | Buttons, cards, chips, tab icons |
+| `enter` | rise 22 dp + fade, 450 ms ease-out, 60 ms between items, at most 8 items | Sections, rows, cards on first load |
+| `pop` | scale from 0.6, spring | Badges, scores, ticks |
+| `open` | card to full screen, 430 ms; back 380 ms | Home section to its detail |
+| `sheet` | spring up; rows follow 70 ms apart | Bottom sheets |
+| `count` | 900 ms ease-out | Numbers, rings, bars |
+| `wall` | one full photo set in 34 / 42 / 38 s, linear, endless | Splash, onboarding, sign-in; 22 / 28 / 25 s on Home |
+
 - Skeletons, never spinners on full screens.
-- UI sounds and haptics are subtle.
+- UI sounds and haptics are subtle: a light tick on success only.
 - Tab bar hides while scrolling the editor timeline.
+- The photo wall draws each column's photos twice and moves by exactly one set, so the loop has no seam.
 
-Performance budget: no animation runs on the JS thread during list scrolling. FlashList is used everywhere.
+Performance budget: no animation runs on the JS thread. Items animate on first load, not while scrolling. FlashList is used everywhere.
 
 ## 7. New screen designs (done 2026-12-05)
 
