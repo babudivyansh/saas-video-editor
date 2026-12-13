@@ -7,7 +7,7 @@ cd "$(dirname "$0")"
 export HYPERFRAMES_NO_TELEMETRY=1 SAM_CLI_TELEMETRY=0
 STACK=clipiro-graphics-test
 REGION=${REGION:-ap-south-1}
-MEMORY=${MEMORY:-10240}
+MEMORY=${MEMORY:-2048}
 TOOLS=${TOOLS:-/tmp/clipiro-graphics-tools}
 VERSION=0.10.39
 export AWS_REGION=$REGION AWS_DEFAULT_REGION=$REGION
@@ -27,6 +27,7 @@ fi
 
 # 2. Tools, in /tmp (CloudShell's home folder is only 1 GB).
 mkdir -p "$TOOLS"
+chmod go-w ~ # HyperFrames refuses to cache its download in a group-writable home
 if ! node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>22||(a===22&&b>=19)?0:1)' 2>/dev/null; then
   N=v22.19.0; case $(uname -m) in aarch64) A=arm64 ;; *) A=x64 ;; esac
   F=node-$N-linux-$A.tar.gz
@@ -40,8 +41,7 @@ hf() { "$TOOLS/node_modules/.bin/hyperframes" "$@"; }
 if ! aws cloudformation describe-stacks --stack-name aws-sam-cli-managed-default >/dev/null 2>&1; then touch .sam-bucket-is-ours; fi
 if [ ! -f ".hyperframes/lambda-stack-$STACK.json" ]; then
   hf lambda deploy --stack-name="$STACK" --region="$REGION" --memory="$MEMORY" --video-arch=x86_64 --no-warm || {
-    echo; echo "The deploy failed. New AWS accounts often cap Lambda at 3008 MB. Run:"
-    echo "  bash cleanup.sh && MEMORY=2048 bash run.sh"; exit 1; }
+    echo; echo "The deploy failed: see the error above. Run bash cleanup.sh before trying again."; exit 1; }
 fi
 hf_render() { # name height chunks run
   local id="$1-c$3-r$4-$(date +%s)" at=$(date +%s%3N)
