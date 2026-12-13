@@ -339,7 +339,7 @@ The plan ended at Sprint 10. Chosen 2026-12-10: the remaining backlog (backgroun
 
 **Still not built:** AUTO-018's hand-dragged crop (the web's renderer has no manual crop either, so it's server work first) and offline editing (P3).
 
-## Sprints 13–15: Motion (planned 2026-12-13, starts once the demo is approved)
+## Sprints 13–15: Motion (demo approved 2026-12-13; Sprint 13 built, 14 and 15 to do)
 
 Requirements: PRD §8.12. Nothing here needs a new library or a native build: Reanimated 4 is in the app, so it can ship as an EAS Update to builds that carry Sprint 12.
 

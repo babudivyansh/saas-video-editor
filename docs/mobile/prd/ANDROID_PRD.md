@@ -339,7 +339,7 @@ Asked for by the owner: motion in every feature, onboarding first. Today only sk
 | MOTION-008 | Editor: panel changes, cue highlight, export progress. The timeline itself stays as it is | G | P1 |
 | MOTION-009 | Tools: image results wipe in, voice waveforms move, before/after slides | G | P1 |
 | MOTION-010 | Social, You, Assistant: posting, calendar changes, charts drawing, replies typing in | G | P2 |
-| MOTION-011 | Limits: only position, size and opacity move, on the UI thread (Reanimated 4, already installed). Taps answer in under 100 ms, screens open in 350–450 ms, nothing blocks a tap. Loops stop when the screen is hidden, the app is in the background, or battery saver is on. With Android's "Remove animations" on, screens fade and the wall stands still | G | P0 |
+| MOTION-011 | Limits: only position, size and opacity move, on the UI thread (Reanimated 4, already installed). Taps answer in under 100 ms, screens open in 350–450 ms, nothing blocks a tap. Loops stop when the screen is hidden or the app is in the background. With Android's "Remove animations" on, screens fade and the wall stands still | G | P0 |
 
 **What each Home section opens**
 

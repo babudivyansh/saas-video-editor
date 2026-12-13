@@ -1,19 +1,14 @@
-import { Image } from "expo-image";
 import { StyleSheet, View } from "react-native";
 import { Defs, LinearGradient, RadialGradient, Rect, Stop } from "react-native-svg";
+import { PhotoColumns } from "@/motion/PhotoColumns";
 import { FillSvg } from "./FillSvg";
 import { colors } from "@/theme";
 
-// Staggered three-column wall of clip thumbnails behind Splash, onboarding
-// and auth (design/screens/Main.html, E-*.html). Purely decorative: hidden
-// from screen readers. Photos are the design's samples (assets/images) —
-// placeholders until real creator content exists.
-const COLUMNS = [
-  { offset: -60, photos: [require("../../assets/images/creator-violet.jpg"), require("../../assets/images/gym-lift.jpg"), require("../../assets/images/creator-smile.jpg"), require("../../assets/images/dj-neon.jpg")] },
-  { offset: -140, photos: [require("../../assets/images/creator-golden.jpg"), require("../../assets/images/travel-summit.jpg"), require("../../assets/images/creator-hat.jpg"), require("../../assets/images/creator-denim.jpg")] },
-  { offset: -20, photos: [require("../../assets/images/founder-portrait.jpg"), require("../../assets/images/clapper.jpg"), require("../../assets/images/podcast-mic.jpg"), require("../../assets/images/creator-golden.jpg")] },
-];
-
+// The wall of clip thumbnails behind Splash, onboarding and auth
+// (design/screens/Main.html, E-*.html): three columns that never stop moving
+// (src/motion/PhotoColumns.tsx). Purely decorative: hidden from screen
+// readers. Photos are the design's samples (assets/images), placeholders
+// until real creator content exists.
 export function PhotoMosaic({
   height,
   tile = 210,
@@ -34,15 +29,16 @@ export function PhotoMosaic({
 }) {
   return (
     <View style={[styles.wrap, { height }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <View style={[styles.grid, { opacity }]}>
-        {COLUMNS.map((col, c) => (
-          <View key={c} style={[styles.col, { marginTop: col.offset }]}>
-            {col.photos.map((src, i) => (
-              <Image key={i} source={src} style={[styles.tile, { height: tile }]} contentFit="cover" cachePolicy="memory-disk" />
-            ))}
-          </View>
-        ))}
-      </View>
+      <PhotoColumns height={height} tile={tile} style={{ opacity }} />
+      <PhotoFade height={height} fade={fade} />
+    </View>
+  );
+}
+
+/** The darkening over the wall, on its own. */
+export function PhotoFade({ height, fade = "bottom" }: { height: number; fade?: "bottom" | "veil" | "radial" }) {
+  return (
+    <View style={[styles.wrap, { height, pointerEvents: "none" }]}>
       <FillSvg>
         <Defs>
           {fade === "bottom" ? (
@@ -74,7 +70,4 @@ export function PhotoMosaic({
 
 const styles = StyleSheet.create({
   wrap: { position: "absolute", left: 0, right: 0, top: 0, overflow: "hidden" },
-  grid: { flexDirection: "row", gap: 8, paddingHorizontal: 8 },
-  col: { flex: 1, gap: 8 },
-  tile: { width: "100%", borderRadius: 14 },
 });

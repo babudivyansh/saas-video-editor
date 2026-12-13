@@ -1,3 +1,4 @@
+import { startedResumableWhere } from "@/lib/project-activity";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { clipDetailSchema, clipsPageSchema, projectDetailSchema, projectsPageSchema } from "@clipiro/shared";
 
@@ -67,6 +68,12 @@ describe("status filter (PROJ-002)", () => {
     for (const s of ["queued", "analyzing", "rendering"]) expect(notIn).not.toContain(s);
     await listProjects("u1", { status: "failed" });
     expect(projectFindMany.mock.calls[1]![0].where).toMatchObject({ userId: "u1", status: "failed" });
+  });
+
+  it("lists as active exactly what Home counts as active (MOTION-004)", async () => {
+    projectFindMany.mockResolvedValue([]);
+    await listProjects("u1", { status: "active" });
+    expect(projectFindMany.mock.calls[0]![0].where).toEqual(startedResumableWhere("u1"));
   });
 });
 

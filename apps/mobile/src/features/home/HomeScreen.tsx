@@ -2,7 +2,8 @@ import type { HomeSummary, Tool } from "@clipiro/shared";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import Animated from "react-native-reanimated";
 import { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import {
   Avatar,
@@ -22,7 +23,9 @@ import {
   StatusBarScrim,
   useToast,
 } from "@/components";
-import { imageSource, sample } from "@/lib/images";
+import { imageSource } from "@/lib/images";
+import { Enter, PhotoColumns, Pop, Press, homeClock, useCountUp } from "@/motion";
+import { ExpandCard, useStepBack } from "@/motion/expand";
 import { useScreenPadding } from "@/navigation/insets";
 import { colors, radius, text, type } from "@/theme";
 import { apiErrorMessage } from "@/lib/errors";
@@ -32,6 +35,9 @@ import { COMING_SOON, HOME_TOOL_IDS, TOOL_ICONS, openTool } from "./tools";
 import { AnnouncementCard } from "./AnnouncementCard";
 
 const fmt = (n: number) => n.toLocaleString("en-US");
+
+/** A figure that counts up to itself; screen readers get the card's label, not the count. */
+const Count = ({ n }: { n: number }) => <>{fmt(useCountUp(n, 250))}</>;
 
 // design/screens/BN-Home.html — the Home tab root.
 export function HomeScreen() {
@@ -46,8 +52,11 @@ export function HomeScreen() {
     setRefreshing(false);
   };
 
+  const stepBack = useStepBack();
+
   return (
     <View style={styles.root}>
+    <Animated.View style={[styles.root, stepBack]}>
     <ScrollView
       style={styles.root}
       contentContainerStyle={[styles.content, pad]}
@@ -56,7 +65,9 @@ export function HomeScreen() {
       }
     >
       <TopBar summary={summary.data} />
-      <AutoClipHero />
+      <Enter i={1}>
+        <AutoClipHero />
+      </Enter>
       {summary.data?.announcement ? <AnnouncementCard a={summary.data.announcement} /> : null}
       {summary.isPending ? (
         <DashboardSkeleton />
@@ -72,9 +83,12 @@ export function HomeScreen() {
       ) : (
         <Dashboard s={summary.data} />
       )}
-      <ToolsCard tools={tools.data} loading={tools.isPending} failed={tools.isError} onRetry={() => tools.refetch()} />
+      <Enter i={5}>
+        <ToolsCard tools={tools.data} loading={tools.isPending} failed={tools.isError} onRetry={() => tools.refetch()} />
+      </Enter>
       {summary.data ? <EarnCredits percent={summary.data.referralPercent} /> : null}
     </ScrollView>
+    </Animated.View>
       <StatusBarScrim />
     </View>
   );
@@ -86,7 +100,7 @@ function TopBar({ summary }: { summary?: HomeSummary }) {
     <View style={styles.topBar}>
       <BrandMark />
       <View style={styles.topActions}>
-        <Pressable
+        <Press
           onPress={() => router.push("/assistant")}
           accessibilityRole="button"
           accessibilityLabel="Ask Clipiro AI"
@@ -96,7 +110,7 @@ function TopBar({ summary }: { summary?: HomeSummary }) {
           <Text style={type(13, "semibold")} numberOfLines={1}>
             Ask AI
           </Text>
-        </Pressable>
+        </Press>
         <View>
           <IconButton
             icon="bell"
@@ -105,13 +119,13 @@ function TopBar({ summary }: { summary?: HomeSummary }) {
           />
           {unread ? <View style={[styles.dot, { pointerEvents: "none" }]} /> : null}
         </View>
-        <Pressable onPress={() => router.navigate("/you")} accessibilityRole="button" accessibilityLabel="Your profile">
+        <Press onPress={() => router.navigate("/you")} accessibilityRole="button" accessibilityLabel="Your profile">
           {summary ? (
             <Avatar name={summary.user.name} source={summary.user.avatarUrl ? imageSource(summary.user.avatarUrl) : null} size={44} decorative />
           ) : (
             <Skeleton width={44} height={44} rounded={22} />
           )}
-        </Pressable>
+        </Press>
       </View>
     </View>
   );
@@ -121,11 +135,7 @@ function AutoClipHero() {
   const toast = useToast();
   return (
     <View style={styles.hero}>
-      <View style={[styles.heroPhotos, { pointerEvents: "none" }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        {(["creator-smile", "creator-violet", "gym-lift"] as const).map((p) => (
-          <Image key={p} source={sample(p)} style={styles.heroPhoto} contentFit="cover" />
-        ))}
-      </View>
+      <PhotoColumns height={300} tile={120} gap={4} rounded={10} clock={homeClock} style={styles.heroPhotos} />
       <FillSvg>
         <Defs>
           {/* Design: linear-gradient(to top, surface1 35%, surface1 @ 20%) */}
@@ -150,74 +160,86 @@ function AutoClipHero() {
   );
 }
 
+/** A card's name, with the arrow that says it opens. */
+function CardTitle({ children }: { children: string }) {
+  return (
+    <View style={styles.cardTitle}>
+      <Text style={[text.label, { flex: 1 }]}>{children}</Text>
+      <Icon name="chevronRight" size={14} color={colors.fgSubtle} />
+    </View>
+  );
+}
+
 function Dashboard({ s }: { s: HomeSummary }) {
   const { clipMinutes, aiCredits, clips, projects, creator } = s;
   return (
     <>
-      <View style={styles.row}>
-        <Card style={styles.half}>
-          <Text style={text.label}>Clip minutes</Text>
+      <Enter i={2} style={styles.row}>
+        <ExpandCard href="/home/minutes" label={`Clip minutes, ${fmt(clipMinutes.remaining)} left`} style={[styles.card, styles.half]}>
+          <CardTitle>Clip minutes</CardTitle>
           <ScoreRing value={clipMinutes.remaining} max={Math.max(clipMinutes.total, 1)} size={54} icon="clock" label={`${fmt(clipMinutes.remaining)} of ${fmt(clipMinutes.total)} clip minutes left`} />
           <Text style={type(22, "bold", { color: colors.emeraldBright })}>
-            {fmt(clipMinutes.remaining)}
+            <Count n={clipMinutes.remaining} />
             <Text style={type(12, "medium", { color: colors.fgMuted })}> min left</Text>
           </Text>
-        </Card>
-        <Card style={styles.half}>
-          <Text style={text.label}>AI credits</Text>
+        </ExpandCard>
+        <ExpandCard href="/home/credits" label={`AI credits, ${fmt(aiCredits.remaining)} remaining`} style={[styles.card, styles.half]}>
+          <CardTitle>AI credits</CardTitle>
           <Text style={text.display} numberOfLines={1} adjustsFontSizeToFit>
-            {fmt(aiCredits.remaining)}
+            <Count n={aiCredits.remaining} />
           </Text>
           <Text style={text.caption}>remaining</Text>
-          <Button label="Details" variant="secondary" size="sm" fullWidth onPress={() => router.push("/you/credits")} style={styles.pushDown} />
-        </Card>
-      </View>
+        </ExpandCard>
+      </Enter>
 
-      <Card>
-        <SectionHeader
-          title="Total clips"
-          action={{ label: "My clips →", accessibilityLabel: "My clips", onPress: () => router.push("/projects/videos-reels-shorts") }}
-        />
-        {clips.total === 0 ? (
-          <View style={styles.clipsRow}>
-            <Text style={text.display}>0</Text>
-            <Text style={[text.caption, { flex: 1, lineHeight: 18 }]}>No clips yet. Run AutoClip on a long video and your best moments land here.</Text>
-          </View>
-        ) : (
-          <View style={styles.clipsRow}>
-            <Text style={text.display}>{fmt(clips.total)}</Text>
-            <View style={styles.thumbs}>
-              {clips.top.map((c) => (
-                <View key={c.id} style={styles.thumb} accessible accessibilityLabel={`Clip, virality score ${c.score}`}>
-                  <Image source={imageSource(c.thumbnailUrl)} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={{ top: "30%", left: "50%" }} />
-                  <View style={styles.thumbBadge}>
-                    <ScoreBadge score={c.score} compact />
-                  </View>
-                </View>
-              ))}
+      <Enter i={3}>
+        <ExpandCard href="/home/clips" label={`Total clips, ${fmt(clips.total)}`} style={styles.card}>
+          <CardTitle>Total clips</CardTitle>
+          {clips.total === 0 ? (
+            <View style={styles.clipsRow}>
+              <Text style={text.display}>0</Text>
+              <Text style={[text.caption, { flex: 1, lineHeight: 18 }]}>No clips yet. Run AutoClip on a long video and your best moments land here.</Text>
             </View>
-          </View>
-        )}
-      </Card>
+          ) : (
+            <View style={styles.clipsRow}>
+              <Text style={text.display}>
+                <Count n={clips.total} />
+              </Text>
+              <View style={styles.thumbs}>
+                {clips.top.map((c, i) => (
+                  <Pop key={c.id} i={4 + i} style={styles.thumb} accessible accessibilityLabel={`Clip, virality score ${c.score}`}>
+                    <Image source={imageSource(c.thumbnailUrl)} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={{ top: "30%", left: "50%" }} />
+                    <View style={styles.thumbBadge}>
+                      <ScoreBadge score={c.score} compact />
+                    </View>
+                  </Pop>
+                ))}
+              </View>
+            </View>
+          )}
+        </ExpandCard>
+      </Enter>
 
-      <View style={styles.row}>
-        <Card style={styles.half}>
-          <Text style={text.label}>Active projects</Text>
-          <Text style={text.display}>{fmt(projects.active)}</Text>
+      <Enter i={4} style={styles.row}>
+        <ExpandCard href="/home/active" label={`Active projects, ${fmt(projects.active)}. ${projects.rendering ? `${projects.rendering} rendering` : "Nothing rendering"}`} style={[styles.card, styles.half]}>
+          <CardTitle>Active projects</CardTitle>
+          <Text style={text.display}>
+            <Count n={projects.active} />
+          </Text>
           <Text style={text.caption}>{projects.rendering ? `${projects.rendering} rendering` : "Nothing rendering"}</Text>
           {projects.renderProgress != null ? (
             <ProgressBar value={projects.renderProgress} height={5} color={colors.info} label={`Rendering, ${Math.round(projects.renderProgress)}%`} />
           ) : null}
-        </Card>
-        <Card style={styles.half} tone="accent">
-          <Text style={text.label}>Creator level</Text>
+        </ExpandCard>
+        <ExpandCard href="/home/level" label={`Creator level, ${creator.level}. ${fmt(creator.xp)} of ${fmt(creator.nextLevelXp)} XP`} style={[styles.card, styles.accent, styles.half]}>
+          <CardTitle>Creator level</CardTitle>
           <Text style={type(16, "bold")}>{creator.level}</Text>
           <ProgressBar value={creator.xp} max={creator.nextLevelXp} label={`${fmt(creator.xp)} of ${fmt(creator.nextLevelXp)} XP`} />
           <Text style={text.caption}>
-            {fmt(creator.xp)} / {fmt(creator.nextLevelXp)} XP
+            <Count n={creator.xp} /> / {fmt(creator.nextLevelXp)} XP
           </Text>
-        </Card>
-      </View>
+        </ExpandCard>
+      </Enter>
     </>
   );
 }
@@ -253,7 +275,7 @@ function ToolsCard({ tools, loading, failed, onRetry }: { tools?: Tool[]; loadin
         rows.map((row, r) => (
           <View key={r} style={styles.toolRow}>
             {row.map((t) => (
-              <Pressable
+              <Press
                 key={t.id}
                 onPress={() => openTool(t.id) || toast(COMING_SOON, "info")}
                 accessibilityRole="button"
@@ -264,7 +286,7 @@ function ToolsCard({ tools, loading, failed, onRetry }: { tools?: Tool[]; loadin
                 <Text style={[type(11, "regular", { color: colors.fgMuted, lineHeight: 1.2 }), wide ? { flex: 1 } : styles.center]} numberOfLines={2}>
                   {t.shortName}
                 </Text>
-              </Pressable>
+              </Press>
             ))}
           </View>
         ))
@@ -274,21 +296,17 @@ function ToolsCard({ tools, loading, failed, onRetry }: { tools?: Tool[]; loadin
 }
 
 function EarnCredits({ percent }: { percent: number }) {
-  const toast = useToast();
   return (
-    <Pressable
-      onPress={() => toast(COMING_SOON, "info")}
-      accessibilityRole="button"
-      accessibilityLabel={`Earn credits. ${percent}% recurring on every paid referral`}
-      style={({ pressed }) => [styles.earn, pressed && { backgroundColor: colors.surface3 }]}
-    >
-      <Icon name="gift" size={22} color={colors.emeraldBright} />
-      <View style={{ flex: 1 }}>
-        <Text style={type(14, "semibold")}>Earn credits</Text>
-        <Text style={text.caption}>{percent}% recurring on every paid referral</Text>
-      </View>
-      <Icon name="chevronRight" size={18} color={colors.fgMuted} />
-    </Pressable>
+    <Enter i={6}>
+      <ExpandCard href="/home/earn" label={`Earn credits. ${percent}% recurring on every paid referral`} style={styles.earn}>
+        <Icon name="gift" size={22} color={colors.emeraldBright} />
+        <View style={{ flex: 1 }}>
+          <Text style={type(14, "semibold")}>Earn credits</Text>
+          <Text style={text.caption}>{percent}% recurring on every paid referral</Text>
+        </View>
+        <Icon name="chevronRight" size={18} color={colors.fgMuted} />
+      </ExpandCard>
+    </Enter>
   );
 }
 
@@ -353,13 +371,14 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     overflow: "hidden",
   },
-  heroPhotos: { ...StyleSheet.absoluteFill, flexDirection: "row", gap: 4, opacity: 0.45 },
-  heroPhoto: { flex: 1, height: "100%" },
+  heroPhotos: { ...StyleSheet.absoluteFill, paddingHorizontal: 0, opacity: 0.45, pointerEvents: "none" },
   heroBody: { marginTop: 120, gap: 8 },
   heroActions: { flexDirection: "row", gap: 8, marginTop: 6, alignItems: "center" },
   row: { flexDirection: "row", gap: 10 },
   half: { flex: 1 },
-  pushDown: { marginTop: "auto" },
+  card: { borderRadius: radius.card, padding: 16, backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.line, gap: 12 },
+  accent: { backgroundColor: colors.tint, borderColor: colors.tintBorder },
+  cardTitle: { flexDirection: "row", alignItems: "center", gap: 6 },
   clipsRow: { flexDirection: "row", alignItems: "center", gap: 14 },
   thumbs: { flexDirection: "row", gap: 6, flex: 1 },
   thumb: { width: 52, height: 84, borderRadius: 10, overflow: "hidden", backgroundColor: colors.surface3 },

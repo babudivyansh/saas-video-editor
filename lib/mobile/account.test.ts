@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { accountSchema, activityPageSchema, homeSummarySchema, plansResponseSchema, toolsResponseSchema } from "@clipiro/shared";
+import { accountSchema, activityPageSchema, homeSummarySchema, levelSchema, plansResponseSchema, referralSchema, toolsResponseSchema, usageSchema } from "@clipiro/shared";
 
 // The /me, /home, /plans and /tools builders over a fake database. Every
 // answer is also checked against the shared schema the app parses with.
@@ -7,13 +7,13 @@ import { accountSchema, activityPageSchema, homeSummarySchema, plansResponseSche
 const DAY = 86_400_000;
 let user: Record<string, unknown> | null;
 let quests: { questId: string }[];
-let affiliate: { commissionRate: number } | null;
+let affiliate: { commissionRate: number; code?: string; status?: string; referrals?: { status: string }[] } | null;
 let creditTx: Record<string, unknown>[];
 let minuteTx: Record<string, unknown>[];
 
-const byDateDesc = (rows: Record<string, unknown>[], where: { createdAt?: { lt: Date } }) =>
+const byDateDesc = (rows: Record<string, unknown>[], where: { createdAt?: { lt?: Date } }) =>
   rows
-    .filter((r) => !where.createdAt || (r.createdAt as Date) < where.createdAt.lt)
+    .filter((r) => !where.createdAt?.lt || (r.createdAt as Date) < where.createdAt.lt)
     .sort((a, b) => (b.createdAt as Date).getTime() - (a.createdAt as Date).getTime());
 
 let announcement: Record<string, unknown> | null = null;
@@ -49,7 +49,7 @@ vi.mock("@/lib/tool-config", () => ({ getAllToolConfigs: vi.fn(async () => toolC
 let publicPlans: Record<string, unknown>[];
 vi.mock("@/lib/plans/public", () => ({ getPublicPlans: vi.fn(async () => publicPlans) }));
 
-const { buildAccount, buildActivity, buildHomeSummary, buildPlans, buildTools, describeReason } = await import("./account");
+const { buildAccount, buildActivity, buildHomeSummary, buildLevel, buildPlans, buildReferral, buildTools, buildUsage, describeReason } = await import("./account");
 
 const studio = {
   id: "u1",
@@ -182,5 +182,47 @@ describe("plans and tools", () => {
     // Never listed in the Play app (decision 2026-10-10).
     expect(by["youtube-downloader"]).toBeUndefined();
     expect(by["instagram-downloader"]).toBeUndefined();
+  });
+});
+
+describe("Home's detail screens (MOTION-004)", () => {
+  const now = new Date("2026-12-13T20:00:00Z"); // 01:30 on the 14th in India
+  it("adds up each day in the phone's time zone, and nets refunds out of the split by tool", async () => {
+    minuteTx = [
+      { delta: -58, createdAt: new Date("2026-12-13T19:00:00Z") }, // the 14th in India
+      { delta: -22, createdAt: new Date("2026-12-13T10:00:00Z") },
+    ];
+    creditTx = [
+      { delta: -20, reason: "spend:voiceover", createdAt: new Date("2026-12-13T10:00:00Z") },
+      { delta: 20, reason: "refund:voiceover-failed", createdAt: new Date("2026-12-13T10:05:00Z") },
+      { delta: -8, reason: "spend:image-generator", createdAt: new Date("2026-12-12T10:00:00Z") },
+    ];
+    const u = usageSchema.parse(await buildUsage("u1", "Asia/Kolkata", now));
+    expect(u.days.map((d) => d.date)).toEqual(["2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13", "2026-12-14"]);
+    expect(u.days.slice(-3)).toEqual([
+      { date: "2026-12-12", minutes: 0, credits: 8 },
+      { date: "2026-12-13", minutes: 22, credits: 20 },
+      { date: "2026-12-14", minutes: 58, credits: 0 },
+    ]);
+    expect(u.creditsByTool).toHaveLength(1);
+    expect(u.creditsByTool[0]!.credits).toBe(8);
+    expect((await buildUsage("u1", "Not/AZone", now)).days[6]!.date).toBe("2026-12-13"); // falls back to UTC
+  });
+
+  it("lists the level's tasks without the upgrade one, and names the next level", async () => {
+    quests = [{ questId: "first-clip" }, { questId: "upgraded-plan" }];
+    const l = levelSchema.parse(await buildLevel("u1"));
+    expect(l).toMatchObject({ level: "Creator", xp: 600, nextLevel: "Pro Creator", nextLevelXp: 1100 });
+    expect(l.tasks.find((t) => t.id === "first-clip")!.done).toBe(true);
+    expect(l.tasks.some((t) => t.id === "upgraded-plan")).toBe(false);
+  });
+
+  it("gives the referral link only to an active member", async () => {
+    affiliate = null;
+    expect(referralSchema.parse(await buildReferral("u1"))).toMatchObject({ percent: 20, link: null, signups: 0 });
+    affiliate = { commissionRate: 0.25, code: "MAY-1A2B", status: "active", referrals: [{ status: "converted" }, { status: "signed_up" }] };
+    expect(await buildReferral("u1")).toMatchObject({ percent: 25, link: expect.stringMatching(/\/register\?ref=MAY-1A2B$/), signups: 2, paying: 1 });
+    affiliate.status = "banned";
+    expect((await buildReferral("u1")).link).toBeNull();
   });
 });

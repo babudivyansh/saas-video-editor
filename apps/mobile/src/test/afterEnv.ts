@@ -1,7 +1,11 @@
 import { resetAssistantMocks } from "@mocks/home";
 import { resetToolJobs } from "@mocks/jobs";
 import { pollMs } from "@/lib/poll";
+import { motion } from "@/motion/config";
 import { installMockServer } from "./mockServer";
+
+// Numbers are right at once and nothing loops; src/motion/__tests__ turns it on.
+motion.enabled = false;
 
 // Reanimated's Jest setup (its testing guide): animation timers and matchers.
 // eslint-disable-next-line @typescript-eslint/no-require-imports

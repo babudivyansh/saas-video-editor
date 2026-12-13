@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { Press } from "@/motion/pieces";
 import { colors, radius } from "@/theme";
 
 // Card = section container (radius 24, padding 16); Tile = smaller tappable
@@ -33,7 +34,7 @@ export function Tile({
   const body = [styles.tile, selected && styles.selected, style];
   if (!onPress) return <View style={body}>{children}</View>;
   return (
-    <Pressable
+    <Press
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
@@ -41,7 +42,7 @@ export function Tile({
       style={({ pressed }) => [...body, pressed && { backgroundColor: colors.surface3 }]}
     >
       {children}
-    </Pressable>
+    </Press>
   );
 }
 

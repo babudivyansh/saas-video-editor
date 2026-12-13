@@ -110,6 +110,36 @@ export const activitySchema = z.object({
 });
 export type Activity = z.infer<typeof activitySchema>;
 
+/** GET /me/usage?tz= — what Home's Clip minutes and AI credits details draw (MOTION-004). */
+export const usageSchema = z.object({
+  /** The last 7 days in the phone's time zone, oldest first; `date` is YYYY-MM-DD. Spends only, as positive numbers. */
+  days: z.array(z.object({ date: z.string(), minutes: z.number().int().nonnegative(), credits: z.number().int().nonnegative() })).length(7),
+  /** Where the last 30 days' AI credits went, most first. */
+  creditsByTool: z.array(z.object({ label: z.string(), credits: z.number().int().positive() })),
+});
+export type Usage = z.infer<typeof usageSchema>;
+
+/** GET /me/level — the creator level and the tasks that earn XP. */
+export const levelSchema = z.object({
+  level: z.string(),
+  xp: z.number().int().nonnegative(),
+  nextLevelXp: z.number().int().positive(),
+  /** Null at the top level. */
+  nextLevel: z.string().nullable(),
+  tasks: z.array(z.object({ id: z.string(), title: z.string(), xp: z.number().int().positive(), done: z.boolean() })),
+});
+export type CreatorLevel = z.infer<typeof levelSchema>;
+
+/** GET /me/referral, and POST to join: the person's referral link. Money and payouts stay on the web. */
+export const referralSchema = z.object({
+  percent: z.number().int().min(0).max(100),
+  /** Null until they join the programme. */
+  link: z.string().nullable(),
+  signups: z.number().int().nonnegative(),
+  paying: z.number().int().nonnegative(),
+});
+export type Referral = z.infer<typeof referralSchema>;
+
 // ── Voices (lib/cloned-voices.ts, lib/voices/catalog.ts) ───────────────────
 export const MAX_CLONED_VOICES = 3;
 export const CLONE_SAMPLE_SECONDS = 30;

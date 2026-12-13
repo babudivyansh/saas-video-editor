@@ -10,7 +10,6 @@ export default function Screen() {
       body="Animated captions, 9:16 reframing that follows the speaker, and your brand kit on every clip."
       cta="Next"
       next="/onboarding/grow"
-      photoOpacity={0.15}
       hero={<CreateHero />}
     />
   );

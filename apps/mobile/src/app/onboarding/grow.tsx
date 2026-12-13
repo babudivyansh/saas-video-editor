@@ -10,7 +10,6 @@ export default function Screen() {
       body="Schedule YouTube Shorts from one place, track Instagram and Facebook too, and see which clips pull views."
       cta="Start creating"
       next="/login"
-      photoOpacity={0.15}
       hero={<GrowHero />}
     />
   );

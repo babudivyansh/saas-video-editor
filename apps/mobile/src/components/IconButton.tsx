@@ -1,5 +1,6 @@
-import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
+import { StyleSheet, type StyleProp, type ViewStyle } from "react-native";
 import { colors, layout, radius } from "@/theme";
+import { Press } from "@/motion/pieces";
 import { Icon, type IconName } from "./Icon";
 import { hitSlopFor } from "./touch";
 
@@ -30,7 +31,8 @@ export function IconButton({
 }: IconButtonProps) {
   const accent = variant === "accent";
   return (
-    <Pressable
+    <Press
+      to={0.9}
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
@@ -49,7 +51,7 @@ export function IconButton({
       ]}
     >
       <Icon name={icon} size={iconSize} color={accent ? colors.bg : colors.fg} strokeWidth={accent ? 2.4 : 1.8} />
-    </Pressable>
+    </Press>
   );
 }
 

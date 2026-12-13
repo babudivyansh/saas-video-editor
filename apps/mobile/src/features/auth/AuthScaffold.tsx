@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { IconButton, PhotoMosaic } from "@/components";
+import { Enter } from "@/motion";
 import { colors, derived, radius, type } from "@/theme";
 
 // Frame shared by Login, Sign up, OTP and Forgot (design/screens/E-*.html):
@@ -29,7 +30,7 @@ export function AuthScaffold({
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[styles.scroll, { paddingTop: insets.top + cardTop, paddingBottom: insets.bottom + 32 }]}
       >
-        <View style={styles.card}>{children}</View>
+        <Enter style={styles.card}>{children}</Enter>
         <View style={{ flexGrow: 1, minHeight: 32 }} />
         {footer}
       </ScrollView>

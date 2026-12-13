@@ -1,5 +1,6 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { colors, derived, radius, statusTint, type } from "@/theme";
+import { Press } from "@/motion/pieces";
 import { Icon, type IconName } from "./Icon";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
@@ -57,7 +58,7 @@ export function Button({
   const iconEl = icon ? <Icon name={icon} size={s.icon} color={v.fg} strokeWidth={variant === "primary" ? 2.2 : 1.8} /> : null;
 
   return (
-    <Pressable
+    <Press
       onPress={onPress}
       disabled={inactive}
       accessibilityRole="button"
@@ -92,7 +93,7 @@ export function Button({
           {iconPosition === "end" && iconEl}
         </View>
       )}
-    </Pressable>
+    </Press>
   );
 }
 

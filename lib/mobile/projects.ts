@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import type { BulkDeleteResult, Clip, ClipAspect, ClipDetail, CollectionDetail, DownloadLink, ProjectDetail, ProjectSort, ProjectStatusFilter, ProjectSummary } from "@clipiro/shared";
 import { prisma } from "@/lib/prisma";
-import { RESUMABLE_PRODUCT_TYPES, STARTED_SIGNALS } from "@/lib/project-activity";
+import { RESUMABLE_PRODUCT_TYPES, STARTED_SIGNALS, startedResumableWhere } from "@/lib/project-activity";
 import { resignMediaUrl } from "@/lib/signed-media";
 import { clipsWithJobsInFlight } from "@/lib/clip-busy";
 import { invalidateDashboardSummary } from "@/lib/dashboard-summary-cache";
@@ -108,7 +108,9 @@ export async function listProjects(userId: string, o: { cursor?: string | null; 
     ...ownedProjects(userId),
     ...(o.drafts ? { productType: "editor", status: "draft" } : {}),
     // The same split projectStatus() makes: whatever isn't a draft, failed or done is still working.
-    ...(o.status ? { status: o.status === "failed" ? "failed" : { notIn: SETTLED } } : {}),
+    ...(o.status === "failed" ? { status: "failed" } : o.status === "processing" ? { status: { notIn: SETTLED } } : {}),
+    // Home's "Active projects": the same rule that counts them (buildHomeSummary).
+    ...(o.status === "active" ? startedResumableWhere(userId) : {}),
     ...(q ? { title: { contains: q, mode: "insensitive" } } : {}),
   };
   const [rows, total] = await Promise.all([

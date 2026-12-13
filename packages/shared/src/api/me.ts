@@ -17,6 +17,9 @@ import {
   renameVoiceRequest,
   deactivateRequest,
   plansResponseSchema,
+  levelSchema,
+  referralSchema,
+  usageSchema,
   updateProfileRequest,
 } from "../schemas/account";
 import { homeSummarySchema, toolsResponseSchema } from "../schemas/home";
@@ -52,6 +55,11 @@ export function meApi(api: ApiClient) {
     /** Counts one app event (first-party, no identity stored). */
     track: (b: z.input<typeof appEventRequest>) => api.request("/events", { method: "POST", body: appEventRequest.parse(b), schema: z.object({ ok: z.literal(true) }) }),
     home: () => api.request("/home", { schema: homeSummarySchema }),
+    /** `tz`: the phone's time zone, so a day is the person's day. */
+    usage: (tz: string) => api.request(`/me/usage?tz=${encodeURIComponent(tz)}`, { schema: usageSchema }),
+    level: () => api.request("/me/level", { schema: levelSchema }),
+    referral: () => api.request("/me/referral", { schema: referralSchema }),
+    joinReferral: () => api.request("/me/referral", { method: "POST", body: {}, schema: referralSchema }),
     plans: () => api.request("/plans", { schema: plansResponseSchema }),
     tools: () => api.request("/tools", { schema: toolsResponseSchema }),
   };

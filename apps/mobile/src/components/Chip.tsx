@@ -1,5 +1,6 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { colors, radius, type } from "@/theme";
+import { Press } from "@/motion/pieces";
 import { hitSlopFor } from "./touch";
 
 export type ChipProps = {
@@ -15,7 +16,7 @@ export type ChipProps = {
 // (design/screens/BN-Projects.html, BN-Assets.html).
 export function Chip({ label, selected = false, onPress, count, testID }: ChipProps) {
   return (
-    <Pressable
+    <Press
       onPress={onPress}
       accessibilityRole="button"
       aria-selected={selected}
@@ -28,7 +29,7 @@ export function Chip({ label, selected = false, onPress, count, testID }: ChipPr
         {label}
         {count != null ? ` ${count}` : ""}
       </Text>
-    </Pressable>
+    </Press>
   );
 }
 
