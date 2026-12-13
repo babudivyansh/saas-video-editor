@@ -34,6 +34,8 @@ export interface AutoEditRunCache {
   analysis?: TakeAnalysis | null;
   /** Opt-in line fixes already re-voiced (the voice clone is deleted, so tweaks reuse these). */
   lineFixes?: LineFix[];
+  /** Animated titles and counters already made (content hash → library asset), reused by tweaks. */
+  graphics?: Record<string, string>;
 }
 
 export interface AutoEditMeta {
