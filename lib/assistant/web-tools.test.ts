@@ -25,12 +25,13 @@ vi.mock("@/lib/mobile/account", () => ({ buildAccount: h.account, buildUsage: h.
 vi.mock("@/lib/mobile/billing", () => ({ listInvoices: h.invoices }));
 
 const { declarationsFor, runTool, TOOLS } = await import("./tools");
+type ReadTool = import("./tools/types").ReadTool;
 const { ASSISTANT_PAGES } = await import("./pages");
 const { describeAbout } = await import("./about");
 
-const ctx = { userId: "u1", tz: "Asia/Kolkata", now: new Date("2026-12-14T06:00:00Z"), client: "web" as const, isAdmin: false };
-const run = (name: string, args: Record<string, unknown> = {}) => runTool(ctx, TOOLS[name]!, args);
-const WEB_ONLY = ["explain_failures", "get_balance", "get_help", "list_payments", "open_page", "search_library"];
+const ctx = { userId: "u1", tz: "Asia/Kolkata", now: new Date("2026-12-14T06:00:00Z"), client: "web" as const, isAdmin: false, canAct: false };
+const run = (name: string, args: Record<string, unknown> = {}) => runTool(ctx, TOOLS[name] as ReadTool, args);
+const WEB_ONLY = ["explain_failures", "get_balance", "get_help", "list_assets", "list_payments", "open_page", "search_library"];
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -41,7 +42,7 @@ beforeEach(() => {
 });
 
 it("are the web's alone, and only read", () => {
-  const names = (client: "web" | "android") => declarationsFor({ client }).map((d) => d.name);
+  const names = (client: "web" | "android") => declarationsFor({ client, canAct: false }).map((d) => d.name);
   expect(names("web").filter((n) => !names("android").includes(n)).sort()).toEqual(WEB_ONLY);
   expect(WEB_ONLY.every((n) => TOOLS[n]!.level === "read")).toBe(true);
 });
@@ -96,7 +97,7 @@ describe("search_library", () => {
   });
 
   it("says when nothing is found, with no card", async () => {
-    expect(await run("search_library", { query: "wedding" })).toEqual({ result: { found: 0, note: expect.any(String) } });
+    expect(await run("search_library", { query: "wedding" })).toEqual({ result: { found: 0, latestProjects: [], note: expect.any(String) } });
     expect((await run("search_library", {})).result).toHaveProperty("error");
   });
 });

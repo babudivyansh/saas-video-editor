@@ -88,8 +88,29 @@ export function AssistantPanel({ token }: { token: string | null }) {
               </div>
               <div className="grid gap-6 sm:grid-cols-2">
                 <Rows title="Where" rows={data.byClient.map((c) => [CLIENT[c.client] ?? c.client, `${c.replies.toLocaleString("en-US")} · ${usd(c.costUsd)}`])} />
-                <Rows title="What it looked up" rows={data.tools.map((x) => [x.name, x.calls.toLocaleString("en-US")])} />
+                <Rows title="Tools used" rows={data.tools.map((x) => [x.name, x.calls.toLocaleString("en-US")])} />
               </div>
+              {data.actions.length > 0 && (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <caption className="mb-1.5 text-left text-xs font-semibold text-fg-muted">Changes it made or asked to make</caption>
+                    <thead>
+                      <tr className="text-right text-[11px] uppercase tracking-wide text-fg-subtle">
+                        <th scope="col" className="pb-1.5 text-left font-semibold">Action</th>
+                        {["Asked", "Done", "Undone", "Cancelled", "Expired", "Failed"].map((h) => <th key={h} scope="col" className="pb-1.5 pl-3 font-semibold">{h}</th>)}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line">
+                      {data.actions.map((a) => (
+                        <tr key={a.name} className="text-right tabular-nums text-fg-muted">
+                          <th scope="row" className="py-1.5 text-left font-normal text-fg">{a.name}</th>
+                          {[a.total, a.done, a.undone, a.cancelled, a.expired, a.failed].map((v, i) => <td key={i} className="py-1.5 pl-3">{v.toLocaleString("en-US")}</td>)}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </>
           )}
         </div>

@@ -43,7 +43,7 @@ vi.mock("@/lib/with-rate-limit", () => ({ withRateLimit: (fn: unknown) => fn }))
 vi.mock("@/lib/redis", () => ({ redis: { get: vi.fn(async () => JSON.stringify(h.switches)) } }));
 vi.mock("@/lib/admin/staff-alerts", () => ({ noteAssistantSpend: vi.fn(async () => {}) }));
 vi.mock("@/lib/assistant/about", () => ({ describeAbout: h.about }));
-vi.mock("@/lib/assistant/run", () => ({ noUsage: () => ({ rounds: 0 }), chatOverride: () => undefined, toHistory: (m: unknown[]) => m, runAssistant: h.run }));
+vi.mock("@/lib/assistant/run", () => ({ noUsage: () => ({ rounds: 0 }), chatOverride: () => undefined, toHistory: (m: unknown[]) => m, cardsNow: () => null, runAssistant: h.run }));
 
 const { GET, POST, DELETE } = await import("./messages/route");
 const web = await import("@/app/api/assistant/messages/route");
@@ -192,7 +192,20 @@ describe("the switches", () => {
     h.role = "ADMIN";
     h.run.mockResolvedValue({ text: "Hello", cards: [] });
     expect((await events(await web.POST(req("POST", { text: "hi" })))).at(-1).type).toBe("done");
-    expect(h.run.mock.calls[0]![0]).toMatchObject({ ctx: { client: "web", isAdmin: true, userId: "u1" } });
+    expect(h.run.mock.calls[0]![0]).toMatchObject({ ctx: { client: "web", isAdmin: true, canAct: true, userId: "u1" } });
+  });
+
+  it("keep actions to the web, and to whoever they're open to", async () => {
+    h.run.mockResolvedValue({ text: "Hello", cards: [] });
+    const canAct = async (post: typeof POST) => {
+      await events(await post(req("POST", { text: "hi" })));
+      return (h.run.mock.calls.at(-1)![0] as { ctx: { canAct: boolean } }).ctx.canAct;
+    };
+    h.switches.web = { mode: "on" };
+    expect(await canAct(web.POST)).toBe(false);
+    h.role = "ADMIN";
+    expect(await canAct(web.POST)).toBe(true);
+    expect(await canAct(POST)).toBe(false);
   });
 
   it("turn the app's chat off too, but not clearing it", async () => {

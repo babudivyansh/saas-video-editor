@@ -11,6 +11,7 @@ import { ConfirmDialog } from "@/app/components/ui/ConfirmDialog";
 import { Modal } from "@/app/components/ui/Modal";
 import { ToastProvider, useToast } from "@/app/components/ui/Toast";
 import { useOpenPlans } from "@/app/components/billing/BillingOverlayContext";
+import { withoutNotes } from "@/lib/assistant/notes";
 import { usePlanSummary } from "@/app/components/usePlanSummary";
 import { IcSpark } from "./AskAssistant";
 import { useAssistant } from "./AssistantContext";
@@ -244,7 +245,7 @@ function Question({ m, onRetry }: { m: ChatMessage; onRetry: () => void }) {
 function Rich({ text }: { text: string }) {
   return (
     <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-fg">
-      {text.split("**").map((part, i) => (i % 2 ? <strong key={i} className="font-semibold">{part}</strong> : part))}
+      {withoutNotes(text).split("**").map((part, i) => (i % 2 ? <strong key={i} className="font-semibold">{part}</strong> : part))}
     </p>
   );
 }

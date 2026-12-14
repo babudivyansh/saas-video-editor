@@ -78,6 +78,7 @@ export const PURGED_USER_MODELS = [
   "DeviceToken",
   "AssistantMessage",
   "AssistantReply", // token counts and cost per reply
+  "AssistantAction", // what it did for them, and what they approved
   "ContentReport", // reports they sent on their own AI results
   "ClipCollection", // cascades its ClipCollectionItem rows
 ] as const;
@@ -219,6 +220,7 @@ function anonymiseOps(
     prisma.deviceToken.deleteMany({ where }),
     prisma.assistantMessage.deleteMany({ where }),
     prisma.assistantReply.deleteMany({ where }),
+    prisma.assistantAction.deleteMany({ where }),
     prisma.contentReport.deleteMany({ where }),
     prisma.clipCollection.deleteMany({ where }),
     deleteEmailLogs(userId, email),

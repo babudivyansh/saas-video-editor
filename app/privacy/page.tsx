@@ -219,7 +219,9 @@ const doc: LegalDoc = {
             your projects, clips and files, the words spoken in a clip, how your posts and audience are doing, or your
             plan, balances and recent payments. We never send your password, your email address or your card details.
             The conversation is kept for 90 days, or until you start a new chat. We also keep a count of what each
-            reply used and cost, without what was said.
+            reply used and cost, without what was said, and a record of anything Clipiro AI changed or asked to change
+            for you: what it was, whether you approved it, and when. That record stays until you delete your account,
+            and is part of your data download.
           </p>
 
           <h3>AI Photo Editor (Google Gemini and fal.ai)</h3>

@@ -52,7 +52,7 @@ export async function accountExportJob(payload: AccountExportPayload): Promise<v
     const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw new Error(`User ${userId} not found`);
 
-    const [projects, assets, purchases, loginEvents, activityEvents, notificationPreference, socialAccounts, competitorProfiles, socialGoals, clipCollections] = await Promise.all([
+    const [projects, assets, purchases, loginEvents, activityEvents, notificationPreference, socialAccounts, competitorProfiles, socialGoals, clipCollections, assistantMessages, assistantActions] = await Promise.all([
       prisma.project.findMany({
         where: { userId },
         include: { clips: { select: { id: true, title: true, startSec: true, endSec: true, status: true, videoUrl: true, createdAt: true } } },
@@ -79,6 +79,8 @@ export async function accountExportJob(payload: AccountExportPayload): Promise<v
         where: { userId },
         select: { id: true, name: true, createdAt: true, items: { select: { clipId: true, addedAt: true } } },
       }),
+      prisma.assistantMessage.findMany({ where: { userId }, orderBy: { createdAt: "asc" }, select: { role: true, text: true, createdAt: true } }),
+      prisma.assistantAction.findMany({ where: { userId }, orderBy: { createdAt: "asc" }, select: { title: true, status: true, items: true, createdAt: true, finishedAt: true, undoneAt: true } }),
     ]);
 
     const assetsWithUrls = await Promise.all(
@@ -118,6 +120,8 @@ export async function accountExportJob(payload: AccountExportPayload): Promise<v
       // Signup and download records (lib/user-events.ts).
       activity: activityEvents,
       notificationPreferences: notificationPreference,
+      // The chat as it stands, and everything it did or asked to do.
+      clipiroAi: { messages: assistantMessages, actions: assistantActions },
       social: {
         accounts: socialAccounts,
         accountSnapshots: socialAccountSnapshots,

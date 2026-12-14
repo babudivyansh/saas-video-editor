@@ -98,6 +98,41 @@ export const assistantLinkSchema = z.object({
 });
 export type AssistantLink = z.infer<typeof assistantLinkSchema>;
 
+/** One row of an action card: a project, a clip, a post… */
+export const assistantActionItemSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  detail: z.string().optional(),
+  cost: z.object({ minutes: z.number().int().optional(), credits: z.number().int().optional() }).optional(),
+  /** Set once it has run. */
+  state: z.enum(["done", "failed", "skipped"]).optional(),
+  /** Why it wasn't done: still rendering, already like that, no longer there, cut off by a restart, or an error. */
+  note: z.enum(["busy", "same", "gone", "interrupted", "error"]).optional(),
+});
+export type AssistantActionItem = z.infer<typeof assistantActionItemSchema>;
+
+/** Something Clipiro AI did, or is asking to do (lib/assistant/actions.ts). */
+export const assistantActionSchema = z.object({
+  id: z.string(),
+  /** Picks the card's words in each language; `title` is the English, for a page that doesn't know it. */
+  kind: z.string(),
+  title: z.string(),
+  name: z.string().nullable(),
+  danger: z.boolean(),
+  status: z.enum(["pending", "running", "done", "failed", "cancelled", "expired", "undone"]),
+  items: z.array(assistantActionItemSchema),
+  /** Before: where to do it by hand. After: where the result is. */
+  href: z.string().nullable(),
+  undoable: z.boolean(),
+  /** 0–100 while a background job runs. */
+  progress: z.number().nullable(),
+  /** They don't have enough for it. */
+  short: z.object({ unit: z.enum(["minutes", "credits"]), need: z.number(), have: z.number() }).nullable(),
+  /** About the last press: the card changed and needs another look, or Undo didn't work. */
+  notice: z.enum(["changed", "undo_failed", "undo_changed"]).nullable(),
+});
+export type AssistantActionView = z.infer<typeof assistantActionSchema>;
+
 /** hooks, caption, best_time and autoclip are the Android app's; the rest are web only (lib/assistant/cards.ts). */
 export const assistantCardSchema = z.discriminatedUnion("type", [
   /** find_hooks: a project's strongest clips. */
@@ -122,6 +157,8 @@ export const assistantCardSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("autoclip"), assetId: z.string(), name: z.string(), durationSec: z.number().nullable(), estimatedMinutes: z.number().int() }),
   /** open_page, search_library, get_help…: places to go. */
   z.object({ type: z.literal("links"), items: z.array(assistantLinkSchema).min(1) }),
+  /** Anything that changes something. Re-read from the database each time the conversation is opened. */
+  z.object({ type: z.literal("action"), action: assistantActionSchema }),
   /** get_balance: what's left and where it went. */
   z.object({
     type: z.literal("balance"),

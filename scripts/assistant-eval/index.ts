@@ -66,11 +66,11 @@ async function main() {
         try {
           const out = await runAssistant(
             {
-              ctx: { userId: "eval", tz: "Asia/Kolkata", now: new Date("2026-12-14T06:00:00Z"), client: "web", isAdmin: false },
+              ctx: { userId: "eval", tz: "Asia/Kolkata", now: new Date("2026-12-14T06:00:00Z"), client: "web", isAdmin: false, canAct: true },
               history: toHistory(c.before ?? []),
               text: c.text,
               tools: fixtureTools(calls),
-              startChat: (from) => chatOn(model, from, { systemInstruction: systemInstruction("web"), tools: declarationsFor({ client: "web" }) }),
+              startChat: (from) => chatOn(model, from, { systemInstruction: systemInstruction("web", true), tools: declarationsFor({ client: "web", canAct: true }) }),
               usage,
             },
             () => {},

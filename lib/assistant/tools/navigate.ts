@@ -63,7 +63,11 @@ export const NAVIGATE_TOOLS: Record<string, Tool> = {
         ...clips.map((c) => ({ kind: "clip" as const, label: c.title ?? "Clip", detail: `Clip from ${c.project.title}`, href: clipHref(c.projectId, c.id) })),
         ...assets.map((a) => ({ kind: "asset" as const, label: a.name, detail: `${a.kind[0]!.toUpperCase()}${a.kind.slice(1)} in Assets`, href: `/dashboard/assets/${encodeURIComponent(a.id)}` })),
       ];
-      if (!items.length) return { result: { found: 0, note: "Nothing has that name. If they used another language, try once more in English, or call list_projects." } };
+      if (!items.length) {
+        // Often the name was said in another language ("शादी" for "Wedding…"): with the latest titles the model can see which was meant.
+        const latest = await prisma.project.findMany({ where: { userId: ctx.userId }, orderBy: { createdAt: "desc" }, take: 8, select: { id: true, title: true } });
+        return { result: { found: 0, latestProjects: latest, note: "Nothing has that name. If one of the latest projects is clearly what they mean, in another language or spelling, use it; otherwise ask." } };
+      }
       return {
         card: { type: "links", items },
         result: {

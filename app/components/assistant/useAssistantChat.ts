@@ -5,7 +5,7 @@
 // mid-reply doesn't lose the reply, and the page and overlay show one chat.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { AssistantAbout, AssistantCard, AssistantMessage } from "@clipiro/shared";
+import type { AssistantAbout, AssistantActionView, AssistantCard, AssistantMessage } from "@clipiro/shared";
 import { ChatRefused, sendMessage } from "./stream";
 
 export interface ChatMessage extends AssistantMessage {
@@ -36,9 +36,14 @@ export interface AssistantChat {
   refresh: () => Promise<void>;
   send: (text: string, about?: AssistantAbout, retryId?: string) => Promise<void>;
   stop: () => void;
+  /** An action card moved on: pressed, undone, or its job got further. */
+  updateAction: (action: AssistantActionView) => void;
   /** False if it couldn't be cleared. */
   clear: () => Promise<boolean>;
 }
+
+const withAction = (cards: AssistantCard[], action: AssistantActionView): AssistantCard[] =>
+  cards.map((c) => (c.type === "action" && c.action.id === action.id ? { type: "action", action } : c));
 
 const EMPTY: LiveReply = { text: "", cards: [], status: null };
 
@@ -50,6 +55,8 @@ export function useAssistantChat(): AssistantChat {
   const [announce, setAnnounce] = useState("");
   const running = useRef<AbortController | null>(null);
   const seq = useRef(0);
+  /** Cards pressed while their reply was still being written: the finished reply arrives with the old state. */
+  const pressed = useRef(new Map<string, AssistantActionView>());
   /** The saved conversation is on screen, not just what was sent from here. */
   const loaded = useRef(false);
 
@@ -66,6 +73,7 @@ export function useAssistantChat(): AssistantChat {
       if (res.status === 503) return setLoad("unavailable");
       if (!res.ok) throw new Error(String(res.status));
       const data = (await res.json()) as { messages: AssistantMessage[]; remaining: number };
+      pressed.current.clear(); // the server's answer is newer
       setMessages(data.messages);
       setRemaining(data.remaining);
       loaded.current = true;
@@ -94,11 +102,17 @@ export function useAssistantChat(): AssistantChat {
     setAnnounce("");
     // Mirrored outside state: needed whole when the reply ends or is stopped.
     let reply = EMPTY;
-    const show = (next: LiveReply) => setLive((reply = next));
+    const show = (next: LiveReply) => {
+      reply = { ...next, cards: [...pressed.current.values()].reduce(withAction, next.cards) };
+      setLive(reply);
+    };
     show(EMPTY);
     let accepted = false;
     let ended = false;
-    const add = (m: ChatMessage) => setMessages((all) => [...all, m]);
+    const add = (m: ChatMessage) => {
+      const cards = m.cards && [...pressed.current.values()].reduce(withAction, m.cards);
+      setMessages((all) => [...all, cards ? { ...m, cards } : m]);
+    };
     const local = (t: string, cards: AssistantCard[] = []): ChatMessage => ({ id: `local_${++seq.current}`, role: "assistant", text: t, createdAt: new Date().toISOString(), local: true, ...(cards.length ? { cards } : {}) });
     const fail = (failure: string | null, code: string | null = null, at = id) => setMessages((m) => m.map((x) => (x.id === at ? { ...x, status: "failed" as const, failure, code } : x)));
 
@@ -146,6 +160,12 @@ export function useAssistantChat(): AssistantChat {
 
   const stop = useCallback(() => running.current?.abort(), []);
 
+  const updateAction = useCallback((action: AssistantActionView) => {
+    pressed.current.set(action.id, action);
+    setMessages((all) => all.map((m) => (m.cards ? { ...m, cards: withAction(m.cards, action) } : m)));
+    setLive((l) => l && { ...l, cards: withAction(l.cards, action) });
+  }, []);
+
   const clear = useCallback(async () => {
     running.current?.abort();
     try {
@@ -158,5 +178,5 @@ export function useAssistantChat(): AssistantChat {
     }
   }, []);
 
-  return { load, messages, live, remaining, announce, refresh, send, stop, clear };
+  return { load, messages, live, remaining, announce, refresh, send, stop, updateAction, clear };
 }

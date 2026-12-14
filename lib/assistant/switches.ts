@@ -11,7 +11,7 @@ import type { RequestClient } from "@/lib/request-client";
 export const ASSISTANT_SWITCHES = {
   assistant: { label: "Clipiro AI, everywhere", detail: "The whole assistant, Android app included.", initial: { mode: "on" } },
   web: { label: "Clipiro AI on the web", detail: "The web chat. Needs the first switch too.", initial: { mode: "admins" } },
-  actions: { label: "Actions", detail: "Anything that changes, spends, posts or deletes. Not used until those tools ship.", initial: { mode: "admins" } },
+  actions: { label: "Actions", detail: "Renaming, organising and deleting from the web chat. Off: it only looks things up.", initial: { mode: "admins" } },
 } as const satisfies Record<string, { label: string; detail: string; initial: Rollout }>;
 export type AssistantSwitch = keyof typeof ASSISTANT_SWITCHES;
 export const ASSISTANT_SWITCH_IDS = Object.keys(ASSISTANT_SWITCHES) as [AssistantSwitch, ...AssistantSwitch[]];
@@ -69,6 +69,12 @@ export function isOpen(rollout: Rollout, id: AssistantSwitch, user: { userId: st
   if (rollout.mode === "on") return true;
   if (rollout.mode === "off") return false;
   return user.isAdmin || (rollout.mode === "percent" && bucketOf(id, user.userId) < rollout.percent);
+}
+
+/** Whether Clipiro AI may change things for this person (and not just look them up). */
+export async function actionsOpenTo(user: { userId: string; isAdmin: boolean }): Promise<boolean> {
+  const s = await getAssistantSwitches();
+  return isOpen(s.assistant, "assistant", user) && isOpen(s.actions, "actions", user);
 }
 
 /** Whether this person can use the chat on `client` now. The only check the routes and the web's entry points use. */

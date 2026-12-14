@@ -6,10 +6,12 @@ import { PLAN_NAME, tierAtLeast } from "@/lib/plans/tiers";
 import { ACCOUNT_TOOLS } from "./account";
 import { AUTOCLIP_TOOLS } from "./autoclip";
 import { CAPTION_TOOLS } from "./captions";
+import { DELETE_TOOLS } from "./delete";
 import { NAVIGATE_TOOLS } from "./navigate";
+import { ORGANISE_TOOLS } from "./organise";
 import { POSTING_TOOLS } from "./posting";
 import { PROJECT_TOOLS } from "./projects";
-import { TOOL_LEVELS, type Tool, type ToolContext, type ToolOutcome } from "./types";
+import { isActTool, TOOL_LEVELS, type ReadTool, type Tool, type ToolContext, type ToolOutcome } from "./types";
 
 // Every tool Clipiro AI can call, one file per product area. The model only
 // picks a tool and fills in its arguments. Whether it may run is decided here,
@@ -23,6 +25,7 @@ export function buildRegistry(...areas: Record<string, Tool>[]): Record<string, 
       if (name in all) throw new Error(`Assistant tool "${name}" is registered twice`);
       if (tool.declaration.name !== name) throw new Error(`Assistant tool "${name}" is declared as "${tool.declaration.name}"`);
       if (!TOOL_LEVELS.includes(tool.level)) throw new Error(`Assistant tool "${name}" has no level`);
+      if (isActTool(tool) && (tool.level === "undo") !== !!tool.undo) throw new Error(`Assistant tool "${name}" is level "${tool.level}" but ${tool.undo ? "has" : "has no"} undo`);
       if (tool.feature && !isMaintenanceFeatureId(tool.feature)) throw new Error(`Assistant tool "${name}" has an unknown feature "${tool.feature}"`);
       all[name] = tool;
     }
@@ -30,32 +33,41 @@ export function buildRegistry(...areas: Record<string, Tool>[]): Record<string, 
   return all;
 }
 
-export const TOOLS = buildRegistry(PROJECT_TOOLS, CAPTION_TOOLS, POSTING_TOOLS, AUTOCLIP_TOOLS, NAVIGATE_TOOLS, ACCOUNT_TOOLS);
+export const TOOLS = buildRegistry(PROJECT_TOOLS, CAPTION_TOOLS, POSTING_TOOLS, AUTOCLIP_TOOLS, NAVIGATE_TOOLS, ACCOUNT_TOOLS, ORGANISE_TOOLS, DELETE_TOOLS);
 
-const offeredTo = (tool: Tool, ctx: Pick<ToolContext, "client">) => !tool.clients || tool.clients.includes(ctx.client);
+type Who = Pick<ToolContext, "client" | "canAct">;
+/** A tool that changes something doesn't exist for someone actions are switched off for. */
+const offeredTo = (tool: Tool, ctx: Who) => (!tool.clients || tool.clients.includes(ctx.client)) && (ctx.canAct || !isActTool(tool));
 
 /** What the model is told about: only what this client can show. */
-export function declarationsFor(ctx: Pick<ToolContext, "client">, tools: Record<string, Tool> = TOOLS): FunctionDeclaration[] {
+export function declarationsFor(ctx: Who, tools: Record<string, Tool> = TOOLS): FunctionDeclaration[] {
   return Object.values(tools).filter((t) => offeredTo(t, ctx)).map((t) => t.declaration);
 }
 
 /** The tool by that name, if this client has it. */
-export function findTool(ctx: Pick<ToolContext, "client">, name: string, tools: Record<string, Tool> = TOOLS): Tool | undefined {
+export function findTool(ctx: Who, name: string, tools: Record<string, Tool> = TOOLS): Tool | undefined {
   const tool = Object.hasOwn(tools, name) ? tools[name] : undefined;
   return tool && offeredTo(tool, ctx) ? tool : undefined;
 }
 
 /**
- * Runs a tool the model asked for, if it may run now. These calls don't pass
- * through proxy.ts, so its per-feature maintenance switch is checked here.
+ * Why this tool may not be used now, or null. These calls don't pass through
+ * proxy.ts, so its per-feature maintenance switch is checked here.
  */
-export async function runTool(ctx: ToolContext, tool: Tool, args: Record<string, unknown>): Promise<ToolOutcome> {
-  // Undo and approval arrive with the actions system (Sprint 3). Until then a
-  // tool that changes anything can't run, whoever registered it.
-  if (tool.level !== "read") return { result: { error: "That action isn't available in the chat yet." } };
-  if (tool.feature && !ctx.isAdmin && (await isFeatureUnderMaintenance(tool.feature))) return { result: { error: FEATURE_MAINTENANCE_MESSAGE } };
+export async function blocked(ctx: ToolContext, tool: Tool): Promise<string | null> {
+  if (isActTool(tool) && !ctx.canAct) return "Clipiro AI can't change anything right now.";
+  if (tool.feature && !ctx.isAdmin && (await isFeatureUnderMaintenance(tool.feature))) return FEATURE_MAINTENANCE_MESSAGE;
   if (tool.minTier && !tierAtLeast(await getUserTier(ctx.userId), tool.minTier)) {
-    return { result: { error: ctx.client === "android" ? "That isn't available on this person's plan." : `That needs the ${PLAN_NAME[tool.minTier]} plan or higher.` } };
+    return ctx.client === "android" ? "That isn't available on this person's plan." : `That needs the ${PLAN_NAME[tool.minTier]} plan or higher.`;
   }
-  return tool.run(ctx, args);
+  return null;
+}
+
+/**
+ * Runs a tool that only looks things up, if it may run now. A tool that changes
+ * something has no `run` at all; it goes through ../actions.ts.
+ */
+export async function runTool(ctx: ToolContext, tool: ReadTool, args: Record<string, unknown>): Promise<ToolOutcome> {
+  const refusal = await blocked(ctx, tool);
+  return refusal ? { result: { error: refusal } } : tool.run(ctx, args);
 }
