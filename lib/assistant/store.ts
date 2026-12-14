@@ -4,6 +4,7 @@ import { getUserTier } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { redis } from "@/lib/redis";
 import type { RequestClient } from "@/lib/request-client";
+import { readActions } from "./actions";
 import type { RunUsage } from "./run";
 
 // Clipiro AI's conversation (one per person, shared by the web and the app),
@@ -30,6 +31,23 @@ export function toMessage(r: Row): AssistantMessage {
   };
 }
 
+/** Action cards as they stand now, not as they were when the reply was written. One whose action is gone drops out. */
+async function withActions(userId: string, messages: AssistantMessage[]): Promise<AssistantMessage[]> {
+  const ids = messages.flatMap((m) => (m.cards ?? []).flatMap((c) => (c.type === "action" ? [c.action.id] : [])));
+  if (!ids.length) return messages;
+  const now = await readActions(userId, ids);
+  return messages.map((m) => {
+    if (!m.cards) return m;
+    const { cards, ...rest } = m;
+    const kept = cards.flatMap((c): AssistantCard[] => {
+      if (c.type !== "action") return [c];
+      const action = now.get(c.action.id);
+      return action ? [{ type: "action", action }] : [];
+    });
+    return kept.length ? { ...rest, cards: kept } : rest;
+  });
+}
+
 /** The conversation, oldest first: the last HISTORY_LIMIT messages within ASSISTANT_KEEP_DAYS. */
 export async function history(userId: string): Promise<AssistantMessage[]> {
   const since = new Date(Date.now() - ASSISTANT_KEEP_DAYS * DAY_MS);
@@ -38,7 +56,7 @@ export async function history(userId: string): Promise<AssistantMessage[]> {
     orderBy: { createdAt: "desc" },
     take: HISTORY_LIMIT,
   });
-  return rows.reverse().map(toMessage);
+  return withActions(userId, rows.reverse().map(toMessage));
 }
 
 export async function save(userId: string, role: "user" | "assistant", text: string, cards: AssistantCard[] = []): Promise<AssistantMessage> {

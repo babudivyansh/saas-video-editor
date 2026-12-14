@@ -5,6 +5,7 @@ import type { AssistantCard, AssistantLink as LinkItem } from "@clipiro/shared";
 import { saveComposerSeed, type ComposerSeed } from "@/app/dashboard/social-tracker/composerSeed";
 import { useToast } from "@/app/components/ui/Toast";
 import { clipEditorHref, clipHref, projectHref } from "@/lib/project-links";
+import { ActionCard } from "./ActionCard";
 import { AssistantLink } from "./AssistantLink";
 
 type Card<T extends AssistantCard["type"]> = Extract<AssistantCard, { type: T }>;
@@ -31,6 +32,8 @@ export function CardView({ card }: { card: AssistantCard }) {
       return <LinksCard items={card.items} />;
     case "balance":
       return <BalanceCard card={card} />;
+    case "action":
+      return <ActionCard action={card.action} />;
     default:
       return null;
   }

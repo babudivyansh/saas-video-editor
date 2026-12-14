@@ -9,9 +9,9 @@ import type { RequestClient } from "@/lib/request-client";
 import { timezoneSchema } from "@/lib/social/schemas";
 import { describeAbout } from "./about";
 import { cardFilter, eventFor, messageFor } from "./cards";
-import { chatOverride, noUsage, runAssistant, toHistory } from "./run";
+import { cardsNow, chatOverride, noUsage, runAssistant, toHistory } from "./run";
 import { allowanceOf, claimReply, clear, giveBack, history, prune, recordReply, releaseReply, remaining, save, takeMessage } from "./store";
-import { assistantOpenTo } from "./switches";
+import { actionsOpenTo, assistantOpenTo } from "./switches";
 
 // Clipiro AI's chat, shared by /api/assistant/messages (web) and
 // /api/mobile/v1/assistant/messages (the Android app). Both see the same
@@ -29,10 +29,12 @@ const tzOf = (req: NextRequest) => {
 };
 
 /** The caller, if Clipiro AI is switched on for them here. */
-async function admit(userId: string, client: RequestClient): Promise<{ isAdmin: boolean } | null> {
+export async function admit(userId: string, client: RequestClient): Promise<{ isAdmin: boolean; canAct: boolean } | null> {
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
   const who = { userId, isAdmin: user?.role === "ADMIN" };
-  return (await assistantOpenTo(who, client)) ? { isAdmin: who.isAdmin } : null;
+  if (!(await assistantOpenTo(who, client))) return null;
+  // Only the web can show action cards.
+  return { isAdmin: who.isAdmin, canAct: client === "web" && (await actionsOpenTo(who)) };
 }
 
 /** GET → { messages, remaining, limit } */
@@ -123,7 +125,7 @@ export async function sendToChat(req: NextRequest, auth: TokenPayload, client: R
       let outcome: "done" | "stopped" | "failed" = "done";
       try {
         const reply = await runAssistant(
-          { ctx: { userId, tz, now: new Date(), client, isAdmin: caller.isAdmin }, history: toHistory(earlier), text: about ? `${about}\n${body.data.text}` : body.data.text, startChat: chatOverride(), signal: stop.signal, usage },
+          { ctx: { userId, tz, now: new Date(), client, ...caller, req }, history: toHistory(earlier), text: [cardsNow(earlier), about, body.data.text].filter(Boolean).join("\n"), startChat: chatOverride(), signal: stop.signal, usage },
           (e) => {
             if (e.type === "text" || e.type === "card") wrote = true;
             send(e);

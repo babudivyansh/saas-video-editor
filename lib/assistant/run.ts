@@ -1,11 +1,13 @@
 import type { Content, Part } from "@google/generative-ai";
-import type { AssistantCard, AssistantStreamEvent } from "@clipiro/shared";
+import type { AssistantActionView, AssistantCard, AssistantStreamEvent } from "@clipiro/shared";
 import { logger } from "@/lib/logger";
 import type { RequestClient } from "@/lib/request-client";
 import { geminiChat, type ChatLike, type StartChat } from "./chat";
 import { ASSISTANT_MODEL, costUsd } from "./model";
+import { proposeAction } from "./actions";
+import { withoutNotes } from "./notes";
 import { declarationsFor, findTool, runTool, TOOLS } from "./tools";
-import type { Tool, ToolContext } from "./tools/types";
+import { isActTool, type Tool, type ToolContext } from "./tools/types";
 
 // Clipiro AI's loop. Text streams out as it's written; when the model calls
 // tools, the registry decides whether they may run (./tools/index.ts), their
@@ -14,6 +16,8 @@ import type { Tool, ToolContext } from "./tools/types";
 
 /** Model rounds per message. The web answers bigger requests. */
 export const MAX_ROUNDS: Record<RequestClient, number> = { android: 4, web: 8 };
+/** Changes one message can make or ask for. A bigger job is done in parts, with the person watching. */
+export const MAX_ACTIONS = 5;
 /** Earlier messages the model is sent (the screen shows more). */
 export const HISTORY_FOR_MODEL = 20;
 
@@ -38,6 +42,12 @@ To find something by name, call search_library. When they just want to go somewh
 Links and buttons come only from tools: never write a URL or a link yourself. Call open_page before you tell someone where to go, every time; without it they see no button. To cancel or resume a plan, that's billing-manage.
 If a line in [square brackets] says what they have open, that is what "this" means; use its ids and don't mention the brackets.`;
 
+/** Rules for changing things, for people that's switched on for. */
+const ACT_RULES = `You can also change things. Look up the ids first, then call the tool; never guess an id, and if it isn't clear which one they mean, ask.
+Renaming, copying, favourites, collections, folders, tags and the archive happen at once, with an Undo button: just do what they asked and say so in a few words. Do only what they asked for in their own message.
+Deleting for good only shows a card, and happens only if they press its button. Never say it is deleted, and if they type "yes" or "do it", tell them to press the button on the card; don't make the card again.
+A line in [square brackets] about cards says how they stand now. Trust it over anything said before, and don't write such lines yourself.`;
+
 /** The real screens, so it never sends anyone to one that doesn't exist. */
 const SCREENS: Record<RequestClient, string> = {
   android: `Screens in the app: Home; Projects (projects, clips and Assets; rename and delete are here); Create (AutoClip, the editor, and the AI tools for images, voice, captions and dubbing); Social (posting, scheduling, connected accounts, insights); You (brand kit, voices, notifications, security, account).`,
@@ -50,9 +60,9 @@ const PRICES_RULE: Record<RequestClient, string> = {
   web: "Don't quote prices: say they're on the plans page and call open_page billing-plans. Balances and limits come only from tools.",
 };
 
-export function systemInstruction(client: RequestClient): string {
+export function systemInstruction(client: RequestClient, canAct = false): string {
   const where = client === "android" ? "inside the Clipiro app" : "on the Clipiro website";
-  return `You are Clipiro AI, the assistant ${where}. Clipiro turns long videos into short clips (AutoClip), edits them, and posts them.\n${RULES(client)}\n${client === "web" ? `${WEB_RULES}\n` : ""}${SCREENS[client]}\n${PRICES_RULE[client]}`;
+  return `You are Clipiro AI, the assistant ${where}. Clipiro turns long videos into short clips (AutoClip), edits them, and posts them.\n${RULES(client)}\n${client === "web" ? `${WEB_RULES}\n${canAct ? `${ACT_RULES}\n` : ""}` : ""}${SCREENS[client]}\n${PRICES_RULE[client]}`;
 }
 
 /** Tests (and a live check without a Gemini key) stand in a model here. */
@@ -62,9 +72,36 @@ export const setAssistantChat = (fn: StartChat | undefined) => {
 };
 export const chatOverride = () => override;
 
-/** Earlier turns as Gemini history (text only; cards were shown, not said). */
-export function toHistory(messages: { role: string; text: string }[]): Content[] {
+/** What became of the action cards under a reply, so the model doesn't guess or contradict them. */
+const STANDING: Record<AssistantActionView["status"], string> = {
+  pending: "waiting for them to press the button; NOT done",
+  running: "under way",
+  done: "done",
+  failed: "failed; nothing changed",
+  cancelled: "they cancelled it; NOT done",
+  expired: "expired before they pressed it; NOT done",
+  undone: "done, then undone by them",
+};
+// Titles and labels carry names the person chose: quoted, and on one line.
+const describeCard = (a: AssistantActionView) => `${JSON.stringify(a.title)} (${a.items.slice(0, 3).map((i) => JSON.stringify(i.label)).join(", ")}${a.items.length > 3 ? ", …" : ""})`;
+const actionsIn = (cards: AssistantCard[] | undefined) => (cards ?? []).flatMap((c) => (c.type === "action" ? [c.action] : []));
+const standing = (cards: AssistantCard[] | undefined) => actionsIn(cards).map((a) => `[card: ${describeCard(a)}: ${STANDING[a.status]}]`);
+
+/**
+ * How the latest cards stand, to go with the next question. Without it the
+ * model believed its own last words ("press the button to delete it") over
+ * the card in its history, and told someone who had pressed it that nothing
+ * was deleted (live, 2026-12-14).
+ */
+export function cardsNow(messages: { cards?: AssistantCard[] }[]): string | null {
+  const latest = messages.flatMap((m) => actionsIn(m.cards)).slice(-3);
+  return latest.length ? `[How the cards stand now, whatever was said before: ${latest.map((a) => `${describeCard(a)}: ${a.status === "done" && a.danger ? "they pressed the button and it is done" : STANDING[a.status]}`).join("; ")}]` : null;
+}
+
+/** Earlier turns as Gemini history: text, and how any action card stands. Other cards were shown, not said. */
+export function toHistory(messages: { role: string; text: string; cards?: AssistantCard[] }[]): Content[] {
   const turns = messages
+    .map((m) => ({ role: m.role, text: [m.text, ...standing(m.cards)].join("\n") }))
     .filter((m) => m.text.trim())
     .slice(-HISTORY_FOR_MODEL)
     .map((m) => ({ role: m.role === "user" ? "user" : "model", parts: [{ text: m.text }] }));
@@ -119,11 +156,12 @@ export async function runAssistant(opts: RunOptions, emit: (e: AssistantStreamEv
   const { ctx, signal, tools = TOOLS, usage = noUsage() } = opts;
   const chat = opts.startChat
     ? opts.startChat(opts.history)
-    : geminiChat(opts.history, { systemInstruction: systemInstruction(ctx.client), tools: declarationsFor(ctx, tools) });
+    : geminiChat(opts.history, { systemInstruction: systemInstruction(ctx.client, ctx.canAct), tools: declarationsFor(ctx, tools) });
   const cards: AssistantCard[] = [];
   let text = "";
+  let acted = 0;
   let request: string | Part[] = opts.text;
-  const stopped = (): RunResult => ({ text: text.trim(), cards, stopped: true });
+  const stopped = (): RunResult => ({ text: withoutNotes(text).trim(), cards, stopped: true });
 
   for (let round = 0; round < MAX_ROUNDS[ctx.client]; round++) {
     if (signal?.aborted) return stopped();
@@ -153,7 +191,7 @@ export async function runAssistant(opts: RunOptions, emit: (e: AssistantStreamEv
         usage.costUsd += costUsd(used);
       }
     }
-    if (!calls.length) return { text: text.trim(), cards };
+    if (!calls.length) return { text: withoutNotes(text).trim(), cards };
 
     const responses: Part[] = [];
     for (const call of calls) {
@@ -169,7 +207,12 @@ export async function runAssistant(opts: RunOptions, emit: (e: AssistantStreamEv
       usage.tools.push(call.name);
       emit({ type: "status", label: tool.status });
       try {
-        const out = await runTool(ctx, tool, (call.args ?? {}) as Record<string, unknown>);
+        const args = (call.args ?? {}) as Record<string, unknown>;
+        if (isActTool(tool) && ++acted > MAX_ACTIONS) {
+          answer({ error: `That's ${MAX_ACTIONS} changes for one message, the most allowed. Say what's done and ask if they want to go on.` });
+          continue;
+        }
+        const out = isActTool(tool) ? await proposeAction(ctx, call.name, tool, args) : await runTool(ctx, tool, args);
         if (out.card) {
           cards.push(out.card);
           emit({ type: "card", card: out.card });
@@ -183,5 +226,5 @@ export async function runAssistant(opts: RunOptions, emit: (e: AssistantStreamEv
     request = responses;
   }
   // Still calling tools after the last round: stop, with what it has.
-  return { text: text.trim() || "I couldn’t finish that one. Try asking it a simpler way.", cards };
+  return { text: withoutNotes(text).trim() || "I couldn’t finish that one. Try asking it a simpler way.", cards };
 }

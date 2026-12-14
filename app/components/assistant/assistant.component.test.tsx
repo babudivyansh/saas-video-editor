@@ -226,6 +226,118 @@ describe("cards", () => {
   });
 });
 
+describe("action cards", () => {
+  const action = (over: object = {}) => ({
+    id: "act1", kind: "deleteClips", title: "Delete 2 clips for good", name: null, danger: true, status: "pending",
+    items: [{ id: "c1", label: "First clip", detail: "Ep. 42" }, { id: "c2", label: "Second clip" }],
+    href: "/dashboard/projects", undoable: false, progress: null, short: null, notice: null, ...over,
+  });
+  const pressed: { url: string; body: unknown }[] = [];
+  let answer: () => Response;
+  const show = async (a: object) => {
+    pressed.length = 0;
+    history = { messages: [saved("m1", "assistant", "Here", [{ type: "action", action: a }])], remaining: 3, limit: 20 };
+    const plain = fetch as unknown as (u: string, i?: RequestInit) => Promise<Response>;
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
+      if (!url.includes("/actions/")) return plain(url, init);
+      pressed.push({ url, body: init.body ? JSON.parse(init.body as string) : undefined });
+      return answer();
+    }));
+    ui(<ChatView />);
+    return screen.findByRole("region", { name: /Delete|Rename|Archive|Start/ });
+  };
+
+  it("wait for the button, drop a row, and send only what's left, once", async () => {
+    let go!: (r: Response) => void;
+    answer = () => undefined as never;
+    const card = await show(action());
+    const slow = new Promise<Response>((r) => (go = r));
+    answer = () => slow as never;
+    expect(within(card).getByText(/Nothing happens until you press/)).toBeInTheDocument();
+    expect(within(card).getByText("This can’t be undone.")).toBeInTheDocument();
+    expect(pressed).toEqual([]);
+
+    await userEvent.click(within(card).getByRole("button", { name: "Leave out Second clip" }));
+    expect(within(card).queryByText("Second clip")).toBeNull();
+    expect(screen.getByRole("region", { name: "Delete 1 clip" })).toBeInTheDocument();
+    const button = within(card).getByRole("button", { name: "Delete for good" });
+    await userEvent.dblClick(button);
+    expect(button).toBeDisabled();
+    expect(pressed).toEqual([{ url: "/api/assistant/actions/act1/confirm", body: { items: ["c1"] } }]);
+    go(Response.json({ action: action({ status: "done", items: [{ id: "c1", label: "First clip", state: "done" }] }) }));
+    expect(await within(card).findByText("Done")).toBeInTheDocument();
+    expect(within(card).queryByRole("button")).toBeNull(); // nothing to press any more, and no Undo
+  });
+
+  it("cancel", async () => {
+    answer = () => Response.json({ action: action({ status: "cancelled" }) });
+    const card = await show(action());
+    await userEvent.click(within(card).getByRole("button", { name: "Cancel" }));
+    expect(await within(card).findByText("Cancelled. Nothing was changed.")).toBeInTheDocument();
+    expect(pressed[0]!.url).toMatch(/cancel$/);
+  });
+
+  it("ask again when something changed, and say what didn't work", async () => {
+    answer = () => Response.json({ action: action({ notice: "changed", items: [{ id: "c1", label: "Renamed clip" }] }) });
+    const card = await show(action());
+    await userEvent.click(within(card).getByRole("button", { name: "Delete for good" }));
+    expect(await within(card).findByText(/Something has changed/)).toBeInTheDocument();
+    expect(within(card).getByText("Renamed clip")).toBeInTheDocument();
+    answer = () => Response.json({ action: action({ status: "done", items: [{ id: "c1", label: "A", state: "done" }, { id: "c2", label: "B", state: "skipped", note: "busy" }] }) });
+    await userEvent.click(within(card).getByRole("button", { name: "Delete for good" }));
+    expect(await within(card).findByText("1 of 2 done")).toBeInTheDocument();
+    expect(within(card).getByText(/Still working on it/)).toBeInTheDocument();
+  });
+
+  it("undo a small change", async () => {
+    const renamed = (over: object) => action({ kind: "renameProject", title: 'Rename project to "New"', name: "New", danger: false, items: [{ id: "p1", label: "Old", state: "done" }], href: null, ...over });
+    answer = () => Response.json({ action: renamed({ status: "undone" }) });
+    const card = await show(renamed({ status: "done", undoable: true }));
+    expect(card).toHaveAccessibleName("Rename the project to “New”");
+    await userEvent.click(within(card).getByRole("button", { name: "Undo" }));
+    expect(await within(card).findByText("Undone")).toBeInTheDocument();
+    expect(within(card).queryByRole("button", { name: "Undo" })).toBeNull();
+  });
+
+  it("keep the button when the press didn't get through", async () => {
+    answer = () => { throw new TypeError("offline"); };
+    const card = await show(action());
+    await userEvent.click(within(card).getByRole("button", { name: "Delete for good" }));
+    expect(await within(card).findByRole("alert")).toHaveTextContent("Couldn’t reach Clipiro");
+    expect(within(card).getByRole("button", { name: "Delete for good" })).toBeEnabled();
+  });
+
+  it("show the price, and Top up instead when there isn't enough; English when it doesn't know the kind", async () => {
+    const card = await show(action({ kind: "fromTheFuture", title: "Start AutoClip", danger: false, items: [{ id: "v", label: "Ep. 42", cost: { minutes: 59 } }], short: { unit: "minutes", need: 59, have: 12 } }));
+    expect(card).toHaveAccessibleName("Start AutoClip");
+    expect(within(card).getByText("Total: 59 Clip Minutes")).toBeInTheDocument();
+    expect(within(card).getByText("This needs 59 Clip Minutes and you have 12.")).toBeInTheDocument();
+    expect(within(card).queryByRole("button", { name: "Go ahead" })).toBeNull();
+    await userEvent.click(within(card).getByRole("button", { name: "Top up" }));
+    expect(h.openBilling).toHaveBeenCalledWith({ tab: "topup", view: undefined });
+  });
+
+  it("follow a job until it ends", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const running = (progress: number) => action({ kind: "x", title: "Start AutoClip", danger: false, status: "running", progress });
+      answer = () => Response.json({ action: running(60) });
+      const card = await show(running(10));
+      expect(within(card).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "10");
+      await vi.advanceTimersByTimeAsync(3100);
+      await waitFor(() => expect(within(card).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "60"));
+      answer = () => Response.json({ action: action({ kind: "x", title: "Start AutoClip", danger: false, status: "done", items: [{ id: "v", label: "Ep. 42", state: "done" }] }) });
+      await vi.advanceTimersByTimeAsync(3100);
+      await waitFor(() => expect(within(card).getByText("Done")).toBeInTheDocument());
+      const looks = pressed.length;
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(pressed).toHaveLength(looks);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe("the ways in", () => {
   it("draw nothing while it's off for this person", () => {
     h.user = {};

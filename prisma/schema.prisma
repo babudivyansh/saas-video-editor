@@ -217,6 +217,7 @@ model User {
   socialPosts         ClipPublish[]
   assistantMessages   AssistantMessage[]
   assistantReplies    AssistantReply[]
+  assistantActions    AssistantAction[]
   contentReports      ContentReport[]
   clipCollections     ClipCollection[]
   clonedVoices        ClonedVoice[]
@@ -2316,6 +2317,38 @@ model AssistantReply {
   createdAt    DateTime @default(now())
 
   @@index([createdAt])
+  @@index([userId, createdAt])
+}
+
+// Everything Clipiro AI changed, or asked to change: what was shown, whether
+// the person approved it and when, and how it went (lib/assistant/actions.ts).
+// Kept when the chat is cleared: it is the record of who approved what.
+model AssistantAction {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tool       String
+  kind       String
+  title      String
+  name       String?
+  danger     Boolean   @default(false)
+  status     String // pending | running | done | failed | cancelled | expired | undone
+  /// What it works on: fixed when the card is made, so what runs is what was shown.
+  payload    Json
+  /// The card's rows, with how each one went.
+  items      Json
+  /// What Undo needs, while it can still be undone.
+  undo       Json?
+  href       String?
+  /// A lib/mobile/jobs.ts job id, when it goes on in the background.
+  jobId      String?
+  client     String // web | android
+  createdAt  DateTime  @default(now())
+  expiresAt  DateTime?
+  startedAt  DateTime?
+  finishedAt DateTime?
+  undoneAt   DateTime?
+
   @@index([userId, createdAt])
 }
 
