@@ -216,6 +216,7 @@ model User {
   // Posts to social accounts (Social Studio, mobile Phase 11.3).
   socialPosts         ClipPublish[]
   assistantMessages   AssistantMessage[]
+  assistantReplies    AssistantReply[]
   contentReports      ContentReport[]
   clipCollections     ClipCollection[]
   clonedVoices        ClonedVoice[]
@@ -2295,6 +2296,26 @@ model AssistantMessage {
   cards     Json?
   createdAt DateTime @default(now())
 
+  @@index([userId, createdAt])
+}
+
+// What one Clipiro AI reply used (never what was said). Its own table because
+// "New chat" deletes the messages, and spend has to survive that.
+model AssistantReply {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  client       String // web | android
+  outcome      String // done | stopped | failed
+  model        String
+  rounds       Int
+  tools        String[]
+  inputTokens  Int
+  outputTokens Int
+  costUsd      Float
+  createdAt    DateTime @default(now())
+
+  @@index([createdAt])
   @@index([userId, createdAt])
 }
 

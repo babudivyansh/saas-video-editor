@@ -165,6 +165,7 @@ const EXACT: Record<string, Row> = {
 
   // ── Configuration ──
   "feature_flag.updated": ["Changed feature flag", "config", "change", "flag", "A feature flag was switched, added or deleted."],
+  "assistant_switch.updated": ["Changed who can use Clipiro AI:", "config", "change", "flag", "The assistant, its web chat or its actions were opened or closed to users."],
   "tool.updated": ["Changed tool settings for", "config", "change", "tool", "Tool availability or cost changed."],
   "voice.override_updated": ["Changed voiceover voice", "config", "change", "voice", "A voice was shown, hidden or re-ordered in the voice picker."],
   "model.override_updated": ["Changed AI model settings for", "config", "money", "model", "Model availability or credit cost changed."],

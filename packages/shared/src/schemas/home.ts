@@ -128,7 +128,7 @@ export type AssistantSendRequest = z.infer<typeof assistantSendRequest>;
 /** GET /assistant/messages: the conversation, oldest first, and today's allowance. */
 export const assistantHistoryResponse = z.object({
   messages: z.array(assistantMessageSchema),
-  /** Messages left today (A2: 20 a day on Free, 200 on paid plans). */
+  /** Messages left today (20 a day on Free, 100 on paid plans). */
   remaining: z.number().int().nonnegative(),
   limit: z.number().int().positive(),
 });
@@ -148,8 +148,10 @@ export const assistantStreamEvent = z.discriminatedUnion("type", [
   z.object({ type: z.literal("error"), error: z.string(), code: z.string().optional() }),
 ]);
 export type AssistantStreamEvent = z.infer<typeof assistantStreamEvent>;
-/** How many of these a day (decision A2). */
-export const ASSISTANT_DAILY = { free: 20, paid: 200 } as const;
+/** Messages a day, web and app together (PRD decision D3; was 200 on paid plans). */
+export const ASSISTANT_DAILY = { free: 20, paid: 100 } as const;
+/** And over 30 days, on paid plans. */
+export const ASSISTANT_MONTHLY_PAID = 1500;
 /** Chats are kept this long (decision A3). */
 export const ASSISTANT_KEEP_DAYS = 90;
 

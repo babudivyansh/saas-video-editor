@@ -77,6 +77,7 @@ export const PURGED_USER_MODELS = [
   "TwoFactorRecoveryCode",
   "DeviceToken",
   "AssistantMessage",
+  "AssistantReply", // token counts and cost per reply
   "ContentReport", // reports they sent on their own AI results
   "ClipCollection", // cascades its ClipCollectionItem rows
 ] as const;
@@ -217,6 +218,7 @@ function anonymiseOps(
     prisma.twoFactorRecoveryCode.deleteMany({ where }),
     prisma.deviceToken.deleteMany({ where }),
     prisma.assistantMessage.deleteMany({ where }),
+    prisma.assistantReply.deleteMany({ where }),
     prisma.contentReport.deleteMany({ where }),
     prisma.clipCollection.deleteMany({ where }),
     deleteEmailLogs(userId, email),
