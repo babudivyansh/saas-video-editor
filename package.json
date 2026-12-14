@@ -29,6 +29,7 @@
     "check:trace": "node scripts/check-standalone-trace.mjs",
     "check:gpu": "node scripts/check-gpu-service.mjs",
     "verify:render-runtime": "tsx scripts/verify-render-runtime.ts",
+    "eval:assistant": "tsx scripts/assistant-eval/index.ts",
     "verify:ytdlp": "tsx scripts/verify-ytdlp.ts",
     "typecheck": "tsc --noEmit && npm run typecheck --workspaces --if-present",
     "mobile:install": "npm --prefix apps/mobile ci",

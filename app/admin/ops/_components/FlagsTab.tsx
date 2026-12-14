@@ -10,6 +10,7 @@ import { ConfirmDialog } from "@/app/components/ui/ConfirmDialog";
 import { StatusBadge } from "@/app/components/ui/StatusBadge";
 import { Switch } from "@/app/components/ui/Switch";
 import { useToast } from "@/app/components/ui/Toast";
+import { AssistantSwitches } from "./AssistantSwitches";
 import { postJson, type Headers, type OpsData } from "./types";
 
 export function FlagsTab({ data, headers }: { data: OpsData; headers: Headers }) {
@@ -61,6 +62,8 @@ export function FlagsTab({ data, headers }: { data: OpsData; headers: Headers })
         <p className="text-xs text-fg-subtle mb-3">Incident response: log every non-admin user out immediately. They all have to sign in again.</p>
         <Button variant="danger" size="sm" onClick={() => setRevokeAll(true)}>Revoke all user sessions</Button>
       </Card>
+
+      <AssistantSwitches headers={headers} />
 
       <Card shadow padding="md" className="lg:col-span-2">
         <h2 className="text-sm font-bold text-fg mb-1">Feature flags</h2>
