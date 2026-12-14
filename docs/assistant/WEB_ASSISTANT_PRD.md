@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Version | 1.2 |
+| Version | 1.3 |
 | Date | 2026-12-14 |
-| Status | Approved 2026-12-14, decisions D1–D6 as recommended. **Sprint 1 is built** (branch `feat/web-assistant-s1`); see its "What was built" notes in section 12. |
+| Status | Approved 2026-12-14, decisions D1–D6 as recommended. **Sprint 1 is merged** (PR #587, 2026-12-14). **Sprint 2 is built** (branch `feat/web-assistant-s2`). Progress is in section 12. |
 | Checked against | `origin/main` at `018f3068` (PR #584 merged) |
 
 How to read the claims: **[V]** was checked in the code. **[A]** is an assumption or estimate. **[R]** is a recommendation that needs your approval.
@@ -311,7 +311,7 @@ The last row is the concern. The paid limit of 200 a day was set for a much smal
 - The limit is shared between web and mobile, and changes in one place.
 - Record the real tokens of every reply, and alert when daily spend passes a set amount.
 
-**First measurements, Sprint 1:** $0.0008 to $0.0025 a message with the 6 current tools, far below the estimate. At that rate 1,500 messages cost about $1 to $4. More tools and longer chats will raise it, so keep the limits for now and replace these numbers after the first week of Release 1. If they hold, the paid limit can go back up.
+**First measurements:** $0.0008 to $0.0025 a message in Sprint 1 with 6 tools, and $0.0016 to $0.0023 in Sprint 2 with 12. That is far below the estimate: at that rate 1,500 messages cost about $2 to $4. More tools and longer chats will raise it, so keep the limits for now and replace these numbers after the first week of Release 1. If they hold, the paid limit can go back up.
 
 ## 11. Measuring and testing
 
@@ -334,17 +334,17 @@ The last row is the concern. The paid limit of 200 a day was set for a much smal
 
 Nine sprints of one week each, for one engineer **[A]**. Every sprint ends in one pull request that can be merged. Users get something new in five releases.
 
-| Sprint | Goal | Release |
-|---|---|---|
-| **1. Foundation** | Web can talk to the assistant safely; model chosen | none, hidden |
-| **2. Chat on the web** | People can chat, find things and get help | **Release 1** |
-| **3. Approvals and Undo** | The safety system, plus small reversible changes | admins only |
-| **4. AutoClip and clips** | Video to finished clips inside the chat | **Release 2** |
-| **5. Posting** | Schedule and post by asking | none, admins only |
-| **6. Analytics** | Answers about accounts and posts | **Release 3** |
-| **7. AI and free tools** | Every image, audio and video tool | none, admins only |
-| **8. Languages, brand and settings** | Dubbing, Caption Studio, brand kit, settings, Autopilot | **Release 4** |
-| **9. Editor and finish** | Editor joined in, plans across areas, final checks | **Release 5** |
+| Sprint | Goal | Release | Status |
+|---|---|---|---|
+| **1. Foundation** | Web can talk to the assistant safely; model chosen | none, hidden | ✅ Done, merged 2026-12-14 (PR #587) |
+| **2. Chat on the web** | People can chat, find things and get help | **Release 1** | ✅ Built 2026-12-14. Open to admins; rollout is yours to start |
+| **3. Approvals and Undo** | The safety system, plus small reversible changes | admins only | Next |
+| **4. AutoClip and clips** | Video to finished clips inside the chat | **Release 2** | |
+| **5. Posting** | Schedule and post by asking | none, admins only | |
+| **6. Analytics** | Answers about accounts and posts | **Release 3** | |
+| **7. AI and free tools** | Every image, audio and video tool | none, admins only | |
+| **8. Languages, brand and settings** | Dubbing, Caption Studio, brand kit, settings, Autopilot | **Release 4** | |
+| **9. Editor and finish** | Editor joined in, plans across areas, final checks | **Release 5** | |
 
 **Order matters.** Sprint 3 must finish before any of sprints 4 to 9, because they all use its approval system. After sprint 4, the pairs 5–6 and 7–8 can swap places.
 
@@ -358,21 +358,21 @@ Nine sprints of one week each, for one engineer **[A]**. Every sprint ends in on
 
 ---
 
-### Sprint 1: Foundation
+### Sprint 1: Foundation ✅
 
 **Goal:** the web can use the assistant's server safely, and we know which model to use.
 
-| ID | Task |
-|---|---|
-| S1-1 | Split `lib/assistant/tools.ts` into a registry, one file per area. Each tool declares its level, plan, maintenance feature and clients. A tool without a level is refused |
-| S1-2 | Add `GET / POST / DELETE /api/assistant/messages` with web sign-in, sharing the mobile chat code |
-| S1-3 | Remove unknown card types from mobile answers by default (problem 1 in section 8.5) |
-| S1-4 | Let tools run web routes for a cookie user (problem 2) |
-| S1-5 | Check maintenance switches inside the registry (problem 3) |
-| S1-6 | Write the 100-request test set in English, Hindi and Hinglish. Run it on `gemini-3.5-flash-lite` and one stronger Flash model |
-| S1-7 | Record tokens and cost for every reply |
-| S1-8 | Add the switches: whole assistant, and actions alone. Today's flags are only on or off, so add "admins only" and "a percentage of users" |
-| S1-9 | Apply the new message limits, if you approve D3 |
+| ID | Task | Done |
+|---|---|---|
+| S1-1 | Split `lib/assistant/tools.ts` into a registry, one file per area. Each tool declares its level, plan, maintenance feature and clients. A tool without a level is refused | ✅ |
+| S1-2 | Add `GET / POST / DELETE /api/assistant/messages` with web sign-in, sharing the mobile chat code | ✅ |
+| S1-3 | Remove unknown card types from mobile answers by default (problem 1 in section 8.5) | ✅ |
+| S1-4 | Let tools run web routes for a cookie user (problem 2) | ✅ |
+| S1-5 | Check maintenance switches inside the registry (problem 3) | ✅ |
+| S1-6 | Write the 100-request test set in English, Hindi and Hinglish. Run it on `gemini-3.5-flash-lite` and one stronger Flash model | ✅ |
+| S1-7 | Record tokens and cost for every reply | ✅ |
+| S1-8 | Add the switches: whole assistant, and actions alone. Today's flags are only on or off, so add "admins only" and "a percentage of users" | ✅ |
+| S1-9 | Apply the new message limits, if you approve D3 | ✅ |
 
 **Done when:** the 6 existing tools answer through the web endpoints; the Android app's tests still pass; the model is chosen from test results.
 
@@ -384,25 +384,44 @@ Nine sprints of one week each, for one engineer **[A]**. Every sprint ends in on
 - Known weakness: asked for a caption on a general topic, the model sometimes writes it as text instead of a caption card.
 - Not yet used by any tool: `lib/assistant/call-route.ts` (S1-4) waits for the first action in Sprint 3.
 
-### Sprint 2: Chat on the web (Release 1)
+### Sprint 2: Chat on the web (Release 1) ✅
 
 **Goal:** anyone can open Clipiro AI on the web, ask questions and get to the right place.
 
-| ID | Task |
-|---|---|
-| S2-1 | Build the page `/dashboard/assistant` and its sidebar link |
-| S2-2 | Add the "Ask Clipiro AI" button and the full-screen overlay |
-| S2-3 | Build streaming replies, Stop, Retry, New chat, Copy, and every state in section 7.3 except approvals and progress |
-| S2-4 | Show the 4 existing cards: hooks, caption, best time, AutoClip setup |
-| S2-5 | New tools: open a page, search everything, help articles, balance and spending, plan and invoice questions, why a job failed |
-| S2-6 | Hand-over links for billing, security and account (L3) |
-| S2-7 | Context chip for the open project, clip or post |
-| S2-8 | Home input line, and the "Ask Clipiro AI" row when search finds nothing |
-| S2-9 | Report a reply from the web |
-| S2-10 | Admin card: messages, users, cost per day, reports |
-| S2-11 | Update the privacy page and write a help article |
+| ID | Task | Done |
+|---|---|---|
+| S2-1 | Build the page `/dashboard/assistant` and its sidebar link | ✅ |
+| S2-2 | Add the "Ask Clipiro AI" button and the full-screen overlay | ✅ |
+| S2-3 | Build streaming replies, Stop, Retry, New chat, Copy, and every state in section 7.3 except approvals and progress | ✅ |
+| S2-4 | Show the 4 existing cards: hooks, caption, best time, AutoClip setup | ✅ |
+| S2-5 | New tools: open a page, search everything, help articles, balance and spending, plan and invoice questions, why a job failed | ✅ |
+| S2-6 | Hand-over links for billing, security and account (L3) | ✅ |
+| S2-7 | Context chip for the open project, clip or post | ✅ |
+| S2-8 | Home input line, and the "Ask Clipiro AI" row when search finds nothing | ✅ |
+| S2-9 | Report a reply from the web | ✅ |
+| S2-10 | Admin card: messages, users, cost per day, reports | ✅ |
+| S2-11 | Update the privacy page and write a help article | ✅ |
 
 **Done when:** the chat works by keyboard and on a phone; a conversation started on the web opens in the current Android app; real cost per message is visible to admins.
+
+**What was built (2026-12-14):** all eleven tasks.
+
+- **Where it is:** the page `/dashboard/assistant`, the sidebar, an "Ask Clipiro AI" button on every dashboard page, a question box on Home, and the search box when it finds nothing.
+- **What it can look up now:** the 6 tools from the app, plus opening any of 45 screens, searching the library, 10 help articles, balance, payments, and why something failed with any refund.
+- **Nothing is changed by it.** For anything else it shows a button to the right screen.
+- **Admin numbers:** Admin → Analytics → Clipiro AI. Staff are emailed once on a day the cost passes $5 (section 10).
+- **Request set:** grown to 123 requests. Three final runs passed 119 to 122, with nothing unsafe.
+- **Measured cost:** about $0.0016 a message in the request set and $0.0023 in the live check.
+
+Differences from the plan:
+
+- The context chip covers projects, clips and files. Posts have no page of their own, so it can't tell which post is open.
+- On Home and in search, pressing Enter sends the question straight away instead of only filling it in.
+- Suggestions are the same four for everyone. Ones that fit the account are S4-7.
+- Short progress lines ("Looking at your projects…") are in English in every language.
+- The 12 translations were written by AI and need a fluent reader (S9-6 covers Hindi and Hinglish only).
+
+**To release:** Admin → Operations → Flags & maintenance → "Clipiro AI on the web". Admins, then 10%, then everyone, at least two days each.
 
 **After release:** watch for one week, then replace the estimates in section 10 with real numbers.
 
@@ -544,9 +563,9 @@ Android actions (a separate app update), a 30-day trash, voice dictation and mor
 - [ ] Every row in section 5.1 works, or is clearly handed to the right screen.
 - [ ] No spend, post or deletion exists without an approved `AssistantAction`.
 - [ ] The price on a card always equals the amount charged.
-- [ ] The current Android app still opens its chat after web use.
+- [x] The current Android app still opens its chat after web use. (Covered by tests; not yet tried on a phone.)
 - [ ] The 100-request test passes on the live model.
-- [ ] Real cost per message is known, and the limits are set from it.
+- [ ] Real cost per message is known, and the limits are set from it. (Recorded since Sprint 1; waiting for real users.)
 
 ## 13. Risks
 

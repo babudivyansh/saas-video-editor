@@ -16,7 +16,7 @@ import {
   SUBSCRIPTION_ROLLOVER_CAP_MULTIPLIER,
 } from "@/lib/plans/tiers";
 import { FREE_TOOL_DAILY_CAPS } from "@/lib/free-tools";
-import { MONEY_BACK_DAYS } from "@clipiro/shared";
+import { ASSISTANT_DAILY, ASSISTANT_KEEP_DAYS, ASSISTANT_MONTHLY_PAID, MONEY_BACK_DAYS } from "@clipiro/shared";
 
 export interface HelpArticle {
   slug: string;
@@ -133,6 +133,22 @@ export const HELP_ARTICLES: HelpArticle[] = [
       { lead: "Downloader limits.", text: `The downloaders use no credits on any plan, up to ${FREE_TOOL_DAILY_CAPS["youtube-downloader"]} downloads a day per account. Only download videos you own or have the right to reuse.` },
       { lead: "Failed jobs.", text: "A failed AutoClip run or export returns its Clip Minutes to your balance automatically. If any tool takes credits and delivers nothing because of an error on our side, contact support and we'll restore them." },
       { text: "If a tool is temporarily disabled you'll see a notice instead of a charge — this happens during upstream provider incidents and resolves without action from you." },
+    ],
+  },
+  {
+    slug: "clipiro-ai-assistant",
+    category: "Tools & editor",
+    title: "Clipiro AI, your assistant",
+    summary: "What you can ask it, what it can see, and its daily limits.",
+    metaDescription: `Ask Clipiro AI to find your best hooks, write captions, pick a posting time or check your balance. Free on every plan, with ${ASSISTANT_DAILY.free} messages a day on Starter.`,
+    updatedAt: "2026-12-14",
+    paragraphs: [
+      { text: "Clipiro AI is a chat that knows your Clipiro account. Open it from the sidebar, from the button at the top of any dashboard page, or in the Android app. It's one conversation, so you can start on your computer and carry on from your phone. If you don't see it on the web yet, it hasn't reached your account: we're opening it up gradually." },
+      { lead: "What you can ask.", text: "Find the strongest hooks in a project, write a caption for a clip, work out when to post, set up an AutoClip run, search your projects and Assets, check your Clip Minutes and AI credits, or find out why something failed. Ask in the language you like, including Hindi and Hinglish." },
+      { lead: "What it won't do by itself.", text: "It can't spend your minutes or credits, post, delete or change anything. When you ask for something like that, it gives you a button to the page where you can do it. It never needs your password, a code or your card number, so don't type them in the chat." },
+      { lead: "This project, this clip.", text: "Open the chat while you're looking at a project, clip or file and it knows what \"this one\" means. Remove the label above the message box if you'd rather it didn't." },
+      { lead: "Limits.", text: `Chatting is free: ${ASSISTANT_DAILY.free} messages a day on the Starter plan, and ${ASSISTANT_DAILY.paid} a day (${ASSISTANT_MONTHLY_PAID.toLocaleString("en-US")} a month) on paid plans, shared between the web and the app.` },
+      { lead: "Your messages.", text: `Messages are answered by Google Gemini and kept for ${ASSISTANT_KEEP_DAYS} days. "New chat" deletes the conversation straight away. Clipiro AI can make mistakes, so check anything important, and use Report under a reply if something is wrong with it.` },
     ],
   },
   {

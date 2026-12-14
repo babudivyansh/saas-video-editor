@@ -5,6 +5,8 @@ import { getPlanPriceMinor } from "@/lib/currency";
 import { effectivePlan } from "@/lib/plans/effective-plan";
 import { parseCurrency } from "@/lib/currency-shared";
 import { resignOwnedMediaUrl } from "@/lib/source-url";
+import { assistantOpenTo } from "@/lib/assistant/switches";
+import { logger } from "@/lib/logger";
 
 export async function GET(req: NextRequest) {
   const auth = await getAuthUser(req);
@@ -101,9 +103,17 @@ export async function GET(req: NextRequest) {
     ? { ...user.plan, usdPriceInCents: await getPlanPriceMinor(user.plan.slug, user.plan.priceInPaise, "USD") }
     : null;
 
+  // Whether to show Clipiro AI's button, page link and search row. The chat's
+  // own routes decide for real; a failed read just hides the way in.
+  const assistant = await assistantOpenTo({ userId: user.id, isAdmin: user.role === "ADMIN" }, "web").catch((e: unknown) => {
+    logger.warn("assistant", "switches unreadable", { reason: String(e).slice(0, 200) });
+    return false;
+  });
+
   return NextResponse.json({
     user: {
       ...userFields,
+      assistant,
       // Private bucket: an uploaded avatar needs a signed URL to load.
       avatarUrl: await resignOwnedMediaUrl(userFields.avatarUrl, auth.userId),
       subscriptionCurrency,

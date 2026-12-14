@@ -21,6 +21,7 @@ import { CreditModalProvider } from "@/app/components/billing/CreditModalContext
 import { BillingOverlayProvider, useBillingOverlay } from "@/app/components/billing/BillingOverlayContext";
 import { ReviewPromptProvider } from "@/app/components/reviews/ReviewPromptProvider";
 import { SettingsOverlayProvider, useSettingsOverlay } from "@/app/components/settings/SettingsOverlayContext";
+import { AssistantProvider } from "@/app/components/assistant/AssistantContext";
 import { SkipLink } from "@/app/components/ui/SkipLink";
 
 const CHROMELESS_PREFIXES = ["/dashboard/editor", "/dashboard/admin", "/dashboard/captions"];
@@ -29,6 +30,7 @@ const CHROMELESS_PREFIXES = ["/dashboard/editor", "/dashboard/admin", "/dashboar
 // so e.g. "/dashboard/create/auto-clip" resolves to "create", not falling
 // through to the "/dashboard" catch-all.
 const ROUTE_ACTIVE: { prefix: string; id: string }[] = [
+  { prefix: "/dashboard/assistant", id: "assistant" },
   { prefix: "/dashboard/assets", id: "assets" },
   { prefix: "/dashboard/social-tracker", id: "social" },
   { prefix: "/dashboard/referral", id: "earn" },
@@ -104,6 +106,8 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   //   BillingOverlay — its panel calls useReviewPromptTrigger, so it sits inside
   //   CreditModal   — its 402 modal links into billing, so it sits inside that
   //   SettingsOverlay — its Billing item opens billing, so it sits inside that too
+  //   Assistant — its links open any of the above, so it sits innermost. Not in
+  //     the editor, which has its own AI command bar (PRD section 7.1)
   if (CHROMELESS_PREFIXES.some((p) => pathname.startsWith(p))) {
     return (
       <ReviewPromptProvider>
@@ -121,7 +125,9 @@ export default function DashboardShell({ children }: { children: React.ReactNode
       <BillingOverlayProvider>
         <CreditModalProvider>
           <SettingsOverlayProvider>
-            <ShellChrome>{children}</ShellChrome>
+            <AssistantProvider>
+              <ShellChrome>{children}</ShellChrome>
+            </AssistantProvider>
           </SettingsOverlayProvider>
         </CreditModalProvider>
       </BillingOverlayProvider>

@@ -20,6 +20,7 @@ const svg = {
 } as const;
 
 function IcHome() { return <svg {...svg}><path d="M3 9.5L12 3l9 6.5V20a1 1 0 01-1 1H4a1 1 0 01-1-1V9.5z" /><path d="M9 21V12h6v9" /></svg>; }
+function IcSpark() { return <svg {...svg}><path d="M12 3l1.9 5.6a2 2 0 001.3 1.3L21 12l-5.8 2.1a2 2 0 00-1.3 1.3L12 21l-1.9-5.6a2 2 0 00-1.3-1.3L3 12l5.8-2.1a2 2 0 001.3-1.3z" /></svg>; }
 function IcScissors() { return <svg {...svg}><circle cx="6" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12" /></svg>; }
 function IcEditor() { return <svg {...svg}><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18M8 5v5M14 5v5" /></svg>; }
 function IcGrid() { return <svg {...svg}><rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" /><rect x="4" y="13" width="7" height="7" rx="1.5" /><rect x="13" y="13" width="7" height="7" rx="1.5" /></svg>; }
@@ -40,7 +41,7 @@ export interface ToolsSidebarNavItem {
 }
 
 export interface ToolsSidebarNavGroup {
-  /** Null for the ungrouped top item (Home). */
+  /** Null for the ungrouped top items (Home, Clipiro AI). */
   label: string | null;
   items: ToolsSidebarNavItem[];
 }
@@ -53,9 +54,17 @@ export function useDashboardNavItems(): { groups: ToolsSidebarNavGroup[]; bottom
   const t = useTranslations("Nav.rail");
   const { openBilling } = useBillingOverlay();
   const { openSettings } = useSettingsOverlay();
+  const { user } = useAuth();
 
   const groups: ToolsSidebarNavGroup[] = [
-    { label: null, items: [{ id: "home", icon: <IcHome />, label: t("home"), href: "/dashboard" }] },
+    {
+      label: null,
+      items: [
+        { id: "home", icon: <IcHome />, label: t("home"), href: "/dashboard" },
+        // Only while it's switched on for this person (lib/assistant/switches.ts).
+        ...(user?.assistant ? [{ id: "assistant", icon: <IcSpark />, label: "Clipiro AI", href: "/dashboard/assistant" }] : []),
+      ],
+    },
     {
       label: t("groupCreate"),
       items: [

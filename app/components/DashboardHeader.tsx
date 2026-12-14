@@ -17,6 +17,7 @@ import { useTranslations } from "next-intl";
 import ClipiroLogo from "@/app/components/ClipiroLogo";
 import { NavDropdown, DropdownItem, type NavItem } from "@/app/components/NavDropdown";
 import SidebarAccount from "@/app/components/SidebarAccount";
+import { AskAssistantButton } from "@/app/components/assistant/AskAssistant";
 import { NotificationBell } from "@/app/components/NotificationBell";
 import { useAuth } from "@/app/components/AuthContext";
 import { FREE_FEATURES, VIDEO_TOOLS, AI_TOOLS, RESOURCES } from "@/app/components/featureLinks";
@@ -388,6 +389,7 @@ export default function DashboardHeader() {
         ) : user ? (
           <>
             <CreateMenu />
+            <div className="xl:hidden"><AskAssistantButton compact /></div>
 
             {/* Plan + usage live in the sidebar's plan card from xl up. */}
             <div data-tour="credits-pill" className="flex items-center xl:hidden">

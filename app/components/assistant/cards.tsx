@@ -1,0 +1,197 @@
+"use client";
+
+import { useLocale, useTranslations } from "next-intl";
+import type { AssistantCard, AssistantLink as LinkItem } from "@clipiro/shared";
+import { saveComposerSeed, type ComposerSeed } from "@/app/dashboard/social-tracker/composerSeed";
+import { useToast } from "@/app/components/ui/Toast";
+import { clipEditorHref, clipHref, projectHref } from "@/lib/project-links";
+import { AssistantLink } from "./AssistantLink";
+
+type Card<T extends AssistantCard["type"]> = Extract<AssistantCard, { type: T }>;
+
+const MAIN = "inline-flex min-h-10 items-center rounded-full bg-primary px-4 text-sm font-semibold text-on-primary outline-none hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-primary/70";
+const ALT = "inline-flex min-h-10 items-center rounded-full border border-line bg-surface-3 px-4 text-sm font-medium text-fg outline-none hover:border-fg/20 focus-visible:ring-2 focus-visible:ring-primary/70";
+const BOX = "rounded-2xl border border-line bg-surface-2 p-4 space-y-3";
+const COMPOSER = "/dashboard/social-tracker/new";
+
+const clock = (sec: number) => `${Math.floor(Math.round(sec) / 60)}:${String(Math.round(sec) % 60).padStart(2, "0")}`;
+
+/** Draws nothing for a card type this page doesn't know (an old tab after a deploy). */
+export function CardView({ card }: { card: AssistantCard }) {
+  switch (card.type) {
+    case "hooks":
+      return <HooksCard card={card} />;
+    case "caption":
+      return <CaptionCard card={card} />;
+    case "best_time":
+      return <BestTimeCard card={card} />;
+    case "autoclip":
+      return <AutoClipCard card={card} />;
+    case "links":
+      return <LinksCard items={card.items} />;
+    case "balance":
+      return <BalanceCard card={card} />;
+    default:
+      return null;
+  }
+}
+
+function HooksCard({ card }: { card: Card<"hooks"> }) {
+  const t = useTranslations("Assistant");
+  const top = card.clips[0];
+  return (
+    <div className={BOX}>
+      <p className="text-sm font-semibold text-fg">{card.projectTitle}</p>
+      <ul className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+        {card.clips.map((c) => (
+          <li key={c.id} className="w-28 flex-shrink-0">
+            <AssistantLink href={clipHref(card.projectId, c.id)} className="block rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-primary/70">
+              <span className="relative block aspect-[9/16] overflow-hidden rounded-xl bg-surface-3">
+                {c.thumbnailUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element -- signed, short-lived URL
+                  <img src={c.thumbnailUrl} alt="" className="h-full w-full object-cover" />
+                )}
+                {c.score !== null && <span className="absolute left-1.5 top-1.5 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] font-bold text-primary">{c.score}</span>}
+                <span className="absolute bottom-1.5 right-1.5 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] tabular-nums text-white">{clock(c.durationSec)}</span>
+              </span>
+              <span className="mt-1.5 line-clamp-2 block text-xs text-fg-muted">{c.title}</span>
+            </AssistantLink>
+          </li>
+        ))}
+      </ul>
+      <div className="flex flex-wrap gap-2">
+        <AssistantLink href={projectHref(card.projectId)} className={MAIN}>{t("reviewClips")}</AssistantLink>
+        {top && <AssistantLink href={clipEditorHref(card.projectId, top.id)} className={ALT}>{t("changeStyle")}</AssistantLink>}
+      </div>
+    </div>
+  );
+}
+
+/** Opens the composer with what the chat worked out. */
+function ComposerLink({ seed, clipId, className, children }: { seed: ComposerSeed; clipId?: string | null; className: string; children: React.ReactNode }) {
+  // Saved on the way down to the link, so it's there before the page opens.
+  return (
+    <span onClickCapture={() => saveComposerSeed(seed)}>
+      <AssistantLink href={clipId ? `${COMPOSER}?clip=${encodeURIComponent(clipId)}` : COMPOSER} className={className}>{children}</AssistantLink>
+    </span>
+  );
+}
+
+export function useCopy() {
+  const t = useTranslations("Assistant");
+  const { showToast } = useToast();
+  return (text: string) =>
+    void navigator.clipboard.writeText(text).then(
+      () => showToast(t("copied"), "success"),
+      () => showToast(t("copyFailed"), "error"),
+    );
+}
+
+function CaptionCard({ card }: { card: Card<"caption"> }) {
+  const t = useTranslations("Assistant");
+  const copy = useCopy();
+  return (
+    <div className={BOX}>
+      <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-fg">{card.caption}</p>
+      {card.hashtags.length > 0 && <p className="break-words text-sm font-medium text-success">{card.hashtags.join(" ")}</p>}
+      <div className="flex flex-wrap gap-2">
+        <ComposerLink seed={{ caption: card.caption, hashtags: card.hashtags }} clipId={card.clipId} className={MAIN}>{t("postIt")}</ComposerLink>
+        <button type="button" onClick={() => copy([card.caption, card.hashtags.join(" ")].filter(Boolean).join("\n\n"))} className={ALT}>{t("copy")}</button>
+      </div>
+    </div>
+  );
+}
+
+const PROVIDER = { youtube: "YouTube", instagram: "Instagram", facebook: "Facebook" } as const;
+
+function BestTimeCard({ card }: { card: Card<"best_time"> }) {
+  const t = useTranslations("Assistant");
+  const locale = useLocale();
+  const at = new Date(card.at).toLocaleString(locale, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  return (
+    <div className={BOX}>
+      <p className="text-base font-semibold text-fg">{PROVIDER[card.provider]}: {at}</p>
+      <p className="text-xs text-fg-muted">{card.source === "audience" ? t("timeAudience") : t("timeGeneral")}</p>
+      <ComposerLink seed={{ at: card.at }} className={MAIN}>{t("scheduleThen")}</ComposerLink>
+    </div>
+  );
+}
+
+function AutoClipCard({ card }: { card: Card<"autoclip"> }) {
+  const t = useTranslations("Assistant");
+  return (
+    <div className={BOX}>
+      <p className="line-clamp-2 break-words text-sm font-semibold text-fg">{card.name}</p>
+      <p className="text-xs text-fg-muted">
+        {card.estimatedMinutes > 0 && `${t("aboutMinutes", { count: card.estimatedMinutes })} `}
+        {t("nothingRuns")}
+      </p>
+      <AssistantLink href={`/dashboard/create/auto-clip?asset=${encodeURIComponent(card.assetId)}`} className={MAIN}>{t("setUpAutoClip")}</AssistantLink>
+    </div>
+  );
+}
+
+const svg = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.75, strokeLinecap: "round", strokeLinejoin: "round", className: "h-4 w-4", "aria-hidden": true } as const;
+const ICON: Record<LinkItem["kind"], React.ReactNode> = {
+  page: <svg {...svg}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 9h18" /></svg>,
+  project: <svg {...svg}><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M8 3v18M16 3v18M3 12h18" /></svg>,
+  clip: <svg {...svg}><rect x="6" y="3" width="12" height="18" rx="2" /><path d="M10.5 9.5v5l4-2.5z" /></svg>,
+  asset: <svg {...svg}><rect x="2" y="7" width="20" height="14" rx="2" /><path d="M16 7V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2" /></svg>,
+  help: <svg {...svg}><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 114 2c-.9.6-1.5 1.1-1.5 2M12 17h.01" /></svg>,
+  invoice: <svg {...svg}><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6" /></svg>,
+};
+
+function LinksCard({ items }: { items: LinkItem[] }) {
+  return (
+    <ul className="overflow-hidden rounded-2xl border border-line bg-surface-2 divide-y divide-line">
+      {items.map((item, i) => (
+        <li key={`${item.href}${i}`}>
+          <AssistantLink href={item.href} className="flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left outline-none transition-colors hover:bg-surface-3 focus-visible:bg-surface-3">
+            <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-surface-3 text-primary">{ICON[item.kind]}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold text-fg">{item.label}</span>
+              {item.detail && <span className="line-clamp-2 block text-xs text-fg-muted">{item.detail}</span>}
+            </span>
+            <svg {...svg} className="h-4 w-4 flex-shrink-0 text-fg-subtle"><path d="M9 6l6 6-6 6" /></svg>
+          </AssistantLink>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function BalanceCard({ card }: { card: Card<"balance"> }) {
+  const t = useTranslations("Assistant");
+  const locale = useLocale();
+  const n = (v: number) => v.toLocaleString(locale);
+  return (
+    <div className={BOX}>
+      <p className="text-xs font-semibold text-fg-muted">{t("planName", { plan: card.plan })}</p>
+      <dl className="grid grid-cols-2 gap-3">
+        {([[t("clipMinutes"), card.minutes, card.week.minutes], [t("aiCredits"), card.credits, card.week.credits]] as const).map(([label, left, spent]) => (
+          <div key={label}>
+            <dt className="text-xs text-fg-muted">{label}</dt>
+            <dd>
+              <span className="block text-2xl font-bold tabular-nums text-fg">{n(left)}</span>
+              <span className="text-xs text-fg-subtle">{t("spentThisWeek", { amount: n(spent) })}</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {card.creditsByTool.length > 0 && (
+        <div>
+          <p className="text-xs text-fg-muted">{t("creditsLast30")}</p>
+          <ul className="mt-1 space-y-0.5 text-sm text-fg">
+            {card.creditsByTool.map((c) => (
+              <li key={c.label} className="flex justify-between gap-3"><span className="truncate">{c.label}</span><span className="tabular-nums">{n(c.credits)}</span></li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <AssistantLink href="/dashboard?billing=1&tab=usage" className={ALT}>{t("seeUsage")}</AssistantLink>
+        <AssistantLink href="/dashboard?billing=1&tab=topup" className={ALT}>{t("topUp")}</AssistantLink>
+      </div>
+    </div>
+  );
+}

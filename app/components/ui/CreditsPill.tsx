@@ -38,6 +38,8 @@ function IcSpark() {
 export function CreditsPill({ credits, minutes, minutesLow = false, href, onClick }: CreditsPillProps) {
   const { openBilling } = useBillingOverlay();
   const both = minutes != null;
+  // Phones get the icons and numbers alone: with the words, the header had no
+  // room left for the account button.
   const body = both ? (
     <>
       <span
@@ -46,13 +48,13 @@ export function CreditsPill({ credits, minutes, minutesLow = false, href, onClic
       >
         <span className={minutesLow ? "text-warning" : "text-brand"}><IcClock /></span>
         <span className="text-sm font-bold">{minutes}</span>
-        <span className="text-xs text-ink-soft font-medium">min</span>
+        <span className="hidden text-xs text-ink-soft font-medium sm:inline">min</span>
       </span>
       <span className="h-3.5 w-px bg-card-border" aria-hidden />
       <span className="flex items-center gap-1 text-ink" aria-label={`${credits} AI credits`}>
         <span className="text-brand"><IcSpark /></span>
         <span className="text-sm font-bold">{credits}</span>
-        <span className="text-xs text-ink-soft font-medium">credits</span>
+        <span className="hidden text-xs text-ink-soft font-medium sm:inline">credits</span>
       </span>
     </>
   ) : (

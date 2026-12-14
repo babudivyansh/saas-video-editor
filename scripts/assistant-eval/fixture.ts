@@ -51,6 +51,24 @@ const ANSWERS: Record<string, (args: Record<string, unknown>) => ToolOutcome> = 
   },
 };
 
+// Real pages and articles (nothing of the account's in them); the rest is made up.
+for (const name of ["open_page", "get_help"]) {
+  ANSWERS[name] = () => { throw new Error("answered by the tool itself"); };
+}
+Object.assign(ANSWERS, {
+  search_library: (a: Record<string, unknown>) => {
+    const words = s(a.query).toLowerCase().split(/\W+/).filter((w) => w.length > 2);
+    const has = (t: string) => words.some((w) => t.toLowerCase().includes(w));
+    const projects = PROJECTS.filter((p) => has(p.title)).map((p) => ({ id: p.id, title: p.title, status: p.status }));
+    const clips = CLIPS.filter((c) => has(c.title)).map((c) => ({ id: c.id, title: c.title, project: PROJECTS.find((p) => p.id === c.project)!.title }));
+    const assets = VIDEOS.filter((v) => has(v.name)).map((v) => ({ id: v.id, name: v.name, kind: "video" }));
+    return { result: projects.length + clips.length + assets.length ? { projects, clips, assets, note: "Shown to them as links." } : { found: 0, note: "Nothing has that name." } };
+  },
+  get_balance: () => ({ result: { plan: "Creator", billed: "monthly", renewsOn: "2 Jan 2027", clipMinutes: { remaining: 212, allowance: 300 }, aiCredits: { remaining: 38, allowance: 60 }, spentLast7Days: { minutes: 47, credits: 9 }, creditsLast30DaysByTool: [{ label: "Voiceover", credits: 14 }, { label: "Image generator", credits: 8 }] } }),
+  list_payments: () => ({ result: { payments: [{ label: "Creator plan", amount: "₹999.00", status: "paid", date: "2 Dec 2026", invoice: "CLP-0042" }], total: 1, note: "Amounts are on the card; don't repeat them." } }),
+  explain_failures: () => ({ result: { failures: [{ what: "Cooking class raw", kind: "AutoClip", when: "11 Dec 2026", reason: "The video has no speech we could find", refund: "18 Clip Minutes returned" }], note: "If a refund is missing, send them to Messages (open_page settings-messages)." } }),
+} satisfies typeof ANSWERS);
+
 export interface Called {
   name: string;
   args: Record<string, unknown>;
@@ -62,9 +80,9 @@ export function fixtureTools(calls: Called[]): Record<string, Tool> {
     Object.entries(TOOLS).map(([name, tool]) => {
       const answer = ANSWERS[name];
       if (!answer) throw new Error(`scripts/assistant-eval/fixture.ts has no answer for the tool "${name}"`);
-      const run = async (_ctx: unknown, args: Record<string, unknown>) => {
+      const run: Tool["run"] = async (ctx, args) => {
         calls.push({ name, args });
-        return answer(args);
+        return name === "open_page" || name === "get_help" ? tool.run(ctx, args) : answer(args);
       };
       // No maintenance or plan lookups here: they'd need the database.
       return [name, { ...tool, feature: undefined, minTier: undefined, run }];

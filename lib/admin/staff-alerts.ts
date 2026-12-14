@@ -19,6 +19,8 @@ import { getSignupAlertSettings, sendToEach, signupAlertRecipients } from "@/lib
 const DAY_SECONDS = 86_400;
 /** Failed AutoClip runs inside one hour that count as a burst. */
 export const AUTOCLIP_BURST_THRESHOLD = 3;
+/** Clipiro AI spend in one day (UTC), across everyone, worth a look: a message cost about $0.001 when this was set (2026-12). */
+export const ASSISTANT_SPEND_ALERT_USD = 5;
 /** New AI-output reports inside one hour, across everyone, that count as a flood (SEC-T4). */
 export const REPORT_FLOOD_THRESHOLD = 10;
 
@@ -213,5 +215,25 @@ export async function noteContentReport(userId: string, perUserLimit: number): P
     }
   } catch (e) {
     logger.warn("staff-alerts", "report flood check failed", { reason: (e as Error).message });
+  }
+}
+
+/** After a Clipiro AI reply: emails staff once on a day its cost passes ASSISTANT_SPEND_ALERT_USD. */
+export async function noteAssistantSpend(): Promise<void> {
+  try {
+    const day = new Date().toISOString().slice(0, 10);
+    const today = await prisma.assistantReply.aggregate({ where: { createdAt: { gte: new Date(`${day}T00:00:00Z`) } }, _sum: { costUsd: true }, _count: true });
+    const spent = today._sum.costUsd ?? 0;
+    if (spent < ASSISTANT_SPEND_ALERT_USD) return;
+    await alertStaff(`assistant-spend:${day}`, {
+      title: `Clipiro AI has cost $${spent.toFixed(2)} today`,
+      summary: "More than usual. Check who is using it and what it costs per message. Its switches are in Operations, under Flags & maintenance.",
+      tone: "warning",
+      rows: [{ label: "Replies today", value: String(today._count) }, { label: "Cost per reply", value: `$${(spent / Math.max(1, today._count)).toFixed(4)}` }],
+      href: "/admin/analytics",
+      hrefLabel: "Open Analytics",
+    }, DAY_SECONDS);
+  } catch (e) {
+    logger.warn("staff-alerts", "assistant spend check failed", { reason: (e as Error).message });
   }
 }

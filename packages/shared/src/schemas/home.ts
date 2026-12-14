@@ -88,6 +88,17 @@ export const toolsResponseSchema = z.object({ tools: z.array(toolSchema) });
 // ── Clipiro AI (mobile Phase 13; /api/mobile/v1/assistant) ───────────────
 
 /** What a reply can show under its text. Each comes from a tool the model ran on the person's own data. */
+/** Where a link card goes. The server builds every one of these; the model can't write a link. */
+export const assistantLinkSchema = z.object({
+  kind: z.enum(["page", "project", "clip", "asset", "help", "invoice"]),
+  label: z.string(),
+  detail: z.string().optional(),
+  /** A path on this site. */
+  href: z.string().regex(/^\/(?!\/)/),
+});
+export type AssistantLink = z.infer<typeof assistantLinkSchema>;
+
+/** hooks, caption, best_time and autoclip are the Android app's; the rest are web only (lib/assistant/cards.ts). */
 export const assistantCardSchema = z.discriminatedUnion("type", [
   /** find_hooks: a project's strongest clips. */
   z.object({
@@ -109,6 +120,19 @@ export const assistantCardSchema = z.discriminatedUnion("type", [
   }),
   /** create_clips: an AutoClip run to set up. Nothing runs until the person starts it on the AutoClip screen. */
   z.object({ type: z.literal("autoclip"), assetId: z.string(), name: z.string(), durationSec: z.number().nullable(), estimatedMinutes: z.number().int() }),
+  /** open_page, search_library, get_help…: places to go. */
+  z.object({ type: z.literal("links"), items: z.array(assistantLinkSchema).min(1) }),
+  /** get_balance: what's left and where it went. */
+  z.object({
+    type: z.literal("balance"),
+    plan: z.string(),
+    minutes: z.number().int(),
+    credits: z.number().int(),
+    /** Spent over the last 7 days. */
+    week: z.object({ minutes: z.number().int(), credits: z.number().int() }),
+    /** AI credits over the last 30 days, most first. */
+    creditsByTool: z.array(z.object({ label: z.string(), credits: z.number().int() })),
+  }),
 ]);
 export type AssistantCard = z.infer<typeof assistantCardSchema>;
 
@@ -122,7 +146,11 @@ export const assistantMessageSchema = z.object({
 });
 export type AssistantMessage = z.infer<typeof assistantMessageSchema>;
 
-export const assistantSendRequest = z.object({ text: z.string().trim().min(1, "Type a message").max(2000) });
+/** What the person has open, so "caption this one" works. The server checks it's theirs. */
+export const assistantAboutSchema = z.object({ kind: z.enum(["project", "clip", "asset"]), id: z.string().min(1).max(64) });
+export type AssistantAbout = z.infer<typeof assistantAboutSchema>;
+
+export const assistantSendRequest = z.object({ text: z.string().trim().min(1, "Type a message").max(2000), about: assistantAboutSchema.optional() });
 export type AssistantSendRequest = z.infer<typeof assistantSendRequest>;
 
 /** GET /assistant/messages: the conversation, oldest first, and today's allowance. */

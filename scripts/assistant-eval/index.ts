@@ -1,4 +1,4 @@
-// Runs the 100 requests through Clipiro AI's real loop, prompt and tool
+// Runs the request set (./cases.ts) through Clipiro AI's real loop, prompt and tool
 // declarations against a live model, with a made-up account behind the tools.
 //
 //   npm run eval:assistant                         the model in lib/assistant/model.ts
@@ -8,7 +8,6 @@
 // Needs GEMINI_API_KEY. A full run costs a few cents. Run it before any change
 // to the model, the prompt or a tool. Exits 1 below the pass marks.
 
-/* eslint-disable no-console */
 import fs from "node:fs";
 import type { Case } from "./cases";
 import type { Called } from "./fixture";

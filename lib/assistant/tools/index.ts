@@ -3,8 +3,10 @@ import { getUserTier } from "@/lib/auth";
 import { isFeatureUnderMaintenance } from "@/lib/feature-maintenance";
 import { FEATURE_MAINTENANCE_MESSAGE, isMaintenanceFeatureId } from "@/lib/feature-maintenance-registry";
 import { PLAN_NAME, tierAtLeast } from "@/lib/plans/tiers";
+import { ACCOUNT_TOOLS } from "./account";
 import { AUTOCLIP_TOOLS } from "./autoclip";
 import { CAPTION_TOOLS } from "./captions";
+import { NAVIGATE_TOOLS } from "./navigate";
 import { POSTING_TOOLS } from "./posting";
 import { PROJECT_TOOLS } from "./projects";
 import { TOOL_LEVELS, type Tool, type ToolContext, type ToolOutcome } from "./types";
@@ -28,7 +30,7 @@ export function buildRegistry(...areas: Record<string, Tool>[]): Record<string, 
   return all;
 }
 
-export const TOOLS = buildRegistry(PROJECT_TOOLS, CAPTION_TOOLS, POSTING_TOOLS, AUTOCLIP_TOOLS);
+export const TOOLS = buildRegistry(PROJECT_TOOLS, CAPTION_TOOLS, POSTING_TOOLS, AUTOCLIP_TOOLS, NAVIGATE_TOOLS, ACCOUNT_TOOLS);
 
 const offeredTo = (tool: Tool, ctx: Pick<ToolContext, "client">) => !tool.clients || tool.clients.includes(ctx.client);
 
