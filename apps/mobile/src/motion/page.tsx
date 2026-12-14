@@ -1,5 +1,6 @@
+import { Image, type ImageSource } from "expo-image";
 import { useEffect, useState, useContext, type ReactNode } from "react";
-import { View, type StyleProp, type ViewProps, type ViewStyle } from "react-native";
+import { StyleSheet, View, type StyleProp, type ViewProps, type ViewStyle } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withTiming } from "react-native-reanimated";
 import { MS, useLoopOn, useMotionOn } from "./config";
 import { Enter, Inside, useCountUp, useFill } from "./pieces";
@@ -59,8 +60,9 @@ export function CountText({ value }: { value: string }) {
  * Uncovers its content from one edge: a finished image from the top, a chart
  * from the left. Two opposite slides, so nothing is laid out per frame.
  */
-export function Wipe({ from, size, i = 0, style, children }: { from: "left" | "top"; /** Its width (left) or height (top), in dp. */ size: number; i?: number; style?: StyleProp<ViewStyle>; children: ReactNode }) {
-  const p = useFill(1, 120 + i * MS.stagger * 2);
+export function Wipe({ from, size, i = 0, ready = true, style, children }: { from: "left" | "top"; /** Its width (left) or height (top), in dp. */ size: number; i?: number; /** Stays covered until this is true. */ ready?: boolean; style?: StyleProp<ViewStyle>; children: ReactNode }) {
+  const on = useMotionOn();
+  const p = useFill(ready || !on ? 1 : 0, 120 + i * MS.stagger * 2);
   const out = useAnimatedStyle(() => ({ transform: from === "left" ? [{ translateX: -size * (1 - p.value) }] : [{ translateY: -size * (1 - p.value) }] }));
   const back = useAnimatedStyle(() => ({ transform: from === "left" ? [{ translateX: size * (1 - p.value) }] : [{ translateY: size * (1 - p.value) }] }));
   const box = from === "left" ? { width: size } : { height: size };
@@ -70,6 +72,16 @@ export function Wipe({ from, size, i = 0, style, children }: { from: "left" | "t
         <Animated.View style={[box, back]}>{children}</Animated.View>
       </Animated.View>
     </View>
+  );
+}
+
+/** A finished picture, uncovered from the top once it has downloaded (not before: the cover would lift on nothing). */
+export function WipeImage({ source, height, i }: { source: ImageSource | number | string | null | undefined; height: number; i?: number }) {
+  const [ready, setReady] = useState(false);
+  return (
+    <Wipe from="top" size={height} i={i} ready={ready} style={StyleSheet.absoluteFill}>
+      <Image source={source} style={StyleSheet.absoluteFill} contentFit="cover" onLoad={() => setReady(true)} />
+    </Wipe>
   );
 }
 

@@ -141,11 +141,15 @@ export function useWordBeat(count: number, beatMs = 420): number {
   return beat;
 }
 
-/** Breathes slowly: the Create button. */
+/**
+ * Breathes slowly a few times, then rests: the Create button. Never endless:
+ * it's on every tab screen, and one thing that always moves keeps the phone
+ * drawing 120 frames a second (a whole CPU core, measured 2026-12-14).
+ */
 export function usePulse(on: boolean, by = 0.06) {
   const s = useSharedValue(1);
   useEffect(() => {
-    s.set(on ? withRepeat(withSequence(withTiming(1 + by, { duration: 1400, easing: Easing.inOut(Easing.sin) }), withTiming(1, { duration: 1400, easing: Easing.inOut(Easing.sin) })), -1) : withTiming(1));
+    s.set(on ? withRepeat(withSequence(withTiming(1 + by, { duration: 1400, easing: Easing.inOut(Easing.sin) }), withTiming(1, { duration: 1400, easing: Easing.inOut(Easing.sin) })), 3) : withTiming(1));
   }, [on, by, s]);
   return useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
 }

@@ -12,7 +12,7 @@ import { Image } from "expo-image";
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Arrive, Wipe } from "@/motion/page";
+import { Arrive, WipeImage } from "@/motion/page";
 import { Button, Chip, Header, useToast } from "@/components";
 import { assets } from "@/lib/api";
 import { imageSource } from "@/lib/images";
@@ -138,14 +138,9 @@ export function PhotoEditorScreen() {
 /** The edited one is uncovered from the top, beside the original. */
 function Shot({ label, uri }: { label: string; uri: string }) {
   const [h, setH] = useState(0);
-  const photo = <Image source={imageSource(uri)} style={StyleSheet.absoluteFill} contentFit="cover" />;
   return (
     <View style={styles.shot} onLayout={(e) => setH(e.nativeEvent.layout.height)} accessible accessibilityLabel={label === "AFTER" ? "Edited photo" : "Original photo"}>
-      {label !== "AFTER" ? photo : h ? (
-        <Wipe key={uri} from="top" size={h} style={StyleSheet.absoluteFill}>
-          {photo}
-        </Wipe>
-      ) : null}
+      {label !== "AFTER" ? <Image source={imageSource(uri)} style={StyleSheet.absoluteFill} contentFit="cover" /> : h ? <WipeImage key={uri} source={imageSource(uri)} height={h} /> : null}
       <Text style={styles.tag}>{label}</Text>
     </View>
   );

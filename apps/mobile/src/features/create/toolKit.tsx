@@ -6,7 +6,7 @@ import { router } from "expo-router";
 import { useState, type ReactNode } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Arrive, Wipe } from "@/motion/page";
+import { Arrive, WipeImage } from "@/motion/page";
 import { Press } from "@/motion/pieces";
 import { BottomSheet, Button, Icon, OptionList, ProgressBar, SectionHeader, Skeleton, useToast } from "@/components";
 import { assets, jobs } from "@/lib/api";
@@ -389,9 +389,7 @@ export function Results({ kind, title, source, empty }: { kind: AssetKind; title
             <View key={m.id} style={styles.imageCard} accessible accessibilityLabel={`Generated image: ${m.name}`}>
               {/* A new picture is uncovered from the top (MOTION-009). */}
               {m.thumbnailUrl ?? m.url ? (
-                <Wipe from="top" size={IMAGE_H} i={i} style={StyleSheet.absoluteFill}>
-                  <Image source={imageSource((m.thumbnailUrl ?? m.url)!)} style={StyleSheet.absoluteFill} contentFit="cover" />
-                </Wipe>
+                <WipeImage source={imageSource((m.thumbnailUrl ?? m.url)!)} height={IMAGE_H} i={i} />
               ) : null}
               <Star on={m.favorite} onPress={() => void toggle(m)} />
               <ReportButton asset={m} />
