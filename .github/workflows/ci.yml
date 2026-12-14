@@ -172,7 +172,14 @@ jobs:
       - name: Install Playwright browsers
         # webkit is needed for the "Mobile Safari" (iPhone 13) project used by
         # e2e/responsive.spec.ts — chromium alone isn't enough anymore.
-        run: npx playwright install --with-deps chromium webkit
+        #
+        # --with-deps runs `apt-get update`, which fails outright if any source
+        # does. The runner image lists packages.microsoft.com, which nothing here
+        # installs from; it answered 403 on 2026-12-14 and stopped the job before
+        # a single test ran.
+        run: |
+          grep -rl packages.microsoft.com /etc/apt/sources.list.d | xargs -r sudo rm -f
+          npx playwright install --with-deps chromium webkit
 
       - name: Run E2E tests
         run: npx playwright test
