@@ -49,7 +49,7 @@ describe("POST /reports", () => {
     expect(upsert).toHaveBeenCalledWith({
       where: { userId_targetKind_targetId: { userId: "u1", targetKind: "asset", targetId: "a1" } },
       create: { userId: "u1", targetKind: "asset", targetId: "a1", client: "android", reason: "real_person", note: "my friend", excerpt: null, resolvedAt: null, resolvedById: null },
-      update: { reason: "real_person", note: "my friend", excerpt: null, resolvedAt: null, resolvedById: null },
+      update: { client: "android", reason: "real_person", note: "my friend", excerpt: null, resolvedAt: null, resolvedById: null },
     });
     expect(noteContentReport).toHaveBeenCalledWith("u1", 20); // SEC-T4 flood check
   });

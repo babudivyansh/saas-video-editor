@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { useAssistant } from "@/app/components/assistant/AssistantContext";
 import { useAuth } from "@/app/components/AuthContext";
 import { useSearchIndex, type SearchEntry } from "@/app/components/DashboardHeader";
 import { clipHref } from "@/lib/project-links";
@@ -23,16 +24,21 @@ interface ClipHit {
 
 type Row =
   | { kind: "entry"; key: string; entry: SearchEntry }
-  | { kind: "clip"; key: string; clip: ClipHit };
+  | { kind: "clip"; key: string; clip: ClipHit }
+  /** Nothing matched: hand the words to Clipiro AI. */
+  | { kind: "ask"; key: string };
 
 const IcSearch = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="h-4 w-4" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" /></svg>;
 
 export function GlobalSearch() {
   const t = useTranslations("Nav");
+  const tAsk = useTranslations("Assistant");
   const router = useRouter();
   const pathname = usePathname();
   const { token } = useAuth();
   const index = useSearchIndex();
+  const assistant = useAssistant();
+  const canAsk = assistant !== null;
   const inputRef = useRef<HTMLInputElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
@@ -99,8 +105,9 @@ export function GlobalSearch() {
       .slice(0, 6)
       .map((entry) => ({ kind: "entry" as const, key: `e:${entry.href}:${entry.title}`, entry }));
     const clipRows = clips.map((clip) => ({ kind: "clip" as const, key: `c:${clip.id}`, clip }));
-    return [...entries, ...clipRows];
-  }, [q, index, clips]);
+    const found = [...entries, ...clipRows];
+    return found.length || !canAsk ? found : [{ kind: "ask", key: "ask" }];
+  }, [q, index, clips, canAsk]);
 
   // Keep the highlight in range as results change.
   const activeRow = Math.min(active, Math.max(rows.length - 1, 0));
@@ -109,7 +116,9 @@ export function GlobalSearch() {
     setQuery("");
     setOpen(false);
     (document.activeElement as HTMLElement | null)?.blur();
-    if (row.kind === "clip") {
+    if (row.kind === "ask") {
+      assistant?.open({ text: q });
+    } else if (row.kind === "clip") {
       router.push(clipHref(row.clip.projectId, row.clip.id));
     } else if (row.entry.onSelect) {
       row.entry.onSelect();
@@ -172,7 +181,12 @@ export function GlobalSearch() {
                 onClick={() => choose(row)}
                 className={`flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors ${i === activeRow ? "bg-surface-3" : ""}`}
               >
-                {row.kind === "clip" ? (
+                {row.kind === "ask" ? (
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold text-fg">{tAsk("askAbout", { query: q })}</span>
+                    <span className="block truncate text-xs text-fg-muted">{t("findNoResults")}</span>
+                  </span>
+                ) : row.kind === "clip" ? (
                   <>
                     <span className="h-10 w-[22px] flex-shrink-0 overflow-hidden rounded bg-surface-3">
                       {row.clip.thumbnailUrl && (

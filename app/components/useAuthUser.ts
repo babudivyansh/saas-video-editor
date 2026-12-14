@@ -67,6 +67,8 @@ export interface AuthUser {
   razorpaySubscriptionId: string | null;
   /** Effective plan tier resolved server-side (free for no/expired sub). */
   tier: TierId;
+  /** Clipiro AI is switched on for this person (lib/assistant/switches.ts). */
+  assistant?: boolean;
 }
 
 /**

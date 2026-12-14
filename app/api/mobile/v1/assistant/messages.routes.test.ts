@@ -13,6 +13,7 @@ const h = vi.hoisted(() => ({
   release: vi.fn(async () => {}),
   record: vi.fn(async () => {}),
   history: vi.fn(),
+  about: vi.fn(async (): Promise<string | null> => null),
   role: "USER",
   switches: { assistant: { mode: "on" }, web: { mode: "admins" }, actions: { mode: "admins" } } as Record<string, { mode: string }>,
   giveBack: vi.fn(async () => {}),
@@ -39,8 +40,9 @@ vi.mock("@/lib/assistant/store", () => ({
 }));
 vi.mock("@/lib/prisma", () => ({ prisma: { user: { findUnique: vi.fn(async () => ({ role: h.role })) } } }));
 vi.mock("@/lib/with-rate-limit", () => ({ withRateLimit: (fn: unknown) => fn }));
-vi.mock("@/lib/assistant/switches", async (original) => ({ ...(await original<object>()), getAssistantSwitches: vi.fn(async () => h.switches) }));
-vi.mock("@/lib/redis", () => ({ redis: {} }));
+vi.mock("@/lib/redis", () => ({ redis: { get: vi.fn(async () => JSON.stringify(h.switches)) } }));
+vi.mock("@/lib/admin/staff-alerts", () => ({ noteAssistantSpend: vi.fn(async () => {}) }));
+vi.mock("@/lib/assistant/about", () => ({ describeAbout: h.about }));
 vi.mock("@/lib/assistant/run", () => ({ noUsage: () => ({ rounds: 0 }), chatOverride: () => undefined, toHistory: (m: unknown[]) => m, runAssistant: h.run }));
 
 const { GET, POST, DELETE } = await import("./messages/route");
@@ -55,6 +57,7 @@ beforeEach(() => {
   h.env.GEMINI_API_KEY = "k";
   h.take.mockResolvedValue("ok");
   h.claim.mockResolvedValue(true);
+  h.about.mockResolvedValue(null);
   h.role = "USER";
   h.switches.assistant = { mode: "on" };
   h.switches.web = { mode: "admins" };
@@ -87,6 +90,16 @@ describe("POST /assistant/messages", () => {
     expect(h.saved).toEqual([]);
     expect(h.run).not.toHaveBeenCalled();
     expect(h.release).toHaveBeenCalledTimes(1);
+  });
+
+  it("tells the model what's open, but saves only what the person wrote", async () => {
+    h.about.mockResolvedValue("[They have this clip open.]");
+    h.run.mockResolvedValue({ text: "Done", cards: [] });
+    await events(await POST(req("POST", { text: "caption this", about: { kind: "clip", id: "c1" } })));
+    expect(h.about).toHaveBeenCalledWith("u1", { kind: "clip", id: "c1" });
+    expect((h.run.mock.calls[0]![0] as { text: string }).text).toBe("[They have this clip open.]\ncaption this");
+    expect(h.saved[0]!.text).toBe("caption this");
+    expect((await POST(req("POST", { text: "x", about: { kind: "user", id: "u2" } }))).status).toBe(400);
   });
 
   it("answers one message at a time", async () => {

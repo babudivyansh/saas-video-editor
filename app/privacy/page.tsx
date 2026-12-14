@@ -212,6 +212,16 @@ const doc: LegalDoc = {
             Clipiro.
           </p>
 
+          <h3>Clipiro AI, the assistant (Google Gemini)</h3>
+          <p>
+            Messages you send to Clipiro AI, on the web or in the Android app, are processed by Google&apos;s Gemini API
+            to answer you. When a question needs it, we also send what the answer depends on: for example the names of
+            your projects, clips and files, the words spoken in a clip, how your posts and audience are doing, or your
+            plan, balances and recent payments. We never send your password, your email address or your card details.
+            The conversation is kept for 90 days, or until you start a new chat. We also keep a count of what each
+            reply used and cost, without what was said.
+          </p>
+
           <h3>AI Photo Editor (Google Gemini and fal.ai)</h3>
           <p>
             When you edit a photo with the AI Photo Editor, the photo, any reference images you add, any area you paint,
@@ -307,8 +317,8 @@ const doc: LegalDoc = {
               starting AutoClip, exporting, posting) without recording who did them.
             </li>
             <li>
-              <strong>Clipiro AI:</strong> messages you send to Clipiro AI are processed by Google Gemini to answer
-              you, and are kept for 90 days or until you start a new chat.
+              <strong>Clipiro AI:</strong> the chat is the same one as on clipiro.com; see &quot;Clipiro AI, the
+              assistant&quot; above.
             </li>
             <li>
               <strong>Voice cloning:</strong> voice samples you upload for voice cloning are sent to ElevenLabs to

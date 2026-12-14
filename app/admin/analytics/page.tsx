@@ -12,6 +12,7 @@ import { useAuth } from "@/app/components/AuthContext";
 import { TypeBars } from "@/app/components/charts";
 import { Button } from "@/app/components/ui/Button";
 import { Card } from "@/app/components/ui/Card";
+import { AssistantPanel } from "./_components/AssistantPanel";
 import { FunnelPanel } from "./_components/FunnelPanel";
 
 interface Growth {
@@ -67,6 +68,7 @@ export default function AdminAnalyticsPage() {
   return (
     <AdminShell title="Analytics">
       <FunnelPanel token={token} />
+      <AssistantPanel token={token} />
 
       {/* Cohorts */}
       <Card shadow padding="lg">

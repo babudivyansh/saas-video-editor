@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { redis } from "@/lib/redis";
+import type { RequestClient } from "@/lib/request-client";
 
 export const ASSISTANT_SWITCHES = {
   assistant: { label: "Clipiro AI, everywhere", detail: "The whole assistant, Android app included.", initial: { mode: "on" } },
@@ -68,4 +69,10 @@ export function isOpen(rollout: Rollout, id: AssistantSwitch, user: { userId: st
   if (rollout.mode === "on") return true;
   if (rollout.mode === "off") return false;
   return user.isAdmin || (rollout.mode === "percent" && bucketOf(id, user.userId) < rollout.percent);
+}
+
+/** Whether this person can use the chat on `client` now. The only check the routes and the web's entry points use. */
+export async function assistantOpenTo(user: { userId: string; isAdmin: boolean }, client: RequestClient): Promise<boolean> {
+  const s = await getAssistantSwitches();
+  return isOpen(s.assistant, "assistant", user) && (client !== "web" || isOpen(s.web, "web", user));
 }

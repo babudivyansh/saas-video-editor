@@ -143,7 +143,7 @@ export default function AdminContentReviewPage() {
       <p className="text-sm text-fg-muted mb-4 max-w-3xl">
         Every video and image users upload or create with AutoClip. Open one to watch it, then approve it or remove it.
         Items the automatic scan flagged are hidden from their owner until you approve them; everything else stays live while it waits here.
-        Reported items were reported from the app; approving or removing one closes its reports.{" "}
+        Reported items were reported from the app or the web chat; approving or removing one closes its reports.{" "}
         <Link href="/admin/content" className="text-brand hover:underline">Storage &amp; sweeps →</Link>
       </p>
 

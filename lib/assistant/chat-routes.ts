@@ -1,15 +1,17 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { assistantSendRequest, type AssistantStreamEvent } from "@clipiro/shared";
+import { noteAssistantSpend } from "@/lib/admin/staff-alerts";
 import type { TokenPayload } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 import type { RequestClient } from "@/lib/request-client";
 import { timezoneSchema } from "@/lib/social/schemas";
+import { describeAbout } from "./about";
 import { cardFilter, eventFor, messageFor } from "./cards";
 import { chatOverride, noUsage, runAssistant, toHistory } from "./run";
 import { allowanceOf, claimReply, clear, giveBack, history, prune, recordReply, releaseReply, remaining, save, takeMessage } from "./store";
-import { getAssistantSwitches, isOpen } from "./switches";
+import { assistantOpenTo } from "./switches";
 
 // Clipiro AI's chat, shared by /api/assistant/messages (web) and
 // /api/mobile/v1/assistant/messages (the Android app). Both see the same
@@ -26,17 +28,11 @@ const tzOf = (req: NextRequest) => {
   return parsed.success ? parsed.data : "UTC";
 };
 
-interface Caller {
-  isAdmin: boolean;
-}
-
 /** The caller, if Clipiro AI is switched on for them here. */
-async function admit(userId: string, client: RequestClient): Promise<Caller | null> {
-  const [switches, user] = await Promise.all([getAssistantSwitches(), prisma.user.findUnique({ where: { id: userId }, select: { role: true } })]);
+async function admit(userId: string, client: RequestClient): Promise<{ isAdmin: boolean } | null> {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
   const who = { userId, isAdmin: user?.role === "ADMIN" };
-  if (!isOpen(switches.assistant, "assistant", who)) return null;
-  if (client === "web" && !isOpen(switches.web, "web", who)) return null;
-  return { isAdmin: who.isAdmin };
+  return (await assistantOpenTo(who, client)) ? { isAdmin: who.isAdmin } : null;
 }
 
 /** GET → { messages, remaining, limit } */
@@ -54,7 +50,7 @@ export async function clearChat(auth: TokenPayload): Promise<Response> {
 }
 
 /**
- * POST ?tz= { text } → a stream of newline-delimited AssistantStreamEvent: the
+ * POST ?tz= { text, about? } → a stream of newline-delimited AssistantStreamEvent: the
  * saved question, text as it's written, tool status and cards, then the saved
  * reply (or an error). Closing the connection stops the reply; what was
  * written by then is kept.
@@ -81,8 +77,8 @@ export async function sendToChat(req: NextRequest, auth: TokenPayload, client: R
       };
     }
     try {
-      const earlier = await history(userId);
-      return { allowance, earlier, question: await save(userId, "user", body.data.text) };
+      const [earlier, about] = await Promise.all([history(userId), describeAbout(userId, body.data.about)]);
+      return { allowance, earlier, about, question: await save(userId, "user", body.data.text) };
     } catch (e) {
       await giveBack(userId).catch(() => {});
       throw e;
@@ -96,7 +92,7 @@ export async function sendToChat(req: NextRequest, auth: TokenPayload, client: R
     await releaseReply(userId);
     return prepared.refused!;
   }
-  const { allowance, earlier, question } = prepared;
+  const { allowance, earlier, about, question } = prepared;
   void prune(userId).catch(() => {});
 
   const tz = tzOf(req);
@@ -127,7 +123,7 @@ export async function sendToChat(req: NextRequest, auth: TokenPayload, client: R
       let outcome: "done" | "stopped" | "failed" = "done";
       try {
         const reply = await runAssistant(
-          { ctx: { userId, tz, now: new Date(), client, isAdmin: caller.isAdmin }, history: toHistory(earlier), text: body.data.text, startChat: chatOverride(), signal: stop.signal, usage },
+          { ctx: { userId, tz, now: new Date(), client, isAdmin: caller.isAdmin }, history: toHistory(earlier), text: about ? `${about}\n${body.data.text}` : body.data.text, startChat: chatOverride(), signal: stop.signal, usage },
           (e) => {
             if (e.type === "text" || e.type === "card") wrote = true;
             send(e);
@@ -150,7 +146,7 @@ export async function sendToChat(req: NextRequest, auth: TokenPayload, client: R
       } finally {
         clearTimeout(timer);
         await releaseReply(userId).catch(() => {});
-        await recordReply(userId, client, outcome, usage).catch((e: unknown) => logger.warn("assistant", "reply cost not recorded", { reason: String(e).slice(0, 200) }));
+        await recordReply(userId, client, outcome, usage).then(noteAssistantSpend).catch((e: unknown) => logger.warn("assistant", "reply cost not recorded", { reason: String(e).slice(0, 200) }));
         try {
           controller.close();
         } catch {

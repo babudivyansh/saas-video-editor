@@ -7,13 +7,14 @@
 // API access without Meta App Review, so their posts become "your turn" when
 // due: the Posts tab hands over the video and caption and takes the link back.
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { Modal } from "@/app/components/ui/Modal";
 import { Button } from "@/app/components/ui/Button";
 import { ConfirmDialog } from "@/app/components/ui/ConfirmDialog";
 import { useToast } from "@/app/components/ui/Toast";
 import type { BestSlot } from "@/lib/social/posts-web";
+import { clearComposerSeed, readComposerSeed } from "../composerSeed";
 import { SocialApiError, useSocialApi } from "./useSocialApi";
 
 export interface ComposerVideo {
@@ -100,11 +101,14 @@ export function Composer({
   const [search, setSearch] = useState("");
   const [accountIds, setAccountIds] = useState<string[]>(initialAccountIds);
   const [title, setTitle] = useState("");
-  const [caption, setCaption] = useState("");
-  const [tags, setTags] = useState("");
-  const [when, setWhen] = useState<When>(bestSlots.length > 0 ? "best" : "now");
+  // Handed over by Clipiro AI: a caption it wrote, or a time it suggested.
+  const [seed] = useState(readComposerSeed);
+  useEffect(clearComposerSeed, []);
+  const [caption, setCaption] = useState(seed?.caption ?? "");
+  const [tags, setTags] = useState(seed?.hashtags?.join(" ") ?? "");
+  const [when, setWhen] = useState<When>(seed?.at ? "custom" : bestSlots.length > 0 ? "best" : "now");
   const [slot, setSlot] = useState(0);
-  const [custom, setCustom] = useState(() => toLocalInput(tomorrowAtSix()));
+  const [custom, setCustom] = useState(() => toLocalInput(seed?.at ? new Date(seed.at) : tomorrowAtSix()));
   const [drafts, setDrafts] = useState<Array<{ tone: string; text: string }> | null>(null);
   const [draftTags, setDraftTags] = useState<string[]>([]);
   const [drafting, setDrafting] = useState(false);

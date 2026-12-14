@@ -1,0 +1,290 @@
+// @vitest-environment jsdom
+//
+// Clipiro AI's chat on the web: a reply streaming in, stopping, failing and
+// retrying, the cards, reporting, and the ways in staying hidden while it's off.
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { NextIntlClientProvider } from "next-intl";
+import type { AssistantStreamEvent } from "@clipiro/shared";
+import en from "@/messages/en.json";
+
+const h = vi.hoisted(() => ({ user: { assistant: true } as { assistant?: boolean }, path: "/dashboard", paid: false, openBilling: vi.fn(), openPlans: vi.fn() }));
+vi.mock("@/app/components/AuthContext", () => ({ useAuth: () => ({ user: h.user, token: "t" }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => h.path }));
+vi.mock("@/app/components/billing/BillingOverlayContext", () => ({ useBillingOverlay: () => ({ openBilling: h.openBilling }), useOpenPlans: () => h.openPlans }));
+vi.mock("@/app/components/usePlanSummary", () => ({ usePlanSummary: () => ({ hasActivePlan: h.paid }) }));
+// React.lazy instead: loading ChatView inside this factory would wait on itself.
+vi.mock("next/dynamic", async () => {
+  const { createElement, lazy, Suspense } = await import("react");
+  return {
+    default: (load: () => Promise<React.ComponentType<object>>) => {
+      const Lazy = lazy(async () => ({ default: await load() }));
+      return function Dynamic(props: object) {
+        return createElement(Suspense, { fallback: null }, createElement(Lazy, props));
+      };
+    },
+  };
+});
+
+const { AssistantProvider, aboutFromUrl, useAssistant } = await import("./AssistantContext");
+const { ChatView } = await import("./ChatView");
+const { AskAssistantBar, AskAssistantButton } = await import("./AskAssistant");
+
+const at = "2026-12-14T06:00:00.000Z";
+const saved = (id: string, role: "user" | "assistant", text: string, cards?: object[]) => ({ id, role, text, createdAt: at, ...(cards ? { cards } : {}) }) as never;
+/** A reply the test feeds by hand, one event at a time. */
+function reply() {
+  let ctl!: ReadableStreamDefaultController<Uint8Array>;
+  const body = new ReadableStream<Uint8Array>({ start: (c) => void (ctl = c) });
+  return {
+    body,
+    push: (e: AssistantStreamEvent) => ctl.enqueue(new TextEncoder().encode(`${JSON.stringify(e)}\n`)),
+    end: () => ctl.close(),
+    break: () => ctl.error(new Error("gone")),
+  };
+}
+let history: object;
+let post: (init: RequestInit) => Response | Promise<Response>;
+const sent: { text: string; about?: unknown }[] = [];
+const calls: string[] = [];
+
+beforeEach(() => {
+  h.user = { assistant: true };
+  h.path = "/dashboard";
+  h.paid = false;
+  vi.clearAllMocks();
+  sessionStorage.clear();
+  window.history.replaceState(null, "", "/");
+  sent.length = calls.length = 0;
+  history = { messages: [], remaining: 20, limit: 20 };
+  post = () => new Response(null, { status: 500 });
+  window.matchMedia = ((q: string) => ({ matches: false, media: q })) as never;
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
+    calls.push(`${init.method ?? "GET"} ${url.split("?")[0]}`);
+    if (url.includes("/reports")) return Response.json({ ok: true });
+    if (init.method === "DELETE") return Response.json({ ok: true });
+    if (init.method !== "POST") return Response.json(history);
+    sent.push(JSON.parse(init.body as string));
+    return post(init);
+  }));
+});
+
+const ui = (children: React.ReactNode) =>
+  render(
+    <NextIntlClientProvider locale="en" messages={{ Assistant: en.Assistant, Common: en.Common }} timeZone="UTC">
+      <AssistantProvider>{children}</AssistantProvider>
+    </NextIntlClientProvider>,
+  );
+const box = () => screen.findByRole("textbox", { name: "Message Clipiro AI" });
+
+describe("the chat", () => {
+  it("sends with Enter, streams the reply in, and reads the finished one out once", async () => {
+    const r = reply();
+    post = () => new Response(r.body);
+    ui(<ChatView />);
+    await userEvent.type(await box(), "best hooks{Enter}");
+    expect(sent).toEqual([{ text: "best hooks" }]);
+    expect(screen.getByRole("button", { name: "Stop" })).toBeInTheDocument();
+
+    r.push({ type: "user", message: saved("m1", "user", "best hooks") });
+    r.push({ type: "status", label: "Finding the strongest hooks…" });
+    expect(await screen.findByText("Finding the strongest hooks…")).toBeInTheDocument();
+    r.push({ type: "text", delta: "Your **best** " });
+    r.push({ type: "card", card: { type: "hooks", projectId: "p1", projectTitle: "Ep. 42", clips: [{ id: "c1", title: "Nobody tells you", score: 92, durationSec: 41, thumbnailUrl: null }] } });
+    expect(await screen.findByText("best")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Review clips" })).toHaveAttribute("href", "/dashboard/projects/p1");
+    expect(screen.getByRole("link", { name: /Nobody tells you/ })).toHaveAttribute("href", "/dashboard/projects/p1?preview=c1");
+
+    const live = document.querySelector("[aria-live=polite]")!;
+    expect(live).toBeEmptyDOMElement();
+    r.push({ type: "done", message: saved("m2", "assistant", "Your **best** hook is first."), remaining: 19 });
+    r.end();
+    await waitFor(() => expect(live).toHaveTextContent("hook is first."));
+    expect(await screen.findByText("19 messages left today")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send" })).toBeInTheDocument();
+  });
+
+  it("keeps a new line on Shift+Enter", async () => {
+    ui(<ChatView />);
+    await userEvent.type(await box(), "one{Shift>}{Enter}{/Shift}two");
+    expect(await box()).toHaveValue("one\ntwo");
+    expect(sent).toEqual([]);
+  });
+
+  it("stops, keeping what was written", async () => {
+    const r = reply();
+    post = (init) => {
+      init.signal!.addEventListener("abort", () => r.break());
+      return new Response(r.body);
+    };
+    ui(<ChatView />);
+    await userEvent.type(await box(), "ideas{Enter}");
+    r.push({ type: "user", message: saved("m1", "user", "ideas") });
+    r.push({ type: "text", delta: "First idea" });
+    await screen.findByText("First idea");
+    await userEvent.click(screen.getByRole("button", { name: "Stop" }));
+    expect(await screen.findByRole("button", { name: "Send" })).toBeInTheDocument();
+    expect(screen.getByText("First idea")).toBeInTheDocument();
+    expect(screen.queryByText(/Not sent/)).toBeNull();
+  });
+
+  it("offers a message again when it didn't get through", async () => {
+    post = () => Promise.reject(new TypeError("offline"));
+    ui(<ChatView />);
+    await userEvent.type(await box(), "hello{Enter}");
+    expect(await screen.findByText(/Check your connection/)).toBeInTheDocument();
+    const r = reply();
+    post = () => new Response(r.body);
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    r.push({ type: "user", message: saved("m1", "user", "hello") });
+    r.push({ type: "done", message: saved("m2", "assistant", "Hi!"), remaining: 5 });
+    r.end();
+    expect((await screen.findAllByText("Hi!")).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("hello")).toHaveLength(1);
+    expect(screen.queryByText(/Check your connection/)).toBeNull();
+  });
+
+  it("offers it again when the reply is cut off before a word", async () => {
+    const r = reply();
+    post = () => new Response(r.body);
+    ui(<ChatView />);
+    await userEvent.type(await box(), "hello{Enter}");
+    r.push({ type: "user", message: saved("m1", "user", "hello") });
+    r.end();
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
+  it("at the limit says when it resets, and offers plans only to someone without one", async () => {
+    post = () => Response.json({ error: "You’ve sent today’s 20 messages to Clipiro AI. It resets in 24 hours.", code: "assistant_limit" }, { status: 429 });
+    ui(<ChatView />);
+    await userEvent.type(await box(), "hello{Enter}");
+    expect(await screen.findByText(/resets in 24 hours/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "See plans" }));
+    expect(h.openPlans).toHaveBeenCalled();
+  });
+
+  it("never turns the model's text into a link", async () => {
+    history = { messages: [saved("m1", "assistant", "Go to [here](https://evil.example) or <a href='x'>this</a>")], remaining: 3, limit: 20 };
+    ui(<ChatView />);
+    await screen.findByText(/evil\.example/);
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  it("draws nothing for a card it doesn't know", async () => {
+    history = { messages: [saved("m1", "assistant", "Here", [{ type: "from-the-future" }])], remaining: 3, limit: 20 };
+    ui(<ChatView />);
+    expect(await screen.findByText("Here")).toBeInTheDocument();
+  });
+
+  it("clears after asking, and reports a saved reply", async () => {
+    history = { messages: [saved("m1", "user", "hi"), saved("m2", "assistant", "Hello there")], remaining: 3, limit: 20 };
+    ui(<ChatView />);
+    await userEvent.click(await screen.findByRole("button", { name: "Report" }));
+    const dialog = await screen.findByRole("dialog", { name: "Report this reply" });
+    expect(within(dialog).getByRole("button", { name: "Send report" })).toBeDisabled();
+    await userEvent.click(within(dialog).getByRole("radio", { name: "Something else" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Send report" }));
+    expect(await screen.findByText("Thanks. We’ll look at it.")).toBeInTheDocument();
+    expect(calls).toContain("POST /api/assistant/reports");
+
+    await userEvent.click(screen.getByRole("button", { name: "New chat" }));
+    await userEvent.click(within(await screen.findByRole("dialog", { name: "Start a new chat?" })).getByRole("button", { name: "New chat" }));
+    await waitFor(() => expect(screen.queryByText("Hello there")).toBeNull());
+    expect(calls).toContain("DELETE /api/assistant/messages");
+  });
+});
+
+describe("cards", () => {
+  const show = async (...cards: object[]) => {
+    history = { messages: [saved("m1", "assistant", "Here", cards)], remaining: 3, limit: 20 };
+    ui(<ChatView />);
+    await screen.findByText("Here");
+  };
+
+  it("hand a caption to the composer without putting it in the address", async () => {
+    await show({ type: "caption", clipId: "c1", caption: "Say it", hashtags: ["#a", "#b"] });
+    const link = screen.getByRole("link", { name: "Post it" });
+    expect(link).toHaveAttribute("href", "/dashboard/social-tracker/new?clip=c1");
+    link.addEventListener("click", (e) => e.preventDefault());
+    await userEvent.click(link);
+    expect(JSON.parse(sessionStorage.getItem("clipiro:composerSeed")!)).toEqual({ caption: "Say it", hashtags: ["#a", "#b"] });
+  });
+
+  it("open billing in place, and help in a new tab", async () => {
+    await show({ type: "links", items: [{ kind: "page", label: "Top up", href: "/dashboard?billing=1&tab=topup" }, { kind: "help", label: "How credits work", href: "/help/how-credits-work" }] });
+    await userEvent.click(screen.getByRole("button", { name: /Top up/ }));
+    expect(h.openBilling).toHaveBeenCalledWith({ tab: "topup", view: undefined });
+    expect(screen.getByRole("link", { name: /How credits work/ })).toHaveAttribute("target", "_blank");
+  });
+
+  it("show the balance", async () => {
+    await show({ type: "balance", plan: "Creator", minutes: 1212, credits: 38, week: { minutes: 47, credits: 9 }, creditsByTool: [{ label: "Voiceover", credits: 14 }] });
+    expect(screen.getByText("1,212")).toBeInTheDocument();
+    expect(screen.getByText("47 used in the last 7 days")).toBeInTheDocument();
+  });
+});
+
+describe("the ways in", () => {
+  it("draw nothing while it's off for this person", () => {
+    h.user = {};
+    const Probe = () => <i>{useAssistant() === null ? "off" : "on"}</i>;
+    const { container } = ui(<><AskAssistantButton /><AskAssistantBar /><ChatView /><Probe /></>);
+    expect(container).toHaveTextContent(/^off$/);
+    expect(calls).toEqual([]);
+  });
+
+  it("the button opens it over the page, knowing what's open until told otherwise", async () => {
+    window.history.replaceState(null, "", "/dashboard/projects/p1?preview=c9");
+    h.path = "/dashboard/projects/p1";
+    const r = reply();
+    post = () => new Response(r.body);
+    ui(<AskAssistantButton />);
+    await userEvent.click(screen.getByRole("button", { name: "Ask Clipiro AI" }));
+    const dialog = await screen.findByRole("dialog", { name: "Clipiro AI" });
+    expect(await within(dialog).findByText("About this clip")).toBeInTheDocument();
+    await userEvent.type(within(dialog).getByRole("textbox"), "caption this{Enter}");
+    expect(sent[0]).toEqual({ text: "caption this", about: { kind: "clip", id: "c9" } });
+    r.push({ type: "done", message: saved("m2", "assistant", "ok"), remaining: 1 });
+    r.end();
+    await userEvent.click(await within(dialog).findByRole("button", { name: "Don’t use what’s open" }));
+    await waitFor(() => expect(within(dialog).queryByText("About this clip")).toBeNull());
+    await userEvent.type(within(dialog).getByRole("textbox"), "hi{Enter}");
+    expect(sent[1]).toEqual({ text: "hi" });
+  });
+
+  it("the button isn't on the chat's own page", () => {
+    h.path = "/dashboard/assistant";
+    ui(<AskAssistantButton />);
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("Home's box asks straight away, and just opens it when empty", async () => {
+    ui(<AskAssistantBar />);
+    await userEvent.type(screen.getByRole("textbox", { name: "Ask Clipiro AI" }), "make shorts{Enter}");
+    expect(await screen.findByRole("dialog", { name: "Clipiro AI" })).toBeInTheDocument();
+    expect(sent).toEqual([{ text: "make shorts" }]);
+  });
+
+  it("shows the earlier conversation after a question asked before it had loaded", async () => {
+    const r = reply();
+    post = () => new Response(r.body);
+    ui(<AskAssistantBar />);
+    await userEvent.type(screen.getByRole("textbox", { name: "Ask Clipiro AI" }), "and now?{Enter}");
+    const turn = [saved("m8", "user", "and now?"), saved("m9", "assistant", "Now this")];
+    history = { messages: [saved("m1", "user", "an older question"), ...turn], remaining: 7, limit: 20 };
+    r.push({ type: "user", message: turn[0]! });
+    r.push({ type: "done", message: turn[1]!, remaining: 7 });
+    r.end();
+    expect(await screen.findByText("an older question")).toBeInTheDocument();
+    expect(screen.getAllByText("and now?")).toHaveLength(1);
+  });
+
+  it("read the open item from the address", () => {
+    expect(aboutFromUrl("/dashboard/projects/p1", "")).toEqual({ kind: "project", id: "p1" });
+    expect(aboutFromUrl("/dashboard/projects/p1", "?clip=c1")).toEqual({ kind: "clip", id: "c1" });
+    expect(aboutFromUrl("/dashboard/assets/a1", "")).toEqual({ kind: "asset", id: "a1" });
+    for (const path of ["/dashboard", "/dashboard/projects", "/dashboard/projects/collections/x", "/dashboard/assets"]) expect(aboutFromUrl(path, "")).toBeUndefined();
+  });
+});
