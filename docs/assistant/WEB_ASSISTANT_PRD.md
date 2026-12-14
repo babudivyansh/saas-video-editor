@@ -4,7 +4,7 @@
 |---|---|
 | Version | 1.4 |
 | Date | 2026-12-14 |
-| Status | Approved 2026-12-14, decisions D1–D6 as recommended. Sprint 1 is merged (PR #587). Sprint 2 is in PR #588. **Sprint 3 is built** (branch `feat/web-assistant-s3`, on top of Sprint 2). Progress is in section 12. |
+| Status | Approved 2026-12-14, decisions D1–D6 as recommended. Sprint 1 is merged (PR #587). Sprint 2 is merged (PR #588). **Sprint 3 is built** (branch `feat/web-assistant-s3`, on top of Sprint 2). Progress is in section 12. |
 | Checked against | `origin/main` at `018f3068` (PR #584 merged) |
 
 How to read the claims: **[V]** was checked in the code. **[A]** is an assumption or estimate. **[R]** is a recommendation that needs your approval.
