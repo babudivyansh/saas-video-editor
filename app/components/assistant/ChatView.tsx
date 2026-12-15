@@ -5,20 +5,27 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { REPORT_REASONS, type AssistantAbout, type ReportReason } from "@clipiro/shared";
+import { REPORT_REASONS, type AssistantAbout, type AssistantSuggestion, type ReportReason } from "@clipiro/shared";
 import { Button } from "@/app/components/ui/Button";
 import { ConfirmDialog } from "@/app/components/ui/ConfirmDialog";
 import { Modal } from "@/app/components/ui/Modal";
 import { ToastProvider, useToast } from "@/app/components/ui/Toast";
 import { useOpenPlans } from "@/app/components/billing/BillingOverlayContext";
 import { withoutNotes } from "@/lib/assistant/notes";
+import { ACCEPTED_VIDEO_EXTENSIONS, ACCEPTED_VIDEO_TYPES } from "@/lib/autoclip-source";
 import { usePlanSummary } from "@/app/components/usePlanSummary";
 import { IcSpark } from "./AskAssistant";
 import { useAssistant } from "./AssistantContext";
 import { CardView, useCopy } from "./cards";
 import type { ChatMessage, LiveReply } from "./useAssistantChat";
+import type { AttachmentApi } from "./useAttachment";
 
 const MAX = 2000;
+const VIDEO_FILES = [...ACCEPTED_VIDEO_TYPES, ...ACCEPTED_VIDEO_EXTENSIONS].join(",");
+
+/** Until the server has said what suits this account. */
+const USUAL: AssistantSuggestion[] = ["hooks", "shorts", "time", "balance"];
+const SUGGESTION = { upload: "suggestUpload", link: "suggestLink", how: "suggestHow", shorts: "suggestShorts", hooks: "suggestHooks", caption: "suggestCaption", time: "suggestTime", balance: "suggestBalance", failed: "suggestFailed" } as const satisfies Record<AssistantSuggestion, string>;
 
 export function ChatView({ inOverlay = false }: { inOverlay?: boolean }) {
   return (
@@ -36,6 +43,7 @@ function Chat({ inOverlay }: { inOverlay: boolean }) {
   const [clearing, setClearing] = useState(false);
   const [reporting, setReporting] = useState<string | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
+  const files = useRef<HTMLInputElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
   const chat = assistant?.chat;
@@ -71,13 +79,32 @@ function Chat({ inOverlay }: { inOverlay: boolean }) {
   if (!assistant || !chat) return null;
   const busy = chat.live !== null;
   const empty = chat.messages.length === 0 && !busy;
-  const about = inOverlay ? assistant.about : undefined;
+  const { attachment } = assistant;
+  const file = attachment.view;
+  const attached: AssistantAbout | undefined = file?.assetId ? { kind: "asset", id: file.assetId } : undefined;
+  // A message about a video that isn't there yet would be answered without it.
+  const uploading = file !== null && (file.state === "checking" || file.state === "uploading" || file.state === "processing");
+  const about = attached ?? (inOverlay ? assistant.about : undefined);
 
   const send = (text: string, retry?: ChatMessage) => {
-    if (busy || !text.trim()) return;
+    if (busy) return;
+    if (retry) {
+      pinned.current = true;
+      return void chat.send(retry.text, retry.about, retry.id);
+    }
+    // A video on its own says enough.
+    const words = text.trim() || (attached ? t("shortsFromThis") : "");
+    if (!words || uploading) return;
     pinned.current = true;
-    if (!retry) setDraft("");
-    void chat.send(text, retry ? retry.about : about, retry?.id);
+    setDraft("");
+    void chat.send(words, about);
+    attachment.clear();
+  };
+  const suggest = (key: AssistantSuggestion) => {
+    if (key === "upload") return files.current?.click();
+    if (key !== "link") return send(t(SUGGESTION[key]));
+    setDraft(`${t("linkStart")} `);
+    input.current?.focus();
   };
 
   return (
@@ -119,10 +146,10 @@ function Chat({ inOverlay }: { inOverlay: boolean }) {
               <h2 className="text-2xl font-bold tracking-tight text-fg">{t("emptyTitle")}</h2>
               <p className="mx-auto mt-2 max-w-md text-sm text-fg-muted">{t("emptyBody")}</p>
               <ul className="mx-auto mt-6 grid max-w-2xl gap-2 sm:grid-cols-2">
-                {(["suggestHooks", "suggestShorts", "suggestTime", "suggestBalance"] as const).map((key) => (
+                {(chat.suggestions ?? USUAL).map((key) => (
                   <li key={key}>
-                    <button type="button" onClick={() => send(t(key))} className="min-h-12 w-full rounded-xl border border-line bg-surface-2 px-4 py-3 text-left text-sm text-fg outline-none transition-colors hover:border-primary/40 hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-primary/70">
-                      {t(key)}
+                    <button type="button" onClick={() => suggest(key)} className="min-h-12 w-full rounded-xl border border-line bg-surface-2 px-4 py-3 text-left text-sm text-fg outline-none transition-colors hover:border-primary/40 hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-primary/70">
+                      {t(SUGGESTION[key])}
                     </button>
                   </li>
                 ))}
@@ -146,8 +173,24 @@ function Chat({ inOverlay }: { inOverlay: boolean }) {
             send(draft);
           }}
         >
-          {about && <AboutChip about={about} onRemove={assistant.clearAbout} />}
+          {file ? <FileChip attachment={attachment} /> : about && <AboutChip about={about} onRemove={assistant.clearAbout} />}
+          <input
+            ref={files}
+            type="file"
+            accept={VIDEO_FILES}
+            className="hidden"
+            aria-hidden="true"
+            tabIndex={-1}
+            onChange={(e) => {
+              const picked = e.target.files?.[0];
+              e.target.value = ""; // the same file can be picked again
+              if (picked) void attachment.pick(picked).then(() => input.current?.focus());
+            }}
+          />
           <div className="flex items-end gap-2 rounded-3xl border border-line bg-surface-2 p-2 transition-colors focus-within:border-primary/50">
+            <button type="button" onClick={() => files.current?.click()} aria-label={t("attach")} title={t("attach")} className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full text-fg-muted outline-none hover:bg-surface-3 hover:text-fg focus-visible:ring-2 focus-visible:ring-primary/70">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" className="h-[18px] w-[18px]" aria-hidden="true"><path d="M20.5 11.5l-8.6 8.6a5.5 5.5 0 01-7.8-7.8l8.9-8.9a3.7 3.7 0 015.2 5.2l-8.9 8.9a1.8 1.8 0 01-2.6-2.6l8.2-8.2" /></svg>
+            </button>
             <textarea
               ref={input}
               value={draft}
@@ -163,14 +206,14 @@ function Chat({ inOverlay }: { inOverlay: boolean }) {
               aria-label={t("inputLabel")}
               placeholder={t("placeholder")}
               // 16px: iOS zooms the page into anything smaller.
-              className="max-h-[33dvh] min-h-10 flex-1 resize-none bg-transparent px-3 py-2 text-base text-fg outline-none placeholder:text-fg-subtle"
+              className="max-h-[33dvh] min-h-10 min-w-0 flex-1 resize-none bg-transparent px-1 py-2 text-base text-fg outline-none placeholder:text-fg-subtle"
             />
             {busy ? (
               <button type="button" onClick={chat.stop} aria-label={t("stop")} title={t("stop")} className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full border border-line bg-surface-3 text-fg outline-none hover:border-fg/20 focus-visible:ring-2 focus-visible:ring-primary/70">
                 <svg viewBox="0 0 24 24" fill="currentColor" className="h-3.5 w-3.5" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2" /></svg>
               </button>
             ) : (
-              <button type="submit" disabled={!draft.trim()} aria-label={t("send")} title={t("send")} className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-primary text-on-primary outline-none hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-primary/70 disabled:opacity-40">
+              <button type="submit" disabled={uploading || (!draft.trim() && !attached)} aria-label={t("send")} title={uploading ? t("waitForUpload") : t("send")} className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-primary text-on-primary outline-none hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-primary/70 disabled:opacity-40">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.25} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" /></svg>
               </button>
             )}
@@ -214,6 +257,39 @@ function AboutChip({ about, onRemove }: { about: AssistantAbout; onRemove: () =>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="h-3 w-3" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" /></svg>
       </button>
     </span>
+  );
+}
+
+/** The attached video: how far it's got, and what went wrong if it can't be used. */
+function FileChip({ attachment }: { attachment: AttachmentApi }) {
+  const t = useTranslations("Assistant");
+  const assistant = useAssistant();
+  const openPlans = useOpenPlans("other");
+  const f = attachment.view!;
+  const bad = f.state === "failed" || f.state === "refused";
+  const link = "flex-shrink-0 font-semibold text-primary outline-none hover:underline focus-visible:underline";
+  return (
+    <div className={`mb-2 flex items-center gap-2 rounded-2xl border bg-surface-2 py-1.5 pl-3 pr-1.5 text-xs ${bad ? "border-error/50" : "border-line"}`}>
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-medium text-fg">{f.name}</p>
+        <p role={bad ? "alert" : "status"} className={bad ? "text-error" : "text-fg-muted"}>
+          {bad ? (f.error ?? t("uploadFailed")) : f.state === "ready" ? t("uploadReady") : f.state === "uploading" ? t("uploading", { percent: f.progress }) : t("uploadChecking")}
+        </p>
+        {f.state === "uploading" && (
+          <div className="mt-1 h-1 overflow-hidden rounded-full bg-surface-3" aria-hidden="true">
+            <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${f.progress}%` }} />
+          </div>
+        )}
+      </div>
+      {f.overPlan ? (
+        <button type="button" onClick={() => { assistant?.close(); openPlans(); }} className={link}>{t("seePlans")}</button>
+      ) : (
+        f.state === "failed" && <button type="button" onClick={attachment.retry} className={link}>{t("tryAgain")}</button>
+      )}
+      <button type="button" onClick={attachment.clear} aria-label={t("removeFile")} className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-fg-muted outline-none hover:bg-surface-3 hover:text-fg focus-visible:ring-2 focus-visible:ring-primary/70">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="h-3.5 w-3.5" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" /></svg>
+      </button>
+    </div>
   );
 }
 

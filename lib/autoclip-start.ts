@@ -27,7 +27,7 @@ import { tierPriority } from "@/lib/plans/tiers";
 import { env } from "@/lib/env";
 import { createRenderQueue } from "@/lib/render-queue";
 import { pickJob, type PickPayload } from "@/lib/autoclip-pipeline";
-import { precheckRunMinutes } from "@/lib/autoclip-minutes";
+import { precheckRunMinutes, type RunQuote } from "@/lib/autoclip-minutes";
 import { REFRAME_PRESETS, ZOOM_STRENGTHS, SPEAKER_MODES, sanitizeReframeEnum, sanitizeReframePercent } from "@/lib/reframe";
 import { resolveCaptionCreateInput } from "@/lib/captions/createPayload";
 import { resolveCaptionTemplate, templateTierAllowed } from "@/lib/caption-templates";
@@ -46,7 +46,8 @@ export interface StartRunResult {
 
 const fail = (status: number, body: Record<string, unknown>): StartRunResult => ({ status, body });
 
-export async function startAutoClipRun(userId: string, rawBody: unknown): Promise<StartRunResult> {
+/** `quote` comes from the server (a price the person approved), never from a request body. */
+export async function startAutoClipRun(userId: string, rawBody: unknown, o: { quote?: RunQuote } = {}): Promise<StartRunResult> {
   if (!env.GEMINI_API_KEY) return fail(503, { error: "Auto-clip is not configured on this server" });
 
   const parsed = parseAutoClipCreate(rawBody);
@@ -143,6 +144,7 @@ export async function startAutoClipRun(userId: string, rawBody: unknown): Promis
     allowCreditOverflow: input.allowCreditOverflow,
     aiVideoBroll: input.aiVideoBroll,
     zoomStyle: input.zoomStyle,
+    ...(o.quote ? { quote: o.quote } : {}),
   };
 
   try {

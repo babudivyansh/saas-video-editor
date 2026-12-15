@@ -469,6 +469,20 @@
     "creditsLast30": "過去30日間に使ったクレジット",
     "seeUsage": "使用状況を見る",
     "topUp": "チャージ",
+    "suggestUpload": "動画をアップロードしてショートを作る",
+    "suggestLink": "リンクからショートを作る",
+    "suggestHow": "AutoClipの仕組みは？",
+    "suggestCaption": "一番いいクリップのキャプションを書いて",
+    "suggestFailed": "前回の動画が失敗したのはなぜ？",
+    "shortsFromThis": "この動画からショートを作って",
+    "linkStart": "このリンクからショートを作って：",
+    "attach": "動画を添付",
+    "waitForUpload": "アップロードの完了をお待ちください",
+    "uploading": "アップロード中… {percent}%",
+    "uploadChecking": "準備中…",
+    "uploadReady": "準備完了",
+    "uploadFailed": "アップロードが止まりました。",
+    "removeFile": "動画を外す",
     "action": {
       "kinds": {
         "renameProject": "プロジェクト名を「{name}」に変更",
@@ -487,14 +501,17 @@
         "restoreAssets": "ファイル{count}件を元に戻す",
         "deleteProjects": "プロジェクト{count}件と中身をすべて削除",
         "deleteClips": "クリップ{count}件を削除",
-        "deleteAssets": "ファイル{count}件を削除"
+        "deleteAssets": "ファイル{count}件を削除",
+        "makeClips": "クリップを作る",
+        "changeClips": "{count, plural, other {#件のクリップを変更}}して再レンダリング"
       },
       "notes": {
         "busy": "まだ処理中です。終わってからお試しください。",
         "same": "すでにその状態です",
         "gone": "もう存在しません",
         "interrupted": "途中で中断しました。やり直す前に確認してください。",
-        "error": "できませんでした"
+        "error": "できませんでした",
+        "limit": "今日はすでに10回レンダリングしました。明日もう一度お試しください。"
       },
       "approve": "実行する",
       "delete": "完全に削除",
@@ -520,7 +537,26 @@
       "costMinutes": "{amount} Clip Minutes",
       "costCredits": "AIクレジット {amount}",
       "total": "合計：{amount}",
-      "pressFailed": "Clipiroに接続できませんでした。もう一度お試しください。"
+      "pressFailed": "Clipiroに接続できませんでした。もう一度お試しください。",
+      "start": "開始",
+      "payGap": "{minutes}分と{credits}クレジットを使う",
+      "payCredits": "{credits}クレジットを使う",
+      "canLeave": "ページを離れても大丈夫です。完了したらお知らせします。",
+      "stages": {
+        "importing": "動画を取得中…",
+        "analyzing": "ベストな瞬間を探しています…",
+        "rendering": "レンダリング中…"
+      },
+      "facts": {
+        "clips": "クリップ数",
+        "length": "長さ",
+        "shape": "形",
+        "layout": "レイアウト",
+        "captions": "字幕",
+        "colour": "色",
+        "focus": "探す内容",
+        "free": "無料：支払い済みまたはサンプル"
+      }
     }
   }
 }

@@ -3,14 +3,27 @@
 // Clipiro AI's chat on the web: a reply streaming in, stopping, failing and
 // retrying, the cards, reporting, and the ways in staying hidden while it's off.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import type { AssistantStreamEvent } from "@clipiro/shared";
 import en from "@/messages/en.json";
 
-const h = vi.hoisted(() => ({ user: { assistant: true } as { assistant?: boolean }, path: "/dashboard", paid: false, openBilling: vi.fn(), openPlans: vi.fn() }));
-vi.mock("@/app/components/AuthContext", () => ({ useAuth: () => ({ user: h.user, token: "t" }) }));
+type Item = { id: string; file: File; status: string; progress: number; error?: string; planLimit?: boolean; asset?: { id: string } };
+const up = vi.hoisted(() => ({ items: [] as Item[], set: (_: Item[]) => {}, addFiles: vi.fn(), cancel: vi.fn(), dismiss: vi.fn(), retry: vi.fn() }));
+vi.mock("@/app/dashboard/assets/hooks/useUploadQueue", async () => {
+  const { useState } = await import("react");
+  return {
+    useUploadQueue: () => {
+      const [items, set] = useState<Item[]>([]);
+      up.set = set;
+      return { ...up, items };
+    },
+  };
+});
+vi.mock("@/lib/autoclip-source", async (real) => ({ ...(await real<object>()), readVideoDuration: vi.fn(async (f: File) => (f.name.startsWith("long") ? 99 * 3600 : 600)) }));
+const h = vi.hoisted(() => ({ user: { assistant: true } as { assistant?: boolean; tier?: string }, path: "/dashboard", paid: false, openBilling: vi.fn(), openPlans: vi.fn(), refreshUser: vi.fn() }));
+vi.mock("@/app/components/AuthContext", () => ({ useAuth: () => ({ user: h.user, token: "t", refreshUser: h.refreshUser }) }));
 vi.mock("next/navigation", () => ({ usePathname: () => h.path }));
 vi.mock("@/app/components/billing/BillingOverlayContext", () => ({ useBillingOverlay: () => ({ openBilling: h.openBilling }), useOpenPlans: () => h.openPlans }));
 vi.mock("@/app/components/usePlanSummary", () => ({ usePlanSummary: () => ({ hasActivePlan: h.paid }) }));
@@ -63,7 +76,10 @@ beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
     calls.push(`${init.method ?? "GET"} ${url.split("?")[0]}`);
     if (url.includes("/reports")) return Response.json({ ok: true });
-    if (init.method === "DELETE") return Response.json({ ok: true });
+    if (init.method === "DELETE") {
+      history = { messages: [], remaining: 20, limit: 20 };
+      return Response.json({ ok: true });
+    }
     if (init.method !== "POST") return Response.json(history);
     sent.push(JSON.parse(init.body as string));
     return post(init);
@@ -196,6 +212,65 @@ describe("the chat", () => {
   });
 });
 
+describe("a video in the chat", () => {
+  const choose = async (name: string) => {
+    await box();
+    up.addFiles.mockImplementation(async ([file]: File[]) => {
+      up.set([{ id: "u1", file: file!, status: "uploading", progress: 40 }]);
+      return ["u1"];
+    });
+    const file = new File(["x"], name, { type: "video/mp4" });
+    await userEvent.upload(document.querySelector<HTMLInputElement>("input[type=file]")!, file);
+    return file;
+  };
+
+  it("uploads, waits for it, then sends it on its own", async () => {
+    post = () => new Promise(() => {});
+    ui(<ChatView />);
+    const file = await choose("ep42.mp4");
+    expect(await screen.findByText("Uploading… 40%")).toBeInTheDocument();
+    await userEvent.type(await box(), "only the funny parts{Enter}");
+    expect(sent).toEqual([]); // nothing to talk about yet
+    expect(await box()).toHaveValue("only the funny parts");
+    await act(async () => up.set([{ id: "u1", file, status: "done", progress: 100, asset: { id: "a9" } }]));
+    await userEvent.clear(await box());
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(sent).toEqual([{ text: "Make Shorts from this video", about: { kind: "asset", id: "a9" } }]);
+    expect(screen.queryByText("ep42.mp4")).toBeNull();
+    expect(up.cancel).not.toHaveBeenCalled();
+  });
+
+  it("refuses one the plan can't take before uploading any of it, and offers plans", async () => {
+    h.user = { assistant: true, tier: "free" };
+    ui(<ChatView />);
+    await choose("long.mp4");
+    expect(await screen.findByRole("alert")).toHaveTextContent(/over 30 min/);
+    expect(up.addFiles).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "See plans" }));
+    expect(h.openPlans).toHaveBeenCalled();
+  });
+
+  it("stops the upload when it's taken off the message", async () => {
+    ui(<ChatView />);
+    await choose("ep42.mp4");
+    await userEvent.click(await screen.findByRole("button", { name: "Remove the video" }));
+    expect(up.cancel).toHaveBeenCalledWith("u1");
+    expect(screen.queryByText("ep42.mp4")).toBeNull();
+  });
+
+  it("offers what suits the account", async () => {
+    history = { messages: [], remaining: 20, limit: 20, suggestions: ["upload", "link", "how"] };
+    ui(<ChatView />);
+    const pick = vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(() => {});
+    await userEvent.click(await screen.findByRole("button", { name: "Upload a video to make Shorts from" }));
+    expect(pick).toHaveBeenCalled();
+    pick.mockRestore();
+    await userEvent.click(screen.getByRole("button", { name: "Make Shorts from a link" }));
+    expect(await box()).toHaveValue("Make Shorts from this link: ");
+    expect(sent).toEqual([]);
+  });
+});
+
 describe("cards", () => {
   const show = async (...cards: object[]) => {
     history = { messages: [saved("m1", "assistant", "Here", cards)], remaining: 3, limit: 20 };
@@ -234,7 +309,7 @@ describe("action cards", () => {
   });
   const pressed: { url: string; body: unknown }[] = [];
   let answer: () => Response;
-  const show = async (a: object) => {
+  const show = async (a: object, name = /Delete|Rename|Archive|Start/) => {
     pressed.length = 0;
     history = { messages: [saved("m1", "assistant", "Here", [{ type: "action", action: a }])], remaining: 3, limit: 20 };
     const plain = fetch as unknown as (u: string, i?: RequestInit) => Promise<Response>;
@@ -244,7 +319,7 @@ describe("action cards", () => {
       return answer();
     }));
     ui(<ChatView />);
-    return screen.findByRole("region", { name: /Delete|Rename|Archive|Start/ });
+    return screen.findByRole("region", { name });
   };
 
   it("wait for the button, drop a row, and send only what's left, once", async () => {
@@ -317,6 +392,41 @@ describe("action cards", () => {
     expect(h.openBilling).toHaveBeenCalledWith({ tab: "topup", view: undefined });
   });
 
+  const run = (over: object = {}) => action({ kind: "makeClips", title: "Make clips with AutoClip", danger: false, href: null, items: [{ id: "v", label: "Ep. 42.mp4", cost: { minutes: 59 }, facts: [{ key: "clips", value: "8" }, { key: "captions", value: "Clean" }] }], ...over });
+
+  it("show a run's settings and price, and start it", async () => {
+    answer = () => Response.json({ action: run({ status: "running", progress: 3, stage: "importing" }) });
+    const card = await show(run(), /Make clips/);
+    expect(within(card).getByText("Captions").nextSibling).toHaveTextContent("Clean");
+    expect(within(card).getByText("Total: 59 Clip Minutes")).toBeInTheDocument();
+    await userEvent.click(within(card).getByRole("button", { name: "Start" }));
+    expect(pressed[0]!.body).toEqual({ items: ["v"] });
+    expect(await within(card).findByText(/Getting the video… You can leave/)).toBeInTheDocument();
+    expect(h.refreshUser).toHaveBeenCalledTimes(1); // the balance in the header
+  });
+
+  it("offer credits for missing minutes, and send the figure that was on the button", async () => {
+    answer = () => Response.json({ action: run({ status: "running", progress: 3 }) });
+    const card = await show(run({ short: { unit: "minutes", need: 59, have: 41, gapCredits: 6 } }), /Make clips/);
+    expect(within(card).getByRole("button", { name: "Top up" })).toBeInTheDocument();
+    expect(within(card).queryByRole("button", { name: "Start" })).toBeNull();
+    await userEvent.click(within(card).getByRole("button", { name: "Use 41 minutes and 6 credits" }));
+    expect(pressed[0]!.body).toEqual({ items: ["v"], gapCredits: 6 });
+  });
+
+  it("end with the clips, or with the reason in the server's words", async () => {
+    const result = { projectId: "p1", projectTitle: "Ep. 42", clips: [{ id: "c1", title: "Nobody tells you", score: 92, durationSec: 41, thumbnailUrl: null }] };
+    const card = await show(run({ status: "done", result }), /Make clips/);
+    expect(within(card).getByRole("link", { name: /Nobody tells you/ })).toHaveAttribute("href", "/dashboard/projects/p1?preview=c1");
+    expect(within(card).getByRole("link", { name: "Review clips" })).toHaveAttribute("href", "/dashboard/projects/p1");
+    expect(within(card).queryByText("Captions")).toBeNull();
+  });
+
+  it("say why a run failed", async () => {
+    const card = await show(run({ status: "failed", items: [{ id: "v", label: "Ep. 42.mp4", state: "failed", note: "error", why: "The video has no speech we could find." }] }), /Make clips/);
+    expect(within(card).getByText("The video has no speech we could find.")).toBeInTheDocument();
+  });
+
   it("follow a job until it ends", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
@@ -324,10 +434,10 @@ describe("action cards", () => {
       answer = () => Response.json({ action: running(60) });
       const card = await show(running(10));
       expect(within(card).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "10");
-      await vi.advanceTimersByTimeAsync(3100);
+      await vi.advanceTimersByTimeAsync(4100);
       await waitFor(() => expect(within(card).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "60"));
       answer = () => Response.json({ action: action({ kind: "x", title: "Start AutoClip", danger: false, status: "done", items: [{ id: "v", label: "Ep. 42", state: "done" }] }) });
-      await vi.advanceTimersByTimeAsync(3100);
+      await vi.advanceTimersByTimeAsync(4100);
       await waitFor(() => expect(within(card).getByText("Done")).toBeInTheDocument());
       const looks = pressed.length;
       await vi.advanceTimersByTimeAsync(10_000);

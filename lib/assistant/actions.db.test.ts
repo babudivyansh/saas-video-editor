@@ -6,14 +6,22 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { randomUUID } from "crypto";
 import { NextRequest } from "next/server";
 
-const h = vi.hoisted(() => ({ maintenance: false, job: null as { status: string; progress: number } | null, me: "", switches: {} as Record<string, { mode: string }>, deleted: [] as string[] }));
+const h = vi.hoisted(() => ({ start: vi.fn(), rerender: vi.fn(), importing: null as null | { afterImport?: () => Promise<string | null>; onFailed?: (w: string) => Promise<void> }, importState: null as object | null, probe: vi.fn(), tier: "pro", maintenance: false, job: null as { status: string; progress: number } | null, me: "", switches: {} as Record<string, { mode: string }>, deleted: [] as string[] }));
 vi.mock("@/lib/redis", () => ({ redis: { get: vi.fn(async () => JSON.stringify(h.switches)), set: vi.fn(), del: vi.fn(async () => {}) } }));
 vi.mock("@/lib/feature-maintenance", () => ({ isFeatureUnderMaintenance: vi.fn(async () => h.maintenance), featureMaintenanceGate: vi.fn(async () => null) }));
-vi.mock("@/lib/auth", () => ({ getUserTier: vi.fn(async () => "pro"), getAuthUser: vi.fn(async () => (h.me ? { userId: h.me } : null)) }));
+vi.mock("@/lib/auth", () => ({ getUserTier: vi.fn(async () => h.tier), getAuthUser: vi.fn(async () => (h.me ? { userId: h.me } : null)) }));
 vi.mock("@/lib/with-rate-limit", () => ({ withRateLimit: (f: unknown) => f }));
 vi.mock("@/lib/social/queries", () => ({ loadAccounts: vi.fn() }));
 vi.mock("@/lib/mobile/social", () => ({ buildAudience: vi.fn() }));
 vi.mock("@/lib/mobile/jobs", () => ({ readJob: vi.fn(async () => h.job) }));
+vi.mock("@/lib/autoclip-start", () => ({ startAutoClipRun: h.start }));
+vi.mock("@/lib/autoclip-rerender", () => ({ requestRerender: h.rerender }));
+vi.mock("@/lib/url-import-jobs", () => ({ startUrlImport: vi.fn(async (a: typeof h.importing) => { h.importing = a; return true; }), getUrlImportState: vi.fn(async () => h.importState) }));
+vi.mock("@/lib/url-import", async () => ({ isAllowedSourceUrl: (await import("@clipiro/shared/sources")).isAllowedSourceUrl, UNSUPPORTED_LINK_MESSAGE: "That link isn't supported.", probeSourceUrl: h.probe }));
+vi.mock("@/lib/rate-limit", () => ({ rateLimit: vi.fn(async () => ({ allowed: true, remaining: 1 })) }));
+vi.mock("@/lib/notify", () => ({ notify: vi.fn() }));
+vi.mock("@/lib/quests", () => ({ markQuestComplete: vi.fn(async () => {}) }));
+vi.mock("@/lib/dashboard-summary-cache", () => ({ invalidateDashboardSummary: vi.fn(async () => {}) }));
 vi.mock("@/lib/asset-zip", () => ({ enqueueAssetZip: vi.fn() }));
 vi.mock("@/utils/s3-upload", () => ({ deleteS3Object: vi.fn(async (k: string) => void h.deleted.push(k)), getAssetReadUrl: vi.fn(async () => "u"), getPresignedUrl: vi.fn(async () => "u") }));
 
@@ -49,7 +57,7 @@ const got = (a: Awaited<ReturnType<typeof confirmAction>>) => {
 };
 const project = (title: string, over: object = {}, userId = me) => prisma.project.create({ data: { userId, title, status: "completed", ...over } });
 const clip = (projectId: string, title: string, over: object = {}) => prisma.clip.create({ data: { projectId, index: 0, title, startSec: 0, endSec: 5, durationSec: 5, status: "ready", ...over } });
-const asset = (name: string, over: object = {}, userId = me) => prisma.asset.create({ data: { userId, name, s3Key: `t/${RUN}/${name}`, url: "u", mimeType: "video/mp4", kind: "video", size: 1, ...over } });
+const asset = (name: string, over: object = {}, userId = me) => prisma.asset.create({ data: { userId, name, s3Key: `t/${RUN}/${name}`, url: `https://clipiro-test.s3.amazonaws.com/t/${RUN}/${name}`, mimeType: "video/mp4", kind: "video", size: 1, ...over } });
 const here = (fn: () => Promise<void>) => async () => {
   if (up) await fn();
 };
@@ -69,6 +77,15 @@ afterAll(async () => {
 });
 beforeEach(() => {
   h.maintenance = false;
+  h.tier = "pro";
+  h.importing = h.importState = null;
+  // The real one claims the project before it answers.
+  h.start.mockReset().mockImplementation(async (_who: string, b: { projectId: string }) => {
+    await prisma.project.update({ where: { id: b.projectId }, data: { status: "analyzing" } });
+    return { status: 200, body: {} };
+  });
+  h.rerender.mockReset().mockResolvedValue({ ok: true });
+  h.probe.mockReset().mockResolvedValue({ title: "A talk", durationSec: 600, isLive: false });
   h.job = null;
   h.me = me;
   h.deleted = [];
@@ -103,13 +120,13 @@ describe("deleting needs a press", () => {
     const p = await project("P");
     const [a, b, c] = [await clip(p.id, "a"), await clip(p.id, "b", { status: "rendering" }), await clip(p.id, "c")];
     const { card } = await ask("delete_items", { kind: "clips", ids: [a.id, b.id, c.id] });
-    const done = got(await confirmAction(ctx(), card!.id, [a.id, b.id]));
+    const done = got(await confirmAction(ctx(), card!.id, { keep: [a.id, b.id] }));
     expect(done.status).toBe("done");
     expect(done.items.map((i) => [i.label, i.state, i.note])).toEqual([["a", "done", undefined], ["b", "skipped", "busy"]]);
     expect((await prisma.clip.findMany({ where: { projectId: p.id }, orderBy: { title: "asc" } })).map((x) => x.title)).toEqual(["b", "c"]);
     // A press can't add rows the card never showed.
     const { card: second } = await ask("delete_items", { kind: "clips", ids: [c.id] });
-    expect(await confirmAction(ctx(), second!.id, [b.id])).toMatchObject({ ok: false, code: "empty" });
+    expect(await confirmAction(ctx(), second!.id, { keep: [b.id] })).toMatchObject({ ok: false, code: "empty" });
   }));
 
   it("files go the way the Assets page deletes them", here(async () => {
@@ -151,9 +168,9 @@ describe("deleting needs a press", () => {
 
 describe("somebody else's", () => {
   it("things can't be touched, by any tool", here(async () => {
-    const p = await project("Theirs", { productType: "editor" }, them);
+    const p = await project("Theirs", { productType: "auto-clip" }, them);
     const c = await clip(p.id, "Their clip");
-    const a = await asset("theirs.mp4", {}, them);
+    const a = await asset("theirs.mp4", { duration: 600 }, them);
     const tries: [string, Record<string, unknown>][] = [
       ["delete_items", { kind: "projects", ids: [p.id] }],
       ["delete_items", { kind: "clips", ids: [c.id] }],
@@ -164,6 +181,8 @@ describe("somebody else's", () => {
       ["set_favourite", { kind: "clips", ids: [c.id] }],
       ["set_favourite", { kind: "assets", ids: [a.id] }],
       ["change_collection", { change: "add", collection: "Mine", clipIds: [c.id] }],
+      ["make_clips", { assetId: a.id }],
+      ["change_clips", { clipIds: [c.id], layout: "fit" }],
       ...(["move", "tag", "archive", "restore"] as const).map((change): [string, Record<string, unknown>] => ["organise_assets", { change, name: "n", assetIds: [a.id] }]),
     ];
     const before = await prisma.assistantAction.count({ where: { userId: me } });
@@ -335,7 +354,7 @@ describe("things that cost and things that take a while (from Sprint 4)", () => 
     const { tool, tools, perform } = paid(() => price);
     const card = await start(tool);
     price = 20;
-    expect(got(await confirmAction(ctx(), card.id, undefined, tools))).toMatchObject({ status: "pending", notice: "changed", items: [{ cost: { minutes: 20 } }] });
+    expect(got(await confirmAction(ctx(), card.id, {}, tools))).toMatchObject({ status: "pending", notice: "changed", items: [{ cost: { minutes: 20 } }] });
     expect(perform).not.toHaveBeenCalled();
   }));
 
@@ -344,7 +363,7 @@ describe("things that cost and things that take a while (from Sprint 4)", () => 
     const { tool, tools, perform } = paid(() => 10);
     const card = await start(tool);
     expect(card.short).toEqual({ unit: "minutes", need: 10, have: 5 });
-    expect(got(await confirmAction(ctx(), card.id, undefined, tools))).toMatchObject({ status: "pending", short: { need: 10 } });
+    expect(got(await confirmAction(ctx(), card.id, {}, tools))).toMatchObject({ status: "pending", short: { need: 10 } });
     expect(perform).not.toHaveBeenCalled();
   }));
 
@@ -353,7 +372,7 @@ describe("things that cost and things that take a while (from Sprint 4)", () => 
     const { tool, tools } = paid(() => 10);
     const card = await start(tool);
     h.job = { status: "running", progress: 40 };
-    expect(got(await confirmAction(ctx(), card.id, undefined, tools))).toMatchObject({ status: "running" });
+    expect(got(await confirmAction(ctx(), card.id, {}, tools))).toMatchObject({ status: "running" });
     expect(got(await readAction(me, card.id))).toMatchObject({ status: "running", progress: 40 });
     h.job = { status: "done", progress: 100 };
     expect((await readActions(me, [card.id])).get(card.id)).toMatchObject({ status: "done" });
@@ -373,8 +392,8 @@ describe("things that cost and things that take a while (from Sprint 4)", () => 
     const perform = vi.fn(async () => { throw new Error("boom"); });
     const { tool, tools } = paid(() => 1, { perform });
     const card = await start(tool);
-    expect(got(await confirmAction(ctx(), card.id, undefined, tools))).toMatchObject({ status: "failed", items: [{ state: "failed", note: "error" }] });
-    await confirmAction(ctx(), card.id, undefined, tools);
+    expect(got(await confirmAction(ctx(), card.id, {}, tools))).toMatchObject({ status: "failed", items: [{ state: "failed", note: "error" }] });
+    await confirmAction(ctx(), card.id, {}, tools);
     expect(perform).toHaveBeenCalledTimes(1);
   }));
 
@@ -382,8 +401,199 @@ describe("things that cost and things that take a while (from Sprint 4)", () => 
     const { tool, tools, perform } = paid(() => 0, { feature: "auto-clip" });
     const card = await start(tool);
     h.maintenance = true;
-    expect(await confirmAction(ctx(), card.id, undefined, tools)).toMatchObject({ ok: false, status: 403 });
+    expect(await confirmAction(ctx(), card.id, {}, tools)).toMatchObject({ ok: false, status: 403 });
     expect(perform).not.toHaveBeenCalled();
+  }));
+});
+
+describe("making clips (Sprint 4)", () => {
+  const give = (minutes: number, credits = 0) => prisma.user.update({ where: { id: me }, data: { bonusMinutes: 0, subscriptionMinutes: 0, purchasedMinutes: minutes, bonusCredits: 0, subscriptionCredits: 0, purchasedCredits: credits } });
+  const press = async (id: string, o?: Parameters<typeof confirmAction>[2]) => got(await confirmAction(ctx(), id, o));
+  const runOf = (a: { href: string | null }) => a.href!.split("/").at(-1)!;
+
+  it("shows the video, the settings and the exact price, and starts nothing", here(async () => {
+    await give(100);
+    const v = await asset("ep42.mp4", { duration: 3520 });
+    const { card } = await ask("make_clips", { assetId: v.id, count: 3, length: "short", layout: "split", captions: "Boardroom", focus: "the funny parts" });
+    expect(card).toMatchObject({ kind: "makeClips", status: "pending", danger: false, short: null, items: [{ label: "ep42.mp4", cost: { minutes: 59 } }] });
+    expect(card!.items[0]!.facts).toEqual([
+      { key: "clips", value: "3" }, { key: "length", value: "<30s" }, { key: "shape", value: "9:16" }, { key: "layout", value: "Split screen" }, { key: "captions", value: "Boardroom" }, { key: "focus", value: "the funny parts" },
+    ]);
+    expect(h.start).not.toHaveBeenCalled();
+    expect(await prisma.project.count({ where: { userId: me, sourceAssetId: v.id } })).toBe(0);
+  }));
+
+  it("starts the run that was shown, once, held to that price, and ends with its clips", here(async () => {
+    await give(100);
+    const v = await asset("ep43.mp4", { duration: 600 });
+    const { card } = await ask("make_clips", { assetId: v.id, count: 3 });
+    const [first] = await Promise.all([press(card!.id), press(card!.id)]);
+    expect(h.start).toHaveBeenCalledTimes(1);
+    const [who, body, opts] = h.start.mock.calls[0]!;
+    expect(who).toBe(me);
+    expect(body).toMatchObject({ clipCount: 3, minDuration: 15, maxDuration: 60, allowCreditOverflow: false });
+    expect(opts).toEqual({ quote: { minutes: 10, credits: 0 } });
+    const now = got(await readAction(me, card!.id));
+    const id = runOf(now);
+    expect(id).toBe(body.projectId);
+    expect(first).toBeTruthy();
+
+    await prisma.project.update({ where: { id }, data: { status: "analyzing", progress: 50 } });
+    const early = got(await readAction(me, card!.id));
+    expect(early).toMatchObject({ status: "running", stage: "analyzing" });
+    expect(early.items[0]!.state).toBeUndefined();
+    await prisma.project.update({ where: { id }, data: { status: "rendering" } });
+    const a = await clip(id, "good", { score: 70, status: "rendering", progress: 50 });
+    const later = got(await readAction(me, card!.id));
+    expect(later.stage).toBe("rendering");
+    expect(later.progress!).toBeGreaterThan(early.progress!);
+    await clip(id, "best", { score: 95 });
+    await prisma.clip.update({ where: { id: a.id }, data: { status: "ready" } });
+    await prisma.project.update({ where: { id }, data: { status: "completed" } });
+    const end = got(await readAction(me, card!.id));
+    expect(end).toMatchObject({ status: "done", items: [{ state: "done" }] });
+    expect(end.result!.clips.map((c) => c.title)).toEqual(["best", "good"]);
+    // And after a reload.
+    expect((await readActions(me, [card!.id])).get(card!.id)!.result!.clips).toHaveLength(2);
+  }));
+
+  it("a failed run says why, in its own words", here(async () => {
+    await give(100);
+    const v = await asset("silent.mp4", { duration: 600 });
+    const { card } = await ask("make_clips", { assetId: v.id });
+    const id = runOf(await press(card!.id));
+    await prisma.project.update({ where: { id }, data: { status: "failed", failureReason: "No speech found." } });
+    expect(got(await readAction(me, card!.id))).toMatchObject({ status: "failed", items: [{ state: "failed", why: "No speech found." }] });
+  }));
+
+  it("a run that couldn't start leaves no project behind", here(async () => {
+    await give(100);
+    h.start.mockResolvedValue({ status: 503, body: { error: "Auto Clips are temporarily disabled." } });
+    const v = await asset("nostart.mp4", { duration: 600 });
+    const { card } = await ask("make_clips", { assetId: v.id });
+    expect(await press(card!.id)).toMatchObject({ status: "failed", items: [{ why: "Auto Clips are temporarily disabled." }] });
+    expect(await prisma.project.count({ where: { userId: me, title: "nostart.mp4" } })).toBe(0);
+  }));
+
+  it("short of minutes: nothing runs until they choose to pay the gap, and never more than it said", here(async () => {
+    await give(4, 10);
+    const v = await asset("gap.mp4", { duration: 600 });
+    const { card } = await ask("make_clips", { assetId: v.id });
+    expect(card!.short).toEqual({ unit: "minutes", need: 10, have: 4, gapCredits: 2 });
+    expect(got(await readAction(me, card!.id)).short).toEqual(card!.short); // the page was reloaded
+    expect(await press(card!.id)).toMatchObject({ status: "pending" });
+    // They used some minutes elsewhere since: the gap is bigger than the button said.
+    await give(1, 10);
+    expect(await press(card!.id, { gapCredits: 2 })).toMatchObject({ status: "pending", short: { gapCredits: 3 } });
+    expect(h.start).not.toHaveBeenCalled();
+    expect(await press(card!.id, { gapCredits: 3 })).toMatchObject({ status: "running", items: [{ cost: { minutes: 1, credits: 3 } }] });
+    expect(h.start.mock.calls[0]![1]).toMatchObject({ allowCreditOverflow: true });
+    expect(h.start.mock.calls[0]![2]).toEqual({ quote: { minutes: 10, credits: 3 } });
+    // Without the credits for it, only Top up is offered.
+    await give(1, 1);
+    expect((await ask("make_clips", { assetId: v.id })).card!.short).toEqual({ unit: "minutes", need: 10, have: 1 });
+  }));
+
+  it("a link is priced from its length, brought in after the press, then run", here(async () => {
+    await give(100);
+    const { card } = await ask("make_clips", { link: "https://www.youtube.com/watch?v=abc" });
+    expect(card).toMatchObject({ items: [{ label: "A talk", detail: "youtube.com", cost: { minutes: 10 } }] });
+    expect(h.importing).toBeNull();
+    h.importState = { state: "running", userId: me, startedAt: Date.now() };
+    const going = await press(card!.id);
+    expect(going).toMatchObject({ status: "running", stage: "importing" });
+    expect(h.start).not.toHaveBeenCalled();
+    expect(await h.importing!.afterImport!()).toBeNull();
+    expect(h.start.mock.calls[0]![2]).toEqual({ quote: { minutes: 10, credits: 0 } });
+  }));
+
+  it("a link that can't be brought in fails with the reason, and leaves nothing", here(async () => {
+    await give(100);
+    const { card } = await ask("make_clips", { link: "https://vimeo.com/1" });
+    h.importState = { state: "running", userId: me, startedAt: Date.now() };
+    const id = runOf(await press(card!.id));
+    h.importState = { state: "failed", userId: me, error: "That video is private." };
+    await h.importing!.onFailed!("That video is private.");
+    expect(await prisma.project.count({ where: { id } })).toBe(0);
+    expect(got(await readAction(me, card!.id))).toMatchObject({ status: "failed", items: [{ why: "That video is private." }] });
+  }));
+
+  it("says no before making a card: someone else's video, too long, a bad link, a locked style", here(async () => {
+    h.tier = "free";
+    const theirs = await asset("theirs2.mp4", { duration: 600 }, them);
+    const long = await asset("long.mp4", { duration: 7200 });
+    const ok = await asset("fine.mp4", { duration: 600 });
+    for (const args of [{ assetId: theirs.id }, { assetId: long.id }, { link: "http://169.254.169.254/latest" }, { link: "https://evil.example/v" }, { assetId: ok.id, captions: "Hype Stack" }]) {
+      const { card, result } = await ask("make_clips", args);
+      expect(card, JSON.stringify(args)).toBeUndefined();
+      expect(result.error).toBeTruthy();
+    }
+    expect(h.probe).not.toHaveBeenCalled();
+  }));
+});
+
+describe("changing clips (Sprint 4)", () => {
+  const made = async (over: object = {}) => {
+    const p = await project("Pod", { productType: "auto-clip" });
+    return { p, c: await clip(p.id, "One", { startSec: 100, endSec: 140, durationSec: 40, hasCaptions: true, ...over }) };
+  };
+
+  it("renders again only after the press, with exactly what was shown, and follows it", here(async () => {
+    const { p, c } = await made();
+    const { card } = await ask("change_clips", { clipIds: [c.id], captions: "boardroom", colour: "yellow", layout: "split", cutFromStart: 5 });
+    expect(card!.items[0]!.facts).toEqual([{ key: "captions", value: "Boardroom" }, { key: "colour", value: "#FFD60A" }, { key: "layout", value: "Split screen" }, { key: "length", value: "0:40 → 0:35" }]);
+    expect(h.rerender).not.toHaveBeenCalled();
+    h.rerender.mockImplementation(async () => { await prisma.clip.update({ where: { id: c.id }, data: { status: "queued" } }); return { ok: true }; });
+    const going = got(await confirmAction(ctx(), card!.id));
+    expect(going).toMatchObject({ status: "running", stage: "rendering" });
+    expect(h.rerender).toHaveBeenCalledWith(expect.objectContaining({ userId: me, projectId: p.id, clipId: c.id, patch: expect.objectContaining({ startSec: 105, endSec: 140, subtitleStyleOverride: { templateId: "boardroom", accent: "#FFD60A" }, silenceSettings: { speakerMode: "split" } }) }));
+    await prisma.clip.update({ where: { id: c.id }, data: { status: "ready" } });
+    expect(got(await readAction(me, card!.id))).toMatchObject({ status: "done", result: { clips: [{ id: c.id }] } });
+  }));
+
+  it("says which ones couldn't be, and why", here(async () => {
+    const { p, c } = await made();
+    const busy = await clip(p.id, "Busy", { status: "rendering" });
+    const worn = await clip(p.id, "Worn");
+    h.rerender.mockImplementation(async ({ clipId }: { clipId: string }) => (clipId === worn.id ? { ok: false, status: 429, error: "x" } : { ok: true }));
+    const { card } = await ask("change_clips", { clipIds: [c.id, busy.id, worn.id], captions: "off" });
+    const done = got(await confirmAction(ctx(), card!.id));
+    expect(done.items.map((i) => [i.state, i.note])).toEqual([["done", undefined], ["skipped", "busy"], ["skipped", "limit"]]);
+    expect(h.rerender.mock.calls[0]![0].patch).toEqual({ captionStyleIndex: -1 });
+  }));
+
+  it("a render that failed is not called done", here(async () => {
+    const { c } = await made();
+    const { card } = await ask("change_clips", { clipIds: [c.id], layout: "fit" });
+    h.rerender.mockImplementation(async () => { await prisma.clip.update({ where: { id: c.id }, data: { status: "failed", failureReason: "The source is gone." } }); return { ok: true }; });
+    expect(got(await confirmAction(ctx(), card!.id))).toMatchObject({ status: "failed", items: [{ state: "failed", why: "The source is gone." }] });
+  }));
+
+  it("won't cut a clip to nothing, and won't touch someone else's", here(async () => {
+    const { c } = await made();
+    expect((await ask("change_clips", { clipIds: [c.id], cutFromEnd: 38 })).result.error).toMatch(/between 5 and 300/);
+    const q = await project("Theirs", { productType: "auto-clip" }, them);
+    const t = await clip(q.id, "Theirs");
+    expect((await ask("change_clips", { clipIds: [t.id], layout: "fit" })).card).toBeUndefined();
+  }));
+});
+
+describe("what an empty chat offers", () => {
+  it("follows the account", here(async () => {
+    const { suggestionsFor } = await import("./suggestions");
+    const fresh = await prisma.user.create({ data: { email: `act-new-${RUN}@test.invalid`, passwordHash: "x" } });
+    try {
+      expect(await suggestionsFor(fresh.id, true)).toEqual(["upload", "link", "how", "time"]);
+      expect(await suggestionsFor(fresh.id, false)).toEqual(["how", "time", "balance"]);
+      await asset("first.mp4", {}, fresh.id);
+      expect((await suggestionsFor(fresh.id, true))[0]).toBe("shorts");
+      const p = await project("Run", { productType: "auto-clip", status: "failed" }, fresh.id);
+      expect(await suggestionsFor(fresh.id, true)).toContain("failed");
+      await clip(p.id, "ready one");
+      expect(await suggestionsFor(fresh.id, true)).toEqual(["failed", "hooks", "caption", "time"]);
+    } finally {
+      await prisma.user.delete({ where: { id: fresh.id } });
+    }
   }));
 });
 

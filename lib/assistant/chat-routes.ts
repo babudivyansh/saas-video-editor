@@ -11,6 +11,7 @@ import { describeAbout } from "./about";
 import { cardFilter, eventFor, messageFor } from "./cards";
 import { cardsNow, chatOverride, noUsage, runAssistant, toHistory } from "./run";
 import { allowanceOf, claimReply, clear, giveBack, history, prune, recordReply, releaseReply, remaining, save, takeMessage } from "./store";
+import { suggestionsFor } from "./suggestions";
 import { actionsOpenTo, assistantOpenTo } from "./switches";
 
 // Clipiro AI's chat, shared by /api/assistant/messages (web) and
@@ -37,12 +38,14 @@ export async function admit(userId: string, client: RequestClient): Promise<{ is
   return { isAdmin: who.isAdmin, canAct: client === "web" && (await actionsOpenTo(who)) };
 }
 
-/** GET → { messages, remaining, limit } */
+/** GET → { messages, remaining, limit, suggestions? } */
 export async function readChat(req: NextRequest, auth: TokenPayload, client: RequestClient): Promise<Response> {
-  if (!(await admit(auth.userId, client))) return unavailable();
+  const caller = await admit(auth.userId, client);
+  if (!caller) return unavailable();
   const shows = cardFilter(client, req.headers);
   const [messages, left] = await Promise.all([history(auth.userId), remaining(auth.userId)]);
-  return NextResponse.json({ messages: messages.map((m) => messageFor(m, shows)), ...left }, { headers: { "Cache-Control": "no-store" } });
+  const suggestions = client === "web" && !messages.length ? { suggestions: await suggestionsFor(auth.userId, caller.canAct) } : {};
+  return NextResponse.json({ messages: messages.map((m) => messageFor(m, shows)), ...left, ...suggestions }, { headers: { "Cache-Control": "no-store" } });
 }
 
 /** DELETE → { ok }: "New chat". Open even when the assistant is off: it's the person's own data. */

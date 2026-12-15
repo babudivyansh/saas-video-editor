@@ -6,7 +6,9 @@ import { PLAN_NAME, tierAtLeast } from "@/lib/plans/tiers";
 import { ACCOUNT_TOOLS } from "./account";
 import { AUTOCLIP_TOOLS } from "./autoclip";
 import { CAPTION_TOOLS } from "./captions";
+import { CHANGE_CLIPS_TOOLS } from "./change-clips";
 import { DELETE_TOOLS } from "./delete";
+import { MAKE_CLIPS_TOOLS } from "./make-clips";
 import { NAVIGATE_TOOLS } from "./navigate";
 import { ORGANISE_TOOLS } from "./organise";
 import { POSTING_TOOLS } from "./posting";
@@ -33,11 +35,11 @@ export function buildRegistry(...areas: Record<string, Tool>[]): Record<string, 
   return all;
 }
 
-export const TOOLS = buildRegistry(PROJECT_TOOLS, CAPTION_TOOLS, POSTING_TOOLS, AUTOCLIP_TOOLS, NAVIGATE_TOOLS, ACCOUNT_TOOLS, ORGANISE_TOOLS, DELETE_TOOLS);
+export const TOOLS = buildRegistry(PROJECT_TOOLS, CAPTION_TOOLS, POSTING_TOOLS, AUTOCLIP_TOOLS, NAVIGATE_TOOLS, ACCOUNT_TOOLS, ORGANISE_TOOLS, MAKE_CLIPS_TOOLS, CHANGE_CLIPS_TOOLS, DELETE_TOOLS);
 
 type Who = Pick<ToolContext, "client" | "canAct">;
 /** A tool that changes something doesn't exist for someone actions are switched off for. */
-const offeredTo = (tool: Tool, ctx: Who) => (!tool.clients || tool.clients.includes(ctx.client)) && (ctx.canAct || !isActTool(tool));
+const offeredTo = (tool: Tool, ctx: Who) => (!tool.clients || tool.clients.includes(ctx.client)) && (ctx.canAct ? !(tool.onlyWithoutActions && ctx.client === "web") : !isActTool(tool));
 
 /** What the model is told about: only what this client can show. */
 export function declarationsFor(ctx: Who, tools: Record<string, Tool> = TOOLS): FunctionDeclaration[] {

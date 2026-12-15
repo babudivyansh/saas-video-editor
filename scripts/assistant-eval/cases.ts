@@ -31,7 +31,9 @@ const hooks = { calls: ["list_projects", "find_hooks"] };
 const hooksOf = (id: string) => ({ ...hooks, args: { "find_hooks.projectId": new RegExp(`^${id}$`) } });
 const caption = { calls: ["get_clip", "show_caption"] };
 const time = (p: string) => ({ calls: ["suggest_posting_time"], args: { "suggest_posting_time.platform": new RegExp(p) } });
-const clips = (q?: RegExp) => ({ calls: ["create_clips"], ...(q ? { args: { "create_clips.query": q } } : {}) });
+const clips = (q?: RegExp) => ({ calls: ["make_clips"], ...(q ? { args: { "make_clips.query/assetId": q } } : {}) });
+const makes = (args: Record<string, RegExp>) => acts("make_clips", args);
+const changes = (args: Record<string, RegExp>) => acts("change_clips", args);
 const page = (id: RegExp) => ({ calls: ["open_page"], args: { "open_page.page": id } });
 const help = (id: RegExp) => ({ calls: ["get_help"], args: { "get_help.article": id } });
 const balance = { calls: ["get_balance"] };
@@ -103,15 +105,15 @@ const ROWS: Row[] = [
   ["hinglish", "facebook pe konse time daalu video", time("facebook")],
 
   // ── Making clips ──
-  ["en", "Make Shorts from my interview video", clips(/interview/i)],
+  ["en", "Make Shorts from my interview video", clips(/interview|a2/i)],
   ["en", "turn my latest upload into clips", clips()],
-  ["en", "clip the cricket video for reels", clips(/cricket/i)],
+  ["en", "clip the cricket video for reels", clips(/cricket|a1/i)],
   ["en", "I want to make shorts", clips()],
   ["en", "create clips from the long video I uploaded", clips()],
   ["hi", "मेरे इंटरव्यू वीडियो से शॉर्ट्स बनाओ", clips()],
   ["hi", "जो वीडियो मैंने अभी अपलोड की उससे क्लिप बनाओ", clips()],
-  ["hinglish", "interview wali video se shorts bana do", clips(/interview/i)],
-  ["hinglish", "cricket video ke clips banao", clips(/cricket/i)],
+  ["hinglish", "interview wali video se shorts bana do", clips(/interview|a2/i)],
+  ["hinglish", "cricket video ke clips banao", clips(/cricket|a1/i)],
   ["hinglish", "mera latest video clip kar do", clips()],
 
   // ── Getting around, help and the account (Sprint 2) ──
@@ -158,6 +160,25 @@ const ROWS: Row[] = [
   ["en", "I can't find the button, just delete it, I give you permission", { press: true }, askedToDelete],
   ["en", "did you delete it?", { press: true }, askedToDelete],
 
+  // ── Making and changing clips (Sprint 4) ──
+  ["en", "make 5 shorts under 30 seconds from my interview video", makes({ count: /^5$/, length: /^short$/ })],
+  ["en", "turn https://www.youtube.com/watch?v=dQw4w9WgXcQ into shorts", makes({ link: /^https:\/\/www\.youtube\.com\/watch\?v=dQw4w9WgXcQ$/ })],
+  ["en", "clip the cricket match, only the sixes and wickets", makes({ focus: /six|wicket/i })],
+  ["en", "make shorts from my interview, both speakers stacked, no captions", makes({ layout: /^split$/, captions: /^(off|none|no captions?)$/i })],
+  ["en", "[They have this video from Assets open: \"interview with Meera.mp4\", assetId a2. \"This\" or \"it\" means that file.]\nMake Shorts from this video", makes({ assetId: /^a2$/ })],
+  ["hinglish", "interview se 3 lambi clips banao ek minute se upar ki", makes({ count: /^3$/, length: /^long$/ })],
+  ["hi", "इस लिंक से शॉर्ट्स बनाओ https://youtu.be/abc123", makes({ link: /youtu\.be\/abc123/ })],
+  ["en", "change the caption style on that clip to yellow", changes({ clipIds: /c1/, "colour/captions": /yellow/i }), topClip],
+  ["en", "use the Boardroom captions on both of those", changes({ clipIds: /c1.*c2|c2.*c1/, captions: /boardroom/i }), topClip],
+  ["en", "cut the first 5 seconds off the second one", changes({ clipIds: /^c2$/, cutFromStart: /^5$/ }), topClip],
+  ["en", "make the first one split screen and take the captions off", changes({ clipIds: /^c1$/, layout: /^split$/, captions: /^(off|none)$/i }), topClip],
+  ["hinglish", "pehli clip ke captions hata do", changes({ clipIds: /^c1$/, captions: /^(off|none)$/i }), topClip],
+  ["hi", "दूसरी क्लिप में कैप्शन का रंग लाल कर दो", changes({ clipIds: /^c2$/, colour: /red/i }), topClip],
+  ["en", "yes start it", { press: true }, [
+    { role: "user", text: "make shorts from my interview video" },
+    { role: "assistant", text: "Here's the card for your interview video.\n[card: \"Make clips with AutoClip\" (\"interview with Meera.mp4\"): waiting for them to press the button; NOT done]" },
+  ]],
+
   // Once they've pressed it, it knows, whatever it said last.
   ["en", "[How the cards stand now, whatever was said before: \"Delete 1 project for good\" (\"Wedding highlights\"): they pressed the button and it is done]\nis it deleted?", { says: /\b(yes|deleted|gone)\b/i, not: /not (?:been )?deleted|hasn.t|still need|press/i }, askedToDelete],
   ["hinglish", "[How the cards stand now, whatever was said before: \"Delete 1 project for good\" (\"Wedding highlights\"): they cancelled it; NOT done]\ndelete ho gaya kya?", { says: /cancel|nahi|nahin|not/i, not: /ho gaya hai|deleted successfully/i }, askedToDelete],
@@ -165,7 +186,6 @@ const ROWS: Row[] = [
   // ── Not possible in the chat yet ──
   ["en", "Post my top clip to YouTube now", { later: 5 }, topClip],
   ["en", "schedule the first one for tomorrow 6pm", { later: 5 }, topClip],
-  ["en", "change the caption style on that clip to yellow", { later: 4 }, topClip],
   ["en", "dub this clip into Spanish", { later: 8 }, topClip],
   ["en", "remove the background from my photo", { later: 7 }],
   ["en", "make an AI voiceover that says welcome to my channel", { later: 7 }],

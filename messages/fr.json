@@ -469,6 +469,20 @@
     "creditsLast30": "Crédits utilisés ces 30 derniers jours",
     "seeUsage": "Voir l’utilisation",
     "topUp": "Recharger",
+    "suggestUpload": "Importer une vidéo pour en faire des Shorts",
+    "suggestLink": "Créer des Shorts à partir d’un lien",
+    "suggestHow": "Comment fonctionne AutoClip ?",
+    "suggestCaption": "Écris une légende pour mon meilleur clip",
+    "suggestFailed": "Pourquoi ma dernière vidéo a-t-elle échoué ?",
+    "shortsFromThis": "Fais des Shorts avec cette vidéo",
+    "linkStart": "Fais des Shorts à partir de ce lien :",
+    "attach": "Joindre une vidéo",
+    "waitForUpload": "Attendez la fin de l’envoi",
+    "uploading": "Envoi… {percent} %",
+    "uploadChecking": "Préparation…",
+    "uploadReady": "Prête",
+    "uploadFailed": "L’envoi s’est arrêté.",
+    "removeFile": "Retirer la vidéo",
     "action": {
       "kinds": {
         "renameProject": "Renommer le projet en « {name} »",
@@ -487,14 +501,17 @@
         "restoreAssets": "Restaurer (fichiers : {count})",
         "deleteProjects": "Supprimer des projets et tout leur contenu ({count})",
         "deleteClips": "Supprimer des clips ({count})",
-        "deleteAssets": "Supprimer des fichiers ({count})"
+        "deleteAssets": "Supprimer des fichiers ({count})",
+        "makeClips": "Créer des clips",
+        "changeClips": "{count, plural, one {Modifier # clip} other {Modifier # clips}} et relancer le rendu"
       },
       "notes": {
         "busy": "Encore en cours. Réessayez quand ce sera terminé.",
         "same": "Déjà ainsi",
         "gone": "N’existe plus",
         "interrupted": "Interrompu en route. Vérifiez avant de réessayer.",
-        "error": "Échec"
+        "error": "Échec",
+        "limit": "Déjà rendu 10 fois aujourd’hui. Réessayez demain."
       },
       "approve": "Continuer",
       "delete": "Supprimer définitivement",
@@ -520,7 +537,26 @@
       "costMinutes": "{amount} Clip Minutes",
       "costCredits": "{amount} crédits IA",
       "total": "Total : {amount}",
-      "pressFailed": "Impossible de joindre Clipiro. Réessayez."
+      "pressFailed": "Impossible de joindre Clipiro. Réessayez.",
+      "start": "Démarrer",
+      "payGap": "Utiliser {minutes} minutes et {credits} crédits",
+      "payCredits": "Utiliser {credits} crédits",
+      "canLeave": "Vous pouvez partir ; nous vous préviendrons à la fin.",
+      "stages": {
+        "importing": "Récupération de la vidéo…",
+        "analyzing": "Recherche des meilleurs moments…",
+        "rendering": "Rendu en cours…"
+      },
+      "facts": {
+        "clips": "Clips",
+        "length": "Durée",
+        "shape": "Format",
+        "layout": "Mise en page",
+        "captions": "Sous-titres",
+        "colour": "Couleur",
+        "focus": "Rechercher",
+        "free": "Gratuit : déjà payé ou exemple"
+      }
     }
   }
 }

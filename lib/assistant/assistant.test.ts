@@ -204,9 +204,11 @@ describe("the registry", () => {
 
   it("has tools that change things only for someone that's switched on for", () => {
     const changing = Object.entries(TOOLS).filter(([, t]) => t.level !== "read").map(([n]) => n);
-    expect(changing.sort()).toEqual(["change_collection", "delete_items", "duplicate_project", "organise_assets", "rename_item", "set_favourite"]);
+    expect(changing.sort()).toEqual(["change_clips", "change_collection", "delete_items", "duplicate_project", "make_clips", "organise_assets", "rename_item", "set_favourite"]);
+    // Setting a run up is for those who can't start one; nobody is offered both.
     const offered = (canAct: boolean) => declarationsFor({ client: "web", canAct }).map((d) => d.name);
     expect(offered(true)).toEqual(expect.arrayContaining(changing));
+    expect([offered(true).includes("create_clips"), offered(false).includes("create_clips")]).toEqual([false, true]);
     for (const name of changing) {
       expect(offered(false)).not.toContain(name);
       expect(findTool({ client: "web", canAct: false }, name)).toBeUndefined();
@@ -218,7 +220,7 @@ describe("the registry", () => {
     expect(() => buildRegistry(act({ level: "undo" }))).toThrow(/no undo/);
     expect(() => buildRegistry(act({ level: "approve", undo: vi.fn() }))).toThrow(/has undo/);
     // Only small things happen without a press. Anything added here needs thinking about.
-    expect(Object.entries(TOOLS).filter(([, t]) => t.level === "approve").map(([n]) => n)).toEqual(["delete_items"]);
+    expect(Object.entries(TOOLS).filter(([, t]) => t.level === "approve").map(([n]) => n)).toEqual(["make_clips", "change_clips", "delete_items"]);
     expect(Object.values(TOOLS).every((t) => !("run" in t) || t.level === "read")).toBe(true);
   });
 

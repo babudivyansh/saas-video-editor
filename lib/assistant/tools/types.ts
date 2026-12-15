@@ -1,6 +1,6 @@
 import type { FunctionDeclaration } from "@google/generative-ai";
 import type { NextRequest } from "next/server";
-import type { AssistantActionItem, AssistantCard } from "@clipiro/shared";
+import type { AssistantActionItem, AssistantActionView, AssistantCard } from "@clipiro/shared";
 import type { TierId } from "@/lib/plans/tiers";
 import type { RequestClient } from "@/lib/request-client";
 
@@ -47,6 +47,8 @@ interface ToolBase {
   minTier?: TierId;
   /** Clients that can show its card. Omit for all. */
   clients?: readonly RequestClient[];
+  /** Left out on the web for someone actions are switched on for: another tool does it properly. */
+  onlyWithoutActions?: boolean;
 }
 
 export interface ReadTool extends ToolBase {
@@ -66,7 +68,7 @@ export interface ActionPlan {
   /** The value in the title, if it has one: a new name, a folder, a tag. */
   name?: string;
   /** One per payload id that still exists and is theirs, in order. */
-  items: Pick<AssistantActionItem, "id" | "label" | "detail" | "cost">[];
+  items: Pick<AssistantActionItem, "id" | "label" | "detail" | "cost" | "facts">[];
   /** It can't be undone by anyone: the card turns red. */
   danger?: boolean;
   /** Where the person can do it by hand instead: the card's Change button. */
@@ -75,14 +77,27 @@ export interface ActionPlan {
 
 export interface ActionOutcome {
   /** What became of each payload id. One left out counts as failed. */
-  items: Record<string, { state: "done" | "failed" | "skipped"; note?: AssistantActionItem["note"] }>;
+  items: Record<string, { state: "done" | "failed" | "skipped"; note?: AssistantActionItem["note"]; why?: string }>;
   /** What `undo` needs. Null when there is nothing to put back. */
   undo?: Json;
-  /** It goes on in the background: a lib/mobile/jobs.ts job id, followed until it ends. */
+  /** It goes on in the background, until `follow` says it has ended. Without a `follow`: a lib/mobile/jobs.ts job id. */
   jobId?: string;
   /** Where the result is. */
   href?: string;
 }
+
+/** Where a background job is. */
+export interface Followed {
+  status: "running" | "done" | "failed";
+  /** 0-100. */
+  progress?: number;
+  stage?: NonNullable<AssistantActionView["stage"]>;
+  /** The rows as they stand, if the job knows. */
+  items?: AssistantActionItem[];
+}
+
+/** What the person agreed to pay: the most it may take. */
+export type Approved = { minutes: number; credits: number };
 
 /**
  * A tool that changes something. The model can only fill in `prepare`'s
@@ -92,10 +107,16 @@ export interface ActionOutcome {
 export interface ActTool extends ToolBase {
   level: "undo" | "approve";
   /** Reads the model's arguments into a payload, or says what's wrong with them. Changes nothing. */
-  prepare: (ctx: ToolContext, args: Record<string, unknown>) => Promise<{ payload: ActionPayload } | { error: string }>;
+  prepare: (ctx: ToolContext, args: Record<string, unknown>) => Promise<{ payload: ActionPayload; /** For the model, about a guess it should check. */ note?: string } | { error: string }>;
   /** What it would do right now. Asked again at the click, to catch anything that changed. Changes nothing. */
   describe: (ctx: ToolContext, payload: ActionPayload) => Promise<ActionPlan>;
-  perform: (ctx: ToolContext, payload: ActionPayload) => Promise<ActionOutcome>;
+  perform: (ctx: ToolContext, payload: ActionPayload, approved: Approved) => Promise<ActionOutcome>;
+  /** How its background job is going. `items` are the rows as `perform` left them. Changes nothing. */
+  follow?: (userId: string, jobId: string, items: AssistantActionItem[]) => Promise<Followed>;
+  /** The clips to show under it once the job is done. */
+  result?: (userId: string, jobId: string, items: AssistantActionItem[]) => Promise<AssistantActionView["result"]>;
+  /** Missing Clip Minutes can be paid in AI credits, if they choose to on the card. */
+  creditsCoverMinutes?: boolean;
   /**
    * Puts things back, leaving alone whatever has been changed since. Returns
    * how many it restored. Required for `undo` tools, never set for others.

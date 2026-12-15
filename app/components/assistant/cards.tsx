@@ -4,9 +4,10 @@ import { useLocale, useTranslations } from "next-intl";
 import type { AssistantCard, AssistantLink as LinkItem } from "@clipiro/shared";
 import { saveComposerSeed, type ComposerSeed } from "@/app/dashboard/social-tracker/composerSeed";
 import { useToast } from "@/app/components/ui/Toast";
-import { clipEditorHref, clipHref, projectHref } from "@/lib/project-links";
+import { clipEditorHref, projectHref } from "@/lib/project-links";
 import { ActionCard } from "./ActionCard";
 import { AssistantLink } from "./AssistantLink";
+import { ClipStrip } from "./ClipStrip";
 
 type Card<T extends AssistantCard["type"]> = Extract<AssistantCard, { type: T }>;
 
@@ -14,8 +15,6 @@ const MAIN = "inline-flex min-h-10 items-center rounded-full bg-primary px-4 tex
 const ALT = "inline-flex min-h-10 items-center rounded-full border border-line bg-surface-3 px-4 text-sm font-medium text-fg outline-none hover:border-fg/20 focus-visible:ring-2 focus-visible:ring-primary/70";
 const BOX = "rounded-2xl border border-line bg-surface-2 p-4 space-y-3";
 const COMPOSER = "/dashboard/social-tracker/new";
-
-const clock = (sec: number) => `${Math.floor(Math.round(sec) / 60)}:${String(Math.round(sec) % 60).padStart(2, "0")}`;
 
 /** Draws nothing for a card type this page doesn't know (an old tab after a deploy). */
 export function CardView({ card }: { card: AssistantCard }) {
@@ -45,23 +44,7 @@ function HooksCard({ card }: { card: Card<"hooks"> }) {
   return (
     <div className={BOX}>
       <p className="text-sm font-semibold text-fg">{card.projectTitle}</p>
-      <ul className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-        {card.clips.map((c) => (
-          <li key={c.id} className="w-28 flex-shrink-0">
-            <AssistantLink href={clipHref(card.projectId, c.id)} className="block rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-primary/70">
-              <span className="relative block aspect-[9/16] overflow-hidden rounded-xl bg-surface-3">
-                {c.thumbnailUrl && (
-                  // eslint-disable-next-line @next/next/no-img-element -- signed, short-lived URL
-                  <img src={c.thumbnailUrl} alt="" className="h-full w-full object-cover" />
-                )}
-                {c.score !== null && <span className="absolute left-1.5 top-1.5 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] font-bold text-primary">{c.score}</span>}
-                <span className="absolute bottom-1.5 right-1.5 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] tabular-nums text-white">{clock(c.durationSec)}</span>
-              </span>
-              <span className="mt-1.5 line-clamp-2 block text-xs text-fg-muted">{c.title}</span>
-            </AssistantLink>
-          </li>
-        ))}
-      </ul>
+      <ClipStrip projectId={card.projectId} clips={card.clips} />
       <div className="flex flex-wrap gap-2">
         <AssistantLink href={projectHref(card.projectId)} className={MAIN}>{t("reviewClips")}</AssistantLink>
         {top && <AssistantLink href={clipEditorHref(card.projectId, top.id)} className={ALT}>{t("changeStyle")}</AssistantLink>}

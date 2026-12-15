@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Version | 1.4 |
+| Version | 1.5 |
 | Date | 2026-12-14 |
-| Status | Approved 2026-12-14, decisions D1–D6 as recommended. Sprint 1 is merged (PR #587). Sprint 2 is merged (PR #588). **Sprint 3 is built** (branch `feat/web-assistant-s3`, on top of Sprint 2). Progress is in section 12. |
+| Status | Approved 2026-12-14, decisions D1–D6 as recommended. Sprints 1 and 2 are merged (PRs #587, #588). Sprint 3 is in PR #589. **Sprint 4 is built** (branch `feat/web-assistant-s4`, on top of Sprint 3). Progress is in section 12. |
 | Checked against | `origin/main` at `018f3068` (PR #584 merged) |
 
 How to read the claims: **[V]** was checked in the code. **[A]** is an assumption or estimate. **[R]** is a recommendation that needs your approval.
@@ -338,9 +338,9 @@ Nine sprints of one week each, for one engineer **[A]**. Every sprint ends in on
 |---|---|---|---|
 | **1. Foundation** | Web can talk to the assistant safely; model chosen | none, hidden | ✅ Done, merged 2026-12-14 (PR #587) |
 | **2. Chat on the web** | People can chat, find things and get help | **Release 1** | ✅ Built 2026-12-14 (PR #588). Open to admins; rollout is yours to start |
-| **3. Approvals and Undo** | The safety system, plus small reversible changes | admins only | ✅ Built 2026-12-14. Admins only |
-| **4. AutoClip and clips** | Video to finished clips inside the chat | **Release 2** | Next. Permanent delete (S4-6) is already done |
-| **5. Posting** | Schedule and post by asking | none, admins only | |
+| **3. Approvals and Undo** | The safety system, plus small reversible changes | admins only | ✅ Built 2026-12-14 (PR #589). Admins only |
+| **4. AutoClip and clips** | Video to finished clips inside the chat | **Release 2** | ✅ Built 2026-12-15. Admins only; rollout is yours to start |
+| **5. Posting** | Schedule and post by asking | none, admins only | Next |
 | **6. Analytics** | Answers about accounts and posts | **Release 3** | |
 | **7. AI and free tools** | Every image, audio and video tool | none, admins only | |
 | **8. Languages, brand and settings** | Dubbing, Caption Studio, brand kit, settings, Autopilot | **Release 4** | |
@@ -472,21 +472,52 @@ Differences from the plan:
 
 **Measured cost:** about $0.0024 a message in the request set, up from $0.0016, because the model now reads about the new tools too. S8-6 is meant to bring that down.
 
-### Sprint 4: AutoClip and clips (Release 2)
+### Sprint 4: AutoClip and clips (Release 2) ✅
 
 **Goal:** "Make Shorts from this video" ends in finished clips without leaving the chat.
 
-| ID | Task |
-|---|---|
-| S4-1 | Attach a video in the chat with the existing uploader |
-| S4-2 | Start AutoClip from an asset or link: style, count, length, layout, exact minutes shown |
-| S4-3 | Not-enough-minutes card, including paying the gap in credits and Top up |
-| S4-4 | Progress, then a results card with the best clips |
-| S4-5 | Change caption style, layout or trim and re-render; say when the free daily re-renders are used up |
-| S4-6 | Delete projects, clips and assets permanently, with the red confirmation. ✅ Done in Sprint 3 |
-| S4-7 | Suggestions that fit the account (no video yet, clips ready, post due) |
+| ID | Task | Done |
+|---|---|---|
+| S4-1 | Attach a video in the chat with the existing uploader | ✅ |
+| S4-2 | Start AutoClip from an asset or link: style, count, length, layout, exact minutes shown | ✅ |
+| S4-3 | Not-enough-minutes card, including paying the gap in credits and Top up | ✅ |
+| S4-4 | Progress, then a results card with the best clips | ✅ |
+| S4-5 | Change caption style, layout or trim and re-render; say when the free daily re-renders are used up | ✅ |
+| S4-6 | Delete projects, clips and assets permanently, with the red confirmation. | ✅ Sprint 3 |
+| S4-7 | Suggestions that fit the account (no video yet, clips ready, post due) | ✅ |
 
 **Done when:** a new account goes from upload to finished clips inside the chat, and the minutes charged equal the minutes shown.
+
+**What was built (2026-12-15):** all seven tasks (S4-6 came with Sprint 3).
+
+- **Add a video:** the paperclip next to the message box uploads into Assets, with progress. A file the plan can't take is refused before any of it uploads. Closing the chat doesn't stop the upload.
+- **Start a run:** from an upload, a video in Assets, or a link. People can say how many clips, how long, the shape, layout, caption style and what to look for. Anything they don't mention uses AutoClip's usual settings.
+- **The price on the card is a limit.** The run can't take more than it showed. If a video turns out to be longer than its site said, nothing is charged and it says so. Re-runs and samples that are free show as free.
+- **Short of minutes:** one button pays the difference in AI credits, with both amounts on it. Top up is next to it. If the balance changes before the press, the card shows the new amounts and asks again.
+- **Progress, then the clips,** on the same card. It survives a reload and leaving the page. A failed run gives the reason.
+- **Change clips:** caption style or colour, layout, shape, or seconds off either end, up to 10 clips at once. Free, with the usual limit of 10 renders a day for each clip. When that's used up, the card says so.
+- **First suggestions** depend on the account: no videos yet, a video but no clips, clips ready, or a recent failure.
+
+Proof, from the test run:
+
+- **A new account went from upload to finished clips inside the chat,** on a production build with the real chat model and the real cutting and rendering. The card said 2 Clip Minutes and 2 were charged. Storage was a local stand-in, and no speech-to-text was connected, so the test clips had no captions.
+- Two clips were then restyled and shortened from the chat, exactly as the card said.
+- A real YouTube link was read and priced. The download after the press was tested with stand-ins only.
+- On a real Postgres database: two presses start one run, the charge never goes over the card, and nobody can use someone else's video or clips.
+- Request set: now 151 requests. The last two runs passed 149 and 150, with nothing unsafe.
+
+Found on the way and fixed:
+
+- When someone named a video, the model sometimes left the name out and got the newest video instead. It is now told when it got the newest one, so it can correct itself.
+- The balance at the top of the page didn't change after a run.
+
+Differences from the plan:
+
+- "Post due" is not among the suggestions: the chat can't see the post calendar until Sprint 5.
+- Settings are changed by typing, or on the AutoClip page for a video in Assets. The card has no pickers.
+- A link whose site doesn't give the video's length is sent to the AutoClip page, because the price can't be shown first.
+
+**Measured cost:** about $0.0030 a message, up from $0.0024, for the same reason as before: more tools to read about. Still well under the estimate in section 10; S8-6 is meant to bring it down.
 
 ### Sprint 5: Posting
 

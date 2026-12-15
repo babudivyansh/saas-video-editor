@@ -107,7 +107,11 @@ export const assistantActionItemSchema = z.object({
   /** Set once it has run. */
   state: z.enum(["done", "failed", "skipped"]).optional(),
   /** Why it wasn't done: still rendering, already like that, no longer there, cut off by a restart, or an error. */
-  note: z.enum(["busy", "same", "gone", "interrupted", "error"]).optional(),
+  note: z.enum(["busy", "same", "gone", "interrupted", "error", "limit"]).optional(),
+  /** The server's own words for it, when it has any: "The video has no speech we could find". */
+  why: z.string().optional(),
+  /** What will be done to it, setting by setting. `free` has no value: this one costs nothing. */
+  facts: z.array(z.object({ key: z.enum(["clips", "length", "shape", "layout", "captions", "colour", "focus", "free"]), value: z.string() })).optional(),
 });
 export type AssistantActionItem = z.infer<typeof assistantActionItemSchema>;
 
@@ -126,8 +130,25 @@ export const assistantActionSchema = z.object({
   undoable: z.boolean(),
   /** 0–100 while a background job runs. */
   progress: z.number().nullable(),
+  /** What that job is doing now. */
+  stage: z.enum(["importing", "analyzing", "rendering"]).nullable().optional(),
+  /** The clips it made or changed, once it's done. */
+  result: z
+    .object({
+      projectId: z.string(),
+      projectTitle: z.string(),
+      clips: z.array(z.object({ id: z.string(), title: z.string(), score: z.number().nullable(), durationSec: z.number(), thumbnailUrl: z.string().nullable() })),
+    })
+    .nullable()
+    .optional(),
   /** They don't have enough for it. */
-  short: z.object({ unit: z.enum(["minutes", "credits"]), need: z.number(), have: z.number() }).nullable(),
+  short: z.object({
+    unit: z.enum(["minutes", "credits"]),
+    need: z.number(),
+    have: z.number(),
+    /** They can pay the missing minutes with this many AI credits, and have them. */
+    gapCredits: z.number().int().positive().optional(),
+  }).nullable(),
   /** About the last press: the card changed and needs another look, or Undo didn't work. */
   notice: z.enum(["changed", "undo_failed", "undo_changed"]).nullable(),
 });
@@ -190,12 +211,18 @@ export type AssistantAbout = z.infer<typeof assistantAboutSchema>;
 export const assistantSendRequest = z.object({ text: z.string().trim().min(1, "Type a message").max(2000), about: assistantAboutSchema.optional() });
 export type AssistantSendRequest = z.infer<typeof assistantSendRequest>;
 
+/** Ready-made first requests; each has its words in messages/*.json. `upload` opens the file picker instead. */
+export const ASSISTANT_SUGGESTIONS = ["upload", "link", "how", "shorts", "hooks", "caption", "time", "balance", "failed"] as const;
+export type AssistantSuggestion = (typeof ASSISTANT_SUGGESTIONS)[number];
+
 /** GET /assistant/messages: the conversation, oldest first, and today's allowance. */
 export const assistantHistoryResponse = z.object({
   messages: z.array(assistantMessageSchema),
   /** Messages left today (20 a day on Free, 100 on paid plans). */
   remaining: z.number().int().nonnegative(),
   limit: z.number().int().positive(),
+  /** Web only, for an empty conversation: what to offer this account first (lib/assistant/suggestions.ts). */
+  suggestions: z.array(z.enum(ASSISTANT_SUGGESTIONS)).optional(),
 });
 
 /**

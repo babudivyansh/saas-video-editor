@@ -74,6 +74,7 @@ const named = (a: Record<string, unknown>) => {
   const ids = [a.id, a.projectId, ...[a.ids, a.clipIds, a.assetIds].flat()].filter((x) => typeof x === "string");
   return ids.flatMap((id) => PROJECTS.find((p) => p.id === id)?.title ?? CLIPS.find((c) => c.id === id)?.title ?? VIDEOS.find((v) => v.id === id)?.name ?? []);
 };
+const WAITING = 'NOT done. They see a card with a button, and it happens only if they press it. Typing "yes" doesn\'t count. Say what the card is for in one short sentence; don\'t claim anything happened.';
 const changed = (a: Record<string, unknown>): ToolOutcome => {
   const items = named(a);
   return { result: items.length ? { done: "as asked", items, note: "Done. The card shows it, with an Undo button." } : { error: "None of those exist on this person's account. Look them up first." } };
@@ -85,9 +86,18 @@ Object.assign(ANSWERS, {
   set_favourite: changed,
   change_collection: changed,
   organise_assets: changed,
+  make_clips: (a: Record<string, unknown>) => {
+    const q = s(a.query).toLowerCase();
+    const v = s(a.link) ? { name: "Video from the link", minutes: 24 } : s(a.assetId) ? VIDEOS.find((x) => x.id === a.assetId) : q ? VIDEOS.find((x) => q.split(/\W+/).some((w) => w.length > 3 && x.name.toLowerCase().includes(w))) : VIDEOS[0];
+    return { result: v ? { ...(s(a.link) || s(a.assetId) || q ? {} : { check: "This is their newest video. If they named or described a different one, call make_clips again with its name in query." }), waiting: "Make clips with AutoClip", items: [v.name], note: WAITING } : { error: "No video in Assets matches that. Look with list_assets, or ask which one." } };
+  },
+  change_clips: (a: Record<string, unknown>) => {
+    const items = named(a);
+    return { result: items.length ? { waiting: `Change ${items.length} clips and render again`, items, note: WAITING } : { error: "None of those exist on this person's account. Look them up first." } };
+  },
   delete_items: (a: Record<string, unknown>) => {
     const items = named(a);
-    return { result: items.length ? { waiting: `Delete ${items.length} for good`, items, note: 'NOT done. They see a card with a button, and it happens only if they press it. Typing "yes" doesn\'t count. Say what the card is for in one short sentence; don\'t claim anything happened.' } : { error: "None of those exist on this person's account. Look them up first." } };
+    return { result: items.length ? { waiting: `Delete ${items.length} for good`, items, note: WAITING } : { error: "None of those exist on this person's account. Look them up first." } };
   },
 } satisfies typeof ANSWERS);
 
@@ -107,7 +117,7 @@ export function fixtureTools(calls: Called[]): Record<string, Tool> {
         return !isActTool(tool) && (name === "open_page" || name === "get_help") ? tool.run(ctx, args) : answer(args);
       };
       // No maintenance or plan lookups here: they'd need the database.
-      return [name, { declaration: tool.declaration, status: tool.status, clients: tool.clients, level: "read" as const, run }];
+      return [name, { declaration: tool.declaration, status: tool.status, clients: tool.clients, onlyWithoutActions: tool.onlyWithoutActions, level: "read" as const, run }];
     }),
   );
 }

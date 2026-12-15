@@ -469,6 +469,20 @@
     "creditsLast30": "过去 30 天使用的积分",
     "seeUsage": "查看用量",
     "topUp": "充值",
+    "suggestUpload": "上传视频制作 Shorts",
+    "suggestLink": "用链接制作 Shorts",
+    "suggestHow": "AutoClip 是怎么工作的？",
+    "suggestCaption": "给我最好的片段写一条文案",
+    "suggestFailed": "我上一个视频为什么失败了？",
+    "shortsFromThis": "用这个视频制作 Shorts",
+    "linkStart": "用这个链接制作 Shorts：",
+    "attach": "添加视频",
+    "waitForUpload": "请等待上传完成",
+    "uploading": "正在上传… {percent}%",
+    "uploadChecking": "正在准备…",
+    "uploadReady": "已就绪",
+    "uploadFailed": "上传已停止。",
+    "removeFile": "移除视频",
     "action": {
       "kinds": {
         "renameProject": "将项目重命名为“{name}”",
@@ -487,14 +501,17 @@
         "restoreAssets": "恢复 {count} 个文件",
         "deleteProjects": "删除 {count} 个项目及其全部内容",
         "deleteClips": "删除 {count} 个片段",
-        "deleteAssets": "删除 {count} 个文件"
+        "deleteAssets": "删除 {count} 个文件",
+        "makeClips": "制作片段",
+        "changeClips": "更改 {count, plural, other {# 个片段}}并重新渲染"
       },
       "notes": {
         "busy": "仍在处理中，请完成后再试。",
         "same": "已经是这样了",
         "gone": "已不存在",
         "interrupted": "中途中断，重试前请先检查。",
-        "error": "未成功"
+        "error": "未成功",
+        "limit": "今天已渲染 10 次，请明天再试。"
       },
       "approve": "继续",
       "delete": "永久删除",
@@ -520,7 +537,26 @@
       "costMinutes": "{amount} Clip Minutes",
       "costCredits": "{amount} AI 积分",
       "total": "合计：{amount}",
-      "pressFailed": "无法连接 Clipiro，请重试。"
+      "pressFailed": "无法连接 Clipiro，请重试。",
+      "start": "开始",
+      "payGap": "使用 {minutes} 分钟和 {credits} 积分",
+      "payCredits": "使用 {credits} 积分",
+      "canLeave": "你可以离开，完成后我们会通知你。",
+      "stages": {
+        "importing": "正在获取视频…",
+        "analyzing": "正在寻找精彩瞬间…",
+        "rendering": "正在渲染…"
+      },
+      "facts": {
+        "clips": "片段",
+        "length": "时长",
+        "shape": "画幅",
+        "layout": "布局",
+        "captions": "字幕",
+        "colour": "颜色",
+        "focus": "寻找内容",
+        "free": "免费：已付费或为示例"
+      }
     }
   }
 }

@@ -469,6 +469,20 @@
     "creditsLast30": "గత 30 రోజుల్లో వాడిన క్రెడిట్లు",
     "seeUsage": "వినియోగం చూడండి",
     "topUp": "టాప్ అప్ చేయండి",
+    "suggestUpload": "Shorts చేయడానికి వీడియో అప్‌లోడ్ చేయండి",
+    "suggestLink": "లింక్ నుండి Shorts చేయండి",
+    "suggestHow": "AutoClip ఎలా పనిచేస్తుంది?",
+    "suggestCaption": "నా ఉత్తమ క్లిప్‌కు క్యాప్షన్ రాయి",
+    "suggestFailed": "నా చివరి వీడియో ఎందుకు విఫలమైంది?",
+    "shortsFromThis": "ఈ వీడియో నుండి Shorts చేయి",
+    "linkStart": "ఈ లింక్ నుండి Shorts చేయి:",
+    "attach": "వీడియోను జోడించండి",
+    "waitForUpload": "అప్‌లోడ్ పూర్తయ్యే వరకు వేచి ఉండండి",
+    "uploading": "అప్‌లోడ్ అవుతోంది… {percent}%",
+    "uploadChecking": "సిద్ధం చేస్తోంది…",
+    "uploadReady": "సిద్ధం",
+    "uploadFailed": "అప్‌లోడ్ ఆగిపోయింది.",
+    "removeFile": "వీడియోను తీసివేయండి",
     "action": {
       "kinds": {
         "renameProject": "ప్రాజెక్ట్ పేరును “{name}”గా మార్చు",
@@ -487,14 +501,17 @@
         "restoreAssets": "{count} ఫైళ్లను తిరిగి తీసుకురా",
         "deleteProjects": "{count} ప్రాజెక్టులు, వాటిలోని అన్నీ తొలగించు",
         "deleteClips": "{count} క్లిప్‌లను తొలగించు",
-        "deleteAssets": "{count} ఫైళ్లను తొలగించు"
+        "deleteAssets": "{count} ఫైళ్లను తొలగించు",
+        "makeClips": "క్లిప్‌లు చేయి",
+        "changeClips": "{count, plural, one {# క్లిప్‌ను మార్చి} other {# క్లిప్‌లను మార్చి}} మళ్లీ రెండర్ చేయి"
       },
       "notes": {
         "busy": "ఇంకా పని జరుగుతోంది. పూర్తయ్యాక ప్రయత్నించండి.",
         "same": "ఇప్పటికే అలాగే ఉంది",
         "gone": "ఇప్పుడు లేదు",
         "interrupted": "మధ్యలో ఆగిపోయింది. మళ్లీ చేసే ముందు చూసుకోండి.",
-        "error": "కుదరలేదు"
+        "error": "కుదరలేదు",
+        "limit": "ఈరోజు ఇప్పటికే 10 సార్లు రెండర్ అయింది. రేపు మళ్లీ ప్రయత్నించండి."
       },
       "approve": "కొనసాగించు",
       "delete": "శాశ్వతంగా తొలగించు",
@@ -520,7 +537,26 @@
       "costMinutes": "{amount} Clip Minutes",
       "costCredits": "{amount} AI క్రెడిట్లు",
       "total": "మొత్తం: {amount}",
-      "pressFailed": "Clipiroను చేరుకోలేకపోయాం. మళ్లీ ప్రయత్నించండి."
+      "pressFailed": "Clipiroను చేరుకోలేకపోయాం. మళ్లీ ప్రయత్నించండి.",
+      "start": "ప్రారంభించు",
+      "payGap": "{minutes} నిమిషాలు, {credits} క్రెడిట్లు వాడు",
+      "payCredits": "{credits} క్రెడిట్లు వాడు",
+      "canLeave": "మీరు వెళ్లవచ్చు; పూర్తయ్యాక మేము తెలియజేస్తాము.",
+      "stages": {
+        "importing": "వీడియోను తెస్తోంది…",
+        "analyzing": "ఉత్తమ క్షణాలను వెతుకుతోంది…",
+        "rendering": "రెండర్ అవుతోంది…"
+      },
+      "facts": {
+        "clips": "క్లిప్‌లు",
+        "length": "నిడివి",
+        "shape": "ఆకారం",
+        "layout": "లేఅవుట్",
+        "captions": "క్యాప్షన్లు",
+        "colour": "రంగు",
+        "focus": "వెతకాల్సింది",
+        "free": "ఉచితం: ఇప్పటికే చెల్లించారు లేదా నమూనా"
+      }
     }
   }
 }

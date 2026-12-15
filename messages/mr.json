@@ -469,6 +469,20 @@
     "creditsLast30": "गेल्या 30 दिवसांत वापरलेले क्रेडिट",
     "seeUsage": "वापर पाहा",
     "topUp": "टॉप अप करा",
+    "suggestUpload": "Shorts बनवण्यासाठी व्हिडिओ अपलोड करा",
+    "suggestLink": "लिंकवरून Shorts बनवा",
+    "suggestHow": "AutoClip कसे काम करते?",
+    "suggestCaption": "माझ्या सर्वोत्तम क्लिपसाठी कॅप्शन लिहा",
+    "suggestFailed": "माझा मागचा व्हिडिओ का अयशस्वी झाला?",
+    "shortsFromThis": "या व्हिडिओपासून Shorts बनवा",
+    "linkStart": "या लिंकवरून Shorts बनवा:",
+    "attach": "व्हिडिओ जोडा",
+    "waitForUpload": "अपलोड पूर्ण होईपर्यंत थांबा",
+    "uploading": "अपलोड होत आहे… {percent}%",
+    "uploadChecking": "तयार होत आहे…",
+    "uploadReady": "तयार",
+    "uploadFailed": "अपलोड थांबले.",
+    "removeFile": "व्हिडिओ काढा",
     "action": {
       "kinds": {
         "renameProject": "प्रोजेक्टचे नाव “{name}” करा",
@@ -487,14 +501,17 @@
         "restoreAssets": "{count} फाइल परत आणा",
         "deleteProjects": "{count} प्रोजेक्ट आणि त्यातील सर्व काही हटवा",
         "deleteClips": "{count} क्लिप हटवा",
-        "deleteAssets": "{count} फाइल हटवा"
+        "deleteAssets": "{count} फाइल हटवा",
+        "makeClips": "क्लिप बनवा",
+        "changeClips": "{count, plural, one {# क्लिप बदला} other {# क्लिप बदला}} आणि पुन्हा रेंडर करा"
       },
       "notes": {
         "busy": "यावर अजून काम सुरू आहे. पूर्ण झाल्यावर पुन्हा प्रयत्न करा.",
         "same": "आधीपासून तसेच आहे",
         "gone": "आता अस्तित्वात नाही",
         "interrupted": "मध्येच थांबले. पुन्हा करण्यापूर्वी तपासा.",
-        "error": "जमले नाही"
+        "error": "जमले नाही",
+        "limit": "आज आधीच 10 वेळा रेंडर झाली आहे. उद्या पुन्हा प्रयत्न करा."
       },
       "approve": "पुढे जा",
       "delete": "कायमचे हटवा",
@@ -520,7 +537,26 @@
       "costMinutes": "{amount} Clip Minutes",
       "costCredits": "{amount} AI क्रेडिट",
       "total": "एकूण: {amount}",
-      "pressFailed": "Clipiro शी संपर्क झाला नाही. पुन्हा प्रयत्न करा."
+      "pressFailed": "Clipiro शी संपर्क झाला नाही. पुन्हा प्रयत्न करा.",
+      "start": "सुरू करा",
+      "payGap": "{minutes} मिनिटे आणि {credits} क्रेडिट वापरा",
+      "payCredits": "{credits} क्रेडिट वापरा",
+      "canLeave": "तुम्ही जाऊ शकता; पूर्ण झाल्यावर आम्ही सांगू.",
+      "stages": {
+        "importing": "व्हिडिओ आणत आहे…",
+        "analyzing": "सर्वोत्तम क्षण शोधत आहे…",
+        "rendering": "रेंडर होत आहे…"
+      },
+      "facts": {
+        "clips": "क्लिप",
+        "length": "लांबी",
+        "shape": "आकार",
+        "layout": "लेआउट",
+        "captions": "कॅप्शन",
+        "colour": "रंग",
+        "focus": "काय शोधायचे",
+        "free": "मोफत: आधीच पैसे दिले आहेत किंवा नमुना"
+      }
     }
   }
 }

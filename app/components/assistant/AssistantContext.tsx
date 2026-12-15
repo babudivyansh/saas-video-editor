@@ -14,12 +14,14 @@ import type { AssistantAbout } from "@clipiro/shared";
 import { useAuth } from "@/app/components/AuthContext";
 import { Modal } from "@/app/components/ui/Modal";
 import { useAssistantChat, type AssistantChat } from "./useAssistantChat";
+import { useAttachment, type AttachmentApi } from "./useAttachment";
 
 // Only loaded once somebody opens it.
 const ChatView = dynamic(() => import("./ChatView").then((m) => m.ChatView), { ssr: false });
 
 interface AssistantApi {
   chat: AssistantChat;
+  attachment: AttachmentApi;
   open: (o?: { text?: string }) => void;
   close: () => void;
   about: AssistantAbout | undefined;
@@ -46,6 +48,7 @@ export function aboutFromUrl(pathname: string, search: string): AssistantAbout |
 export function AssistantProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const chat = useAssistantChat();
+  const attachment = useAttachment();
   const [isOpen, setOpen] = useState(false);
   const [about, setAbout] = useState<AssistantAbout | undefined>();
   const { send } = chat;
@@ -61,7 +64,7 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
   );
   const close = useCallback(() => setOpen(false), []);
   const clearAbout = useCallback(() => setAbout(undefined), []);
-  const api = useMemo(() => ({ chat, open, close, about, clearAbout }), [chat, open, close, about, clearAbout]);
+  const api = useMemo(() => ({ chat, attachment, open, close, about, clearAbout }), [chat, attachment, open, close, about, clearAbout]);
 
   return (
     <Ctx.Provider value={user?.assistant ? api : null}>

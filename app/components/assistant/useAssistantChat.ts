@@ -5,7 +5,7 @@
 // mid-reply doesn't lose the reply, and the page and overlay show one chat.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { AssistantAbout, AssistantActionView, AssistantCard, AssistantMessage } from "@clipiro/shared";
+import type { AssistantAbout, AssistantActionView, AssistantCard, AssistantMessage, AssistantSuggestion } from "@clipiro/shared";
 import { ChatRefused, sendMessage } from "./stream";
 
 export interface ChatMessage extends AssistantMessage {
@@ -31,6 +31,8 @@ export interface AssistantChat {
   messages: ChatMessage[];
   live: LiveReply | null;
   remaining: number | null;
+  /** What to offer an empty conversation, once the server has said. */
+  suggestions: AssistantSuggestion[] | null;
   /** The last finished reply, for screen readers. */
   announce: string;
   refresh: () => Promise<void>;
@@ -52,6 +54,7 @@ export function useAssistantChat(): AssistantChat {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [live, setLive] = useState<LiveReply | null>(null);
   const [remaining, setRemaining] = useState<number | null>(null);
+  const [suggestions, setSuggestions] = useState<AssistantSuggestion[] | null>(null);
   const [announce, setAnnounce] = useState("");
   const running = useRef<AbortController | null>(null);
   const seq = useRef(0);
@@ -72,10 +75,11 @@ export function useAssistantChat(): AssistantChat {
       if (running.current) return;
       if (res.status === 503) return setLoad("unavailable");
       if (!res.ok) throw new Error(String(res.status));
-      const data = (await res.json()) as { messages: AssistantMessage[]; remaining: number };
+      const data = (await res.json()) as { messages: AssistantMessage[]; remaining: number; suggestions?: AssistantSuggestion[] };
       pressed.current.clear(); // the server's answer is newer
       setMessages(data.messages);
       setRemaining(data.remaining);
+      if (data.suggestions) setSuggestions(data.suggestions);
       loaded.current = true;
       setLoad("ready");
     } catch {
@@ -172,11 +176,12 @@ export function useAssistantChat(): AssistantChat {
       const res = await fetch("/api/assistant/messages", { method: "DELETE" });
       if (!res.ok) return false;
       setMessages([]);
+      void refresh(); // and what to offer now
       return true;
     } catch {
       return false;
     }
-  }, []);
+  }, [refresh]);
 
-  return { load, messages, live, remaining, announce, refresh, send, stop, updateAction, clear };
+  return { load, messages, live, remaining, suggestions, announce, refresh, send, stop, updateAction, clear };
 }

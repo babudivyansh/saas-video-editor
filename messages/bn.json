@@ -469,6 +469,20 @@
     "creditsLast30": "গত ৩০ দিনে ব্যবহৃত ক্রেডিট",
     "seeUsage": "ব্যবহার দেখুন",
     "topUp": "টপ আপ করুন",
+    "suggestUpload": "Shorts বানাতে একটি ভিডিও আপলোড করুন",
+    "suggestLink": "লিংক থেকে Shorts বানান",
+    "suggestHow": "AutoClip কীভাবে কাজ করে?",
+    "suggestCaption": "আমার সেরা ক্লিপের জন্য ক্যাপশন লেখো",
+    "suggestFailed": "আমার শেষ ভিডিওটি ব্যর্থ হলো কেন?",
+    "shortsFromThis": "এই ভিডিও থেকে Shorts বানাও",
+    "linkStart": "এই লিংক থেকে Shorts বানাও:",
+    "attach": "ভিডিও যোগ করুন",
+    "waitForUpload": "আপলোড শেষ হওয়া পর্যন্ত অপেক্ষা করুন",
+    "uploading": "আপলোড হচ্ছে… {percent}%",
+    "uploadChecking": "প্রস্তুত করা হচ্ছে…",
+    "uploadReady": "প্রস্তুত",
+    "uploadFailed": "আপলোড থেমে গেছে।",
+    "removeFile": "ভিডিও সরান",
     "action": {
       "kinds": {
         "renameProject": "প্রজেক্টের নাম “{name}” করুন",
@@ -487,14 +501,17 @@
         "restoreAssets": "{count}টি ফাইল ফিরিয়ে আনুন",
         "deleteProjects": "{count}টি প্রজেক্ট ও ভেতরের সবকিছু মুছুন",
         "deleteClips": "{count}টি ক্লিপ মুছুন",
-        "deleteAssets": "{count}টি ফাইল মুছুন"
+        "deleteAssets": "{count}টি ফাইল মুছুন",
+        "makeClips": "ক্লিপ বানান",
+        "changeClips": "{count, plural, one {#টি ক্লিপ বদলান} other {#টি ক্লিপ বদলান}} এবং আবার রেন্ডার করুন"
       },
       "notes": {
         "busy": "এখনও কাজ চলছে। শেষ হলে আবার চেষ্টা করুন।",
         "same": "আগে থেকেই এমন",
         "gone": "আর নেই",
         "interrupted": "মাঝপথে থেমে গেছে। আবার করার আগে দেখে নিন।",
-        "error": "কাজ হয়নি"
+        "error": "কাজ হয়নি",
+        "limit": "আজ ইতিমধ্যে ১০ বার রেন্ডার হয়েছে। আগামীকাল আবার চেষ্টা করুন।"
       },
       "approve": "এগিয়ে যান",
       "delete": "চিরতরে মুছুন",
@@ -520,7 +537,26 @@
       "costMinutes": "{amount} Clip Minutes",
       "costCredits": "{amount} AI ক্রেডিট",
       "total": "মোট: {amount}",
-      "pressFailed": "Clipiro-র সঙ্গে যোগাযোগ করা যায়নি। আবার চেষ্টা করুন।"
+      "pressFailed": "Clipiro-র সঙ্গে যোগাযোগ করা যায়নি। আবার চেষ্টা করুন।",
+      "start": "শুরু করুন",
+      "payGap": "{minutes} মিনিট ও {credits} ক্রেডিট ব্যবহার করুন",
+      "payCredits": "{credits} ক্রেডিট ব্যবহার করুন",
+      "canLeave": "আপনি চলে যেতে পারেন; শেষ হলে আমরা জানাব।",
+      "stages": {
+        "importing": "ভিডিও আনা হচ্ছে…",
+        "analyzing": "সেরা মুহূর্ত খোঁজা হচ্ছে…",
+        "rendering": "রেন্ডার হচ্ছে…"
+      },
+      "facts": {
+        "clips": "ক্লিপ",
+        "length": "দৈর্ঘ্য",
+        "shape": "আকার",
+        "layout": "লেআউট",
+        "captions": "ক্যাপশন",
+        "colour": "রং",
+        "focus": "যা খুঁজতে হবে",
+        "free": "বিনামূল্যে: আগেই দাম দেওয়া বা নমুনা"
+      }
     }
   }
 }
