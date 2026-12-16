@@ -150,7 +150,19 @@ export async function isFreeSampleRun(userId: string, uploadedVideoUrl: string, 
 
 export type RunCharge =
   | { ok: true; minutes: number; overflowCredits: number; freeRerunOf?: string; alreadyCharged?: boolean; freeSample?: boolean }
-  | { ok: false; needed: number; available: number; overflowCredits: number };
+  | { ok: false; needed: number; available: number; overflowCredits: number; overQuote?: boolean };
+
+/**
+ * The most a run may take, when the person agreed to a price before it started
+ * (Clipiro AI's card, lib/assistant/autoclip-run.ts). Set on the server only:
+ * the create routes have no field for it.
+ */
+export interface RunQuote {
+  /** Clip Minutes shown for the whole video. 0 = shown as free. */
+  minutes: number;
+  /** AI credits shown for the minutes they're missing. 0 = none agreed. */
+  credits: number;
+}
 
 /**
  * Charge a run for its source length. Idempotent per project: a retried pick
@@ -164,10 +176,14 @@ export async function chargeRunMinutes(params: {
   durationSec: number;
   /** The user opted in to paying a minutes shortfall in AI credits. */
   allowCreditOverflow?: boolean;
+  quote?: RunQuote;
 }): Promise<RunCharge> {
-  const { userId, projectId, uploadedVideoUrl, durationSec } = params;
+  const { userId, projectId, uploadedVideoUrl, durationSec, quote } = params;
   const refId = runMinutesRefId(projectId);
-  const needed = billableSourceMinutes(durationSec);
+  const measured = billableSourceMinutes(durationSec);
+  // The file can come out a moment longer than its site or its upload said
+  // (60:00.4 for "60:00"), which would bill a minute nobody was shown.
+  const needed = quote && measured === quote.minutes + 1 ? quote.minutes : measured;
 
   const [heldMinutes, heldOverflow] = await Promise.all([
     netMinutesHeld(userId, refId),
@@ -186,6 +202,12 @@ export async function chargeRunMinutes(params: {
     return { ok: true, minutes: 0, overflowCredits: 0, freeSample: true };
   }
 
+  // More than that isn't rounding: it's a different price, so it has to be asked again.
+  if (quote && needed > quote.minutes) {
+    return { ok: false, needed, available: quote.minutes, overflowCredits: 0, overQuote: true };
+  }
+  if (needed === 0) return { ok: true, minutes: 0, overflowCredits: 0 };
+
   const spend = await spendMinutes({ userId, amount: needed, reason: "spend:auto-clip", refId });
   if (spend.ok) {
     logRunCost(userId, projectId, needed, 0);
@@ -194,7 +216,7 @@ export async function chargeRunMinutes(params: {
 
   const available = spend.balances.total;
   const overflowCredits = overflowCreditsFor(needed - available);
-  if (!params.allowCreditOverflow) return { ok: false, needed, available, overflowCredits };
+  if (!params.allowCreditOverflow || (quote && overflowCredits > quote.credits)) return { ok: false, needed, available, overflowCredits };
 
   // Overflow: use every minute the user has, pay the rest in credits. Two
   // meters can't share one transaction here, so the minutes go first and are

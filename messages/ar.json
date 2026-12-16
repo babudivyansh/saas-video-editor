@@ -469,6 +469,20 @@
     "creditsLast30": "الأرصدة المستخدمة في آخر 30 يومًا",
     "seeUsage": "عرض الاستخدام",
     "topUp": "شحن الرصيد",
+    "suggestUpload": "ارفع فيديو لصنع مقاطع Shorts",
+    "suggestLink": "اصنع Shorts من رابط",
+    "suggestHow": "كيف يعمل AutoClip؟",
+    "suggestCaption": "اكتب وصفًا لأفضل مقطع لدي",
+    "suggestFailed": "لماذا فشل آخر فيديو لي؟",
+    "shortsFromThis": "اصنع Shorts من هذا الفيديو",
+    "linkStart": "اصنع Shorts من هذا الرابط:",
+    "attach": "إرفاق فيديو",
+    "waitForUpload": "انتظر حتى يكتمل الرفع",
+    "uploading": "جارٍ الرفع… {percent}%",
+    "uploadChecking": "جارٍ التجهيز…",
+    "uploadReady": "جاهز",
+    "uploadFailed": "توقف الرفع.",
+    "removeFile": "إزالة الفيديو",
     "action": {
       "kinds": {
         "renameProject": "إعادة تسمية المشروع إلى «{name}»",
@@ -487,14 +501,17 @@
         "restoreAssets": "استعادة (الملفات: {count})",
         "deleteProjects": "حذف المشاريع وكل ما فيها ({count})",
         "deleteClips": "حذف المقاطع ({count})",
-        "deleteAssets": "حذف الملفات ({count})"
+        "deleteAssets": "حذف الملفات ({count})",
+        "makeClips": "إنشاء مقاطع",
+        "changeClips": "{count, plural, one {تغيير مقطع واحد} two {تغيير مقطعين} few {تغيير # مقاطع} other {تغيير # مقطعًا}} وإعادة التصيير"
       },
       "notes": {
         "busy": "ما زال قيد المعالجة. حاول عند الانتهاء.",
         "same": "هو كذلك بالفعل",
         "gone": "لم يعد موجودًا",
         "interrupted": "توقف في المنتصف. تحقق قبل إعادة المحاولة.",
-        "error": "لم ينجح"
+        "error": "لم ينجح",
+        "limit": "تم تصييره 10 مرات اليوم. حاول مرة أخرى غدًا."
       },
       "approve": "متابعة",
       "delete": "حذف نهائي",
@@ -520,7 +537,26 @@
       "costMinutes": "{amount} Clip Minutes",
       "costCredits": "{amount} من أرصدة الذكاء الاصطناعي",
       "total": "الإجمالي: {amount}",
-      "pressFailed": "تعذّر الاتصال بـ Clipiro. حاول مرة أخرى."
+      "pressFailed": "تعذّر الاتصال بـ Clipiro. حاول مرة أخرى.",
+      "start": "ابدأ",
+      "payGap": "استخدم {minutes} دقيقة و{credits} رصيدًا",
+      "payCredits": "استخدم {credits} رصيدًا",
+      "canLeave": "يمكنك المغادرة؛ سنخبرك عند الانتهاء.",
+      "stages": {
+        "importing": "جارٍ جلب الفيديو…",
+        "analyzing": "جارٍ البحث عن أفضل اللحظات…",
+        "rendering": "جارٍ التصيير…"
+      },
+      "facts": {
+        "clips": "المقاطع",
+        "length": "المدة",
+        "shape": "الأبعاد",
+        "layout": "التخطيط",
+        "captions": "الترجمة",
+        "colour": "اللون",
+        "focus": "ابحث عن",
+        "free": "مجاني: مدفوع مسبقًا أو عينة"
+      }
     }
   }
 }

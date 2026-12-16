@@ -674,6 +674,20 @@
     "creditsLast30": "Credits used in the last 30 days",
     "seeUsage": "See usage",
     "topUp": "Top up",
+    "suggestUpload": "Upload a video to make Shorts from",
+    "suggestLink": "Make Shorts from a link",
+    "suggestHow": "How does AutoClip work?",
+    "suggestCaption": "Write a caption for my best clip",
+    "suggestFailed": "Why did my last video fail?",
+    "shortsFromThis": "Make Shorts from this video",
+    "linkStart": "Make Shorts from this link:",
+    "attach": "Attach a video",
+    "waitForUpload": "Wait for the upload to finish",
+    "uploading": "Uploading… {percent}%",
+    "uploadChecking": "Getting it ready…",
+    "uploadReady": "Ready",
+    "uploadFailed": "The upload stopped.",
+    "removeFile": "Remove the video",
     "action": {
       "kinds": {
         "renameProject": "Rename the project to “{name}”",
@@ -692,14 +706,17 @@
         "restoreAssets": "Restore {count, plural, one {# file} other {# files}}",
         "deleteProjects": "Delete {count, plural, one {# project} other {# projects}} and everything inside",
         "deleteClips": "Delete {count, plural, one {# clip} other {# clips}}",
-        "deleteAssets": "Delete {count, plural, one {# file} other {# files}}"
+        "deleteAssets": "Delete {count, plural, one {# file} other {# files}}",
+        "makeClips": "Make clips",
+        "changeClips": "{count, plural, one {Change # clip} other {Change # clips}} and render again"
       },
       "notes": {
         "busy": "Still working on it. Try again when it’s finished.",
         "same": "Already like that",
         "gone": "No longer there",
         "interrupted": "Cut off partway. Check it before trying again.",
-        "error": "Didn’t work"
+        "error": "Didn’t work",
+        "limit": "Already rendered 10 times today. Try again tomorrow."
       },
       "approve": "Go ahead",
       "delete": "Delete for good",
@@ -725,7 +742,26 @@
       "costMinutes": "{amount} Clip Minutes",
       "costCredits": "{amount} AI credits",
       "total": "Total: {amount}",
-      "pressFailed": "Couldn’t reach Clipiro. Try again."
+      "pressFailed": "Couldn’t reach Clipiro. Try again.",
+      "start": "Start",
+      "payGap": "Use {minutes} minutes and {credits} credits",
+      "payCredits": "Use {credits} credits",
+      "canLeave": "You can leave; we’ll tell you when it’s finished.",
+      "stages": {
+        "importing": "Getting the video…",
+        "analyzing": "Finding the best moments…",
+        "rendering": "Rendering…"
+      },
+      "facts": {
+        "clips": "Clips",
+        "length": "Length",
+        "shape": "Shape",
+        "layout": "Layout",
+        "captions": "Captions",
+        "colour": "Colour",
+        "focus": "Look for",
+        "free": "Free: already paid for or a sample"
+      }
     }
   }
 }

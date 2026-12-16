@@ -18,6 +18,6 @@ export async function describeAbout(userId: string, about: AssistantAbout | unde
     const c = await prisma.clip.findFirst({ where: { id: about.id, project: { userId } }, select: { id: true, title: true, project: { select: { id: true, title: true } } } });
     return c && `[They have this clip open: ${q(c.title ?? "Untitled")}, clipId ${c.id}, from project ${q(c.project.title)}, projectId ${c.project.id}. "This" or "it" means that clip.]`;
   }
-  const a = await prisma.asset.findFirst({ where: { id: about.id, userId }, select: { name: true, kind: true } });
-  return a && `[They have this ${a.kind} from Assets open: ${q(a.name)}. "This" or "it" means that file.]`;
+  const a = await prisma.asset.findFirst({ where: { id: about.id, userId }, select: { id: true, name: true, kind: true } });
+  return a && `[They have this ${a.kind} from Assets open: ${q(a.name)}, assetId ${a.id}. "This" or "it" means that file.]`;
 }

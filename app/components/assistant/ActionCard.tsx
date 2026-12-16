@@ -5,17 +5,22 @@
 // server decides what state it's in (lib/assistant/actions.ts); this shows it
 // and sends the presses.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { AssistantActionItem, AssistantActionView } from "@clipiro/shared";
+import { useAuth } from "@/app/components/AuthContext";
+import { projectHref } from "@/lib/project-links";
 import { AssistantLink } from "./AssistantLink";
+import { ClipStrip } from "./ClipStrip";
 import { useAssistant } from "./AssistantContext";
 
 const PILL = "inline-flex min-h-10 items-center rounded-full px-4 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary/70 disabled:opacity-50";
 const MAIN = `${PILL} bg-primary font-semibold text-on-primary hover:bg-primary-hover`;
 const DANGER = `${PILL} bg-error font-semibold text-bg hover:brightness-110`;
 const ALT = `${PILL} border border-line bg-surface-3 font-medium text-fg hover:border-fg/20`;
-const POLL_MS = 3000;
+const POLL_MS = 4000;
+/** These start work rather than change something on the spot. */
+const STARTS = new Set(["makeClips", "changeClips"]);
 
 type Press = "confirm" | "cancel" | "undo";
 
@@ -53,14 +58,25 @@ export function ActionCard({ action }: { action: AssistantActionView }) {
     };
   }, [id, status, update]);
 
-  const press = async (what: Press) => {
+  // Something that costs has moved on: the balance in the header has too.
+  const { refreshUser } = useAuth();
+  const costs = action.items.some((i) => i.cost?.minutes || i.cost?.credits);
+  const now = `${status} ${action.stage ?? ""}`;
+  const before = useRef(now);
+  useEffect(() => {
+    if (before.current === now) return;
+    before.current = now;
+    if (costs && status !== "pending") void refreshUser();
+  }, [now, costs, status, refreshUser]);
+
+  const press = async (what: Press, gapCredits?: number) => {
     setPressing(what);
     setProblem(null);
     try {
       const res = await fetch(`/api/assistant/actions/${id}/${what}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(what === "confirm" ? { items: items.map((i) => i.id) } : {}),
+        body: JSON.stringify(what === "confirm" ? { items: items.map((i) => i.id), ...(gapCredits ? { gapCredits } : {}) } : {}),
       });
       const body = (await res.json().catch(() => null)) as { action?: AssistantActionView; error?: string } | null;
       if (res.ok && body?.action) {
@@ -82,7 +98,7 @@ export function ActionCard({ action }: { action: AssistantActionView }) {
 
   const standing: Record<AssistantActionView["status"], string> = {
     pending: t("action.waiting"),
-    running: t("action.running"),
+    running: action.stage ? t(`action.stages.${action.stage}`) : t("action.running"),
     done: done < action.items.length ? t("action.partly", { done, total: action.items.length }) : t("action.done"),
     failed: t("action.failed"),
     cancelled: t("action.cancelled"),
@@ -92,28 +108,54 @@ export function ActionCard({ action }: { action: AssistantActionView }) {
   const notice = action.notice && { changed: t("action.changed"), undo_failed: t("action.undoFailed"), undo_changed: t("action.undoChanged") }[action.notice];
   const short = waiting && action.short && t(action.short.unit === "minutes" ? "action.shortMinutes" : "action.shortCredits", { need: n(action.short.need), have: n(action.short.have) });
 
+  // Once its clips are on the card, how it was set up no longer matters.
+  const result = status === "done" ? action.result : null;
+  const gap = waiting && action.short?.gapCredits ? { credits: action.short.gapCredits, minutes: action.short.have } : null;
+
   return (
     <section aria-label={title} className={`space-y-3 rounded-2xl border bg-surface-2 p-4 ${action.danger && waiting ? "border-error/50" : "border-line"}`}>
       <p className="break-words text-sm font-semibold text-fg">{title}</p>
 
       <ul className="divide-y divide-line">
         {items.map((i) => (
-          <li key={i.id} className="flex min-h-10 items-center gap-3 py-1.5">
+          <li key={i.id} className="py-1.5">
+            <div className="flex min-h-10 items-center gap-3">
             {status !== "undone" && <StateIcon state={i.state} />}
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm text-fg">{i.label}</span>
-              {(i.note || i.detail) && <span className={`block truncate text-xs ${i.note && i.state !== "done" ? "text-warning" : "text-fg-muted"}`}>{i.note && i.state !== "done" ? t(`action.notes.${i.note}`) : i.detail}</span>}
+              {i.note && i.state !== "done" ? (
+                <span className="block break-words text-xs text-warning">{i.why ?? t(`action.notes.${i.note}`)}</span>
+              ) : (
+                i.detail && <span className="block truncate text-xs text-fg-muted">{i.detail}</span>
+              )}
             </span>
-            {i.cost && <span className="flex-shrink-0 text-xs tabular-nums text-fg-muted">{price(i.cost)}</span>}
+            {i.cost && price(i.cost) && <span className="flex-shrink-0 text-xs tabular-nums text-fg-muted">{price(i.cost)}</span>}
             {waiting && items.length > 1 && (
               <button type="button" onClick={() => setRemoved((r) => [...r, i.id])} disabled={pressing !== null} aria-label={t("action.removeRow", { label: i.label })} className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-fg-subtle outline-none hover:bg-surface-3 hover:text-fg focus-visible:ring-2 focus-visible:ring-primary/70">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="h-3.5 w-3.5" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" /></svg>
               </button>
             )}
+            </div>
+            {!result && i.facts && (
+              <dl className="flex flex-wrap gap-1.5 pb-1 pt-1.5">
+                {i.facts.map((f) => (
+                  <div key={f.key} className="flex max-w-full items-center gap-1 rounded-full bg-surface-3 px-2.5 py-1 text-xs">
+                    <dt className={f.value ? "flex-shrink-0 text-fg-muted" : "font-medium text-success"}>{t(`action.facts.${f.key}`)}</dt>
+                    {f.value && (
+                      <dd className="flex min-w-0 items-center gap-1.5 font-medium text-fg">
+                        {f.key === "colour" && <span className="h-3 w-3 flex-shrink-0 rounded-full border border-line" style={{ background: f.value }} aria-hidden="true" />}
+                        <span className="truncate">{f.value}</span>
+                      </dd>
+                    )}
+                  </div>
+                ))}
+              </dl>
+            )}
           </li>
         ))}
       </ul>
-      {(total.minutes > 0 || total.credits > 0) && <p className="text-sm font-semibold text-fg">{t("action.total", { amount: price(total) })}</p>}
+      {result && <ClipStrip projectId={result.projectId} clips={result.clips} />}
+      {waiting && (total.minutes > 0 || total.credits > 0) && <p className="text-sm font-semibold text-fg">{t("action.total", { amount: price(total) })}</p>}
 
       {status === "running" && action.progress !== null && (
         <div role="progressbar" aria-valuenow={action.progress} aria-valuemin={0} aria-valuemax={100} aria-label={title} className="h-1.5 overflow-hidden rounded-full bg-surface-3">
@@ -124,25 +166,31 @@ export function ActionCard({ action }: { action: AssistantActionView }) {
       <div role="status" className="space-y-1 text-xs text-fg-muted">
         {notice && <p className="text-warning">{notice}</p>}
         {short && <p className="text-warning">{short}</p>}
-        <p>{standing[status]}{waiting && action.danger && <> <strong className="font-semibold text-error">{t("action.cantUndo")}</strong></>}</p>
+        <p>{standing[status]}{waiting && action.danger && <> <strong className="font-semibold text-error">{t("action.cantUndo")}</strong></>}{status === "running" && action.stage && <> {t("action.canLeave")}</>}</p>
       </div>
       {problem && <p role="alert" className="text-xs text-error">{problem}</p>}
 
       <div className="flex flex-wrap gap-2 empty:hidden">
         {waiting && (
           <>
+            {gap && (
+              <button type="button" onClick={() => void press("confirm", gap.credits)} disabled={pressing !== null} aria-busy={pressing === "confirm"} className={MAIN}>
+                {gap.minutes > 0 ? t("action.payGap", { minutes: n(gap.minutes), credits: n(gap.credits) }) : t("action.payCredits", { credits: n(gap.credits) })}
+              </button>
+            )}
             {short ? (
-              <AssistantLink href="/dashboard?billing=1&tab=topup" className={MAIN}>{t("topUp")}</AssistantLink>
+              <AssistantLink href="/dashboard?billing=1&tab=topup" className={gap ? ALT : MAIN}>{t("topUp")}</AssistantLink>
             ) : (
               <button type="button" onClick={() => void press("confirm")} disabled={pressing !== null} aria-busy={pressing === "confirm"} className={action.danger ? DANGER : MAIN}>
-                {action.danger ? t("action.delete") : t("action.approve")}
+                {action.danger ? t("action.delete") : STARTS.has(action.kind) ? t("action.start") : t("action.approve")}
               </button>
             )}
             <button type="button" onClick={() => void press("cancel")} disabled={pressing !== null} className={ALT}>{t("action.cancel")}</button>
             {action.href && <AssistantLink href={action.href} className={ALT}>{t("action.myself")}</AssistantLink>}
           </>
         )}
-        {status === "done" && !action.danger && action.href && <AssistantLink href={action.href} className={ALT}>{t("action.open")}</AssistantLink>}
+        {result && <AssistantLink href={projectHref(result.projectId)} className={MAIN}>{t("reviewClips")}</AssistantLink>}
+        {((status === "done" && !result) || status === "running") && !action.danger && action.href && <AssistantLink href={action.href} className={ALT}>{t("action.open")}</AssistantLink>}
         {action.undoable && (
           <button type="button" onClick={() => void press("undo")} disabled={pressing !== null} aria-busy={pressing === "undo"} className={ALT}>{t("action.undo")}</button>
         )}

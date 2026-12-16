@@ -64,6 +64,24 @@ const me = () => prisma.user.findUniqueOrThrow({ where: { id: userId }, select: 
 describe.skipIf(!dbUp)("chargeRunMinutes (real database)", () => {
   beforeEach(async () => { if (dbUp) await balances(100, 50); });
 
+  it("never takes more than a price agreed beforehand", async () => {
+    const run = async (durationSec: number, quote: { minutes: number; credits: number }, allowCreditOverflow = false) => am.chargeRunMinutes({ userId, projectId: await project(`${SRC}-${++n}`), uploadedVideoUrl: `${SRC}-${n}`, durationSec, quote, allowCreditOverflow });
+    // A fraction of a second over the hour it said: still the minutes that were shown.
+    expect(await run(600.4, { minutes: 10, credits: 0 })).toMatchObject({ ok: true, minutes: 10 });
+    expect((await me()).minutes).toBe(90);
+    // Shorter than it said: only what it is.
+    expect(await run(300, { minutes: 10, credits: 0 })).toMatchObject({ ok: true, minutes: 5 });
+    // Really longer: asked again, not charged.
+    expect(await run(1200, { minutes: 10, credits: 0 })).toMatchObject({ ok: false, overQuote: true, needed: 20 });
+    expect(await me()).toMatchObject({ minutes: 85, credits: 50 });
+    // The balance fell after they agreed to 2 credits: 5 more minutes would cost more.
+    await balances(1, 50);
+    expect(await run(600, { minutes: 10, credits: 2 }, true)).toMatchObject({ ok: false, overflowCredits: 3 });
+    expect(await me()).toMatchObject({ minutes: 1, credits: 50 });
+    expect(await run(600, { minutes: 10, credits: 3 }, true)).toMatchObject({ ok: true, minutes: 1, overflowCredits: 3 });
+    expect(await me()).toMatchObject({ minutes: 0, credits: 47 });
+  });
+
   it("bills whole source minutes, rounded up", async () => {
     const p = await project();
     const r = await am.chargeRunMinutes({ userId, projectId: p, uploadedVideoUrl: SRC, durationSec: 61 * 10 });

@@ -9,7 +9,7 @@ import { Prisma, type Clip } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { AUTOCLIP_PRICING_DEFAULTS, analysisRefId, parseAutoClipPricing, type AutoClipPricing } from "@/lib/autoclip-pricing";
 import { restoreSpend, grantCredits } from "@/lib/credits";
-import { addRunAiCost, chargeRunMinutes, refundRunMinutes } from "@/lib/autoclip-minutes";
+import { addRunAiCost, chargeRunMinutes, refundRunMinutes, type RunQuote } from "@/lib/autoclip-minutes";
 import { overflowCreditsFor } from "@/lib/plans/tiers";
 import { resolveFontFile } from "@/lib/editor/filtergraph";
 import { downloadFile } from "@/utils/download";
@@ -1110,6 +1110,8 @@ export interface PickPayload {
   aiVideoBroll?: boolean;
   /** "jump" (default for new runs) or "smooth" — lib/zoom-style.ts. */
   zoomStyle?: ZoomStyle;
+  /** The price the person approved beforehand; the run may not take more. */
+  quote?: RunQuote;
 }
 
 export async function pickJob(payload: PickPayload, ctx: JobContext = SINGLE_ATTEMPT): Promise<void> {
@@ -1235,7 +1237,14 @@ export async function pickJob(payload: PickPayload, ctx: JobContext = SINGLE_ATT
         uploadedVideoUrl: project.uploadedVideoUrl!,
         durationSec,
         allowCreditOverflow: payload.allowCreditOverflow === true,
+        quote: payload.quote,
       });
+      if (!charge.ok && charge.overQuote) {
+        throw new NonRetryableError(
+          `This video is longer than it said: it needs ${charge.needed} Clip Minutes, not ${charge.available}. Nothing was charged. Ask again to see the right price.`,
+          { expected: true },
+        );
+      }
       if (!charge.ok) {
         const short = charge.needed - charge.available;
         throw new NonRetryableError(

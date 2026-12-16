@@ -3,12 +3,15 @@ import { prisma } from "@/lib/prisma";
 import { str } from "./args";
 import type { Tool } from "./types";
 
-// AutoClip: setting a run up. It starts, and is paid for, on the AutoClip screen.
+// AutoClip for those who can't start it from the chat (the app, and anyone
+// actions are switched off for): setting a run up. It starts, and is paid for,
+// on the AutoClip screen. Everyone else has ./make-clips.ts.
 
 export const AUTOCLIP_TOOLS: Record<string, Tool> = {
   create_clips: {
     level: "read", // proposes only: nothing is started or charged
     feature: "auto-clip",
+    onlyWithoutActions: true,
     status: "Finding the video…",
     declaration: {
       name: "create_clips",

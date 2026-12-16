@@ -469,6 +469,20 @@
     "creditsLast30": "पिछले 30 दिनों में इस्तेमाल क्रेडिट",
     "seeUsage": "इस्तेमाल देखें",
     "topUp": "टॉप अप करें",
+    "suggestUpload": "Shorts बनाने के लिए वीडियो अपलोड करें",
+    "suggestLink": "लिंक से Shorts बनाएं",
+    "suggestHow": "AutoClip कैसे काम करता है?",
+    "suggestCaption": "मेरी सबसे अच्छी क्लिप के लिए कैप्शन लिखो",
+    "suggestFailed": "मेरा पिछला वीडियो फेल क्यों हुआ?",
+    "shortsFromThis": "इस वीडियो से Shorts बनाओ",
+    "linkStart": "इस लिंक से Shorts बनाओ:",
+    "attach": "वीडियो जोड़ें",
+    "waitForUpload": "अपलोड पूरा होने तक रुकें",
+    "uploading": "अपलोड हो रहा है… {percent}%",
+    "uploadChecking": "तैयार हो रहा है…",
+    "uploadReady": "तैयार",
+    "uploadFailed": "अपलोड रुक गया।",
+    "removeFile": "वीडियो हटाएं",
     "action": {
       "kinds": {
         "renameProject": "प्रोजेक्ट का नाम “{name}” करें",
@@ -487,14 +501,17 @@
         "restoreAssets": "{count} फ़ाइल वापस लाएँ",
         "deleteProjects": "{count} प्रोजेक्ट और उनके अंदर का सब कुछ हटाएँ",
         "deleteClips": "{count} क्लिप हटाएँ",
-        "deleteAssets": "{count} फ़ाइल हटाएँ"
+        "deleteAssets": "{count} फ़ाइल हटाएँ",
+        "makeClips": "क्लिप बनाएं",
+        "changeClips": "{count, plural, one {# क्लिप बदलें} other {# क्लिप बदलें}} और फिर से रेंडर करें"
       },
       "notes": {
         "busy": "इस पर अभी काम चल रहा है। पूरा होने पर फिर कोशिश करें।",
         "same": "पहले से ऐसा ही है",
         "gone": "अब मौजूद नहीं है",
         "interrupted": "बीच में रुक गया। दोबारा करने से पहले जाँच लें।",
-        "error": "नहीं हो पाया"
+        "error": "नहीं हो पाया",
+        "limit": "आज 10 बार रेंडर हो चुकी है। कल फिर कोशिश करें।"
       },
       "approve": "आगे बढ़ें",
       "delete": "हमेशा के लिए हटाएँ",
@@ -520,7 +537,26 @@
       "costMinutes": "{amount} Clip Minutes",
       "costCredits": "{amount} AI क्रेडिट",
       "total": "कुल: {amount}",
-      "pressFailed": "Clipiro से संपर्क नहीं हो पाया। फिर कोशिश करें।"
+      "pressFailed": "Clipiro से संपर्क नहीं हो पाया। फिर कोशिश करें।",
+      "start": "शुरू करें",
+      "payGap": "{minutes} मिनट और {credits} क्रेडिट इस्तेमाल करें",
+      "payCredits": "{credits} क्रेडिट इस्तेमाल करें",
+      "canLeave": "आप यहां से जा सकते हैं; पूरा होने पर हम बता देंगे।",
+      "stages": {
+        "importing": "वीडियो लाया जा रहा है…",
+        "analyzing": "सबसे अच्छे पल खोजे जा रहे हैं…",
+        "rendering": "रेंडर हो रहा है…"
+      },
+      "facts": {
+        "clips": "क्लिप",
+        "length": "लंबाई",
+        "shape": "आकार",
+        "layout": "लेआउट",
+        "captions": "कैप्शन",
+        "colour": "रंग",
+        "focus": "क्या खोजना है",
+        "free": "मुफ़्त: पहले ही भुगतान हो चुका है या सैंपल है"
+      }
     }
   }
 }

@@ -4,8 +4,9 @@ import { getBalances } from "@/lib/credits";
 import { logger } from "@/lib/logger";
 import { getMinuteBalances } from "@/lib/minutes";
 import { prisma } from "@/lib/prisma";
-import { blocked, findTool } from "./tools";
-import { isActTool, type ActionOutcome, type ActionPayload, type ActionPlan, type ActTool, type Tool, type ToolContext, type ToolOutcome } from "./tools/types";
+import { overflowCreditsFor } from "@/lib/plans/tiers";
+import { blocked, findTool, TOOLS } from "./tools";
+import { isActTool, type ActionOutcome, type ActionPayload, type ActionPlan, type ActTool, type Approved, type Followed, type Tool, type ToolContext, type ToolOutcome } from "./tools/types";
 
 // Everything Clipiro AI changes goes through here (PRD section 6).
 //
@@ -27,10 +28,10 @@ type Items = AssistantActionItem[];
 const itemsOf = (row: AssistantAction) => row.items as unknown as Items;
 const payloadOf = (row: AssistantAction) => row.payload as unknown as ActionPayload;
 const json = (v: unknown) => v as Prisma.InputJsonValue;
-const planItems = (plan: ActionPlan): Items => plan.items.map((i) => ({ id: i.id, label: i.label.slice(0, 200), ...(i.detail ? { detail: i.detail } : {}), ...(i.cost ? { cost: i.cost } : {}) }));
+const planItems = (plan: ActionPlan): Items => plan.items.map((i) => ({ id: i.id, label: i.label.slice(0, 200), ...(i.detail ? { detail: i.detail } : {}), ...(i.cost ? { cost: i.cost } : {}), ...(i.facts?.length ? { facts: i.facts } : {}) }));
 
 /** An action as the card shows it. Never includes the payload or the undo data. */
-export function toView(row: AssistantAction, extra: Partial<Pick<AssistantActionView, "progress" | "short" | "notice">> = {}, now = Date.now()): AssistantActionView {
+export function toView(row: AssistantAction, extra: Partial<Pick<AssistantActionView, "progress" | "stage" | "short" | "notice" | "result" | "items">> = {}, now = Date.now()): AssistantActionView {
   const expired = row.status === "pending" && row.expiresAt !== null && row.expiresAt.getTime() <= now;
   return {
     id: row.id,
@@ -77,13 +78,14 @@ export async function proposeAction(ctx: ToolContext, name: string, tool: ActToo
 
   if (tool.level === "approve") {
     const row = await prisma.assistantAction.create({ data: { ...base, status: "pending", expiresAt: new Date(ctx.now.getTime() + APPROVAL_MS) } });
-    const short = await shortfall(ctx.userId, itemsOf(row));
+    const short = await shortfall(ctx.userId, itemsOf(row), tool);
     return {
       card: { type: "action", action: toView(row, { short }) },
       result: {
+        ...(ready.note ? { check: ready.note } : {}),
         waiting: plan.title,
         items: plan.items.map((i) => i.label),
-        note: `NOT done. They see a card with a button, and it happens only if they press it. Typing "yes" doesn't count. Say what the card is for in one short sentence; don't claim anything happened.${short ? " They don't have enough for it; the card says so." : ""}`,
+        note: `NOT done. They see a card with a button, and it happens only if they press it. Typing "yes" doesn't count. Say what the card is for in one short sentence; don't claim anything happened.${short ? " They don't have enough for it; the card says so and how to go on." : ""}`,
       },
     };
   }
@@ -102,10 +104,10 @@ export async function proposeAction(ctx: ToolContext, name: string, tool: ActToo
 // ── Running ──────────────────────────────────────────────────────────────────
 
 /** Performs a row already claimed as "running", and records how it went. */
-async function finish(ctx: ToolContext, row: AssistantAction, tool: ActTool): Promise<AssistantActionView> {
+async function finish(ctx: ToolContext, row: AssistantAction, tool: ActTool, approved: Approved = { minutes: 0, credits: 0 }): Promise<AssistantActionView> {
   let out: ActionOutcome;
   try {
-    out = await tool.perform(ctx, payloadOf(row));
+    out = await tool.perform(ctx, payloadOf(row), approved);
   } catch (e) {
     logger.error("assistant", `action ${row.tool} ${row.id} failed`, e);
     out = { items: {} };
@@ -124,15 +126,21 @@ async function finish(ctx: ToolContext, row: AssistantAction, tool: ActTool): Pr
       ...(going ? {} : { finishedAt: new Date() }),
     },
   });
-  return toView(updated, going ? { progress: 0 } : {});
+  return going ? followed(updated, {}, tool) : toView(updated);
 }
 
+const costOf = (items: Items): Approved => items.reduce((s, i) => ({ minutes: s.minutes + (i.cost?.minutes ?? 0), credits: s.credits + (i.cost?.credits ?? 0) }), { minutes: 0, credits: 0 });
+
 /** What an action costs against what they have, if it's more. */
-async function shortfall(userId: string, items: Items): Promise<AssistantActionView["short"]> {
-  const need = items.reduce((s, i) => ({ minutes: s.minutes + (i.cost?.minutes ?? 0), credits: s.credits + (i.cost?.credits ?? 0) }), { minutes: 0, credits: 0 });
+async function shortfall(userId: string, items: Items, tool: ActTool): Promise<AssistantActionView["short"]> {
+  const need = costOf(items);
   if (need.minutes > 0) {
     const have = (await getMinuteBalances(userId)).total;
-    if (have < need.minutes) return { unit: "minutes", need: need.minutes, have };
+    if (have < need.minutes) {
+      const gapCredits = overflowCreditsFor(need.minutes - have);
+      const payable = tool.creditsCoverMinutes && (await getBalances(userId)).total >= gapCredits + need.credits;
+      return { unit: "minutes", need: need.minutes, have, ...(payable ? { gapCredits } : {}) };
+    }
   }
   if (need.credits > 0) {
     const have = (await getBalances(userId)).total;
@@ -143,7 +151,7 @@ async function shortfall(userId: string, items: Items): Promise<AssistantActionV
 
 const load = (userId: string, id: string) => prisma.assistantAction.findFirst({ where: { id, userId } });
 const sameItem = (a: Items[number], b: Items[number] | undefined) =>
-  !!b && a.label === b.label && (a.cost?.minutes ?? 0) === (b.cost?.minutes ?? 0) && (a.cost?.credits ?? 0) === (b.cost?.credits ?? 0);
+  !!b && a.label === b.label && (a.cost?.minutes ?? 0) === (b.cost?.minutes ?? 0) && (a.cost?.credits ?? 0) === (b.cost?.credits ?? 0) && JSON.stringify(a.facts ?? []) === JSON.stringify(b.facts ?? []);
 
 export type ActionAnswer = { ok: true; action: AssistantActionView } | { ok: false; status: number; error: string; code: string };
 const refuse = (status: number, error: string, code: string): ActionAnswer => ({ ok: false, status, error, code });
@@ -155,9 +163,11 @@ const answer = async (userId: string, id: string, extra?: Parameters<typeof toVi
 
 /**
  * The click. `keep` is the rows left on the card; the rest were removed.
+ * `gapCredits` is what they agreed to pay for missing Clip Minutes: the figure
+ * on the button, so it can't have grown since.
  * Pressing twice runs it once: the second press gets the first one's result.
  */
-export async function confirmAction(ctx: ToolContext, id: string, keep?: string[], tools?: Record<string, Tool>): Promise<ActionAnswer> {
+export async function confirmAction(ctx: ToolContext, id: string, { keep, gapCredits }: { keep?: string[]; gapCredits?: number } = {}, tools?: Record<string, Tool>): Promise<ActionAnswer> {
   const row = await load(ctx.userId, id);
   if (!row) return missing();
   if (row.status !== "pending" || (row.expiresAt && row.expiresAt.getTime() <= ctx.now.getTime())) return { ok: true, action: await followed(row) };
@@ -189,8 +199,13 @@ export async function confirmAction(ctx: ToolContext, id: string, keep?: string[
     });
     return answer(ctx.userId, id, { notice: "changed" });
   }
-  const short = await shortfall(ctx.userId, kept);
-  if (short) return { ok: true, action: toView(row, { short }) };
+  const short = await shortfall(ctx.userId, kept, tool);
+  const gap = short?.gapCredits !== undefined && gapCredits !== undefined && short.gapCredits <= gapCredits ? short.gapCredits : 0;
+  if (short && !gap) return { ok: true, action: toView(row, { short }) };
+  const approved = costOf(kept);
+  approved.credits += gap;
+  // The card keeps showing what it really took: every minute they had, and the credits.
+  if (short && gap) kept[0] = { ...kept[0]!, cost: { minutes: short.have, credits: approved.credits } };
 
   // Only one press gets past this line, however many arrive together.
   const claimed = await prisma.assistantAction.updateMany({
@@ -199,7 +214,7 @@ export async function confirmAction(ctx: ToolContext, id: string, keep?: string[
   });
   if (claimed.count !== 1) return answer(ctx.userId, id);
   const fresh = await load(ctx.userId, id);
-  return fresh ? { ok: true, action: await finish(ctx, fresh, tool) } : missing();
+  return fresh ? { ok: true, action: await finish(ctx, fresh, tool, approved) } : missing();
 }
 
 /** Drops an action nobody has pressed yet. Anything later is simply shown as it is. */
@@ -236,16 +251,29 @@ export async function undoAction(ctx: ToolContext, id: string, tools?: Record<st
 // ── Following ────────────────────────────────────────────────────────────────
 
 /** The row as it stands now, with a background job's progress, and saved once that has ended. */
-async function followed(row: AssistantAction, extra: Parameters<typeof toView>[1] = {}): Promise<AssistantActionView> {
-  if (row.status !== "running") return toView(row, extra);
-  const close = async (status: "done" | "failed", note?: AssistantActionItem["note"]) => {
-    const items = itemsOf(row).map((i) => (status === "failed" && i.state !== "skipped" ? { ...i, state: "failed" as const, ...(note ? { note } : {}) } : i));
+async function followed(row: AssistantAction, extra: Parameters<typeof toView>[1] = {}, known?: ActTool): Promise<AssistantActionView> {
+  const registered = Object.hasOwn(TOOLS, row.tool) ? TOOLS[row.tool] : undefined;
+  const tool = known ?? (registered && isActTool(registered) ? registered : undefined);
+  const ended = async (r: AssistantAction) => (r.status === "done" && r.jobId && tool?.result ? { ...extra, result: await tool.result(r.userId, r.jobId, itemsOf(r)) } : extra);
+  if (row.status === "pending" && tool && extra.short === undefined) {
+    const view = toView(row, extra);
+    return view.status === "pending" ? { ...view, short: await shortfall(row.userId, view.items, tool) } : view;
+  }
+  if (row.status !== "running") return toView(row, await ended(row));
+  const close = async (status: "done" | "failed", note?: AssistantActionItem["note"], rows?: Items) => {
+    const items = rows ?? itemsOf(row).map((i) => (status === "failed" && i.state !== "skipped" ? { ...i, state: "failed" as const, ...(note ? { note } : {}) } : i));
     await prisma.assistantAction.updateMany({ where: { id: row.id, status: "running" }, data: { status, items: json(items), finishedAt: new Date() } });
-    return toView({ ...row, status, items: items as unknown as Prisma.JsonValue, finishedAt: new Date() }, extra);
+    const now = { ...row, status, items: items as unknown as Prisma.JsonValue, finishedAt: new Date() };
+    return toView(now, await ended(now));
   };
   if (!row.jobId) {
     const since = (row.startedAt ?? row.createdAt).getTime();
     return Date.now() - since > INTERRUPTED_MS ? close("failed", "interrupted") : toView(row, extra);
+  }
+  if (tool?.follow) {
+    const f: Followed = await tool.follow(row.userId, row.jobId, itemsOf(row));
+    if (f.status !== "running") return close(f.status, undefined, f.items);
+    return toView(row, { ...extra, progress: f.progress ?? 0, ...(f.stage ? { stage: f.stage } : {}), ...(f.items ? { items: f.items } : {}) });
   }
   // Loaded only when there is a job: it brings the upload queues with it, and
   // importing those starts their workers.

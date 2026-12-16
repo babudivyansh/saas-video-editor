@@ -469,6 +469,20 @@
     "creditsLast30": "Créditos usados en los últimos 30 días",
     "seeUsage": "Ver uso",
     "topUp": "Recargar",
+    "suggestUpload": "Sube un vídeo para hacer Shorts",
+    "suggestLink": "Hacer Shorts desde un enlace",
+    "suggestHow": "¿Cómo funciona AutoClip?",
+    "suggestCaption": "Escribe un texto para mi mejor clip",
+    "suggestFailed": "¿Por qué falló mi último vídeo?",
+    "shortsFromThis": "Haz Shorts con este vídeo",
+    "linkStart": "Haz Shorts con este enlace:",
+    "attach": "Adjuntar un vídeo",
+    "waitForUpload": "Espera a que termine la subida",
+    "uploading": "Subiendo… {percent} %",
+    "uploadChecking": "Preparándolo…",
+    "uploadReady": "Listo",
+    "uploadFailed": "La subida se detuvo.",
+    "removeFile": "Quitar el vídeo",
     "action": {
       "kinds": {
         "renameProject": "Cambiar el nombre del proyecto a «{name}»",
@@ -487,14 +501,17 @@
         "restoreAssets": "Restaurar (archivos: {count})",
         "deleteProjects": "Eliminar proyectos y todo su contenido ({count})",
         "deleteClips": "Eliminar clips ({count})",
-        "deleteAssets": "Eliminar archivos ({count})"
+        "deleteAssets": "Eliminar archivos ({count})",
+        "makeClips": "Crear clips",
+        "changeClips": "{count, plural, one {Cambiar # clip} other {Cambiar # clips}} y volver a renderizar"
       },
       "notes": {
         "busy": "Aún está en proceso. Inténtalo cuando termine.",
         "same": "Ya estaba así",
         "gone": "Ya no existe",
         "interrupted": "Se interrumpió. Compruébalo antes de repetirlo.",
-        "error": "No funcionó"
+        "error": "No funcionó",
+        "limit": "Ya se renderizó 10 veces hoy. Inténtalo mañana."
       },
       "approve": "Adelante",
       "delete": "Eliminar para siempre",
@@ -520,7 +537,26 @@
       "costMinutes": "{amount} Clip Minutes",
       "costCredits": "{amount} créditos de IA",
       "total": "Total: {amount}",
-      "pressFailed": "No se pudo conectar con Clipiro. Inténtalo de nuevo."
+      "pressFailed": "No se pudo conectar con Clipiro. Inténtalo de nuevo.",
+      "start": "Empezar",
+      "payGap": "Usar {minutes} minutos y {credits} créditos",
+      "payCredits": "Usar {credits} créditos",
+      "canLeave": "Puedes salir; te avisaremos cuando termine.",
+      "stages": {
+        "importing": "Obteniendo el vídeo…",
+        "analyzing": "Buscando los mejores momentos…",
+        "rendering": "Renderizando…"
+      },
+      "facts": {
+        "clips": "Clips",
+        "length": "Duración",
+        "shape": "Formato",
+        "layout": "Diseño",
+        "captions": "Subtítulos",
+        "colour": "Color",
+        "focus": "Buscar",
+        "free": "Gratis: ya pagado o de muestra"
+      }
     }
   }
 }

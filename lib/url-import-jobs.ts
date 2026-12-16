@@ -108,26 +108,36 @@ export function describeImportFailure(err: unknown): { message: string; unexpect
  * Starts the import without waiting for it. Returns false when one is already
  * running for this project (a double click, a retried request).
  */
-export async function startUrlImport(args: { url: string; userId: string; projectId: string; tier: TierId }): Promise<boolean> {
-  const { projectId, userId } = args;
+export async function startUrlImport(args: {
+  url: string;
+  userId: string;
+  projectId: string;
+  tier: TierId;
+  /** What to do with the video once the project has it. Returns why it couldn't, if it couldn't. */
+  afterImport?: () => Promise<string | null>;
+  /** The import, or `afterImport`, didn't work out. */
+  onFailed?: (why: string) => Promise<void>;
+}): Promise<boolean> {
+  const { projectId, userId, afterImport, onFailed, ...source } = args;
+  const failed = async (error: string) => {
+    await writeState(projectId, { state: "failed", userId, error }).catch(() => {});
+    await onFailed?.(error).catch((e: unknown) => logger.warn("url-import", "after-failure step failed", { projectId, reason: String(e) }));
+  };
   const current = await getUrlImportState(projectId);
   if (current?.state === "running") return false;
   await writeState(projectId, { state: "running", userId, startedAt: Date.now() });
 
   void (async () => {
     try {
-      const result = await importSourceFromUrl(args);
-      const kept = await finishUrlImport(projectId, userId, result);
-      await writeState(
-        projectId,
-        kept
-          ? { state: "done", userId, url: result.url, title: result.title, durationSec: result.durationSec, bytes: result.bytes }
-          : { state: "failed", userId, error: PROJECT_GONE_MESSAGE },
-      );
+      const result = await importSourceFromUrl({ ...source, projectId, userId });
+      if (!(await finishUrlImport(projectId, userId, result))) return await failed(PROJECT_GONE_MESSAGE);
+      const problem = (await afterImport?.()) ?? null;
+      if (problem) return await failed(problem);
+      await writeState(projectId, { state: "done", userId, url: result.url, title: result.title, durationSec: result.durationSec, bytes: result.bytes });
     } catch (err) {
       const { message, unexpected } = describeImportFailure(err);
       if (unexpected) logger.error("url-import", `import failed for project ${projectId}`, err);
-      await writeState(projectId, { state: "failed", userId, error: message }).catch(() => {});
+      await failed(message);
     }
   })();
   return true;

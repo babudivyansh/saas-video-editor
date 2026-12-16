@@ -469,6 +469,20 @@
     "creditsLast30": "In den letzten 30 Tagen verbrauchte Credits",
     "seeUsage": "Nutzung ansehen",
     "topUp": "Aufladen",
+    "suggestUpload": "Video für Shorts hochladen",
+    "suggestLink": "Shorts aus einem Link machen",
+    "suggestHow": "Wie funktioniert AutoClip?",
+    "suggestCaption": "Schreib eine Caption für meinen besten Clip",
+    "suggestFailed": "Warum ist mein letztes Video fehlgeschlagen?",
+    "shortsFromThis": "Mach Shorts aus diesem Video",
+    "linkStart": "Mach Shorts aus diesem Link:",
+    "attach": "Video anhängen",
+    "waitForUpload": "Warte, bis der Upload fertig ist",
+    "uploading": "Wird hochgeladen… {percent} %",
+    "uploadChecking": "Wird vorbereitet…",
+    "uploadReady": "Bereit",
+    "uploadFailed": "Der Upload wurde abgebrochen.",
+    "removeFile": "Video entfernen",
     "action": {
       "kinds": {
         "renameProject": "Projekt in „{name}“ umbenennen",
@@ -487,14 +501,17 @@
         "restoreAssets": "Wiederherstellen (Dateien: {count})",
         "deleteProjects": "Projekte mit gesamtem Inhalt löschen ({count})",
         "deleteClips": "Clips löschen ({count})",
-        "deleteAssets": "Dateien löschen ({count})"
+        "deleteAssets": "Dateien löschen ({count})",
+        "makeClips": "Clips erstellen",
+        "changeClips": "{count, plural, one {# Clip ändern} other {# Clips ändern}} und neu rendern"
       },
       "notes": {
         "busy": "Läuft noch. Versuch es, wenn es fertig ist.",
         "same": "Ist schon so",
         "gone": "Nicht mehr vorhanden",
         "interrupted": "Unterbrochen. Prüfe es, bevor du es wiederholst.",
-        "error": "Hat nicht geklappt"
+        "error": "Hat nicht geklappt",
+        "limit": "Heute schon 10-mal gerendert. Versuch es morgen wieder."
       },
       "approve": "Los",
       "delete": "Endgültig löschen",
@@ -520,7 +537,26 @@
       "costMinutes": "{amount} Clip Minutes",
       "costCredits": "{amount} KI-Credits",
       "total": "Gesamt: {amount}",
-      "pressFailed": "Clipiro ist nicht erreichbar. Versuch es noch einmal."
+      "pressFailed": "Clipiro ist nicht erreichbar. Versuch es noch einmal.",
+      "start": "Starten",
+      "payGap": "{minutes} Minuten und {credits} Credits nutzen",
+      "payCredits": "{credits} Credits nutzen",
+      "canLeave": "Du kannst die Seite verlassen; wir sagen dir Bescheid, wenn es fertig ist.",
+      "stages": {
+        "importing": "Video wird geholt…",
+        "analyzing": "Die besten Momente werden gesucht…",
+        "rendering": "Wird gerendert…"
+      },
+      "facts": {
+        "clips": "Clips",
+        "length": "Länge",
+        "shape": "Format",
+        "layout": "Layout",
+        "captions": "Untertitel",
+        "colour": "Farbe",
+        "focus": "Suchen nach",
+        "free": "Kostenlos: schon bezahlt oder ein Beispiel"
+      }
     }
   }
 }
