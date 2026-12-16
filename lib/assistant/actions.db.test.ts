@@ -6,13 +6,12 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { randomUUID } from "crypto";
 import { NextRequest } from "next/server";
 
-const h = vi.hoisted(() => ({ enqueue: vi.fn(async () => {}), start: vi.fn(), rerender: vi.fn(), importing: null as null | { afterImport?: () => Promise<string | null>; onFailed?: (w: string) => Promise<void> }, importState: null as object | null, probe: vi.fn(), tier: "pro", maintenance: false, job: null as { status: string; progress: number } | null, me: "", switches: {} as Record<string, { mode: string }>, deleted: [] as string[] }));
+const h = vi.hoisted(() => ({ addCompetitor: vi.fn(async () => ({ ok: true, id: "c" })), enqueue: vi.fn(async () => {}), start: vi.fn(), rerender: vi.fn(), importing: null as null | { afterImport?: () => Promise<string | null>; onFailed?: (w: string) => Promise<void> }, importState: null as object | null, probe: vi.fn(), tier: "pro", maintenance: false, job: null as { status: string; progress: number } | null, me: "", switches: {} as Record<string, { mode: string }>, deleted: [] as string[] }));
 vi.mock("@/lib/redis", () => ({ redis: { get: vi.fn(async () => JSON.stringify(h.switches)), set: vi.fn(), del: vi.fn(async () => {}) } }));
 vi.mock("@/lib/feature-maintenance", () => ({ isFeatureUnderMaintenance: vi.fn(async () => h.maintenance), featureMaintenanceGate: vi.fn(async () => null) }));
-vi.mock("@/lib/auth", () => ({ getUserTier: vi.fn(async () => h.tier), getAuthUser: vi.fn(async () => (h.me ? { userId: h.me } : null)) }));
+vi.mock("@/lib/auth", () => ({ getUserTier: vi.fn(async () => h.tier), getAuthUser: vi.fn(async () => (h.me ? { userId: h.me } : null)), requireSubscriber: vi.fn(async () => (h.me ? { userId: h.me, email: "me@test.invalid" } : null)) }));
 vi.mock("@/lib/with-rate-limit", () => ({ withRateLimit: (f: unknown) => f }));
-vi.mock("@/lib/social/queries", () => ({ loadAccounts: vi.fn() }));
-vi.mock("@/lib/mobile/social", () => ({ buildAudience: vi.fn() }));
+vi.mock("@/lib/mobile/social", async (real) => ({ ...(await real<object>()), buildAudience: vi.fn() }));
 vi.mock("@/lib/mobile/jobs", () => ({ readJob: vi.fn(async () => h.job) }));
 vi.mock("@/lib/autoclip-start", () => ({ startAutoClipRun: h.start }));
 vi.mock("@/lib/autoclip-rerender", () => ({ requestRerender: h.rerender }));
@@ -20,6 +19,10 @@ vi.mock("@/lib/url-import-jobs", () => ({ startUrlImport: vi.fn(async (a: typeof
 vi.mock("@/lib/url-import", async () => ({ isAllowedSourceUrl: (await import("@clipiro/shared/sources")).isAllowedSourceUrl, UNSUPPORTED_LINK_MESSAGE: "That link isn't supported.", probeSourceUrl: h.probe }));
 vi.mock("@/lib/rate-limit", () => ({ rateLimit: vi.fn(async () => ({ allowed: true, remaining: 1 })) }));
 vi.mock("@/lib/notify", () => ({ notify: vi.fn() }));
+// The Social Tracker caches its answers in Redis; here every call computes them.
+vi.mock("@/lib/social/cache", async (real) => ({ ...(await real<object>()), cached: async (_k: string, _t: number, compute: () => Promise<unknown>) => compute(), userVersion: async () => "0" }));
+vi.mock("@/lib/social/competitors", async (real) => ({ ...(await real<object>()), competitorTrackingConfigured: () => true, addCompetitor: h.addCompetitor }));
+vi.mock("@/lib/social/reports/queue", () => ({ enqueueReport: vi.fn(async () => ({ driver: "in-process" })) }));
 vi.mock("@/lib/social/publish-queue", () => ({ enqueuePost: h.enqueue }));
 vi.mock("@/lib/quests", () => ({ markQuestComplete: vi.fn(async () => {}) }));
 vi.mock("@/lib/dashboard-summary-cache", () => ({ invalidateDashboardSummary: vi.fn(async () => {}) }));
@@ -28,7 +31,7 @@ vi.mock("@/utils/s3-upload", () => ({ deleteS3Object: vi.fn(async (k: string) =>
 
 const { prisma } = await import("@/lib/prisma");
 const { cancelAction, confirmAction, proposeAction, readAction, readActions, undoAction } = await import("./actions");
-const { TOOLS } = await import("./tools");
+const { runTool, TOOLS } = await import("./tools");
 const { isActTool } = await import("./tools/types");
 type ActTool = import("./tools/types").ActTool;
 type ToolContext = import("./tools/types").ToolContext;
@@ -186,6 +189,8 @@ describe("somebody else's", () => {
       ["change_clips", { clipIds: [c.id], layout: "fit" }],
       ["schedule_posts", { posts: [{ clipId: c.id, platform: "youtube", when: "now" }] }],
       ["change_posts", { postIds: ["nope"], change: "cancel" }],
+      ["change_competitors", { change: "remove", competitorIds: ["nope"] }],
+      ["share_report", { kind: "link", accountIds: ["nope"] }],
       ...(["move", "tag", "archive", "restore"] as const).map((change): [string, Record<string, unknown>] => ["organise_assets", { change, name: "n", assetIds: [a.id] }]),
     ];
     const before = await prisma.assistantAction.count({ where: { userId: me } });
@@ -701,6 +706,105 @@ describe("posting (Sprint 5)", () => {
     expect(cancel.items.map((i) => i.id)).toEqual([sched.id]);
     got(await confirmAction(ctx(), cancel.id));
     expect(await prisma.clipPublish.count({ where: { id: { in: [sched.id, posted.id] } } })).toBe(1);
+  }));
+});
+
+describe("analytics (Sprint 6)", () => {
+  const DAY = 86_400_000;
+  const paid = (on = true) => prisma.user.update({ where: { id: me }, data: { subscriptionEndsAt: on ? new Date(Date.now() + 30 * DAY) : null } });
+  const tz = "Asia/Kolkata";
+  let yt = "";
+  let ig = "";
+  beforeAll(async () => {
+    if (!up) return;
+    await prisma.socialAccount.deleteMany({ where: { userId: me } });
+    const make = (provider: string, followers: number, timezone: string | null) =>
+      prisma.socialAccount.create({ data: { userId: me, provider, providerAccountId: `${provider}-stats-${RUN}`, displayName: `Stats ${provider}`, accessTokenEnc: "x", followers, timezone, lastSyncedAt: new Date() } });
+    yt = (await make("youtube", 12_000, "America/New_York")).id;
+    ig = (await make("instagram", 3_000, null)).id;
+    // 70 days of numbers, rising: the second 30 days beat the first.
+    const today = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate()));
+    for (const [accountId, scale] of [[yt, 3], [ig, 1]] as const) {
+      await prisma.socialDailyMetric.createMany({
+        data: Array.from({ length: 70 }, (_, i) => ({ accountId, date: new Date(today.getTime() - i * DAY), views: (100 + (70 - i) * 5) * scale, likes: 10 * scale + (i % 7), comments: 2 * scale, shares: scale, reach: (90 + (70 - i) * 4) * scale, followersGained: 3 * scale, followers: 1000 * scale + (70 - i) * 3 * scale })),
+      });
+      await prisma.socialPost.createMany({
+        data: Array.from({ length: 8 }, (_, i) => ({ accountId, providerPostId: `${accountId}-${i}`, caption: `Post ${i} on ${accountId === yt ? "yt" : "ig"}`, publishedAt: new Date(Date.now() - (i * 6 + 1) * DAY), views: (i + 1) * 100 * scale, likes: (8 - i) * 10, reach: (i + 1) * 90 * scale })),
+      });
+    }
+  }, 60_000);
+  beforeEach(async () => {
+    if (up) await paid();
+  });
+
+  it("is for paid plans, like the Social Tracker", here(async () => {
+    await paid(false);
+    expect((await runTool(ctx(), TOOLS.get_stats! as never, {})).result.error).toMatch(/paid plans/);
+  }));
+
+  it("gives exactly the Social Tracker page's numbers", here(async () => {
+    const { GET } = await import("@/app/api/social/overview/route");
+    for (const days of [7, 30, 90]) {
+      const page = (await (await GET(new NextRequest(`http://localhost/api/social/overview?range=${days}&tz=${tz}`), { params: Promise.resolve({}) })).json()).data;
+      const chat = await runTool(ctx({ tz }), TOOLS.get_stats! as never, { days });
+      const all = chat.result.allAccounts as Record<string, { now: number | null; before: number | null; changePct: number | null }>;
+      for (const m of ["views", "followers", "followersGained", "engagementRate", "reach", "likes", "comments", "shares"]) {
+        const p = page.totals[m];
+        const round = (n: number | null) => (n === null ? null : Math.round(n * 10) / 10);
+        expect(all[m], `${m} over ${days} days`).toEqual({ now: round(p.current), before: round(p.previous), changePct: round(p.deltaPct) });
+      }
+      // The card's tiles are the page's numbers too, unrounded.
+      if (chat.card?.type !== "stats") throw new Error("no card");
+      for (const tile of chat.card.tiles) expect([tile.value, tile.deltaPct]).toEqual([page.totals[tile.metric].current, page.totals[tile.metric].deltaPct]);
+      // Each account on its own, for comparing them.
+      expect((chat.result.eachAccount as { account: string }[]).map((a) => a.account).sort()).toEqual(["Instagram · Stats instagram", "YouTube · Stats youtube"]);
+    }
+  }));
+
+  it("explains a change only from real posts, and says when there's too little data", here(async () => {
+    const chat = await runTool(ctx({ tz }), TOOLS.get_stats! as never, { days: 30, platform: "youtube" });
+    expect((chat.result.topPostsThisPeriod as { views: number }[]).map((p) => p.views)).toEqual([1500, 1200, 900]);
+    expect(chat.result.posts).toEqual({ thisPeriod: 5, periodBefore: 3 });
+    // The test data has only some of what YouTube reports, and the tool says so.
+    expect(chat.result.notEnoughData).toMatch(/gaps/);
+    await prisma.socialAccount.update({ where: { id: ig }, data: { lastSyncedAt: null } });
+    expect((await runTool(ctx({ tz }), TOOLS.get_stats! as never, {})).result.notEnoughData).toMatch(/first sync/);
+    await prisma.socialAccount.update({ where: { id: ig }, data: { lastSyncedAt: new Date() } });
+  }));
+
+  it("ranks posts the way the Social Tracker does, from their accounts only", here(async () => {
+    const out = await runTool(ctx({ tz }), TOOLS.top_posts! as never, { days: 30, count: 3 });
+    expect((out.result.posts as { views: number }[]).map((p) => p.views)).toEqual([1500, 1200, 900]);
+    const byRate = await runTool(ctx({ tz }), TOOLS.top_posts! as never, { days: 30, by: "engagement", count: 1, platform: "instagram" });
+    expect((byRate.result.posts as { title: string }[])[0]!.title).toBe("Post 0 on ig");
+    const theirs = await runTool(ctx({ tz }), TOOLS.get_stats! as never, { accountIds: [yt] }, );
+    expect(theirs.result.error).toBeUndefined();
+    expect((await runTool(ctx({ userId: them, tz }), TOOLS.get_stats! as never, { accountIds: [yt] })).result.error).toBeTruthy();
+  }));
+
+  it("tracks a competitor, and makes a share link, only after the press", here(async () => {
+    h.addCompetitor.mockClear();
+    const add = (await ask("change_competitors", { change: "add", platform: "youtube", handle: "@rival" })).card!;
+    expect(add).toMatchObject({ kind: "trackCompetitor", items: [{ label: "@rival" }] });
+    expect(h.addCompetitor).not.toHaveBeenCalled();
+    got(await confirmAction(ctx(), add.id));
+    expect(h.addCompetitor).toHaveBeenCalledWith(me, "youtube", "rival");
+
+    const link = (await ask("share_report", { kind: "link", expiresInDays: 3 })).card!;
+    expect(await prisma.socialReportLink.count({ where: { userId: me } })).toBe(0);
+    const done = got(await confirmAction(ctx(), link.id));
+    expect(done).toMatchObject({ status: "done", kind: "shareLink" });
+    expect(done.href).toMatch(/^\/report\/social\/[\w-]+\.[\w-]+\.[\w-]+$/);
+    const row = await prisma.socialReportLink.findFirstOrThrow({ where: { userId: me } });
+    expect(row.accountIds.sort()).toEqual([ig, yt].sort());
+    expect(Math.round((row.expiresAt.getTime() - Date.now()) / DAY)).toBe(3);
+
+    const pdf = (await ask("share_report", { kind: "pdf", period: "weekly", platform: "youtube" })).card!;
+    expect(got(await confirmAction(ctx(), pdf.id))).toMatchObject({ status: "running" });
+    const run = await prisma.socialReportRun.findFirstOrThrow({ where: { userId: me } });
+    expect(run.format).toBe("pdf");
+    await prisma.socialReportRun.update({ where: { id: run.id }, data: { status: "done" } });
+    expect(got(await readAction(me, pdf.id)).status).toBe("done");
   }));
 });
 

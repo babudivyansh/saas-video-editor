@@ -469,6 +469,20 @@
     "creditsLast30": "पिछले 30 दिनों में इस्तेमाल क्रेडिट",
     "seeUsage": "इस्तेमाल देखें",
     "topUp": "टॉप अप करें",
+    "stats": {
+      "period": "पिछले {days} दिन, उससे पहले के {days} दिनों से तुलना",
+      "chart": "रोज़ के व्यूज़, पिछले {days} दिन",
+      "views": "{views} व्यूज़",
+      "rate": "{rate} एंगेजमेंट",
+      "open": "सोशल ट्रैकर खोलें",
+      "copyLink": "लिंक कॉपी करें",
+      "metrics": {
+        "views": "व्यूज़",
+        "followers": "फ़ॉलोअर्स",
+        "followersGained": "नए फ़ॉलोअर्स",
+        "engagementRate": "एंगेजमेंट"
+      }
+    },
     "openPosts": "पोस्ट खोलें",
     "connected": "जुड़ गया। अब आप यहीं से उस पर पोस्ट कर सकते हैं।",
     "connectFailed": "जुड़ नहीं पाया। फिर से कोशिश करें।",
@@ -506,6 +520,10 @@
         "deleteProjects": "{count} प्रोजेक्ट और उनके अंदर का सब कुछ हटाएँ",
         "deleteClips": "{count} क्लिप हटाएँ",
         "deleteAssets": "{count} फ़ाइल हटाएँ",
+        "trackCompetitor": "{name} को ट्रैक करें",
+        "untrackCompetitors": "{count, plural, one {# प्रतियोगी का ट्रैक बंद करें} other {# प्रतियोगियों का ट्रैक बंद करें}}",
+        "shareLink": "शेयर लिंक बनाएं",
+        "reportFile": "{name} रिपोर्ट बनाएं",
         "schedulePosts": "{count, plural, one {# वीडियो पोस्ट करें} other {# वीडियो पोस्ट करें}}",
         "editPosts": "{count, plural, one {# पोस्ट बदलें} other {# पोस्ट बदलें}}",
         "retryPosts": "{count, plural, one {# पोस्ट फिर से आज़माएं} other {# पोस्ट फिर से आज़माएं}}",
@@ -546,6 +564,12 @@
       "costCredits": "{amount} AI क्रेडिट",
       "total": "कुल: {amount}",
       "pressFailed": "Clipiro से संपर्क नहीं हो पाया। फिर कोशिश करें।",
+      "periods": {
+        "weekly": "साप्ताहिक",
+        "monthly": "मासिक",
+        "quarterly": "तिमाही",
+        "annual": "वार्षिक"
+      },
       "post": "पोस्ट करें",
       "now": "अभी",
       "postStatus": {
@@ -579,6 +603,8 @@
         "colour": "रंग",
         "focus": "क्या खोजना है",
         "free": "मुफ़्त: पहले ही भुगतान हो चुका है या सैंपल है",
+        "expires": "समाप्ति",
+        "period": "अवधि",
         "when": "कब",
         "title": "शीर्षक",
         "caption": "कैप्शन",

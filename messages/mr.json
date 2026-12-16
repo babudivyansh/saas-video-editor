@@ -469,6 +469,20 @@
     "creditsLast30": "गेल्या 30 दिवसांत वापरलेले क्रेडिट",
     "seeUsage": "वापर पाहा",
     "topUp": "टॉप अप करा",
+    "stats": {
+      "period": "मागील {days} दिवस, त्याआधीच्या {days} दिवसांशी तुलना",
+      "chart": "दररोजचे व्ह्यूज, मागील {days} दिवस",
+      "views": "{views} व्ह्यूज",
+      "rate": "{rate} एंगेजमेंट",
+      "open": "सोशल ट्रॅकर उघडा",
+      "copyLink": "लिंक कॉपी करा",
+      "metrics": {
+        "views": "व्ह्यूज",
+        "followers": "फॉलोअर्स",
+        "followersGained": "नवीन फॉलोअर्स",
+        "engagementRate": "एंगेजमेंट"
+      }
+    },
     "openPosts": "पोस्ट उघडा",
     "connected": "जोडले गेले. आता इथूनच पोस्ट करू शकता.",
     "connectFailed": "जोडले गेले नाही. पुन्हा प्रयत्न करा.",
@@ -506,6 +520,10 @@
         "deleteProjects": "{count} प्रोजेक्ट आणि त्यातील सर्व काही हटवा",
         "deleteClips": "{count} क्लिप हटवा",
         "deleteAssets": "{count} फाइल हटवा",
+        "trackCompetitor": "{name} ट्रॅक करा",
+        "untrackCompetitors": "{count, plural, one {# स्पर्धकाचे ट्रॅकिंग थांबवा} other {# स्पर्धकांचे ट्रॅकिंग थांबवा}}",
+        "shareLink": "शेअर लिंक तयार करा",
+        "reportFile": "{name} अहवाल तयार करा",
         "schedulePosts": "{count, plural, one {# व्हिडिओ पोस्ट करा} other {# व्हिडिओ पोस्ट करा}}",
         "editPosts": "{count, plural, one {# पोस्ट बदला} other {# पोस्ट बदला}}",
         "retryPosts": "{count, plural, one {# पोस्ट पुन्हा करून पहा} other {# पोस्ट पुन्हा करून पहा}}",
@@ -546,6 +564,12 @@
       "costCredits": "{amount} AI क्रेडिट",
       "total": "एकूण: {amount}",
       "pressFailed": "Clipiro शी संपर्क झाला नाही. पुन्हा प्रयत्न करा.",
+      "periods": {
+        "weekly": "साप्ताहिक",
+        "monthly": "मासिक",
+        "quarterly": "त्रैमासिक",
+        "annual": "वार्षिक"
+      },
       "post": "पोस्ट करा",
       "now": "आत्ता",
       "postStatus": {
@@ -579,6 +603,8 @@
         "colour": "रंग",
         "focus": "काय शोधायचे",
         "free": "मोफत: आधीच पैसे दिले आहेत किंवा नमुना",
+        "expires": "संपण्याची तारीख",
+        "period": "कालावधी",
         "when": "केव्हा",
         "title": "शीर्षक",
         "caption": "कॅप्शन",

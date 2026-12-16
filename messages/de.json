@@ -469,6 +469,20 @@
     "creditsLast30": "In den letzten 30 Tagen verbrauchte Credits",
     "seeUsage": "Nutzung ansehen",
     "topUp": "Aufladen",
+    "stats": {
+      "period": "Letzte {days} Tage, verglichen mit den {days} davor",
+      "chart": "Aufrufe pro Tag, letzte {days} Tage",
+      "views": "{views} Aufrufe",
+      "rate": "{rate} Interaktion",
+      "open": "Social Tracker öffnen",
+      "copyLink": "Link kopieren",
+      "metrics": {
+        "views": "Aufrufe",
+        "followers": "Follower",
+        "followersGained": "Neue Follower",
+        "engagementRate": "Interaktion"
+      }
+    },
     "openPosts": "Beiträge öffnen",
     "connected": "Verbunden. Du kannst jetzt von hier posten.",
     "connectFailed": "Das hat nicht geklappt. Versuch es noch einmal.",
@@ -506,6 +520,10 @@
         "deleteProjects": "Projekte mit gesamtem Inhalt löschen ({count})",
         "deleteClips": "Clips löschen ({count})",
         "deleteAssets": "Dateien löschen ({count})",
+        "trackCompetitor": "{name} beobachten",
+        "untrackCompetitors": "{count, plural, one {# Mitbewerber nicht mehr beobachten} other {# Mitbewerber nicht mehr beobachten}}",
+        "shareLink": "Freigabelink erstellen",
+        "reportFile": "{name}-Bericht erstellen",
         "schedulePosts": "{count, plural, one {# Video posten} other {# Videos posten}}",
         "editPosts": "{count, plural, one {# Beitrag ändern} other {# Beiträge ändern}}",
         "retryPosts": "{count, plural, one {# Beitrag erneut versuchen} other {# Beiträge erneut versuchen}}",
@@ -546,6 +564,12 @@
       "costCredits": "{amount} KI-Credits",
       "total": "Gesamt: {amount}",
       "pressFailed": "Clipiro ist nicht erreichbar. Versuch es noch einmal.",
+      "periods": {
+        "weekly": "Wöchentlich",
+        "monthly": "Monatlich",
+        "quarterly": "Quartalsweise",
+        "annual": "Jährlich"
+      },
       "post": "Posten",
       "now": "Jetzt",
       "postStatus": {
@@ -579,6 +603,8 @@
         "colour": "Farbe",
         "focus": "Suchen nach",
         "free": "Kostenlos: schon bezahlt oder ein Beispiel",
+        "expires": "Läuft ab",
+        "period": "Zeitraum",
         "when": "Wann",
         "title": "Titel",
         "caption": "Caption",

@@ -469,6 +469,20 @@
     "creditsLast30": "கடந்த 30 நாட்களில் பயன்படுத்திய கிரெடிட்கள்",
     "seeUsage": "பயன்பாட்டைப் பார்",
     "topUp": "டாப் அப்",
+    "stats": {
+      "period": "கடந்த {days} நாட்கள், அதற்கு முந்தைய {days} நாட்களுடன் ஒப்பிட்டு",
+      "chart": "நாள்தோறும் பார்வைகள், கடந்த {days} நாட்கள்",
+      "views": "{views} பார்வைகள்",
+      "rate": "{rate} ஈடுபாடு",
+      "open": "Social Tracker-ஐத் திற",
+      "copyLink": "இணைப்பை நகலெடு",
+      "metrics": {
+        "views": "பார்வைகள்",
+        "followers": "பின்தொடர்பவர்கள்",
+        "followersGained": "புதிய பின்தொடர்பவர்கள்",
+        "engagementRate": "ஈடுபாடு"
+      }
+    },
     "openPosts": "பதிவுகளைத் திற",
     "connected": "இணைக்கப்பட்டது. இப்போது இங்கிருந்தே பதிவிடலாம்.",
     "connectFailed": "இணைக்க முடியவில்லை. மீண்டும் முயலவும்.",
@@ -506,6 +520,10 @@
         "deleteProjects": "{count} திட்டங்களையும் உள்ளிருக்கும் அனைத்தையும் அழி",
         "deleteClips": "{count} கிளிப்களை அழி",
         "deleteAssets": "{count} கோப்புகளை அழி",
+        "trackCompetitor": "{name}-ஐக் கண்காணி",
+        "untrackCompetitors": "{count, plural, one {# போட்டியாளரைக் கண்காணிப்பதை நிறுத்து} other {# போட்டியாளர்களைக் கண்காணிப்பதை நிறுத்து}}",
+        "shareLink": "பகிர்வு இணைப்பை உருவாக்கு",
+        "reportFile": "{name} அறிக்கையை உருவாக்கு",
         "schedulePosts": "{count, plural, one {# வீடியோவைப் பதிவிடு} other {# வீடியோக்களைப் பதிவிடு}}",
         "editPosts": "{count, plural, one {# பதிவை மாற்று} other {# பதிவுகளை மாற்று}}",
         "retryPosts": "{count, plural, one {# பதிவை மீண்டும் முயல்} other {# பதிவுகளை மீண்டும் முயல்}}",
@@ -546,6 +564,12 @@
       "costCredits": "{amount} AI கிரெடிட்கள்",
       "total": "மொத்தம்: {amount}",
       "pressFailed": "Clipiro-ஐ அணுக முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
+      "periods": {
+        "weekly": "வாராந்திர",
+        "monthly": "மாதாந்திர",
+        "quarterly": "காலாண்டு",
+        "annual": "ஆண்டு"
+      },
       "post": "பதிவிடு",
       "now": "இப்போது",
       "postStatus": {
@@ -579,6 +603,8 @@
         "colour": "நிறம்",
         "focus": "தேட வேண்டியது",
         "free": "இலவசம்: ஏற்கனவே கட்டணம் செலுத்தப்பட்டது அல்லது மாதிரி",
+        "expires": "காலாவதி",
+        "period": "காலம்",
         "when": "எப்போது",
         "title": "தலைப்பு",
         "caption": "விளக்கம்",

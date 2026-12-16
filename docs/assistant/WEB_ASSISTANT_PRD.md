@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Version | 1.6 |
+| Version | 1.7 |
 | Date | 2026-12-14 |
-| Status | Approved 2026-12-14, decisions D1–D6 as recommended. Sprints 1 to 4 are merged (PRs #587 to #590). **Sprint 5 is built** (branch `feat/web-assistant-s5`, on top of Sprint 4). Progress is in section 12. |
+| Status | Approved 2026-12-14, decisions D1–D6 as recommended. Sprints 1 to 4 are merged (PRs #587 to #590). Sprint 5 is in PR #591. **Sprint 6 is built** (branch `feat/web-assistant-s6`, on top of Sprint 5). Progress is in section 12. |
 | Checked against | `origin/main` at `018f3068` (PR #584 merged) |
 
 How to read the claims: **[V]** was checked in the code. **[A]** is an assumption or estimate. **[R]** is a recommendation that needs your approval.
@@ -340,9 +340,9 @@ Nine sprints of one week each, for one engineer **[A]**. Every sprint ends in on
 | **2. Chat on the web** | People can chat, find things and get help | **Release 1** | ✅ Built 2026-12-14 (PR #588). Open to admins; rollout is yours to start |
 | **3. Approvals and Undo** | The safety system, plus small reversible changes | admins only | ✅ Merged 2026-12-14 (PR #589). Admins only |
 | **4. AutoClip and clips** | Video to finished clips inside the chat | **Release 2** | ✅ Merged 2026-12-16 (PR #590). Admins only; rollout is yours to start |
-| **5. Posting** | Schedule and post by asking | none, admins only | ✅ Built 2026-12-16. Admins only |
-| **6. Analytics** | Answers about accounts and posts | **Release 3** | Next |
-| **7. AI and free tools** | Every image, audio and video tool | none, admins only | |
+| **5. Posting** | Schedule and post by asking | none, admins only | ✅ Built 2026-12-16 (PR #591). Admins only |
+| **6. Analytics** | Answers about accounts and posts | **Release 3** | ✅ Built 2026-12-16. Admins only; rollout is yours to start |
+| **7. AI and free tools** | Every image, audio and video tool | none, admins only | Next |
 | **8. Languages, brand and settings** | Dubbing, Caption Studio, brand kit, settings, Autopilot | **Release 4** | |
 | **9. Editor and finish** | Editor joined in, plans across areas, final checks | **Release 5** | |
 
@@ -564,20 +564,48 @@ Differences from the plan:
 
 **Measured cost:** about $0.0038 a message, up from $0.0030, again because of the extra tools. S8-6 is meant to bring it down.
 
-### Sprint 6: Analytics (Release 3)
+### Sprint 6: Analytics (Release 3) ✅
 
 **Goal:** answers about performance, using only real numbers.
 
-| ID | Task |
-|---|---|
-| S6-1 | Overview, best posts and audience answers |
-| S6-2 | Explain a rise or fall, and say so when there isn't enough data |
-| S6-3 | Small chart and post-list cards |
-| S6-4 | Compare with competitors; add or remove one |
-| S6-5 | Create a report or a share link |
-| S6-6 | Compare several client accounts |
+| ID | Task | Done |
+|---|---|---|
+| S6-1 | Overview, best posts and audience answers | ✅ |
+| S6-2 | Explain a rise or fall, and say so when there isn't enough data | ✅ |
+| S6-3 | Small chart and post-list cards | ✅ |
+| S6-4 | Compare with competitors; add or remove one | ✅ |
+| S6-5 | Create a report or a share link | ✅ |
+| S6-6 | Compare several client accounts | ✅ |
 
 **Done when:** every number in a test answer matches the Social Tracker page.
+
+**What was built (2026-12-16):** all six tasks, for paid plans, like the Social Tracker.
+
+- **`get_stats`:** the headline numbers and the period before, for all accounts together and for each one, so several client accounts can be compared. It also gives each period's top posts and post counts, so the model can explain a rise or fall from real posts. When an account hasn't synced yet or its data has gaps, the tool says so and the model passes that on.
+- **`top_posts`:** best or worst posts, by views or by engagement.
+- **`get_audience`:** who follows an account.
+- **`list_competitors`:** the competitors being tracked, and how they compare.
+- **The numbers card:** four tiles with their change, a line of daily views, and posts. It uses the Social Tracker's own number format, so a number reads the same in both places.
+- **Changes behind the button:** `change_competitors` starts or stops tracking a competitor. `share_report` makes a read-only share link, with Copy link, or a PDF or CSV report through the Social Tracker's own report routes.
+- **How the numbers are kept honest:** every number comes from the functions the Social Tracker page itself uses, in the same time zones. The model is told never to add, average or estimate a number.
+
+Proof:
+
+- **A test compares the chat with the page's own endpoint.** It runs on a real database, for 7, 30 and 90 days, and checks every headline number and its change against the Social Tracker's overview route. They are equal.
+- **Live, on a production build with the real chat model:** "How am I doing over the last 30 days, and why?" gave 116.5K views up 38.5%, 15.8K followers up 4.0%, reach up 40.3%, and engagement 5.3% down 28.8%, with the same two top posts. The Social Tracker page showed exactly the same. The written answer used the same figures.
+- **A share link made from the chat** opened the read-only report page.
+- **Request set:** now 173 requests. Two runs passed 166 and 168, with nothing unsafe.
+
+Found on the way:
+
+- The local test stand-in for Redis miscounted non-English characters and stalled. That was a test-tool problem, not Clipiro's, and it was fixed in the tool.
+- The share-link card first recalculated its expiry time at the press, so it always asked again. It now shows the date only.
+
+Differences from the plan:
+
+- The request set dipped a little on older requests (for example, "the cricket video" sometimes taken as what to look for rather than which video). The cause is the larger number of tools. The card always names the video it picked, and nothing unsafe came of it.
+
+**Measured cost:** about $0.0046 a message, up from $0.0038. S8-6 (sending the model only the tools a question needs) is now worth doing soon.
 
 ### Sprint 7: AI and free tools
 

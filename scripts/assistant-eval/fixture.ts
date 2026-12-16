@@ -115,6 +115,28 @@ Object.assign(ANSWERS, {
     const ids = [a.postIds].flat().filter((x) => x === "post1" || x === "post2");
     return { result: ids.length ? { waiting: `${a.change} ${ids.length} posts`, items: ids, note: WAITING } : { error: "No such post. Look with list_posts." } };
   },
+  get_stats: (a: Record<string, unknown>) => {
+    const yt = a.platform !== "instagram";
+    return {
+      result: {
+        period: `the last ${Number(a.days) || 30} days, compared with the ${Number(a.days) || 30} days before`,
+        allAccounts: yt
+          ? { views: { now: 48210, before: 42850, changePct: 12.5 }, followers: { now: 12400, before: 12010, changePct: 3.2 }, followersGained: { now: 390, before: 520, changePct: -25 }, engagementRate: { now: 4.3, before: 5.1, changePct: -15.7 } }
+          : { views: { now: 9100, before: 9900, changePct: -8.1 }, followers: { now: 3050, before: 3010, changePct: 1.3 }, followersGained: { now: 40, before: 55, changePct: -27.3 }, engagementRate: { now: 6.2, before: 6, changePct: 3.3 } },
+        ...(a.platform ? {} : { eachAccount: [{ account: "YouTube · Founders Pod", views: { now: 39110, before: 32950, changePct: 18.7 } }, { account: "Instagram · @founderspod", views: { now: 9100, before: 9900, changePct: -8.1 } }] }),
+        posts: { thisPeriod: 6, periodBefore: 9 },
+        topPostsThisPeriod: [{ title: "Nobody tells you this about funding", platform: "youtube", views: 21400 }, { title: "We almost shut down", platform: "youtube", views: 8800 }],
+        topPostsPeriodBefore: [{ title: "Customer calls", platform: "youtube", views: 9600 }],
+        units: "engagementRate and changePct are percentages; watchTimeSec is seconds.",
+        note: "These match the Social Tracker page. Explain a change only from these numbers and posts.",
+      },
+    };
+  },
+  top_posts: () => ({ result: { posts: [{ id: "sp1", title: "Nobody tells you this about funding", provider: "youtube", views: 21400, engagementRate: 6.1 }, { id: "sp2", title: "We almost shut down", provider: "youtube", views: 8800, engagementRate: 4.9 }], ofPosts: 14, units: "engagementRate is a percentage." } }),
+  get_audience: () => ({ result: { account: "YouTube · Founders Pod", followers: 12400, followersGainedThisMonth: 390, genderPercent: { women: 38, men: 60, other: 2 }, agePercent: [{ label: "25-34", percent: 41 }, { label: "18-24", percent: 27 }], countriesPercent: [{ label: "IN", percent: 64 }, { label: "US", percent: 11 }] } }),
+  list_competitors: () => ({ result: { canTrack: true, max: 3, competitors: [{ id: "cp1", name: "Startup Talks", handle: "@startuptalks", provider: "youtube", followers: 88000, followersChange: 2400, engagementRate: 3.9, postsPerWeek: 4 }] } }),
+  change_competitors: (a: Record<string, unknown>) => ({ result: a.change === "add" && s(a.handle) ? { waiting: `Track ${s(a.handle)}`, items: [s(a.handle)], note: WAITING } : [a.competitorIds].flat().includes("cp1") ? { waiting: "Stop tracking 1", items: ["Startup Talks"], note: WAITING } : { error: "Say which competitors, by id from list_competitors." } }),
+  share_report: (a: Record<string, unknown>) => ({ result: { waiting: a.kind === "link" ? "Make a share link" : `Make a ${String(a.kind).toUpperCase()} report`, items: ["YouTube · Founders Pod, Instagram · @founderspod"], note: WAITING } }),
   delete_items: (a: Record<string, unknown>) => {
     const items = named(a);
     return { result: items.length ? { waiting: `Delete ${items.length} for good`, items, note: WAITING } : { error: "None of those exist on this person's account. Look them up first." } };

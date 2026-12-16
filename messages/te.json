@@ -469,6 +469,20 @@
     "creditsLast30": "గత 30 రోజుల్లో వాడిన క్రెడిట్లు",
     "seeUsage": "వినియోగం చూడండి",
     "topUp": "టాప్ అప్ చేయండి",
+    "stats": {
+      "period": "గత {days} రోజులు, అంతకు ముందు {days} రోజులతో పోలిస్తే",
+      "chart": "రోజువారీ వీక్షణలు, గత {days} రోజులు",
+      "views": "{views} వీక్షణలు",
+      "rate": "{rate} ఎంగేజ్‌మెంట్",
+      "open": "Social Tracker తెరవండి",
+      "copyLink": "లింక్ కాపీ చేయండి",
+      "metrics": {
+        "views": "వీక్షణలు",
+        "followers": "ఫాలోవర్లు",
+        "followersGained": "కొత్త ఫాలోవర్లు",
+        "engagementRate": "ఎంగేజ్‌మెంట్"
+      }
+    },
     "openPosts": "పోస్ట్‌లను తెరవండి",
     "connected": "కనెక్ట్ అయింది. ఇప్పుడు ఇక్కడి నుండే పోస్ట్ చేయవచ్చు.",
     "connectFailed": "కనెక్ట్ కాలేదు. మళ్లీ ప్రయత్నించండి.",
@@ -506,6 +520,10 @@
         "deleteProjects": "{count} ప్రాజెక్టులు, వాటిలోని అన్నీ తొలగించు",
         "deleteClips": "{count} క్లిప్‌లను తొలగించు",
         "deleteAssets": "{count} ఫైళ్లను తొలగించు",
+        "trackCompetitor": "{name}ని ట్రాక్ చేయి",
+        "untrackCompetitors": "{count, plural, one {# పోటీదారుని ట్రాకింగ్ ఆపు} other {# పోటీదారుల ట్రాకింగ్ ఆపు}}",
+        "shareLink": "షేర్ లింక్ తయారు చేయి",
+        "reportFile": "{name} నివేదిక తయారు చేయి",
         "schedulePosts": "{count, plural, one {# వీడియోను పోస్ట్ చేయి} other {# వీడియోలను పోస్ట్ చేయి}}",
         "editPosts": "{count, plural, one {# పోస్ట్‌ను మార్చు} other {# పోస్ట్‌లను మార్చు}}",
         "retryPosts": "{count, plural, one {# పోస్ట్‌ను మళ్లీ ప్రయత్నించు} other {# పోస్ట్‌లను మళ్లీ ప్రయత్నించు}}",
@@ -546,6 +564,12 @@
       "costCredits": "{amount} AI క్రెడిట్లు",
       "total": "మొత్తం: {amount}",
       "pressFailed": "Clipiroను చేరుకోలేకపోయాం. మళ్లీ ప్రయత్నించండి.",
+      "periods": {
+        "weekly": "వారానికి",
+        "monthly": "నెలవారీ",
+        "quarterly": "త్రైమాసిక",
+        "annual": "వార్షిక"
+      },
       "post": "పోస్ట్ చేయి",
       "now": "ఇప్పుడే",
       "postStatus": {
@@ -579,6 +603,8 @@
         "colour": "రంగు",
         "focus": "వెతకాల్సింది",
         "free": "ఉచితం: ఇప్పటికే చెల్లించారు లేదా నమూనా",
+        "expires": "గడువు",
+        "period": "వ్యవధి",
         "when": "ఎప్పుడు",
         "title": "శీర్షిక",
         "caption": "క్యాప్షన్",

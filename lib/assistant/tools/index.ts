@@ -5,6 +5,7 @@ import { isFeatureUnderMaintenance } from "@/lib/feature-maintenance";
 import { FEATURE_MAINTENANCE_MESSAGE, isMaintenanceFeatureId } from "@/lib/feature-maintenance-registry";
 import { PLAN_NAME, tierAtLeast } from "@/lib/plans/tiers";
 import { ACCOUNT_TOOLS } from "./account";
+import { ANALYTICS_TOOLS } from "./analytics";
 import { AUTOCLIP_TOOLS } from "./autoclip";
 import { CAPTION_TOOLS } from "./captions";
 import { CHANGE_CLIPS_TOOLS } from "./change-clips";
@@ -37,7 +38,7 @@ export function buildRegistry(...areas: Record<string, Tool>[]): Record<string, 
   return all;
 }
 
-export const TOOLS = buildRegistry(PROJECT_TOOLS, CAPTION_TOOLS, POSTING_TOOLS, AUTOCLIP_TOOLS, NAVIGATE_TOOLS, ACCOUNT_TOOLS, ORGANISE_TOOLS, MAKE_CLIPS_TOOLS, CHANGE_CLIPS_TOOLS, POST_TOOLS, DELETE_TOOLS);
+export const TOOLS = buildRegistry(PROJECT_TOOLS, CAPTION_TOOLS, POSTING_TOOLS, AUTOCLIP_TOOLS, NAVIGATE_TOOLS, ACCOUNT_TOOLS, ORGANISE_TOOLS, MAKE_CLIPS_TOOLS, CHANGE_CLIPS_TOOLS, POST_TOOLS, ANALYTICS_TOOLS, DELETE_TOOLS);
 
 type Who = Pick<ToolContext, "client" | "canAct">;
 /** A tool that changes something doesn't exist for someone actions are switched off for. */

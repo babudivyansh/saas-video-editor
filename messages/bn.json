@@ -469,6 +469,20 @@
     "creditsLast30": "গত ৩০ দিনে ব্যবহৃত ক্রেডিট",
     "seeUsage": "ব্যবহার দেখুন",
     "topUp": "টপ আপ করুন",
+    "stats": {
+      "period": "গত {days} দিন, তার আগের {days} দিনের তুলনায়",
+      "chart": "দৈনিক ভিউ, গত {days} দিন",
+      "views": "{views} ভিউ",
+      "rate": "{rate} এনগেজমেন্ট",
+      "open": "সোশ্যাল ট্র্যাকার খুলুন",
+      "copyLink": "লিংক কপি করুন",
+      "metrics": {
+        "views": "ভিউ",
+        "followers": "ফলোয়ার",
+        "followersGained": "নতুন ফলোয়ার",
+        "engagementRate": "এনগেজমেন্ট"
+      }
+    },
     "openPosts": "পোস্ট খুলুন",
     "connected": "যুক্ত হয়েছে। এখন এখান থেকেই পোস্ট করতে পারবেন।",
     "connectFailed": "যুক্ত হয়নি। আবার চেষ্টা করুন।",
@@ -506,6 +520,10 @@
         "deleteProjects": "{count}টি প্রজেক্ট ও ভেতরের সবকিছু মুছুন",
         "deleteClips": "{count}টি ক্লিপ মুছুন",
         "deleteAssets": "{count}টি ফাইল মুছুন",
+        "trackCompetitor": "{name} ট্র্যাক করুন",
+        "untrackCompetitors": "{count, plural, one {#টি প্রতিযোগীর ট্র্যাক বন্ধ করুন} other {#টি প্রতিযোগীর ট্র্যাক বন্ধ করুন}}",
+        "shareLink": "শেয়ার লিংক তৈরি করুন",
+        "reportFile": "{name} রিপোর্ট তৈরি করুন",
         "schedulePosts": "{count, plural, one {#টি ভিডিও পোস্ট করুন} other {#টি ভিডিও পোস্ট করুন}}",
         "editPosts": "{count, plural, one {#টি পোস্ট বদলান} other {#টি পোস্ট বদলান}}",
         "retryPosts": "{count, plural, one {#টি পোস্ট আবার চেষ্টা করুন} other {#টি পোস্ট আবার চেষ্টা করুন}}",
@@ -546,6 +564,12 @@
       "costCredits": "{amount} AI ক্রেডিট",
       "total": "মোট: {amount}",
       "pressFailed": "Clipiro-র সঙ্গে যোগাযোগ করা যায়নি। আবার চেষ্টা করুন।",
+      "periods": {
+        "weekly": "সাপ্তাহিক",
+        "monthly": "মাসিক",
+        "quarterly": "ত্রৈমাসিক",
+        "annual": "বার্ষিক"
+      },
       "post": "পোস্ট করুন",
       "now": "এখন",
       "postStatus": {
@@ -579,6 +603,8 @@
         "colour": "রং",
         "focus": "যা খুঁজতে হবে",
         "free": "বিনামূল্যে: আগেই দাম দেওয়া বা নমুনা",
+        "expires": "মেয়াদ শেষ",
+        "period": "সময়কাল",
         "when": "কখন",
         "title": "শিরোনাম",
         "caption": "ক্যাপশন",

@@ -111,7 +111,7 @@ export const assistantActionItemSchema = z.object({
   /** The server's own words for it, when it has any: "The video has no speech we could find". */
   why: z.string().optional(),
   /** What will be done to it, setting by setting. `free` has no value: this one costs nothing. */
-  facts: z.array(z.object({ key: z.enum(["clips", "length", "shape", "layout", "captions", "colour", "focus", "free", "when", "title", "caption", "hashtags", "privacy", "manual", "status"]), value: z.string() })).optional(),
+  facts: z.array(z.object({ key: z.enum(["clips", "length", "shape", "layout", "captions", "colour", "focus", "free", "when", "title", "caption", "hashtags", "privacy", "manual", "status", "expires", "period"]), value: z.string() })).optional(),
 });
 export type AssistantActionItem = z.infer<typeof assistantActionItemSchema>;
 
@@ -194,6 +194,28 @@ export const assistantCardSchema = z.discriminatedUnion("type", [
         at: z.string().nullable(),
         thumbnailUrl: z.string().nullable(),
         permalink: z.string().nullable(),
+      }),
+    ),
+  }),
+  /** get_stats, top_posts: real numbers from the Social Tracker, with the period before, a daily line and posts. */
+  z.object({
+    type: z.literal("stats"),
+    days: z.number().int(),
+    /** "YouTube · Founders Pod", for each account counted. */
+    accounts: z.array(z.string()),
+    tiles: z.array(z.object({ metric: z.string(), value: z.number().nullable(), deltaPct: z.number().nullable() })),
+    /** Views a day, all accounts together. */
+    series: z.array(z.object({ date: z.string(), value: z.number() })).nullable(),
+    posts: z.array(
+      z.object({
+        id: z.string(),
+        title: z.string(),
+        provider: z.string(),
+        views: z.number().nullable(),
+        engagementRate: z.number().nullable(),
+        thumbnailUrl: z.string().nullable(),
+        permalink: z.string().nullable(),
+        publishedAt: z.string().nullable(),
       }),
     ),
   }),
