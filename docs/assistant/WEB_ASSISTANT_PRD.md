@@ -4,7 +4,7 @@
 |---|---|
 | Version | 1.7 |
 | Date | 2026-12-14 |
-| Status | Approved 2026-12-14, decisions D1–D6 as recommended. Sprints 1 to 4 are merged (PRs #587 to #590). Sprint 5 is in PR #591. **Sprint 6 is built** (branch `feat/web-assistant-s6`, on top of Sprint 5). Progress is in section 12. |
+| Status | Approved 2026-12-14, decisions D1–D6 as recommended. Sprints 1 to 5 are merged (PRs #587 to #591). **Sprint 6 is built** (branch `feat/web-assistant-s6`). Progress is in section 12. |
 | Checked against | `origin/main` at `018f3068` (PR #584 merged) |
 
 How to read the claims: **[V]** was checked in the code. **[A]** is an assumption or estimate. **[R]** is a recommendation that needs your approval.
@@ -340,7 +340,7 @@ Nine sprints of one week each, for one engineer **[A]**. Every sprint ends in on
 | **2. Chat on the web** | People can chat, find things and get help | **Release 1** | ✅ Built 2026-12-14 (PR #588). Open to admins; rollout is yours to start |
 | **3. Approvals and Undo** | The safety system, plus small reversible changes | admins only | ✅ Merged 2026-12-14 (PR #589). Admins only |
 | **4. AutoClip and clips** | Video to finished clips inside the chat | **Release 2** | ✅ Merged 2026-12-16 (PR #590). Admins only; rollout is yours to start |
-| **5. Posting** | Schedule and post by asking | none, admins only | ✅ Built 2026-12-16 (PR #591). Admins only |
+| **5. Posting** | Schedule and post by asking | none, admins only | ✅ Merged 2026-12-16 (PR #591). Admins only |
 | **6. Analytics** | Answers about accounts and posts | **Release 3** | ✅ Built 2026-12-16. Admins only; rollout is yours to start |
 | **7. AI and free tools** | Every image, audio and video tool | none, admins only | Next |
 | **8. Languages, brand and settings** | Dubbing, Caption Studio, brand kit, settings, Autopilot | **Release 4** | |
