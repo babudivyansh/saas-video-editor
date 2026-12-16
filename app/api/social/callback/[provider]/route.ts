@@ -30,9 +30,10 @@ import { markQuestComplete } from "@/lib/quests";
 /** The app's Accounts screen (the scheme in apps/mobile/app.json). */
 const APP_RETURN = "clipiro://social";
 
-function dest(query: Record<string, string>, client: OAuthClient): URL {
+function dest(query: Record<string, string>, client: OAuthClient, back?: "assistant"): URL {
   const qs = new URLSearchParams(query);
-  return client === "app" ? new URL(`${APP_RETURN}?${qs}`) : new URL(`/dashboard/social-tracker?${qs}`, appUrl());
+  if (client === "app") return new URL(`${APP_RETURN}?${qs}`);
+  return new URL(`${back === "assistant" ? "/dashboard/assistant" : "/dashboard/social-tracker"}?${qs}`, appUrl());
 }
 
 export async function GET(req: NextRequest, ctx: { params: Promise<{ provider: string }> }) {
@@ -80,9 +81,9 @@ async function handle(req: NextRequest, { params }: { params: Promise<{ provider
   try {
     const connected = await handleCallback(provider as OAuthProvider, consumed.userId, code, consumed.verifier);
     void markQuestComplete(consumed.userId, "track-account");
-    return NextResponse.redirect(dest({ connected: connected.join(",") }, consumed.client));
+    return NextResponse.redirect(dest({ connected: connected.join(",") }, consumed.client, consumed.back));
   } catch (e) {
     logger.error("social-callback", "request failed", e);
-    return NextResponse.redirect(dest({ error: "connect_failed" }, consumed.client));
+    return NextResponse.redirect(dest({ error: "connect_failed" }, consumed.client, consumed.back));
   }
 }

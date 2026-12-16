@@ -469,11 +469,15 @@
     "creditsLast30": "过去 30 天使用的积分",
     "seeUsage": "查看用量",
     "topUp": "充值",
+    "openPosts": "打开帖子",
+    "connected": "已连接。现在可以在这里发布。",
+    "connectFailed": "没有连接成功，请重试。",
     "suggestUpload": "上传视频制作 Shorts",
     "suggestLink": "用链接制作 Shorts",
     "suggestHow": "AutoClip 是怎么工作的？",
     "suggestCaption": "给我最好的片段写一条文案",
     "suggestFailed": "我上一个视频为什么失败了？",
+    "suggestPosts": "接下来 24 小时会发布什么？",
     "shortsFromThis": "用这个视频制作 Shorts",
     "linkStart": "用这个链接制作 Shorts：",
     "attach": "添加视频",
@@ -502,6 +506,10 @@
         "deleteProjects": "删除 {count} 个项目及其全部内容",
         "deleteClips": "删除 {count} 个片段",
         "deleteAssets": "删除 {count} 个文件",
+        "schedulePosts": "{count, plural, other {发布 # 个视频}}",
+        "editPosts": "{count, plural, other {更改 # 条帖子}}",
+        "retryPosts": "{count, plural, other {重试 # 条帖子}}",
+        "cancelPosts": "{count, plural, other {取消 # 条帖子}}",
         "makeClips": "制作片段",
         "changeClips": "更改 {count, plural, other {# 个片段}}并重新渲染"
       },
@@ -538,6 +546,21 @@
       "costCredits": "{amount} AI 积分",
       "total": "合计：{amount}",
       "pressFailed": "无法连接 Clipiro，请重试。",
+      "post": "发布",
+      "now": "现在",
+      "postStatus": {
+        "scheduled": "已排期",
+        "posting": "发布中",
+        "posted": "已发布",
+        "failed": "失败",
+        "your_turn": "轮到你",
+        "missed": "已错过"
+      },
+      "privacy": {
+        "public": "公开",
+        "unlisted": "不公开列出",
+        "private": "私享"
+      },
       "start": "开始",
       "payGap": "使用 {minutes} 分钟和 {credits} 积分",
       "payCredits": "使用 {credits} 积分",
@@ -555,7 +578,14 @@
         "captions": "字幕",
         "colour": "颜色",
         "focus": "寻找内容",
-        "free": "免费：已付费或为示例"
+        "free": "免费：已付费或为示例",
+        "when": "时间",
+        "title": "标题",
+        "caption": "文案",
+        "hashtags": "话题标签",
+        "privacy": "可见范围",
+        "manual": "这条由你自己发布，我们会提醒你",
+        "status": "状态"
       }
     }
   }

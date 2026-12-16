@@ -469,11 +469,15 @@
     "creditsLast30": "過去30日間に使ったクレジット",
     "seeUsage": "使用状況を見る",
     "topUp": "チャージ",
+    "openPosts": "投稿を開く",
+    "connected": "接続しました。ここから投稿できます。",
+    "connectFailed": "接続できませんでした。もう一度お試しください。",
     "suggestUpload": "動画をアップロードしてショートを作る",
     "suggestLink": "リンクからショートを作る",
     "suggestHow": "AutoClipの仕組みは？",
     "suggestCaption": "一番いいクリップのキャプションを書いて",
     "suggestFailed": "前回の動画が失敗したのはなぜ？",
+    "suggestPosts": "この24時間に何が投稿される？",
     "shortsFromThis": "この動画からショートを作って",
     "linkStart": "このリンクからショートを作って：",
     "attach": "動画を添付",
@@ -502,6 +506,10 @@
         "deleteProjects": "プロジェクト{count}件と中身をすべて削除",
         "deleteClips": "クリップ{count}件を削除",
         "deleteAssets": "ファイル{count}件を削除",
+        "schedulePosts": "{count, plural, other {#本の動画を投稿}}",
+        "editPosts": "{count, plural, other {#件の投稿を変更}}",
+        "retryPosts": "{count, plural, other {#件の投稿を再試行}}",
+        "cancelPosts": "{count, plural, other {#件の投稿を取り消す}}",
         "makeClips": "クリップを作る",
         "changeClips": "{count, plural, other {#件のクリップを変更}}して再レンダリング"
       },
@@ -538,6 +546,21 @@
       "costCredits": "AIクレジット {amount}",
       "total": "合計：{amount}",
       "pressFailed": "Clipiroに接続できませんでした。もう一度お試しください。",
+      "post": "投稿する",
+      "now": "今すぐ",
+      "postStatus": {
+        "scheduled": "予約済み",
+        "posting": "投稿中",
+        "posted": "投稿済み",
+        "failed": "失敗",
+        "your_turn": "あなたの番",
+        "missed": "見逃し"
+      },
+      "privacy": {
+        "public": "公開",
+        "unlisted": "限定公開",
+        "private": "非公開"
+      },
       "start": "開始",
       "payGap": "{minutes}分と{credits}クレジットを使う",
       "payCredits": "{credits}クレジットを使う",
@@ -555,7 +578,14 @@
         "captions": "字幕",
         "colour": "色",
         "focus": "探す内容",
-        "free": "無料：支払い済みまたはサンプル"
+        "free": "無料：支払い済みまたはサンプル",
+        "when": "日時",
+        "title": "タイトル",
+        "caption": "キャプション",
+        "hashtags": "ハッシュタグ",
+        "privacy": "公開設定",
+        "manual": "これはご自身で投稿します。お知らせします",
+        "status": "状態"
       }
     }
   }

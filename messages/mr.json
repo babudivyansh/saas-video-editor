@@ -469,11 +469,15 @@
     "creditsLast30": "गेल्या 30 दिवसांत वापरलेले क्रेडिट",
     "seeUsage": "वापर पाहा",
     "topUp": "टॉप अप करा",
+    "openPosts": "पोस्ट उघडा",
+    "connected": "जोडले गेले. आता इथूनच पोस्ट करू शकता.",
+    "connectFailed": "जोडले गेले नाही. पुन्हा प्रयत्न करा.",
     "suggestUpload": "Shorts बनवण्यासाठी व्हिडिओ अपलोड करा",
     "suggestLink": "लिंकवरून Shorts बनवा",
     "suggestHow": "AutoClip कसे काम करते?",
     "suggestCaption": "माझ्या सर्वोत्तम क्लिपसाठी कॅप्शन लिहा",
     "suggestFailed": "माझा मागचा व्हिडिओ का अयशस्वी झाला?",
+    "suggestPosts": "पुढच्या एका दिवसात काय पोस्ट होणार आहे?",
     "shortsFromThis": "या व्हिडिओपासून Shorts बनवा",
     "linkStart": "या लिंकवरून Shorts बनवा:",
     "attach": "व्हिडिओ जोडा",
@@ -502,6 +506,10 @@
         "deleteProjects": "{count} प्रोजेक्ट आणि त्यातील सर्व काही हटवा",
         "deleteClips": "{count} क्लिप हटवा",
         "deleteAssets": "{count} फाइल हटवा",
+        "schedulePosts": "{count, plural, one {# व्हिडिओ पोस्ट करा} other {# व्हिडिओ पोस्ट करा}}",
+        "editPosts": "{count, plural, one {# पोस्ट बदला} other {# पोस्ट बदला}}",
+        "retryPosts": "{count, plural, one {# पोस्ट पुन्हा करून पहा} other {# पोस्ट पुन्हा करून पहा}}",
+        "cancelPosts": "{count, plural, one {# पोस्ट रद्द करा} other {# पोस्ट रद्द करा}}",
         "makeClips": "क्लिप बनवा",
         "changeClips": "{count, plural, one {# क्लिप बदला} other {# क्लिप बदला}} आणि पुन्हा रेंडर करा"
       },
@@ -538,6 +546,21 @@
       "costCredits": "{amount} AI क्रेडिट",
       "total": "एकूण: {amount}",
       "pressFailed": "Clipiro शी संपर्क झाला नाही. पुन्हा प्रयत्न करा.",
+      "post": "पोस्ट करा",
+      "now": "आत्ता",
+      "postStatus": {
+        "scheduled": "नियोजित",
+        "posting": "पोस्ट होत आहे",
+        "posted": "पोस्ट झाले",
+        "failed": "अयशस्वी",
+        "your_turn": "तुमची पाळी",
+        "missed": "चुकले"
+      },
+      "privacy": {
+        "public": "पब्लिक",
+        "unlisted": "अनलिस्टेड",
+        "private": "प्रायव्हेट"
+      },
       "start": "सुरू करा",
       "payGap": "{minutes} मिनिटे आणि {credits} क्रेडिट वापरा",
       "payCredits": "{credits} क्रेडिट वापरा",
@@ -555,7 +578,14 @@
         "captions": "कॅप्शन",
         "colour": "रंग",
         "focus": "काय शोधायचे",
-        "free": "मोफत: आधीच पैसे दिले आहेत किंवा नमुना"
+        "free": "मोफत: आधीच पैसे दिले आहेत किंवा नमुना",
+        "when": "केव्हा",
+        "title": "शीर्षक",
+        "caption": "कॅप्शन",
+        "hashtags": "हॅशटॅग",
+        "privacy": "प्रायव्हसी",
+        "manual": "हे तुम्ही स्वतः पोस्ट कराल; आम्ही आठवण करून देऊ",
+        "status": "स्थिती"
       }
     }
   }

@@ -48,6 +48,8 @@ interface StatePayload {
   nonce: string;
   /** Absent = web (every state minted before the app existed). */
   client?: "app";
+  /** A web connect started from Clipiro AI goes back to the chat. */
+  back?: "assistant";
 }
 
 export function appUrl(): string {
@@ -72,10 +74,11 @@ export async function createState(
   provider: string,
   verifier: string,
   client: OAuthClient = "web",
+  back?: "assistant",
 ): Promise<{ state: string; nonce: string }> {
   const nonce = crypto.randomBytes(12).toString("hex");
   await redis.set(`social:pkce:${nonce}`, verifier, "EX", STATE_TTL);
-  const payload: StatePayload = { userId, provider, nonce, ...(client === "app" ? { client: "app" as const } : {}) };
+  const payload: StatePayload = { userId, provider, nonce, ...(client === "app" ? { client: "app" as const } : back ? { back } : {}) };
   return { state: jwt.sign(payload, JWT_SECRET, { expiresIn: STATE_TTL }), nonce };
 }
 
@@ -94,14 +97,14 @@ function sameNonce(a: string, b: string): boolean {
 export async function consumeState(
   state: string,
   browserNonce: string | undefined,
-): Promise<{ userId: string; provider: string; verifier: string; client: OAuthClient } | null> {
+): Promise<{ userId: string; provider: string; verifier: string; client: OAuthClient; back?: "assistant" } | null> {
   try {
     const payload = jwt.verify(state, JWT_SECRET, { algorithms: ["HS256"] }) as StatePayload;
     const client: OAuthClient = payload.client === "app" ? "app" : "web";
     if (client === "web" && !(browserNonce && sameNonce(payload.nonce, browserNonce))) return null;
     const verifier = await redis.getdel(`social:pkce:${payload.nonce}`); // single use
     if (!verifier) return null;
-    return { userId: payload.userId, provider: payload.provider, verifier, client };
+    return { userId: payload.userId, provider: payload.provider, verifier, client, ...(payload.back === "assistant" ? { back: "assistant" as const } : {}) };
   } catch {
     return null;
   }

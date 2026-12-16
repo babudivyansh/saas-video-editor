@@ -25,7 +25,7 @@ const VIDEO_FILES = [...ACCEPTED_VIDEO_TYPES, ...ACCEPTED_VIDEO_EXTENSIONS].join
 
 /** Until the server has said what suits this account. */
 const USUAL: AssistantSuggestion[] = ["hooks", "shorts", "time", "balance"];
-const SUGGESTION = { upload: "suggestUpload", link: "suggestLink", how: "suggestHow", shorts: "suggestShorts", hooks: "suggestHooks", caption: "suggestCaption", time: "suggestTime", balance: "suggestBalance", failed: "suggestFailed" } as const satisfies Record<AssistantSuggestion, string>;
+const SUGGESTION = { upload: "suggestUpload", link: "suggestLink", how: "suggestHow", shorts: "suggestShorts", hooks: "suggestHooks", caption: "suggestCaption", time: "suggestTime", balance: "suggestBalance", failed: "suggestFailed", posts: "suggestPosts" } as const satisfies Record<AssistantSuggestion, string>;
 
 export function ChatView({ inOverlay = false }: { inOverlay?: boolean }) {
   return (
@@ -50,6 +50,18 @@ function Chat({ inOverlay }: { inOverlay: boolean }) {
   const refresh = chat?.refresh;
 
   useEffect(() => void refresh?.(), [refresh]);
+
+  // Back from signing in to YouTube, Instagram or Facebook (connect_account).
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const connected = q.get("connected");
+    const failed = q.get("error");
+    if (!connected && !failed) return;
+    showToast(connected ? t("connected") : t("connectFailed"), connected ? "success" : "error");
+    q.delete("connected");
+    q.delete("error");
+    window.history.replaceState(null, "", `${window.location.pathname}${q.size ? `?${q}` : ""}`);
+  }, [showToast, t]);
 
   // The dialog puts focus on its Close button as it opens; this is a chat, so
   // the message box is where typing should go. Not on touch, where it would

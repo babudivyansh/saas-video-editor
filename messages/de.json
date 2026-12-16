@@ -469,11 +469,15 @@
     "creditsLast30": "In den letzten 30 Tagen verbrauchte Credits",
     "seeUsage": "Nutzung ansehen",
     "topUp": "Aufladen",
+    "openPosts": "Beiträge öffnen",
+    "connected": "Verbunden. Du kannst jetzt von hier posten.",
+    "connectFailed": "Das hat nicht geklappt. Versuch es noch einmal.",
     "suggestUpload": "Video für Shorts hochladen",
     "suggestLink": "Shorts aus einem Link machen",
     "suggestHow": "Wie funktioniert AutoClip?",
     "suggestCaption": "Schreib eine Caption für meinen besten Clip",
     "suggestFailed": "Warum ist mein letztes Video fehlgeschlagen?",
+    "suggestPosts": "Was geht in den nächsten 24 Stunden raus?",
     "shortsFromThis": "Mach Shorts aus diesem Video",
     "linkStart": "Mach Shorts aus diesem Link:",
     "attach": "Video anhängen",
@@ -502,6 +506,10 @@
         "deleteProjects": "Projekte mit gesamtem Inhalt löschen ({count})",
         "deleteClips": "Clips löschen ({count})",
         "deleteAssets": "Dateien löschen ({count})",
+        "schedulePosts": "{count, plural, one {# Video posten} other {# Videos posten}}",
+        "editPosts": "{count, plural, one {# Beitrag ändern} other {# Beiträge ändern}}",
+        "retryPosts": "{count, plural, one {# Beitrag erneut versuchen} other {# Beiträge erneut versuchen}}",
+        "cancelPosts": "{count, plural, one {# Beitrag absagen} other {# Beiträge absagen}}",
         "makeClips": "Clips erstellen",
         "changeClips": "{count, plural, one {# Clip ändern} other {# Clips ändern}} und neu rendern"
       },
@@ -538,6 +546,21 @@
       "costCredits": "{amount} KI-Credits",
       "total": "Gesamt: {amount}",
       "pressFailed": "Clipiro ist nicht erreichbar. Versuch es noch einmal.",
+      "post": "Posten",
+      "now": "Jetzt",
+      "postStatus": {
+        "scheduled": "Geplant",
+        "posting": "Wird gepostet",
+        "posted": "Gepostet",
+        "failed": "Fehlgeschlagen",
+        "your_turn": "Du bist dran",
+        "missed": "Verpasst"
+      },
+      "privacy": {
+        "public": "Öffentlich",
+        "unlisted": "Nicht gelistet",
+        "private": "Privat"
+      },
       "start": "Starten",
       "payGap": "{minutes} Minuten und {credits} Credits nutzen",
       "payCredits": "{credits} Credits nutzen",
@@ -555,7 +578,14 @@
         "captions": "Untertitel",
         "colour": "Farbe",
         "focus": "Suchen nach",
-        "free": "Kostenlos: schon bezahlt oder ein Beispiel"
+        "free": "Kostenlos: schon bezahlt oder ein Beispiel",
+        "when": "Wann",
+        "title": "Titel",
+        "caption": "Caption",
+        "hashtags": "Hashtags",
+        "privacy": "Sichtbarkeit",
+        "manual": "Diesen postest du selbst; wir erinnern dich",
+        "status": "Status"
       }
     }
   }

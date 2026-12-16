@@ -47,6 +47,8 @@ interface ToolBase {
   minTier?: TierId;
   /** Clients that can show its card. Omit for all. */
   clients?: readonly RequestClient[];
+  /** Social Tracker: paid plans only, as on its own routes (requireSubscriber). */
+  needsSubscription?: boolean;
   /** Left out on the web for someone actions are switched on for: another tool does it properly. */
   onlyWithoutActions?: boolean;
 }
