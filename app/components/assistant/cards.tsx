@@ -8,6 +8,7 @@ import { clipEditorHref, projectHref } from "@/lib/project-links";
 import { ActionCard } from "./ActionCard";
 import { AssistantLink } from "./AssistantLink";
 import { ClipStrip } from "./ClipStrip";
+import { useWhen } from "./useWhen";
 
 type Card<T extends AssistantCard["type"]> = Extract<AssistantCard, { type: T }>;
 
@@ -33,6 +34,8 @@ export function CardView({ card }: { card: AssistantCard }) {
       return <BalanceCard card={card} />;
     case "action":
       return <ActionCard action={card.action} />;
+    case "posts":
+      return <PostsCard card={card} />;
     default:
       return null;
   }
@@ -125,6 +128,7 @@ const ICON: Record<LinkItem["kind"], React.ReactNode> = {
   asset: <svg {...svg}><rect x="2" y="7" width="20" height="14" rx="2" /><path d="M16 7V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2" /></svg>,
   help: <svg {...svg}><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 114 2c-.9.6-1.5 1.1-1.5 2M12 17h.01" /></svg>,
   invoice: <svg {...svg}><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6" /></svg>,
+  connect: <svg {...svg}><path d="M10 13a5 5 0 007.5.5l3-3a5 5 0 00-7-7l-1.7 1.7" /><path d="M14 11a5 5 0 00-7.5-.5l-3 3a5 5 0 007 7l1.7-1.7" /></svg>,
 };
 
 function LinksCard({ items }: { items: LinkItem[] }) {
@@ -143,6 +147,36 @@ function LinksCard({ items }: { items: LinkItem[] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+const PLATFORM: Record<string, string> = { youtube: "YouTube", instagram: "Instagram", facebook: "Facebook" };
+const STATUS_TONE: Record<string, string> = { posted: "text-success", failed: "text-error", missed: "text-error", your_turn: "text-warning" };
+
+function PostsCard({ card }: { card: Card<"posts"> }) {
+  const t = useTranslations("Assistant");
+  const when = useWhen();
+  return (
+    <div className={BOX}>
+      <ul className="divide-y divide-line">
+        {card.items.map((p) => (
+          <li key={p.id} className="flex min-h-14 items-center gap-3 py-2">
+            <span className="h-12 w-9 flex-shrink-0 overflow-hidden rounded-md bg-surface-3">
+              {p.thumbnailUrl && (
+                // eslint-disable-next-line @next/next/no-img-element -- signed, short-lived URL
+                <img src={p.thumbnailUrl} alt="" className="h-full w-full object-cover" />
+              )}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm text-fg">{p.title}</span>
+              <span className="block truncate text-xs text-fg-muted">{PLATFORM[p.provider] ?? p.provider} · {p.account}{p.at ? ` · ${when(p.at)}` : ""}</span>
+            </span>
+            <span className={`flex-shrink-0 text-xs font-medium ${STATUS_TONE[p.status] ?? "text-fg-muted"}`}>{t(`action.postStatus.${p.status}` as never)}</span>
+          </li>
+        ))}
+      </ul>
+      <AssistantLink href="/dashboard/social-tracker/posts" className={ALT}>{t("openPosts")}</AssistantLink>
+    </div>
   );
 }
 

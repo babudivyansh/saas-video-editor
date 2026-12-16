@@ -469,11 +469,15 @@
     "creditsLast30": "पिछले 30 दिनों में इस्तेमाल क्रेडिट",
     "seeUsage": "इस्तेमाल देखें",
     "topUp": "टॉप अप करें",
+    "openPosts": "पोस्ट खोलें",
+    "connected": "जुड़ गया। अब आप यहीं से उस पर पोस्ट कर सकते हैं।",
+    "connectFailed": "जुड़ नहीं पाया। फिर से कोशिश करें।",
     "suggestUpload": "Shorts बनाने के लिए वीडियो अपलोड करें",
     "suggestLink": "लिंक से Shorts बनाएं",
     "suggestHow": "AutoClip कैसे काम करता है?",
     "suggestCaption": "मेरी सबसे अच्छी क्लिप के लिए कैप्शन लिखो",
     "suggestFailed": "मेरा पिछला वीडियो फेल क्यों हुआ?",
+    "suggestPosts": "अगले एक दिन में क्या पोस्ट होने वाला है?",
     "shortsFromThis": "इस वीडियो से Shorts बनाओ",
     "linkStart": "इस लिंक से Shorts बनाओ:",
     "attach": "वीडियो जोड़ें",
@@ -502,6 +506,10 @@
         "deleteProjects": "{count} प्रोजेक्ट और उनके अंदर का सब कुछ हटाएँ",
         "deleteClips": "{count} क्लिप हटाएँ",
         "deleteAssets": "{count} फ़ाइल हटाएँ",
+        "schedulePosts": "{count, plural, one {# वीडियो पोस्ट करें} other {# वीडियो पोस्ट करें}}",
+        "editPosts": "{count, plural, one {# पोस्ट बदलें} other {# पोस्ट बदलें}}",
+        "retryPosts": "{count, plural, one {# पोस्ट फिर से आज़माएं} other {# पोस्ट फिर से आज़माएं}}",
+        "cancelPosts": "{count, plural, one {# पोस्ट रद्द करें} other {# पोस्ट रद्द करें}}",
         "makeClips": "क्लिप बनाएं",
         "changeClips": "{count, plural, one {# क्लिप बदलें} other {# क्लिप बदलें}} और फिर से रेंडर करें"
       },
@@ -538,6 +546,21 @@
       "costCredits": "{amount} AI क्रेडिट",
       "total": "कुल: {amount}",
       "pressFailed": "Clipiro से संपर्क नहीं हो पाया। फिर कोशिश करें।",
+      "post": "पोस्ट करें",
+      "now": "अभी",
+      "postStatus": {
+        "scheduled": "शेड्यूल्ड",
+        "posting": "पोस्ट हो रहा है",
+        "posted": "पोस्ट हो गया",
+        "failed": "फेल हुआ",
+        "your_turn": "आपकी बारी",
+        "missed": "छूट गया"
+      },
+      "privacy": {
+        "public": "पब्लिक",
+        "unlisted": "अनलिस्टेड",
+        "private": "प्राइवेट"
+      },
       "start": "शुरू करें",
       "payGap": "{minutes} मिनट और {credits} क्रेडिट इस्तेमाल करें",
       "payCredits": "{credits} क्रेडिट इस्तेमाल करें",
@@ -555,7 +578,14 @@
         "captions": "कैप्शन",
         "colour": "रंग",
         "focus": "क्या खोजना है",
-        "free": "मुफ़्त: पहले ही भुगतान हो चुका है या सैंपल है"
+        "free": "मुफ़्त: पहले ही भुगतान हो चुका है या सैंपल है",
+        "when": "कब",
+        "title": "शीर्षक",
+        "caption": "कैप्शन",
+        "hashtags": "हैशटैग",
+        "privacy": "प्राइवेसी",
+        "manual": "यह आप खुद पोस्ट करेंगे; हम याद दिला देंगे",
+        "status": "स्थिति"
       }
     }
   }

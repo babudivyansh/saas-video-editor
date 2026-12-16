@@ -469,11 +469,15 @@
     "creditsLast30": "الأرصدة المستخدمة في آخر 30 يومًا",
     "seeUsage": "عرض الاستخدام",
     "topUp": "شحن الرصيد",
+    "openPosts": "فتح المنشورات",
+    "connected": "تم الربط. يمكنك النشر من هنا الآن.",
+    "connectFailed": "لم يتم الربط. حاول مرة أخرى.",
     "suggestUpload": "ارفع فيديو لصنع مقاطع Shorts",
     "suggestLink": "اصنع Shorts من رابط",
     "suggestHow": "كيف يعمل AutoClip؟",
     "suggestCaption": "اكتب وصفًا لأفضل مقطع لدي",
     "suggestFailed": "لماذا فشل آخر فيديو لي؟",
+    "suggestPosts": "ماذا سيُنشر خلال اليوم القادم؟",
     "shortsFromThis": "اصنع Shorts من هذا الفيديو",
     "linkStart": "اصنع Shorts من هذا الرابط:",
     "attach": "إرفاق فيديو",
@@ -502,6 +506,10 @@
         "deleteProjects": "حذف المشاريع وكل ما فيها ({count})",
         "deleteClips": "حذف المقاطع ({count})",
         "deleteAssets": "حذف الملفات ({count})",
+        "schedulePosts": "{count, plural, one {نشر فيديو واحد} two {نشر فيديوين} few {نشر # فيديوهات} other {نشر # فيديو}}",
+        "editPosts": "{count, plural, one {تغيير منشور واحد} two {تغيير منشورين} few {تغيير # منشورات} other {تغيير # منشورًا}}",
+        "retryPosts": "{count, plural, one {إعادة محاولة منشور واحد} two {إعادة محاولة منشورين} few {إعادة محاولة # منشورات} other {إعادة محاولة # منشورًا}}",
+        "cancelPosts": "{count, plural, one {إلغاء منشور واحد} two {إلغاء منشورين} few {إلغاء # منشورات} other {إلغاء # منشورًا}}",
         "makeClips": "إنشاء مقاطع",
         "changeClips": "{count, plural, one {تغيير مقطع واحد} two {تغيير مقطعين} few {تغيير # مقاطع} other {تغيير # مقطعًا}} وإعادة التصيير"
       },
@@ -538,6 +546,21 @@
       "costCredits": "{amount} من أرصدة الذكاء الاصطناعي",
       "total": "الإجمالي: {amount}",
       "pressFailed": "تعذّر الاتصال بـ Clipiro. حاول مرة أخرى.",
+      "post": "انشر",
+      "now": "الآن",
+      "postStatus": {
+        "scheduled": "مجدول",
+        "posting": "جارٍ النشر",
+        "posted": "منشور",
+        "failed": "فشل",
+        "your_turn": "دورك",
+        "missed": "فائت"
+      },
+      "privacy": {
+        "public": "عام",
+        "unlisted": "غير مدرج",
+        "private": "خاص"
+      },
       "start": "ابدأ",
       "payGap": "استخدم {minutes} دقيقة و{credits} رصيدًا",
       "payCredits": "استخدم {credits} رصيدًا",
@@ -555,7 +578,14 @@
         "captions": "الترجمة",
         "colour": "اللون",
         "focus": "ابحث عن",
-        "free": "مجاني: مدفوع مسبقًا أو عينة"
+        "free": "مجاني: مدفوع مسبقًا أو عينة",
+        "when": "متى",
+        "title": "العنوان",
+        "caption": "الوصف",
+        "hashtags": "الوسوم",
+        "privacy": "الخصوصية",
+        "manual": "تنشر هذا بنفسك؛ سنذكّرك",
+        "status": "الحالة"
       }
     }
   }

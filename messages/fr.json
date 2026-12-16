@@ -469,11 +469,15 @@
     "creditsLast30": "Crédits utilisés ces 30 derniers jours",
     "seeUsage": "Voir l’utilisation",
     "topUp": "Recharger",
+    "openPosts": "Ouvrir les publications",
+    "connected": "Connecté. Vous pouvez publier depuis ici.",
+    "connectFailed": "La connexion n’a pas abouti. Réessayez.",
     "suggestUpload": "Importer une vidéo pour en faire des Shorts",
     "suggestLink": "Créer des Shorts à partir d’un lien",
     "suggestHow": "Comment fonctionne AutoClip ?",
     "suggestCaption": "Écris une légende pour mon meilleur clip",
     "suggestFailed": "Pourquoi ma dernière vidéo a-t-elle échoué ?",
+    "suggestPosts": "Qu’est-ce qui sort dans les prochaines 24 heures ?",
     "shortsFromThis": "Fais des Shorts avec cette vidéo",
     "linkStart": "Fais des Shorts à partir de ce lien :",
     "attach": "Joindre une vidéo",
@@ -502,6 +506,10 @@
         "deleteProjects": "Supprimer des projets et tout leur contenu ({count})",
         "deleteClips": "Supprimer des clips ({count})",
         "deleteAssets": "Supprimer des fichiers ({count})",
+        "schedulePosts": "{count, plural, one {Publier # vidéo} other {Publier # vidéos}}",
+        "editPosts": "{count, plural, one {Modifier # publication} other {Modifier # publications}}",
+        "retryPosts": "{count, plural, one {Réessayer # publication} other {Réessayer # publications}}",
+        "cancelPosts": "{count, plural, one {Annuler # publication} other {Annuler # publications}}",
         "makeClips": "Créer des clips",
         "changeClips": "{count, plural, one {Modifier # clip} other {Modifier # clips}} et relancer le rendu"
       },
@@ -538,6 +546,21 @@
       "costCredits": "{amount} crédits IA",
       "total": "Total : {amount}",
       "pressFailed": "Impossible de joindre Clipiro. Réessayez.",
+      "post": "Publier",
+      "now": "Maintenant",
+      "postStatus": {
+        "scheduled": "Programmée",
+        "posting": "Publication en cours",
+        "posted": "Publiée",
+        "failed": "Échec",
+        "your_turn": "À vous",
+        "missed": "Manquée"
+      },
+      "privacy": {
+        "public": "Publique",
+        "unlisted": "Non répertoriée",
+        "private": "Privée"
+      },
       "start": "Démarrer",
       "payGap": "Utiliser {minutes} minutes et {credits} crédits",
       "payCredits": "Utiliser {credits} crédits",
@@ -555,7 +578,14 @@
         "captions": "Sous-titres",
         "colour": "Couleur",
         "focus": "Rechercher",
-        "free": "Gratuit : déjà payé ou exemple"
+        "free": "Gratuit : déjà payé ou exemple",
+        "when": "Quand",
+        "title": "Titre",
+        "caption": "Légende",
+        "hashtags": "Hashtags",
+        "privacy": "Confidentialité",
+        "manual": "Vous la publiez vous-même ; nous vous le rappellerons",
+        "status": "État"
       }
     }
   }

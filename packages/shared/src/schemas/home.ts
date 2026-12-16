@@ -90,10 +90,10 @@ export const toolsResponseSchema = z.object({ tools: z.array(toolSchema) });
 /** What a reply can show under its text. Each comes from a tool the model ran on the person's own data. */
 /** Where a link card goes. The server builds every one of these; the model can't write a link. */
 export const assistantLinkSchema = z.object({
-  kind: z.enum(["page", "project", "clip", "asset", "help", "invoice"]),
+  kind: z.enum(["page", "project", "clip", "asset", "help", "invoice", "connect"]),
   label: z.string(),
   detail: z.string().optional(),
-  /** A path on this site. */
+  /** A path on this site. For `connect`, the endpoint that answers with the platform's sign-in address. */
   href: z.string().regex(/^\/(?!\/)/),
 });
 export type AssistantLink = z.infer<typeof assistantLinkSchema>;
@@ -111,7 +111,7 @@ export const assistantActionItemSchema = z.object({
   /** The server's own words for it, when it has any: "The video has no speech we could find". */
   why: z.string().optional(),
   /** What will be done to it, setting by setting. `free` has no value: this one costs nothing. */
-  facts: z.array(z.object({ key: z.enum(["clips", "length", "shape", "layout", "captions", "colour", "focus", "free"]), value: z.string() })).optional(),
+  facts: z.array(z.object({ key: z.enum(["clips", "length", "shape", "layout", "captions", "colour", "focus", "free", "when", "title", "caption", "hashtags", "privacy", "manual", "status"]), value: z.string() })).optional(),
 });
 export type AssistantActionItem = z.infer<typeof assistantActionItemSchema>;
 
@@ -180,6 +180,23 @@ export const assistantCardSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("links"), items: z.array(assistantLinkSchema).min(1) }),
   /** Anything that changes something. Re-read from the database each time the conversation is opened. */
   z.object({ type: z.literal("action"), action: assistantActionSchema }),
+  /** list_posts: posts on the calendar, with how each is doing. */
+  z.object({
+    type: z.literal("posts"),
+    items: z.array(
+      z.object({
+        id: z.string(),
+        title: z.string(),
+        provider: z.string(),
+        account: z.string(),
+        status: z.string(),
+        /** When it went out, or is due. ISO. */
+        at: z.string().nullable(),
+        thumbnailUrl: z.string().nullable(),
+        permalink: z.string().nullable(),
+      }),
+    ),
+  }),
   /** get_balance: what's left and where it went. */
   z.object({
     type: z.literal("balance"),
@@ -212,7 +229,7 @@ export const assistantSendRequest = z.object({ text: z.string().trim().min(1, "T
 export type AssistantSendRequest = z.infer<typeof assistantSendRequest>;
 
 /** Ready-made first requests; each has its words in messages/*.json. `upload` opens the file picker instead. */
-export const ASSISTANT_SUGGESTIONS = ["upload", "link", "how", "shorts", "hooks", "caption", "time", "balance", "failed"] as const;
+export const ASSISTANT_SUGGESTIONS = ["upload", "link", "how", "shorts", "hooks", "caption", "time", "balance", "failed", "posts"] as const;
 export type AssistantSuggestion = (typeof ASSISTANT_SUGGESTIONS)[number];
 
 /** GET /assistant/messages: the conversation, oldest first, and today's allowance. */

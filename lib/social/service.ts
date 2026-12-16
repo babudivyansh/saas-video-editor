@@ -25,9 +25,10 @@ export async function buildAuthUrl(
   userId: string,
   provider: ProviderId,
   client: OAuthClient = "web",
+  back?: "assistant",
 ): Promise<{ url: string; nonce: string }> {
   const { verifier, challenge } = makePkce();
-  const { state, nonce } = await createState(userId, provider, verifier, client);
+  const { state, nonce } = await createState(userId, provider, verifier, client, back);
   return { url: PROVIDERS[provider].getAuthUrl(state, challenge), nonce };
 }
 

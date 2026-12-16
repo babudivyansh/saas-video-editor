@@ -294,6 +294,24 @@ describe("cards", () => {
     expect(screen.getByRole("link", { name: /How credits work/ })).toHaveAttribute("target", "_blank");
   });
 
+  it("list posts with their state, and connect an account through the platform's own sign-in", async () => {
+    await show(
+      { type: "posts", items: [{ id: "p1", title: "Funding truth", provider: "youtube", account: "My channel", status: "scheduled", at: "2027-01-08T13:00:00.000Z", thumbnailUrl: null, permalink: null }, { id: "p2", title: "Day one", provider: "instagram", account: "me", status: "your_turn", at: null, thumbnailUrl: null, permalink: null }] },
+      { type: "links", items: [{ kind: "connect", label: "Connect YouTube", href: "/api/social/connect/youtube?back=assistant" }] },
+    );
+    expect(screen.getByText("Scheduled")).toBeInTheDocument();
+    expect(screen.getByText("Your turn")).toBeInTheDocument();
+    expect(screen.getByText(/YouTube · My channel · Fri, Jan 8/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open posts" })).toHaveAttribute("href", "/dashboard/social-tracker/posts");
+    const go = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign: go });
+    const plain = fetch as unknown as (u: string, i?: RequestInit) => Promise<Response>;
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => (url.startsWith("/api/social/connect/") ? Response.json({ url: "https://accounts.google.com/o/oauth2/auth?x=1" }) : plain(url, init))));
+    await userEvent.click(screen.getByRole("button", { name: /Connect YouTube/ }));
+    await waitFor(() => expect(go).toHaveBeenCalledWith("https://accounts.google.com/o/oauth2/auth?x=1"));
+    vi.unstubAllGlobals();
+  });
+
   it("show the balance", async () => {
     await show({ type: "balance", plan: "Creator", minutes: 1212, credits: 38, week: { minutes: 47, credits: 9 }, creditsByTool: [{ label: "Voiceover", credits: 14 }] });
     expect(screen.getByText("1,212")).toBeInTheDocument();
@@ -425,6 +443,14 @@ describe("action cards", () => {
   it("say why a run failed", async () => {
     const card = await show(run({ status: "failed", items: [{ id: "v", label: "Ep. 42.mp4", state: "failed", note: "error", why: "The video has no speech we could find." }] }), /Make clips/);
     expect(within(card).getByText("The video has no speech we could find.")).toBeInTheDocument();
+  });
+
+  it("show posts at their local time, and Post as the button", async () => {
+    const card = await show(action({ kind: "schedulePosts", title: "Post 1 video", danger: false, items: [{ id: "p0", label: "Funding truth", detail: "YouTube · My channel", facts: [{ key: "when", value: "2027-01-08T13:00:00.000Z" }, { key: "privacy", value: "unlisted" }, { key: "manual", value: "" }] }] }), /Post 1 video/);
+    expect(within(card).getByText("When").nextSibling).toHaveTextContent("Fri, Jan 8");
+    expect(within(card).getByText("Privacy").nextSibling).toHaveTextContent("Unlisted");
+    expect(within(card).getByText(/You post this one yourself/)).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "Post" })).toBeInTheDocument();
   });
 
   it("follow a job until it ends", async () => {

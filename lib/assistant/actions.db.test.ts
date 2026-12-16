@@ -6,7 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { randomUUID } from "crypto";
 import { NextRequest } from "next/server";
 
-const h = vi.hoisted(() => ({ start: vi.fn(), rerender: vi.fn(), importing: null as null | { afterImport?: () => Promise<string | null>; onFailed?: (w: string) => Promise<void> }, importState: null as object | null, probe: vi.fn(), tier: "pro", maintenance: false, job: null as { status: string; progress: number } | null, me: "", switches: {} as Record<string, { mode: string }>, deleted: [] as string[] }));
+const h = vi.hoisted(() => ({ enqueue: vi.fn(async () => {}), start: vi.fn(), rerender: vi.fn(), importing: null as null | { afterImport?: () => Promise<string | null>; onFailed?: (w: string) => Promise<void> }, importState: null as object | null, probe: vi.fn(), tier: "pro", maintenance: false, job: null as { status: string; progress: number } | null, me: "", switches: {} as Record<string, { mode: string }>, deleted: [] as string[] }));
 vi.mock("@/lib/redis", () => ({ redis: { get: vi.fn(async () => JSON.stringify(h.switches)), set: vi.fn(), del: vi.fn(async () => {}) } }));
 vi.mock("@/lib/feature-maintenance", () => ({ isFeatureUnderMaintenance: vi.fn(async () => h.maintenance), featureMaintenanceGate: vi.fn(async () => null) }));
 vi.mock("@/lib/auth", () => ({ getUserTier: vi.fn(async () => h.tier), getAuthUser: vi.fn(async () => (h.me ? { userId: h.me } : null)) }));
@@ -20,6 +20,7 @@ vi.mock("@/lib/url-import-jobs", () => ({ startUrlImport: vi.fn(async (a: typeof
 vi.mock("@/lib/url-import", async () => ({ isAllowedSourceUrl: (await import("@clipiro/shared/sources")).isAllowedSourceUrl, UNSUPPORTED_LINK_MESSAGE: "That link isn't supported.", probeSourceUrl: h.probe }));
 vi.mock("@/lib/rate-limit", () => ({ rateLimit: vi.fn(async () => ({ allowed: true, remaining: 1 })) }));
 vi.mock("@/lib/notify", () => ({ notify: vi.fn() }));
+vi.mock("@/lib/social/publish-queue", () => ({ enqueuePost: h.enqueue }));
 vi.mock("@/lib/quests", () => ({ markQuestComplete: vi.fn(async () => {}) }));
 vi.mock("@/lib/dashboard-summary-cache", () => ({ invalidateDashboardSummary: vi.fn(async () => {}) }));
 vi.mock("@/lib/asset-zip", () => ({ enqueueAssetZip: vi.fn() }));
@@ -183,6 +184,8 @@ describe("somebody else's", () => {
       ["change_collection", { change: "add", collection: "Mine", clipIds: [c.id] }],
       ["make_clips", { assetId: a.id }],
       ["change_clips", { clipIds: [c.id], layout: "fit" }],
+      ["schedule_posts", { posts: [{ clipId: c.id, platform: "youtube", when: "now" }] }],
+      ["change_posts", { postIds: ["nope"], change: "cancel" }],
       ...(["move", "tag", "archive", "restore"] as const).map((change): [string, Record<string, unknown>] => ["organise_assets", { change, name: "n", assetIds: [a.id] }]),
     ];
     const before = await prisma.assistantAction.count({ where: { userId: me } });
@@ -575,6 +578,129 @@ describe("changing clips (Sprint 4)", () => {
     const q = await project("Theirs", { productType: "auto-clip" }, them);
     const t = await clip(q.id, "Theirs");
     expect((await ask("change_clips", { clipIds: [t.id], layout: "fit" })).card).toBeUndefined();
+  }));
+});
+
+describe("posting (Sprint 5)", () => {
+  const paid = (on = true) => prisma.user.update({ where: { id: me }, data: { subscriptionEndsAt: on ? new Date(Date.now() + 30 * 86_400_000) : null } });
+  const account = (provider: string, userId = me, over: object = {}) =>
+    prisma.socialAccount.create({ data: { userId, provider, providerAccountId: `${provider}-${randomUUID()}`, displayName: `My ${provider}`, accessTokenEnc: "x", ...over } });
+  const readyClip = async (userId = me) => clip((await project("Pod", { productType: "auto-clip" }, userId)).id, "Funding truth", { videoUrl: "https://clipiro-test.s3.amazonaws.com/c.mp4", aspectRatio: "9:16", durationSec: 40 });
+  const rows = () => prisma.clipPublish.findMany({ where: { userId: me }, orderBy: { scheduledFor: "asc" }, include: { socialAccount: true } });
+  beforeEach(async () => {
+    if (!up) return;
+    h.enqueue.mockClear();
+    await prisma.clipPublish.deleteMany({ where: { userId: me } });
+    await prisma.socialAccount.deleteMany({ where: { userId: me } });
+    await paid();
+  });
+
+  it("is for paid plans, like the Social Tracker", here(async () => {
+    await paid(false);
+    await account("youtube");
+    const c = await readyClip();
+    const { card, result } = await ask("schedule_posts", { posts: [{ clipId: c.id, platform: "youtube", when: "now" }] });
+    expect(card).toBeUndefined();
+    expect(result.error).toMatch(/paid plans/);
+  }));
+
+  it("shows every post and posts nothing until the press; then exactly what was shown", here(async () => {
+    await account("youtube");
+    await account("instagram");
+    const c = await readyClip();
+    const tz = "Asia/Kolkata";
+    const { card } = await ask("schedule_posts", { posts: [
+      { clipId: c.id, platform: "youtube", when: "2027-01-08T18:30", title: "Funding", caption: "The money changes who you answer to", hashtags: ["founders", "#startup"], privacy: "unlisted" },
+      { clipId: c.id, platform: "instagram", when: "now", caption: "Watch this" },
+    ] }, ctx({ tz, now: new Date("2027-01-01T06:00:00Z") }));
+    expect(card).toMatchObject({ kind: "schedulePosts", status: "pending", items: [{ label: "Funding truth", detail: "YouTube · My youtube" }, { detail: "Instagram · My instagram" }] });
+    expect(card!.items[0]!.facts).toEqual([
+      { key: "when", value: "2027-01-08T13:00:00.000Z" }, // 6:30 pm in India
+      { key: "title", value: "Funding" }, { key: "caption", value: "The money changes who you answer to" }, { key: "hashtags", value: "#founders #startup" }, { key: "privacy", value: "unlisted" },
+    ]);
+    expect(card!.items[1]!.facts).toContainEqual({ key: "manual", value: "" }); // Meta isn't approved: theirs to post
+    expect(await rows()).toHaveLength(0);
+
+    const done = got(await confirmAction(ctx(), card!.id));
+    expect(done.status).toBe("done");
+    const made = await rows();
+    expect(made.map((r) => [r.socialAccount.provider, r.status, r.caption, r.privacy, r.title])).toEqual([
+      ["instagram", "awaiting_manual", "Watch this", "public", null],
+      ["youtube", "pending", "The money changes who you answer to", "unlisted", "Funding"],
+    ]);
+    expect(made[1]!.scheduledFor!.toISOString()).toBe("2027-01-08T13:00:00.000Z");
+    expect(made[1]!.hashtags).toEqual(["#founders", "#startup"]);
+    expect(h.enqueue).not.toHaveBeenCalled(); // nothing for YouTube to send yet
+    expect(done.items.map((i) => i.facts?.find((f) => f.key === "status")?.value)).toEqual(["scheduled", "your_turn"]);
+    // Pressing again posts nothing more.
+    await confirmAction(ctx(), card!.id);
+    expect(await rows()).toHaveLength(2);
+  }));
+
+  it("posting now to YouTube goes out, and the card follows it", here(async () => {
+    await account("youtube");
+    const c = await readyClip();
+    const { card } = await ask("schedule_posts", { posts: [{ clipId: c.id, platform: "youtube", when: "now" }] });
+    expect(got(await confirmAction(ctx(), card!.id))).toMatchObject({ status: "running" });
+    expect(h.enqueue).toHaveBeenCalledTimes(1);
+    await prisma.clipPublish.updateMany({ where: { userId: me }, data: { status: "linked", permalink: "https://youtu.be/x", publishedAt: new Date() } });
+    expect(got(await readAction(me, card!.id))).toMatchObject({ status: "done", items: [{ state: "done", facts: expect.arrayContaining([{ key: "status", value: "posted" }]) }] });
+  }));
+
+  it("several at good times land on different days, in their time zone", here(async () => {
+    await account("youtube");
+    const clips = [await readyClip(), await readyClip(), await readyClip()];
+    const { card } = await ask("schedule_posts", { posts: clips.map((c) => ({ clipId: c.id, platform: "youtube", when: "best" })) }, ctx({ tz: "Asia/Kolkata", now: new Date("2027-01-01T06:00:00Z") }));
+    expect(card!.items.map((i) => i.facts![0]!.value)).toEqual(["2027-01-02T12:30:00.000Z", "2027-01-03T12:30:00.000Z", "2027-01-04T12:30:00.000Z"]);
+  }));
+
+  it("says no before making a card: their accounts and clips only, connected, the daily limit, a real time", here(async () => {
+    const mine = await account("youtube");
+    const c = await readyClip();
+    const theirs = await account("youtube", them);
+    const theirClip = await readyClip(them);
+    const cases: Record<string, unknown>[] = [
+      { clipId: c.id, accountId: theirs.id, when: "now" },
+      { clipId: theirClip.id, accountId: mine.id, when: "now" },
+      { clipId: c.id, platform: "facebook", when: "now" },
+      { clipId: c.id, platform: "youtube", when: "yesterday" },
+      { clipId: c.id, platform: "youtube", when: "2020-01-01T10:00" },
+    ];
+    for (const post of cases) {
+      const { card, result } = await ask("schedule_posts", { posts: [post] });
+      expect(card?.items ?? [], JSON.stringify(post)).toHaveLength(0);
+      if (!card) expect(result.error).toBeTruthy();
+    }
+    await prisma.socialAccount.update({ where: { id: mine.id }, data: { status: "needs_reauth" } });
+    expect((await ask("schedule_posts", { posts: [{ clipId: c.id, platform: "youtube", when: "now" }] })).result.error).toMatch(/reconnect/i);
+    await prisma.socialAccount.update({ where: { id: mine.id }, data: { status: "active" } });
+    expect((await ask("schedule_posts", { posts: Array.from({ length: 11 }, () => ({ clipId: c.id, platform: "youtube", when: "best" })) })).result.error).toMatch(/at a time|a day/);
+  }));
+
+  it("edits, retries and cancels, only what fits, and never a post that has gone out", here(async () => {
+    const yt = await account("youtube");
+    const c = await readyClip();
+    const later = new Date(Date.now() + 3 * 86_400_000);
+    const [sched, failed, posted] = await Promise.all([
+      prisma.clipPublish.create({ data: { userId: me, clipId: c.id, socialAccountId: yt.id, scheduledFor: later, caption: "old" } }),
+      prisma.clipPublish.create({ data: { userId: me, clipId: c.id, socialAccountId: yt.id, scheduledFor: new Date(Date.now() - 86_400_000), status: "failed", failureReason: "x" } }),
+      prisma.clipPublish.create({ data: { userId: me, clipId: c.id, socialAccountId: yt.id, scheduledFor: new Date(Date.now() - 86_400_000), status: "linked" } }),
+    ]);
+    const edit = (await ask("change_posts", { postIds: [sched.id, posted.id], change: "edit", caption: "new words" })).card!;
+    expect(edit.items.map((i) => i.id)).toEqual([sched.id]);
+    expect((await prisma.clipPublish.findUniqueOrThrow({ where: { id: sched.id } })).caption).toBe("old");
+    got(await confirmAction(ctx(), edit.id));
+    expect((await prisma.clipPublish.findUniqueOrThrow({ where: { id: sched.id } })).caption).toBe("new words");
+
+    const retry = (await ask("change_posts", { postIds: [failed.id], change: "retry" })).card!;
+    got(await confirmAction(ctx(), retry.id));
+    expect((await prisma.clipPublish.findUniqueOrThrow({ where: { id: failed.id } })).status).toBe("pending");
+    expect(h.enqueue).toHaveBeenCalledWith(failed.id);
+
+    const cancel = (await ask("change_posts", { postIds: [sched.id, posted.id], change: "cancel" })).card!;
+    expect(cancel.items.map((i) => i.id)).toEqual([sched.id]);
+    got(await confirmAction(ctx(), cancel.id));
+    expect(await prisma.clipPublish.count({ where: { id: { in: [sched.id, posted.id] } } })).toBe(1);
   }));
 });
 

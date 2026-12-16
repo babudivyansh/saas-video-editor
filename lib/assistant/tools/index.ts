@@ -1,5 +1,6 @@
 import type { FunctionDeclaration } from "@google/generative-ai";
 import { getUserTier } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 import { isFeatureUnderMaintenance } from "@/lib/feature-maintenance";
 import { FEATURE_MAINTENANCE_MESSAGE, isMaintenanceFeatureId } from "@/lib/feature-maintenance-registry";
 import { PLAN_NAME, tierAtLeast } from "@/lib/plans/tiers";
@@ -12,6 +13,7 @@ import { MAKE_CLIPS_TOOLS } from "./make-clips";
 import { NAVIGATE_TOOLS } from "./navigate";
 import { ORGANISE_TOOLS } from "./organise";
 import { POSTING_TOOLS } from "./posting";
+import { POST_TOOLS } from "./posts";
 import { PROJECT_TOOLS } from "./projects";
 import { isActTool, TOOL_LEVELS, type ReadTool, type Tool, type ToolContext, type ToolOutcome } from "./types";
 
@@ -35,7 +37,7 @@ export function buildRegistry(...areas: Record<string, Tool>[]): Record<string, 
   return all;
 }
 
-export const TOOLS = buildRegistry(PROJECT_TOOLS, CAPTION_TOOLS, POSTING_TOOLS, AUTOCLIP_TOOLS, NAVIGATE_TOOLS, ACCOUNT_TOOLS, ORGANISE_TOOLS, MAKE_CLIPS_TOOLS, CHANGE_CLIPS_TOOLS, DELETE_TOOLS);
+export const TOOLS = buildRegistry(PROJECT_TOOLS, CAPTION_TOOLS, POSTING_TOOLS, AUTOCLIP_TOOLS, NAVIGATE_TOOLS, ACCOUNT_TOOLS, ORGANISE_TOOLS, MAKE_CLIPS_TOOLS, CHANGE_CLIPS_TOOLS, POST_TOOLS, DELETE_TOOLS);
 
 type Who = Pick<ToolContext, "client" | "canAct">;
 /** A tool that changes something doesn't exist for someone actions are switched off for. */
@@ -52,6 +54,12 @@ export function findTool(ctx: Who, name: string, tools: Record<string, Tool> = T
   return tool && offeredTo(tool, ctx) ? tool : undefined;
 }
 
+/** The same test as the Social Tracker's routes (requireSubscriber in lib/auth.ts). */
+async function subscribed(userId: string): Promise<boolean> {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { subscriptionEndsAt: true } });
+  return !!user?.subscriptionEndsAt && user.subscriptionEndsAt > new Date();
+}
+
 /**
  * Why this tool may not be used now, or null. These calls don't pass through
  * proxy.ts, so its per-feature maintenance switch is checked here.
@@ -59,6 +67,7 @@ export function findTool(ctx: Who, name: string, tools: Record<string, Tool> = T
 export async function blocked(ctx: ToolContext, tool: Tool): Promise<string | null> {
   if (isActTool(tool) && !ctx.canAct) return "Clipiro AI can't change anything right now.";
   if (tool.feature && !ctx.isAdmin && (await isFeatureUnderMaintenance(tool.feature))) return FEATURE_MAINTENANCE_MESSAGE;
+  if (tool.needsSubscription && !(await subscribed(ctx.userId))) return "Posting from Clipiro is on paid plans. Call open_page billing-plans.";
   if (tool.minTier && !tierAtLeast(await getUserTier(ctx.userId), tool.minTier)) {
     return ctx.client === "android" ? "That isn't available on this person's plan." : `That needs the ${PLAN_NAME[tool.minTier]} plan or higher.`;
   }

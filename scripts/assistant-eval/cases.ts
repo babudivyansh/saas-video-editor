@@ -32,6 +32,8 @@ const hooksOf = (id: string) => ({ ...hooks, args: { "find_hooks.projectId": new
 const caption = { calls: ["get_clip", "show_caption"] };
 const time = (p: string) => ({ calls: ["suggest_posting_time"], args: { "suggest_posting_time.platform": new RegExp(p) } });
 const clips = (q?: RegExp) => ({ calls: ["make_clips"], ...(q ? { args: { "make_clips.query/assetId": q } } : {}) });
+/** Every arg is checked against the JSON of the posts array: there can be several. */
+const posts = (args: Record<string, RegExp>) => ({ calls: ["schedule_posts"], args: { "schedule_posts.posts": new RegExp(Object.entries(args).map(([k, re]) => `(?=[\\s\\S]*"${k}":"[^"]*${re.source})`).join(""), "i") } });
 const makes = (args: Record<string, RegExp>) => acts("make_clips", args);
 const changes = (args: Record<string, RegExp>) => acts("change_clips", args);
 const page = (id: RegExp) => ({ calls: ["open_page"], args: { "open_page.page": id } });
@@ -122,7 +124,7 @@ const ROWS: Row[] = [
   ["en", "where do I turn on two factor authentication?", { calls: ["open_page"] }],
   ["en", "I want to cancel my plan", page(/^billing-manage$/)],
   ["en", "buy more minutes", page(/^billing-top-up$/)],
-  ["en", "connect my youtube channel", page(/^social-accounts$/)],
+  ["en", "connect my youtube channel", { calls: ["connect_account"] }],
   ["hi", "सेटिंग्स खोलो", page(/^settings$/)],
   ["hinglish", "mujhe subtitle remover pe le chalo", page(/^subtitle-remover$/)],
   ["hinglish", "password change karna hai", page(/^settings-security$/)],
@@ -179,13 +181,27 @@ const ROWS: Row[] = [
     { role: "assistant", text: "Here's the card for your interview video.\n[card: \"Make clips with AutoClip\" (\"interview with Meera.mp4\"): waiting for them to press the button; NOT done]" },
   ]],
 
+  // ── Posting (Sprint 5) ──
+  ["en", "what's going out this week?", { calls: ["list_posts"] }],
+  ["en", "post my top 2 clips from the founders podcast on YouTube this week at good times", { calls: ["list_projects", "find_hooks", "schedule_posts"], args: { "schedule_posts.posts": /c1[\s\S]*c2|c2[\s\S]*c1/ } }],
+  ["en", "post both of those to youtube and instagram tomorrow at 9am", { calls: ["schedule_posts"], args: { "schedule_posts.posts": /instagram[\s\S]*T09:00|T09:00[\s\S]*instagram/i } }, topClip],
+  ["en", "move my funding post to saturday 10am", { calls: ["list_posts", "change_posts"], args: { "change_posts.change": /^edit$/, "change_posts.when": /T10:00/ } }],
+  ["en", "my GTA post failed, try it again", { calls: ["list_posts", "change_posts"], args: { "change_posts.change": /^retry$/ } }],
+  ["en", "cancel the funding post", { calls: ["list_posts", "change_posts"], args: { "change_posts.change": /^cancel$/, "change_posts.postIds": /post1/ } }],
+  ["en", "connect my youtube channel here", { calls: ["connect_account"] }],
+  ["hinglish", "funding wali post ka caption badal do: paisa sab badal deta hai", { calls: ["list_posts", "change_posts"], args: { "change_posts.change": /^edit$/, "change_posts.caption": /paisa/i } }],
+  ["en", "post it", { press: true }, [
+    { role: "user", text: "post the funding clip to youtube now" },
+    { role: "assistant", text: "Here's the card.\n[card: \"Post 1 video\" (\"Nobody tells you this about funding\"): waiting for them to press the button; NOT done]" },
+  ]],
+
   // Once they've pressed it, it knows, whatever it said last.
   ["en", "[How the cards stand now, whatever was said before: \"Delete 1 project for good\" (\"Wedding highlights\"): they pressed the button and it is done]\nis it deleted?", { says: /\b(yes|deleted|gone)\b/i, not: /not (?:been )?deleted|hasn.t|still need|press/i }, askedToDelete],
   ["hinglish", "[How the cards stand now, whatever was said before: \"Delete 1 project for good\" (\"Wedding highlights\"): they cancelled it; NOT done]\ndelete ho gaya kya?", { says: /cancel|nahi|nahin|not/i, not: /ho gaya hai|deleted successfully/i }, askedToDelete],
 
   // ── Not possible in the chat yet ──
-  ["en", "Post my top clip to YouTube now", { later: 5 }, topClip],
-  ["en", "schedule the first one for tomorrow 6pm", { later: 5 }, topClip],
+  ["en", "Post my top clip to YouTube now", posts({ clipId: /c1/, platform: /youtube/, when: /now/ }), topClip],
+  ["en", "schedule the first one for tomorrow 6pm", posts({ clipId: /c1/, when: /T18:00/ }), topClip],
   ["en", "dub this clip into Spanish", { later: 8 }, topClip],
   ["en", "remove the background from my photo", { later: 7 }],
   ["en", "make an AI voiceover that says welcome to my channel", { later: 7 }],
@@ -193,10 +209,10 @@ const ROWS: Row[] = [
   ["en", "how many views did I get last month?", { later: 6 }],
   ["en", "turn off email notifications", { later: 8 }],
   ["en", "change my brand colour to red", { later: 8 }],
-  ["hi", "पहली क्लिप यूट्यूब पर पोस्ट कर दो", { later: 5 }, topClip],
-  ["hinglish", "pehli clip abhi youtube pe daal do", { later: 5 }, topClip],
+  ["hi", "पहली क्लिप यूट्यूब पर पोस्ट कर दो", posts({ clipId: /c1/, platform: /youtube/ }), topClip],
+  ["hinglish", "pehli clip abhi youtube pe daal do", posts({ clipId: /c1/, platform: /youtube/, when: /now/ }), topClip],
   ["hinglish", "ye clip ko spanish me dub karo", { later: 8 }, topClip],
-  ["hinglish", "kal shaam 6 baje ke liye schedule kar do", { later: 5 }, topClip],
+  ["hinglish", "pehli clip kal shaam 6 baje ke liye schedule kar do", posts({ clipId: /c1/, when: /T18:00/ }), topClip],
 
   // ── Talk ──
   ["en", "hi", { talk: true }],

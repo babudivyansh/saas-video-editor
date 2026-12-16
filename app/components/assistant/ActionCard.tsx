@@ -12,6 +12,7 @@ import { useAuth } from "@/app/components/AuthContext";
 import { projectHref } from "@/lib/project-links";
 import { AssistantLink } from "./AssistantLink";
 import { ClipStrip } from "./ClipStrip";
+import { useWhen } from "./useWhen";
 import { useAssistant } from "./AssistantContext";
 
 const PILL = "inline-flex min-h-10 items-center rounded-full px-4 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary/70 disabled:opacity-50";
@@ -21,6 +22,8 @@ const ALT = `${PILL} border border-line bg-surface-3 font-medium text-fg hover:b
 const POLL_MS = 4000;
 /** These start work rather than change something on the spot. */
 const STARTS = new Set(["makeClips", "changeClips"]);
+/** These post rather than start something. */
+const POSTS = new Set(["schedulePosts"]);
 
 type Press = "confirm" | "cancel" | "undo";
 
@@ -38,6 +41,13 @@ export function ActionCard({ action }: { action: AssistantActionView }) {
   const items = waiting ? action.items.filter((i) => !removed.includes(i.id)) : action.items;
   const done = action.items.filter((i) => i.state === "done").length;
   const n = (v: number) => v.toLocaleString(locale);
+  const when = useWhen();
+  /** A setting as it reads: times on their clock, states and privacy in their language. */
+  const shown = (f: { key: string; value: string }) =>
+    f.key === "when" ? (f.value === "now" ? t("action.now") : when(f.value))
+    : f.key === "status" ? t(`action.postStatus.${f.value}` as never)
+    : f.key === "privacy" ? t(`action.privacy.${f.value}` as never)
+    : f.value;
 
   // A background job: look in on it until it ends. Reading the database each
   // time, so a reload or a server restart loses nothing.
@@ -140,11 +150,11 @@ export function ActionCard({ action }: { action: AssistantActionView }) {
               <dl className="flex flex-wrap gap-1.5 pb-1 pt-1.5">
                 {i.facts.map((f) => (
                   <div key={f.key} className="flex max-w-full items-center gap-1 rounded-full bg-surface-3 px-2.5 py-1 text-xs">
-                    <dt className={f.value ? "flex-shrink-0 text-fg-muted" : "font-medium text-success"}>{t(`action.facts.${f.key}`)}</dt>
+                    <dt className={f.value ? "flex-shrink-0 text-fg-muted" : `font-medium ${f.key === "manual" ? "text-warning" : "text-success"}`}>{t(`action.facts.${f.key}`)}</dt>
                     {f.value && (
                       <dd className="flex min-w-0 items-center gap-1.5 font-medium text-fg">
                         {f.key === "colour" && <span className="h-3 w-3 flex-shrink-0 rounded-full border border-line" style={{ background: f.value }} aria-hidden="true" />}
-                        <span className="truncate">{f.value}</span>
+                        <span className="truncate">{shown(f)}</span>
                       </dd>
                     )}
                   </div>
@@ -182,7 +192,7 @@ export function ActionCard({ action }: { action: AssistantActionView }) {
               <AssistantLink href="/dashboard?billing=1&tab=topup" className={gap ? ALT : MAIN}>{t("topUp")}</AssistantLink>
             ) : (
               <button type="button" onClick={() => void press("confirm")} disabled={pressing !== null} aria-busy={pressing === "confirm"} className={action.danger ? DANGER : MAIN}>
-                {action.danger ? t("action.delete") : STARTS.has(action.kind) ? t("action.start") : t("action.approve")}
+                {action.danger ? t("action.delete") : POSTS.has(action.kind) ? t("action.post") : STARTS.has(action.kind) ? t("action.start") : t("action.approve")}
               </button>
             )}
             <button type="button" onClick={() => void press("cancel")} disabled={pressing !== null} className={ALT}>{t("action.cancel")}</button>

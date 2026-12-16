@@ -469,11 +469,15 @@
     "creditsLast30": "গত ৩০ দিনে ব্যবহৃত ক্রেডিট",
     "seeUsage": "ব্যবহার দেখুন",
     "topUp": "টপ আপ করুন",
+    "openPosts": "পোস্ট খুলুন",
+    "connected": "যুক্ত হয়েছে। এখন এখান থেকেই পোস্ট করতে পারবেন।",
+    "connectFailed": "যুক্ত হয়নি। আবার চেষ্টা করুন।",
     "suggestUpload": "Shorts বানাতে একটি ভিডিও আপলোড করুন",
     "suggestLink": "লিংক থেকে Shorts বানান",
     "suggestHow": "AutoClip কীভাবে কাজ করে?",
     "suggestCaption": "আমার সেরা ক্লিপের জন্য ক্যাপশন লেখো",
     "suggestFailed": "আমার শেষ ভিডিওটি ব্যর্থ হলো কেন?",
+    "suggestPosts": "আগামী এক দিনে কী পোস্ট হবে?",
     "shortsFromThis": "এই ভিডিও থেকে Shorts বানাও",
     "linkStart": "এই লিংক থেকে Shorts বানাও:",
     "attach": "ভিডিও যোগ করুন",
@@ -502,6 +506,10 @@
         "deleteProjects": "{count}টি প্রজেক্ট ও ভেতরের সবকিছু মুছুন",
         "deleteClips": "{count}টি ক্লিপ মুছুন",
         "deleteAssets": "{count}টি ফাইল মুছুন",
+        "schedulePosts": "{count, plural, one {#টি ভিডিও পোস্ট করুন} other {#টি ভিডিও পোস্ট করুন}}",
+        "editPosts": "{count, plural, one {#টি পোস্ট বদলান} other {#টি পোস্ট বদলান}}",
+        "retryPosts": "{count, plural, one {#টি পোস্ট আবার চেষ্টা করুন} other {#টি পোস্ট আবার চেষ্টা করুন}}",
+        "cancelPosts": "{count, plural, one {#টি পোস্ট বাতিল করুন} other {#টি পোস্ট বাতিল করুন}}",
         "makeClips": "ক্লিপ বানান",
         "changeClips": "{count, plural, one {#টি ক্লিপ বদলান} other {#টি ক্লিপ বদলান}} এবং আবার রেন্ডার করুন"
       },
@@ -538,6 +546,21 @@
       "costCredits": "{amount} AI ক্রেডিট",
       "total": "মোট: {amount}",
       "pressFailed": "Clipiro-র সঙ্গে যোগাযোগ করা যায়নি। আবার চেষ্টা করুন।",
+      "post": "পোস্ট করুন",
+      "now": "এখন",
+      "postStatus": {
+        "scheduled": "নির্ধারিত",
+        "posting": "পোস্ট হচ্ছে",
+        "posted": "পোস্ট হয়েছে",
+        "failed": "ব্যর্থ",
+        "your_turn": "আপনার পালা",
+        "missed": "মিস হয়েছে"
+      },
+      "privacy": {
+        "public": "পাবলিক",
+        "unlisted": "আনলিস্টেড",
+        "private": "প্রাইভেট"
+      },
       "start": "শুরু করুন",
       "payGap": "{minutes} মিনিট ও {credits} ক্রেডিট ব্যবহার করুন",
       "payCredits": "{credits} ক্রেডিট ব্যবহার করুন",
@@ -555,7 +578,14 @@
         "captions": "ক্যাপশন",
         "colour": "রং",
         "focus": "যা খুঁজতে হবে",
-        "free": "বিনামূল্যে: আগেই দাম দেওয়া বা নমুনা"
+        "free": "বিনামূল্যে: আগেই দাম দেওয়া বা নমুনা",
+        "when": "কখন",
+        "title": "শিরোনাম",
+        "caption": "ক্যাপশন",
+        "hashtags": "হ্যাশট্যাগ",
+        "privacy": "প্রাইভেসি",
+        "manual": "এটি আপনি নিজে পোস্ট করবেন; আমরা মনে করিয়ে দেব",
+        "status": "অবস্থা"
       }
     }
   }

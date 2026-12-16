@@ -20,8 +20,10 @@ async function handleGET(req: NextRequest, { params }: { params: Promise<{ provi
   // ?client=app (the phone, via /api/mobile/v1/social/connect): the callback
   // sends the browser back into the app instead of to this dashboard.
   const client = req.nextUrl.searchParams.get("client") === "app" ? "app" : "web";
+  // ?back=assistant: started from Clipiro AI, so the callback returns to the chat.
+  const back = client === "web" && req.nextUrl.searchParams.get("back") === "assistant" ? "assistant" : undefined;
   try {
-    const { url, nonce } = await buildAuthUrl(auth.userId, provider as ProviderId, client);
+    const { url, nonce } = await buildAuthUrl(auth.userId, provider as ProviderId, client, back);
     const res = NextResponse.json({ url });
     // The web callback only honours the state in the browser holding this
     // (lib/social/oauth.ts). The app's callback is bound by its Bearer

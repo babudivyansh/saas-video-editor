@@ -469,11 +469,15 @@
     "creditsLast30": "Créditos usados en los últimos 30 días",
     "seeUsage": "Ver uso",
     "topUp": "Recargar",
+    "openPosts": "Abrir publicaciones",
+    "connected": "Conectada. Ya puedes publicar desde aquí.",
+    "connectFailed": "No se conectó. Inténtalo de nuevo.",
     "suggestUpload": "Sube un vídeo para hacer Shorts",
     "suggestLink": "Hacer Shorts desde un enlace",
     "suggestHow": "¿Cómo funciona AutoClip?",
     "suggestCaption": "Escribe un texto para mi mejor clip",
     "suggestFailed": "¿Por qué falló mi último vídeo?",
+    "suggestPosts": "¿Qué se publica en las próximas 24 horas?",
     "shortsFromThis": "Haz Shorts con este vídeo",
     "linkStart": "Haz Shorts con este enlace:",
     "attach": "Adjuntar un vídeo",
@@ -502,6 +506,10 @@
         "deleteProjects": "Eliminar proyectos y todo su contenido ({count})",
         "deleteClips": "Eliminar clips ({count})",
         "deleteAssets": "Eliminar archivos ({count})",
+        "schedulePosts": "{count, plural, one {Publicar # vídeo} other {Publicar # vídeos}}",
+        "editPosts": "{count, plural, one {Cambiar # publicación} other {Cambiar # publicaciones}}",
+        "retryPosts": "{count, plural, one {Reintentar # publicación} other {Reintentar # publicaciones}}",
+        "cancelPosts": "{count, plural, one {Cancelar # publicación} other {Cancelar # publicaciones}}",
         "makeClips": "Crear clips",
         "changeClips": "{count, plural, one {Cambiar # clip} other {Cambiar # clips}} y volver a renderizar"
       },
@@ -538,6 +546,21 @@
       "costCredits": "{amount} créditos de IA",
       "total": "Total: {amount}",
       "pressFailed": "No se pudo conectar con Clipiro. Inténtalo de nuevo.",
+      "post": "Publicar",
+      "now": "Ahora",
+      "postStatus": {
+        "scheduled": "Programada",
+        "posting": "Publicando",
+        "posted": "Publicada",
+        "failed": "Falló",
+        "your_turn": "Te toca",
+        "missed": "Perdida"
+      },
+      "privacy": {
+        "public": "Pública",
+        "unlisted": "No listada",
+        "private": "Privada"
+      },
       "start": "Empezar",
       "payGap": "Usar {minutes} minutos y {credits} créditos",
       "payCredits": "Usar {credits} créditos",
@@ -555,7 +578,14 @@
         "captions": "Subtítulos",
         "colour": "Color",
         "focus": "Buscar",
-        "free": "Gratis: ya pagado o de muestra"
+        "free": "Gratis: ya pagado o de muestra",
+        "when": "Cuándo",
+        "title": "Título",
+        "caption": "Texto",
+        "hashtags": "Hashtags",
+        "privacy": "Privacidad",
+        "manual": "Esta la publicas tú; te lo recordaremos",
+        "status": "Estado"
       }
     }
   }

@@ -95,6 +95,26 @@ Object.assign(ANSWERS, {
     const items = named(a);
     return { result: items.length ? { waiting: `Change ${items.length} clips and render again`, items, note: WAITING } : { error: "None of those exist on this person's account. Look them up first." } };
   },
+  list_posts: () => ({
+    result: {
+      accounts: [{ id: "yt1", platform: "youtube", name: "Founders Pod", connected: true, postsByItself: true }, { id: "ig1", platform: "instagram", name: "@founderspod", connected: true, postsByItself: false }],
+      posts: [
+        { id: "post1", title: "Nobody tells you this about funding", platform: "youtube", account: "Founders Pod", status: "scheduled", at: "Friday 2026-12-18T18:00", caption: "The money changes who you answer to", canChange: true },
+        { id: "post2", title: "Impossible escape", platform: "youtube", account: "Founders Pod", status: "failed", at: "Monday 2026-12-14T18:00", caption: "Five stars, no car", canChange: false },
+      ],
+    },
+  }),
+  connect_account: () => ({ result: { shown: true, note: "They press the button and sign in themselves. Nothing is connected until they do." } }),
+  schedule_posts: (a: Record<string, unknown>) => {
+    const posts = Array.isArray(a.posts) ? (a.posts as Record<string, unknown>[]) : [];
+    const items = posts.flatMap((p) => CLIPS.find((c) => c.id === p.clipId)?.title ?? []);
+    if (posts.some((p) => p.platform === "facebook")) return { result: { error: "No Facebook account is connected. Call connect_account." } };
+    return { result: items.length && items.length === posts.length ? { waiting: `Post ${items.length} videos`, items, note: WAITING } : { error: "Each post needs a clipId or an assetId from another tool." } };
+  },
+  change_posts: (a: Record<string, unknown>) => {
+    const ids = [a.postIds].flat().filter((x) => x === "post1" || x === "post2");
+    return { result: ids.length ? { waiting: `${a.change} ${ids.length} posts`, items: ids, note: WAITING } : { error: "No such post. Look with list_posts." } };
+  },
   delete_items: (a: Record<string, unknown>) => {
     const items = named(a);
     return { result: items.length ? { waiting: `Delete ${items.length} for good`, items, note: WAITING } : { error: "None of those exist on this person's account. Look them up first." } };

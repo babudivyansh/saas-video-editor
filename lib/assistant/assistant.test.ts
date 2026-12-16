@@ -204,7 +204,7 @@ describe("the registry", () => {
 
   it("has tools that change things only for someone that's switched on for", () => {
     const changing = Object.entries(TOOLS).filter(([, t]) => t.level !== "read").map(([n]) => n);
-    expect(changing.sort()).toEqual(["change_clips", "change_collection", "delete_items", "duplicate_project", "make_clips", "organise_assets", "rename_item", "set_favourite"]);
+    expect(changing.sort()).toEqual(["change_clips", "change_collection", "change_posts", "delete_items", "duplicate_project", "make_clips", "organise_assets", "rename_item", "schedule_posts", "set_favourite"]);
     // Setting a run up is for those who can't start one; nobody is offered both.
     const offered = (canAct: boolean) => declarationsFor({ client: "web", canAct }).map((d) => d.name);
     expect(offered(true)).toEqual(expect.arrayContaining(changing));
@@ -220,7 +220,7 @@ describe("the registry", () => {
     expect(() => buildRegistry(act({ level: "undo" }))).toThrow(/no undo/);
     expect(() => buildRegistry(act({ level: "approve", undo: vi.fn() }))).toThrow(/has undo/);
     // Only small things happen without a press. Anything added here needs thinking about.
-    expect(Object.entries(TOOLS).filter(([, t]) => t.level === "approve").map(([n]) => n)).toEqual(["make_clips", "change_clips", "delete_items"]);
+    expect(Object.entries(TOOLS).filter(([, t]) => t.level === "approve").map(([n]) => n)).toEqual(["make_clips", "change_clips", "schedule_posts", "change_posts", "delete_items"]);
     expect(Object.values(TOOLS).every((t) => !("run" in t) || t.level === "read")).toBe(true);
   });
 
@@ -413,5 +413,16 @@ describe("withChatFallback", () => {
   it("passes other errors straight through", async () => {
     const start = () => ({ getHistory: () => [], sendMessageStream: vi.fn(async () => { throw new Error("[500] boom"); }) });
     await expect(withChatFallback(start, []).sendMessageStream("hi")).rejects.toThrow("boom");
+  });
+});
+
+describe("times on their clock", () => {
+  it("reads a wall-clock time in their zone, across DST", async () => {
+    const { zonedToUtc, localNow } = await import("./tools/time");
+    expect(zonedToUtc("2027-01-08T18:30", "Asia/Kolkata")!.toISOString()).toBe("2027-01-08T13:00:00.000Z");
+    expect(zonedToUtc("2027-07-04T09:00", "America/New_York")!.toISOString()).toBe("2027-07-04T13:00:00.000Z");
+    expect(zonedToUtc("2027-01-04T09:00", "America/New_York")!.toISOString()).toBe("2027-01-04T14:00:00.000Z");
+    expect(zonedToUtc("next friday", "UTC")).toBeNull();
+    expect(localNow(new Date("2027-01-08T13:00:00Z"), "Asia/Kolkata")).toBe("Friday 2027-01-08T18:30");
   });
 });

@@ -674,11 +674,15 @@
     "creditsLast30": "Credits used in the last 30 days",
     "seeUsage": "See usage",
     "topUp": "Top up",
+    "openPosts": "Open posts",
+    "connected": "Connected. You can post to it from here now.",
+    "connectFailed": "That didn't connect. Try again.",
     "suggestUpload": "Upload a video to make Shorts from",
     "suggestLink": "Make Shorts from a link",
     "suggestHow": "How does AutoClip work?",
     "suggestCaption": "Write a caption for my best clip",
     "suggestFailed": "Why did my last video fail?",
+    "suggestPosts": "What's going out in the next day?",
     "shortsFromThis": "Make Shorts from this video",
     "linkStart": "Make Shorts from this link:",
     "attach": "Attach a video",
@@ -707,6 +711,10 @@
         "deleteProjects": "Delete {count, plural, one {# project} other {# projects}} and everything inside",
         "deleteClips": "Delete {count, plural, one {# clip} other {# clips}}",
         "deleteAssets": "Delete {count, plural, one {# file} other {# files}}",
+        "schedulePosts": "{count, plural, one {Post # video} other {Post # videos}}",
+        "editPosts": "{count, plural, one {Change # post} other {Change # posts}}",
+        "retryPosts": "{count, plural, one {Try # post again} other {Try # posts again}}",
+        "cancelPosts": "{count, plural, one {Cancel # post} other {Cancel # posts}}",
         "makeClips": "Make clips",
         "changeClips": "{count, plural, one {Change # clip} other {Change # clips}} and render again"
       },
@@ -743,6 +751,21 @@
       "costCredits": "{amount} AI credits",
       "total": "Total: {amount}",
       "pressFailed": "Couldn’t reach Clipiro. Try again.",
+      "post": "Post",
+      "now": "Now",
+      "postStatus": {
+        "scheduled": "Scheduled",
+        "posting": "Posting",
+        "posted": "Posted",
+        "failed": "Failed",
+        "your_turn": "Your turn",
+        "missed": "Missed"
+      },
+      "privacy": {
+        "public": "Public",
+        "unlisted": "Unlisted",
+        "private": "Private"
+      },
       "start": "Start",
       "payGap": "Use {minutes} minutes and {credits} credits",
       "payCredits": "Use {credits} credits",
@@ -760,7 +783,14 @@
         "captions": "Captions",
         "colour": "Colour",
         "focus": "Look for",
-        "free": "Free: already paid for or a sample"
+        "free": "Free: already paid for or a sample",
+        "when": "When",
+        "title": "Title",
+        "caption": "Caption",
+        "hashtags": "Hashtags",
+        "privacy": "Privacy",
+        "manual": "You post this one yourself; we'll remind you",
+        "status": "Status"
       }
     }
   }

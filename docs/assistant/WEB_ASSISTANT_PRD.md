@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Version | 1.5 |
+| Version | 1.6 |
 | Date | 2026-12-14 |
-| Status | Approved 2026-12-14, decisions D1–D6 as recommended. Sprints 1 to 3 are merged (PRs #587, #588, #589). **Sprint 4 is built** (branch `feat/web-assistant-s4`, on top of Sprint 3). Progress is in section 12. |
+| Status | Approved 2026-12-14, decisions D1–D6 as recommended. Sprints 1 to 3 are merged (PRs #587, #588, #589). Sprint 4 is in PR #590. **Sprint 5 is built** (branch `feat/web-assistant-s5`, on top of Sprint 4). Progress is in section 12. |
 | Checked against | `origin/main` at `018f3068` (PR #584 merged) |
 
 How to read the claims: **[V]** was checked in the code. **[A]** is an assumption or estimate. **[R]** is a recommendation that needs your approval.
@@ -339,9 +339,9 @@ Nine sprints of one week each, for one engineer **[A]**. Every sprint ends in on
 | **1. Foundation** | Web can talk to the assistant safely; model chosen | none, hidden | ✅ Done, merged 2026-12-14 (PR #587) |
 | **2. Chat on the web** | People can chat, find things and get help | **Release 1** | ✅ Built 2026-12-14 (PR #588). Open to admins; rollout is yours to start |
 | **3. Approvals and Undo** | The safety system, plus small reversible changes | admins only | ✅ Merged 2026-12-14 (PR #589). Admins only |
-| **4. AutoClip and clips** | Video to finished clips inside the chat | **Release 2** | ✅ Built 2026-12-15. Admins only; rollout is yours to start |
-| **5. Posting** | Schedule and post by asking | none, admins only | Next |
-| **6. Analytics** | Answers about accounts and posts | **Release 3** | |
+| **4. AutoClip and clips** | Video to finished clips inside the chat | **Release 2** | ✅ Built 2026-12-15 (PR #590). Admins only; rollout is yours to start |
+| **5. Posting** | Schedule and post by asking | none, admins only | ✅ Built 2026-12-16. Admins only |
+| **6. Analytics** | Answers about accounts and posts | **Release 3** | Next |
 | **7. AI and free tools** | Every image, audio and video tool | none, admins only | |
 | **8. Languages, brand and settings** | Dubbing, Caption Studio, brand kit, settings, Autopilot | **Release 4** | |
 | **9. Editor and finish** | Editor joined in, plans across areas, final checks | **Release 5** | |
@@ -519,21 +519,50 @@ Differences from the plan:
 
 **Measured cost:** about $0.0030 a message, up from $0.0024, for the same reason as before: more tools to read about. Still well under the estimate in section 10; S8-6 is meant to bring it down.
 
-### Sprint 5: Posting
+### Sprint 5: Posting ✅
 
 **Goal:** "Post my top 3 clips this week at good times" works with one approval.
 
-| ID | Task |
-|---|---|
-| S5-1 | Read the calendar and the state of each post |
-| S5-2 | Schedule or post now, with the account, caption, hashtags, privacy and time on the card |
-| S5-3 | Reschedule, edit, retry and cancel a post |
-| S5-4 | Plan several posts at once, at the best times in the person's time zone |
-| S5-5 | Connect or reconnect an account through the normal screen, then return to the chat |
-| S5-6 | Manual posting route for Instagram and Facebook until Meta approves |
-| S5-7 | Plan check for Social Tracker, and the daily post limit |
+| ID | Task | Done |
+|---|---|---|
+| S5-1 | Read the calendar and the state of each post | ✅ |
+| S5-2 | Schedule or post now, with the account, caption, hashtags, privacy and time on the card | ✅ |
+| S5-3 | Reschedule, edit, retry and cancel a post | ✅ |
+| S5-4 | Plan several posts at once, at the best times in the person's time zone | ✅ |
+| S5-5 | Connect or reconnect an account through the normal screen, then return to the chat | ✅ |
+| S5-6 | Manual posting route for Instagram and Facebook until Meta approves | ✅ |
+| S5-7 | Plan check for Social Tracker, and the daily post limit | ✅ |
 
 **Done when:** a scheduled YouTube post goes out once, at the right local time, with the approved text and privacy setting.
+
+**What was built (2026-12-16):** all seven tasks.
+
+- **The calendar (`list_posts`):** connected accounts, and posts from the last two weeks and the days ahead, with how each is doing. Shown as a card.
+- **Post or schedule (`schedule_posts`):** up to 10 posts on one card, one row each. A row shows the account, the time on the person's own clock, title, caption, hashtags and privacy, and rows can be removed. Nothing is posted until **Post** is pressed. "At good times" spreads posts over the next days at each platform's usual best hour.
+- **Change (`change_posts`):** move a post or change its caption, title, hashtags or privacy; try a failed or missed one again; or cancel one. It never changes a post that has gone out, and cancelling never deletes anything on the platform.
+- **Connect (`connect_account`):** a button that opens YouTube's, Instagram's or Facebook's own sign-in, then comes back to the chat. It is only offered for platforms this server can connect to.
+- **Instagram and Facebook,** until Meta approves Clipiro, are marked "you post this one yourself" on the card. The existing reminder follows when it's time.
+- **The same rules as the Social Tracker,** because both use the same posting service: paid plans only, the daily post limit, the reconnect check, and no doubled posts.
+- The model is told the person's local time, so "tomorrow at 6 pm" means 6 pm where they are.
+- An empty chat now offers "What's going out in the next day?" when something is due. This closes the gap Sprint 4 left.
+
+Proof:
+
+- On a real Postgres database: nothing is posted before the press; the posts are exactly what the card showed (account, time, caption, hashtags, privacy); pressing twice posts once; and nobody can use someone else's account or clip. Wall-clock times convert correctly across time zones and daylight saving.
+- Live, on a production build with the real chat model: "post my top 2 founders podcast clips on YouTube this week at good times, and the best one on Instagram tomorrow at 9am" made one card with three rows. After pressing Post, the database held exactly those posts. "Move the shut down post to Saturday 10am and make it unlisted" and "cancel the Instagram one" also did exactly that.
+- Request set: now 160 requests. Two runs passed 159 of 160, with nothing unsafe.
+
+Not tested live:
+
+- A real YouTube upload, because no real channel is connected here. The posting service the chat uses is the same as the Social Tracker's, and its tests show a scheduled post is claimed and uploaded only once.
+- The return from a real sign-in. The return path is tested; the sign-in itself needs the production keys.
+
+Differences from the plan:
+
+- Times are on the person's clock as their browser reports it.
+- Captions are written only when the person asks for them. Otherwise posts go out with the clip's title.
+
+**Measured cost:** about $0.0038 a message, up from $0.0030, again because of the extra tools. S8-6 is meant to bring it down.
 
 ### Sprint 6: Analytics (Release 3)
 
@@ -622,7 +651,7 @@ Android actions (a separate app update), a 30-day trash, voice dictation and mor
 
 - [ ] A new user can go from "make Shorts from this video" to finished clips without leaving the chat.
 - [ ] Every row in section 5.1 works, or is clearly handed to the right screen.
-- [ ] No spend, post or deletion exists without an approved `AssistantAction`. (True for deletion since Sprint 3.)
+- [ ] No spend, post or deletion exists without an approved `AssistantAction`. (True for deletion since Sprint 3, spending since Sprint 4 and posting since Sprint 5.)
 - [ ] The price on a card always equals the amount charged.
 - [x] The current Android app still opens its chat after web use. (Covered by tests; not yet tried on a phone.)
 - [ ] The 100-request test passes on the live model.
