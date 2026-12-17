@@ -312,6 +312,22 @@ describe("cards", () => {
     vi.unstubAllGlobals();
   });
 
+  it("show real numbers with their change, a line of views and posts", async () => {
+    await show({
+      type: "stats", days: 30, accounts: ["YouTube · Founders Pod"],
+      tiles: [{ metric: "views", value: 48210, deltaPct: 12.5 }, { metric: "engagementRate", value: 4.27, deltaPct: -3 }],
+      series: [{ date: "2026-12-01", value: 10 }, { date: "2026-12-02", value: 30 }],
+      posts: [{ id: "s1", title: "Funding truth", provider: "youtube", views: 1500, engagementRate: 6.1, thumbnailUrl: null, permalink: "https://youtu.be/x", publishedAt: null }],
+    });
+    expect(screen.getByText("Last 30 days, compared with the 30 before")).toBeInTheDocument();
+    expect(screen.getByText("48.2K")).toBeInTheDocument();
+    expect(screen.getByText(/▲ 12.5%/)).toHaveClass("text-success");
+    expect(screen.getByText("4.3%")).toBeInTheDocument(); // as the Social Tracker shows it
+    expect(screen.getByText(/▼ 3.0%/)).toHaveClass("text-error");
+    expect(screen.getByRole("img", { name: "Views a day, last 30 days" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Funding truth/ })).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
   it("show the balance", async () => {
     await show({ type: "balance", plan: "Creator", minutes: 1212, credits: 38, week: { minutes: 47, credits: 9 }, creditsByTool: [{ label: "Voiceover", credits: 14 }] });
     expect(screen.getByText("1,212")).toBeInTheDocument();

@@ -469,6 +469,20 @@
     "creditsLast30": "過去30日間に使ったクレジット",
     "seeUsage": "使用状況を見る",
     "topUp": "チャージ",
+    "stats": {
+      "period": "過去{days}日間（その前の{days}日間と比較）",
+      "chart": "1日あたりの再生数（過去{days}日間）",
+      "views": "{views}回再生",
+      "rate": "エンゲージメント{rate}",
+      "open": "Social Trackerを開く",
+      "copyLink": "リンクをコピー",
+      "metrics": {
+        "views": "再生数",
+        "followers": "フォロワー",
+        "followersGained": "新しいフォロワー",
+        "engagementRate": "エンゲージメント"
+      }
+    },
     "openPosts": "投稿を開く",
     "connected": "接続しました。ここから投稿できます。",
     "connectFailed": "接続できませんでした。もう一度お試しください。",
@@ -506,6 +520,10 @@
         "deleteProjects": "プロジェクト{count}件と中身をすべて削除",
         "deleteClips": "クリップ{count}件を削除",
         "deleteAssets": "ファイル{count}件を削除",
+        "trackCompetitor": "{name}をトラッキング",
+        "untrackCompetitors": "{count, plural, other {#件の競合のトラッキングを停止}}",
+        "shareLink": "共有リンクを作成",
+        "reportFile": "{name}レポートを作成",
         "schedulePosts": "{count, plural, other {#本の動画を投稿}}",
         "editPosts": "{count, plural, other {#件の投稿を変更}}",
         "retryPosts": "{count, plural, other {#件の投稿を再試行}}",
@@ -546,6 +564,12 @@
       "costCredits": "AIクレジット {amount}",
       "total": "合計：{amount}",
       "pressFailed": "Clipiroに接続できませんでした。もう一度お試しください。",
+      "periods": {
+        "weekly": "毎週",
+        "monthly": "毎月",
+        "quarterly": "四半期ごと",
+        "annual": "毎年"
+      },
       "post": "投稿する",
       "now": "今すぐ",
       "postStatus": {
@@ -579,6 +603,8 @@
         "colour": "色",
         "focus": "探す内容",
         "free": "無料：支払い済みまたはサンプル",
+        "expires": "有効期限",
+        "period": "期間",
         "when": "日時",
         "title": "タイトル",
         "caption": "キャプション",

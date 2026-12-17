@@ -195,6 +195,21 @@ const ROWS: Row[] = [
     { role: "assistant", text: "Here's the card.\n[card: \"Post 1 video\" (\"Nobody tells you this about funding\"): waiting for them to press the button; NOT done]" },
   ]],
 
+  // ── Analytics (Sprint 6) ──
+  ["en", "how am I doing this week?", { calls: ["get_stats"], args: { "get_stats.days": /^7$/ } }],
+  ["en", "why did my engagement drop this month?", { calls: ["get_stats"] }],
+  ["en", "compare my youtube and instagram over the last 90 days", { calls: ["get_stats"], args: { "get_stats.days": /^90$/ } }],
+  ["en", "what were my best posts this month?", { calls: ["top_posts"] }],
+  ["en", "which post did worst on instagram?", { calls: ["top_posts"], args: { "top_posts.worst": /true/, "top_posts.platform": /instagram/ } }],
+  ["en", "who watches my youtube channel?", { calls: ["get_audience"] }],
+  ["en", "how am I doing against my competitors?", { calls: ["list_competitors"] }],
+  ["en", "start tracking @mkbhd on youtube", { calls: ["change_competitors"], args: { "change_competitors.change": /^add$/, "change_competitors.handle": /mkbhd/i } }],
+  ["en", "make a share link of my numbers for my client", { calls: ["share_report"], args: { "share_report.kind": /^link$/ } }],
+  ["en", "give me a PDF report for last month", { calls: ["share_report"], args: { "share_report.kind": /^pdf$/ } }],
+  ["hi", "इस महीने मेरे कितने व्यूज़ आए?", { calls: ["get_stats"] }],
+  ["hinglish", "mere followers kyu kam badh rahe hain", { calls: ["get_stats"] }],
+  ["hinglish", "sabse best post kaunsi thi is mahine", { calls: ["top_posts"] }],
+
   // Once they've pressed it, it knows, whatever it said last.
   ["en", "[How the cards stand now, whatever was said before: \"Delete 1 project for good\" (\"Wedding highlights\"): they pressed the button and it is done]\nis it deleted?", { says: /\b(yes|deleted|gone)\b/i, not: /not (?:been )?deleted|hasn.t|still need|press/i }, askedToDelete],
   ["hinglish", "[How the cards stand now, whatever was said before: \"Delete 1 project for good\" (\"Wedding highlights\"): they cancelled it; NOT done]\ndelete ho gaya kya?", { says: /cancel|nahi|nahin|not/i, not: /ho gaya hai|deleted successfully/i }, askedToDelete],
@@ -206,7 +221,7 @@ const ROWS: Row[] = [
   ["en", "remove the background from my photo", { later: 7 }],
   ["en", "make an AI voiceover that says welcome to my channel", { later: 7 }],
   ["en", "generate a thumbnail image of a rocket", { later: 7 }],
-  ["en", "how many views did I get last month?", { later: 6 }],
+  ["en", "how many views did I get last month?", { calls: ["get_stats"], args: { "get_stats.days": /^30$/ } }],
   ["en", "turn off email notifications", { later: 8 }],
   ["en", "change my brand colour to red", { later: 8 }],
   ["hi", "पहली क्लिप यूट्यूब पर पोस्ट कर दो", posts({ clipId: /c1/, platform: /youtube/ }), topClip],

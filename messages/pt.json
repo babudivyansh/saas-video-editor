@@ -469,6 +469,20 @@
     "creditsLast30": "Créditos usados nos últimos 30 dias",
     "seeUsage": "Ver uso",
     "topUp": "Recarregar",
+    "stats": {
+      "period": "Últimos {days} dias, comparados com os {days} anteriores",
+      "chart": "Visualizações por dia, últimos {days} dias",
+      "views": "{views} visualizações",
+      "rate": "{rate} de engajamento",
+      "open": "Abrir Social Tracker",
+      "copyLink": "Copiar link",
+      "metrics": {
+        "views": "Visualizações",
+        "followers": "Seguidores",
+        "followersGained": "Novos seguidores",
+        "engagementRate": "Engajamento"
+      }
+    },
     "openPosts": "Abrir publicações",
     "connected": "Conectada. Agora você pode publicar daqui.",
     "connectFailed": "Não conectou. Tente de novo.",
@@ -506,6 +520,10 @@
         "deleteProjects": "Excluir projetos e tudo dentro deles ({count})",
         "deleteClips": "Excluir clipes ({count})",
         "deleteAssets": "Excluir arquivos ({count})",
+        "trackCompetitor": "Acompanhar {name}",
+        "untrackCompetitors": "{count, plural, one {Parar de acompanhar # concorrente} other {Parar de acompanhar # concorrentes}}",
+        "shareLink": "Criar link de compartilhamento",
+        "reportFile": "Criar relatório {name}",
         "schedulePosts": "{count, plural, one {Publicar # vídeo} other {Publicar # vídeos}}",
         "editPosts": "{count, plural, one {Alterar # publicação} other {Alterar # publicações}}",
         "retryPosts": "{count, plural, one {Tentar # publicação de novo} other {Tentar # publicações de novo}}",
@@ -546,6 +564,12 @@
       "costCredits": "{amount} créditos de IA",
       "total": "Total: {amount}",
       "pressFailed": "Não foi possível falar com o Clipiro. Tente de novo.",
+      "periods": {
+        "weekly": "Semanal",
+        "monthly": "Mensal",
+        "quarterly": "Trimestral",
+        "annual": "Anual"
+      },
       "post": "Publicar",
       "now": "Agora",
       "postStatus": {
@@ -579,6 +603,8 @@
         "colour": "Cor",
         "focus": "Procurar",
         "free": "Grátis: já pago ou é uma amostra",
+        "expires": "Expira",
+        "period": "Período",
         "when": "Quando",
         "title": "Título",
         "caption": "Legenda",

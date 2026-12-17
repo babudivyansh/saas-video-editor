@@ -7,6 +7,7 @@ import { useToast } from "@/app/components/ui/Toast";
 import { clipEditorHref, projectHref } from "@/lib/project-links";
 import { ActionCard } from "./ActionCard";
 import { AssistantLink } from "./AssistantLink";
+import { fmtByUnit } from "@/app/components/charts/format";
 import { ClipStrip } from "./ClipStrip";
 import { useWhen } from "./useWhen";
 
@@ -36,6 +37,8 @@ export function CardView({ card }: { card: AssistantCard }) {
       return <ActionCard action={card.action} />;
     case "posts":
       return <PostsCard card={card} />;
+    case "stats":
+      return <StatsCard card={card} />;
     default:
       return null;
   }
@@ -176,6 +179,85 @@ function PostsCard({ card }: { card: Card<"posts"> }) {
         ))}
       </ul>
       <AssistantLink href="/dashboard/social-tracker/posts" className={ALT}>{t("openPosts")}</AssistantLink>
+    </div>
+  );
+}
+
+const PERCENT = new Set(["engagementRate"]);
+
+/** Real numbers from the Social Tracker: four tiles with the change, a line of daily views, posts. */
+function StatsCard({ card }: { card: Card<"stats"> }) {
+  const t = useTranslations("Assistant");
+  // The Social Tracker's own formatter, so a number reads the same in both places.
+  const value = (metric: string, v: number | null) => fmtByUnit(v, PERCENT.has(metric) ? "percent" : "count");
+  const points = card.series ?? [];
+  const max = Math.max(1, ...points.map((p) => p.value));
+  const line = points.map((p, i) => `${points.length === 1 ? 50 : (i / (points.length - 1)) * 100},${30 - (p.value / max) * 28}`).join(" ");
+  return (
+    <div className={BOX}>
+      <div>
+        <p className="text-xs font-semibold text-fg-muted">{t("stats.period", { days: card.days })}</p>
+        {card.accounts.length > 0 && <p className="truncate text-xs text-fg-subtle">{card.accounts.join(" · ")}</p>}
+      </div>
+      {card.tiles.length > 0 && (
+        <dl className="grid grid-cols-2 gap-3">
+          {card.tiles.map((tile) => (
+            <div key={tile.metric} className="rounded-xl bg-surface-3 px-3 py-2">
+              <dt className="text-xs text-fg-muted">{t(`stats.metrics.${tile.metric}` as never)}</dt>
+              <dd className="flex items-baseline gap-2">
+                <span className="text-xl font-bold tabular-nums text-fg">{value(tile.metric, tile.value)}</span>
+                {tile.deltaPct !== null && (
+                  <span className={`text-xs font-semibold tabular-nums ${tile.deltaPct > 0 ? "text-success" : tile.deltaPct < 0 ? "text-error" : "text-fg-muted"}`}>
+                    {tile.deltaPct > 0 ? "▲" : tile.deltaPct < 0 ? "▼" : ""} {Math.abs(tile.deltaPct).toFixed(1)}%
+                  </span>
+                )}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {points.length > 1 && (
+        <figure>
+          <svg viewBox="0 0 100 32" preserveAspectRatio="none" className="h-16 w-full" role="img" aria-label={t("stats.chart", { days: card.days })}>
+            <polyline points={line} fill="none" stroke="currentColor" strokeWidth={1.5} vectorEffect="non-scaling-stroke" className="text-primary" />
+          </svg>
+          <figcaption className="text-[11px] text-fg-subtle">{t("stats.chart", { days: card.days })}</figcaption>
+        </figure>
+      )}
+      {card.posts.length > 0 && (
+        <ul className="divide-y divide-line">
+          {card.posts.map((p) => {
+            const row = (
+              <>
+                <span className="h-12 w-9 flex-shrink-0 overflow-hidden rounded-md bg-surface-3">
+                  {p.thumbnailUrl && (
+                    // eslint-disable-next-line @next/next/no-img-element -- the platform's own thumbnail
+                    <img src={p.thumbnailUrl} alt="" className="h-full w-full object-cover" referrerPolicy="no-referrer" />
+                  )}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm text-fg">{p.title}</span>
+                  <span className="block truncate text-xs text-fg-muted">{PLATFORM[p.provider] ?? p.provider}</span>
+                </span>
+                <span className="flex-shrink-0 text-right text-xs tabular-nums text-fg-muted">
+                  {p.views !== null && <span className="block text-sm font-semibold text-fg">{t("stats.views", { views: value("views", p.views) })}</span>}
+                  {p.engagementRate !== null && t("stats.rate", { rate: value("engagementRate", p.engagementRate) })}
+                </span>
+              </>
+            );
+            return (
+              <li key={p.id}>
+                {p.permalink?.startsWith("https://") ? (
+                  <a href={p.permalink} target="_blank" rel="noopener noreferrer" className="flex min-h-14 items-center gap-3 py-2 outline-none hover:bg-surface-3 focus-visible:bg-surface-3">{row}</a>
+                ) : (
+                  <div className="flex min-h-14 items-center gap-3 py-2">{row}</div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <AssistantLink href="/dashboard/social-tracker" className={ALT}>{t("stats.open")}</AssistantLink>
     </div>
   );
 }

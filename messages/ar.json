@@ -469,6 +469,20 @@
     "creditsLast30": "الأرصدة المستخدمة في آخر 30 يومًا",
     "seeUsage": "عرض الاستخدام",
     "topUp": "شحن الرصيد",
+    "stats": {
+      "period": "آخر {days} يومًا مقارنةً بالـ{days} يومًا السابقة",
+      "chart": "المشاهدات يوميًا، آخر {days} يومًا",
+      "views": "{views} مشاهدة",
+      "rate": "تفاعل {rate}",
+      "open": "فتح Social Tracker",
+      "copyLink": "نسخ الرابط",
+      "metrics": {
+        "views": "المشاهدات",
+        "followers": "المتابعون",
+        "followersGained": "متابعون جدد",
+        "engagementRate": "التفاعل"
+      }
+    },
     "openPosts": "فتح المنشورات",
     "connected": "تم الربط. يمكنك النشر من هنا الآن.",
     "connectFailed": "لم يتم الربط. حاول مرة أخرى.",
@@ -506,6 +520,10 @@
         "deleteProjects": "حذف المشاريع وكل ما فيها ({count})",
         "deleteClips": "حذف المقاطع ({count})",
         "deleteAssets": "حذف الملفات ({count})",
+        "trackCompetitor": "تتبّع {name}",
+        "untrackCompetitors": "{count, plural, one {إيقاف تتبّع منافس واحد} two {إيقاف تتبّع منافسَين} few {إيقاف تتبّع # منافسين} other {إيقاف تتبّع # منافسًا}}",
+        "shareLink": "إنشاء رابط مشاركة",
+        "reportFile": "إنشاء تقرير {name}",
         "schedulePosts": "{count, plural, one {نشر فيديو واحد} two {نشر فيديوين} few {نشر # فيديوهات} other {نشر # فيديو}}",
         "editPosts": "{count, plural, one {تغيير منشور واحد} two {تغيير منشورين} few {تغيير # منشورات} other {تغيير # منشورًا}}",
         "retryPosts": "{count, plural, one {إعادة محاولة منشور واحد} two {إعادة محاولة منشورين} few {إعادة محاولة # منشورات} other {إعادة محاولة # منشورًا}}",
@@ -546,6 +564,12 @@
       "costCredits": "{amount} من أرصدة الذكاء الاصطناعي",
       "total": "الإجمالي: {amount}",
       "pressFailed": "تعذّر الاتصال بـ Clipiro. حاول مرة أخرى.",
+      "periods": {
+        "weekly": "أسبوعي",
+        "monthly": "شهري",
+        "quarterly": "ربع سنوي",
+        "annual": "سنوي"
+      },
       "post": "انشر",
       "now": "الآن",
       "postStatus": {
@@ -579,6 +603,8 @@
         "colour": "اللون",
         "focus": "ابحث عن",
         "free": "مجاني: مدفوع مسبقًا أو عينة",
+        "expires": "ينتهي",
+        "period": "الفترة",
         "when": "متى",
         "title": "العنوان",
         "caption": "الوصف",

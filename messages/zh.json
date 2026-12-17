@@ -469,6 +469,20 @@
     "creditsLast30": "过去 30 天使用的积分",
     "seeUsage": "查看用量",
     "topUp": "充值",
+    "stats": {
+      "period": "过去 {days} 天，与之前 {days} 天对比",
+      "chart": "每日播放量，过去 {days} 天",
+      "views": "{views} 次播放",
+      "rate": "互动率 {rate}",
+      "open": "打开 Social Tracker",
+      "copyLink": "复制链接",
+      "metrics": {
+        "views": "播放量",
+        "followers": "粉丝",
+        "followersGained": "新增粉丝",
+        "engagementRate": "互动率"
+      }
+    },
     "openPosts": "打开帖子",
     "connected": "已连接。现在可以在这里发布。",
     "connectFailed": "没有连接成功，请重试。",
@@ -506,6 +520,10 @@
         "deleteProjects": "删除 {count} 个项目及其全部内容",
         "deleteClips": "删除 {count} 个片段",
         "deleteAssets": "删除 {count} 个文件",
+        "trackCompetitor": "追踪 {name}",
+        "untrackCompetitors": "{count, plural, other {停止追踪 # 个竞品}}",
+        "shareLink": "创建分享链接",
+        "reportFile": "创建 {name} 报告",
         "schedulePosts": "{count, plural, other {发布 # 个视频}}",
         "editPosts": "{count, plural, other {更改 # 条帖子}}",
         "retryPosts": "{count, plural, other {重试 # 条帖子}}",
@@ -546,6 +564,12 @@
       "costCredits": "{amount} AI 积分",
       "total": "合计：{amount}",
       "pressFailed": "无法连接 Clipiro，请重试。",
+      "periods": {
+        "weekly": "每周",
+        "monthly": "每月",
+        "quarterly": "每季度",
+        "annual": "每年"
+      },
       "post": "发布",
       "now": "现在",
       "postStatus": {
@@ -579,6 +603,8 @@
         "colour": "颜色",
         "focus": "寻找内容",
         "free": "免费：已付费或为示例",
+        "expires": "到期",
+        "period": "周期",
         "when": "时间",
         "title": "标题",
         "caption": "文案",

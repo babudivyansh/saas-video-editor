@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { AssistantActionItem, AssistantActionView } from "@clipiro/shared";
 import { useAuth } from "@/app/components/AuthContext";
+import { useToast } from "@/app/components/ui/Toast";
 import { projectHref } from "@/lib/project-links";
 import { AssistantLink } from "./AssistantLink";
 import { ClipStrip } from "./ClipStrip";
@@ -47,6 +48,8 @@ export function ActionCard({ action }: { action: AssistantActionView }) {
     f.key === "when" ? (f.value === "now" ? t("action.now") : when(f.value))
     : f.key === "status" ? t(`action.postStatus.${f.value}` as never)
     : f.key === "privacy" ? t(`action.privacy.${f.value}` as never)
+    : f.key === "period" ? t(`action.periods.${f.value}` as never)
+    : f.key === "expires" ? new Date(`${f.value}T12:00:00`).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" })
     : f.value;
 
   // A background job: look in on it until it ends. Reading the database each
@@ -70,6 +73,7 @@ export function ActionCard({ action }: { action: AssistantActionView }) {
 
   // Something that costs has moved on: the balance in the header has too.
   const { refreshUser } = useAuth();
+  const { showToast } = useToast();
   const costs = action.items.some((i) => i.cost?.minutes || i.cost?.credits);
   const now = `${status} ${action.stage ?? ""}`;
   const before = useRef(now);
@@ -198,6 +202,9 @@ export function ActionCard({ action }: { action: AssistantActionView }) {
             <button type="button" onClick={() => void press("cancel")} disabled={pressing !== null} className={ALT}>{t("action.cancel")}</button>
             {action.href && <AssistantLink href={action.href} className={ALT}>{t("action.myself")}</AssistantLink>}
           </>
+        )}
+        {status === "done" && action.kind === "shareLink" && action.href && (
+          <button type="button" onClick={() => void navigator.clipboard.writeText(`${window.location.origin}${action.href}`).then(() => showToast(t("copied"), "success"), () => setProblem(t("copyFailed")))} className={MAIN}>{t("stats.copyLink")}</button>
         )}
         {result && <AssistantLink href={projectHref(result.projectId)} className={MAIN}>{t("reviewClips")}</AssistantLink>}
         {((status === "done" && !result) || status === "running") && !action.danger && action.href && <AssistantLink href={action.href} className={ALT}>{t("action.open")}</AssistantLink>}
