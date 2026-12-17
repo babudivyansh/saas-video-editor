@@ -204,7 +204,7 @@ describe("the registry", () => {
 
   it("has tools that change things only for someone that's switched on for", () => {
     const changing = Object.entries(TOOLS).filter(([, t]) => t.level !== "read").map(([n]) => n);
-    expect(changing.sort()).toEqual(["change_clips", "change_collection", "change_competitors", "change_posts", "delete_items", "duplicate_project", "make_clips", "organise_assets", "rename_item", "schedule_posts", "set_favourite", "share_report"]);
+    expect(changing.sort()).toEqual(["change_clips", "change_collection", "change_competitors", "change_posts", "cut_video", "delete_items", "duplicate_project", "edit_audio", "edit_image", "free_tool", "make_clips", "make_image", "make_voiceover", "organise_assets", "remove_subtitles", "rename_item", "schedule_posts", "set_favourite", "share_report", "swap_face"]);
     // Setting a run up is for those who can't start one; nobody is offered both.
     const offered = (canAct: boolean) => declarationsFor({ client: "web", canAct }).map((d) => d.name);
     expect(offered(true)).toEqual(expect.arrayContaining(changing));
@@ -220,7 +220,7 @@ describe("the registry", () => {
     expect(() => buildRegistry(act({ level: "undo" }))).toThrow(/no undo/);
     expect(() => buildRegistry(act({ level: "approve", undo: vi.fn() }))).toThrow(/has undo/);
     // Only small things happen without a press. Anything added here needs thinking about.
-    expect(Object.entries(TOOLS).filter(([, t]) => t.level === "approve").map(([n]) => n)).toEqual(["make_clips", "change_clips", "schedule_posts", "change_posts", "change_competitors", "share_report", "delete_items"]);
+    expect(Object.entries(TOOLS).filter(([, t]) => t.level === "approve").map(([n]) => n)).toEqual(["make_clips", "change_clips", "schedule_posts", "change_posts", "change_competitors", "share_report", "make_image", "edit_image", "swap_face", "make_voiceover", "edit_audio", "remove_subtitles", "cut_video", "free_tool", "delete_items"]);
     expect(Object.values(TOOLS).every((t) => !("run" in t) || t.level === "read")).toBe(true);
   });
 

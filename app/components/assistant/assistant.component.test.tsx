@@ -24,7 +24,7 @@ vi.mock("@/app/dashboard/assets/hooks/useUploadQueue", async () => {
 vi.mock("@/lib/autoclip-source", async (real) => ({ ...(await real<object>()), readVideoDuration: vi.fn(async (f: File) => (f.name.startsWith("long") ? 99 * 3600 : 600)) }));
 const h = vi.hoisted(() => ({ user: { assistant: true } as { assistant?: boolean; tier?: string }, path: "/dashboard", paid: false, openBilling: vi.fn(), openPlans: vi.fn(), refreshUser: vi.fn() }));
 vi.mock("@/app/components/AuthContext", () => ({ useAuth: () => ({ user: h.user, token: "t", refreshUser: h.refreshUser }) }));
-vi.mock("next/navigation", () => ({ usePathname: () => h.path }));
+vi.mock("next/navigation", () => ({ usePathname: () => h.path, useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/app/components/billing/BillingOverlayContext", () => ({ useBillingOverlay: () => ({ openBilling: h.openBilling }), useOpenPlans: () => h.openPlans }));
 vi.mock("@/app/components/usePlanSummary", () => ({ usePlanSummary: () => ({ hasActivePlan: h.paid }) }));
 // React.lazy instead: loading ChatView inside this factory would wait on itself.
@@ -467,6 +467,32 @@ describe("action cards", () => {
     expect(within(card).getByText("Privacy").nextSibling).toHaveTextContent("Unlisted");
     expect(within(card).getByText(/You post this one yourself/)).toBeInTheDocument();
     expect(within(card).getByRole("button", { name: "Post" })).toBeInTheDocument();
+  });
+
+  const tool = (over: object = {}) => action({ kind: "swapFace", title: "Swap a face", danger: false, href: "/dashboard/tools/face-swap", consent: true, items: [{ id: "a1", label: "team.png", cost: { credits: 2 }, facts: [{ key: "face", value: "me.png" }] }], ...over });
+
+  it("ask for the consent tick before a face swap, and send it with the press", async () => {
+    answer = () => Response.json({ action: tool({ status: "running", consent: undefined, progress: 5 }) });
+    const card = await show(tool(), /Swap a face/);
+    expect(within(card).getByText("Face from").nextSibling).toHaveTextContent("me.png");
+    expect(within(card).getByText("Total: 2 AI credits")).toBeInTheDocument();
+    const start = within(card).getByRole("button", { name: "Start" });
+    expect(start).toBeDisabled();
+    await userEvent.click(within(card).getByRole("checkbox", { name: /I own these photos/ }));
+    await userEvent.click(start);
+    expect(pressed[0]!.body).toEqual({ items: ["a1"], consent: true });
+  });
+
+  it("end with the file: shown, with Download and Open in editor; free tools say Free", async () => {
+    const files = [{ assetId: "as1", name: "tiger.png", kind: "image", url: "https://cdn.test/tiger.png", download: "/api/media/download?src=x&name=tiger.png" }];
+    const card = await show(tool({ kind: "makeImage", title: "Make an image", consent: undefined, status: "done", items: [{ id: "new", label: "A tiger", state: "done", cost: { credits: 2 } }], files }), /Make an image/);
+    expect(within(card).getByRole("img", { name: "tiger.png" })).toHaveAttribute("src", "https://cdn.test/tiger.png");
+    expect(within(card).getByRole("link", { name: "Download" })).toHaveAttribute("href", "/api/media/download?src=x&name=tiger.png");
+    expect(within(card).getByRole("button", { name: "Open in editor" })).toBeInTheDocument();
+    expect(within(card).queryByRole("button", { name: "Use in a post" })).toBeNull(); // only videos are posted
+    const free = await show(tool({ kind: "compressVideo", title: "Compress a video", consent: undefined, items: [{ id: "v", label: "big.mp4", cost: { credits: 0 }, facts: [{ key: "quality", value: "low" }, { key: "freeTool", value: "" }] }] }), /Compress a video/);
+    expect(within(free).getByText("Quality").nextSibling).toHaveTextContent("Low");
+    expect(within(free).getByText("Free")).toBeInTheDocument();
   });
 
   it("follow a job until it ends", async () => {

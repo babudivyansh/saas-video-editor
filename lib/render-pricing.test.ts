@@ -9,7 +9,9 @@ vi.mock("@/lib/rate-limit", () => ({
   }),
 }));
 
-const { localRenderCredits, PAID_FREE_RENDERS_PER_DAY, EXPORT_4K_CREDIT_COST, LOCAL_RENDER_CREDIT_COST } = await import("./render-pricing");
+vi.mock("@/lib/redis", () => ({ redis: { get: vi.fn(async (key: string) => { const n = counts.get(key.replace(/^ratelimit:/, "")); return n === undefined ? null : String(n); }) } }));
+
+const { quoteLocalRenderCredits, localRenderCredits, PAID_FREE_RENDERS_PER_DAY, EXPORT_4K_CREDIT_COST, LOCAL_RENDER_CREDIT_COST } = await import("./render-pricing");
 
 beforeEach(() => counts.clear());
 
@@ -28,5 +30,16 @@ describe("localRenderCredits", () => {
   it("always charges 4K at its own price, without using the allowance", async () => {
     expect(await localRenderCredits("u1", "pro", { is4k: true })).toBe(EXPORT_4K_CREDIT_COST);
     expect(counts.size).toBe(0);
+  });
+});
+
+describe("quoteLocalRenderCredits", () => {
+  it("gives localRenderCredits' answer without using any of the allowance", async () => {
+    expect(await quoteLocalRenderCredits("u1", "free")).toBe(LOCAL_RENDER_CREDIT_COST);
+    for (let i = 0; i < 5; i++) expect(await quoteLocalRenderCredits("u1", "pro")).toBe(0);
+    expect(counts.size).toBe(0);
+    for (let i = 0; i < PAID_FREE_RENDERS_PER_DAY; i++) await localRenderCredits("u1", "pro");
+    expect(await quoteLocalRenderCredits("u1", "pro")).toBe(LOCAL_RENDER_CREDIT_COST);
+    expect(counts.get("free-render:u1")).toBe(PAID_FREE_RENDERS_PER_DAY);
   });
 });

@@ -31,7 +31,7 @@ const json = (v: unknown) => v as Prisma.InputJsonValue;
 const planItems = (plan: ActionPlan): Items => plan.items.map((i) => ({ id: i.id, label: i.label.slice(0, 200), ...(i.detail ? { detail: i.detail } : {}), ...(i.cost ? { cost: i.cost } : {}), ...(i.facts?.length ? { facts: i.facts } : {}) }));
 
 /** An action as the card shows it. Never includes the payload or the undo data. */
-export function toView(row: AssistantAction, extra: Partial<Pick<AssistantActionView, "progress" | "stage" | "short" | "notice" | "result" | "items">> = {}, now = Date.now()): AssistantActionView {
+export function toView(row: AssistantAction, extra: Partial<Pick<AssistantActionView, "progress" | "stage" | "short" | "notice" | "result" | "files" | "consent" | "items">> = {}, now = Date.now()): AssistantActionView {
   const expired = row.status === "pending" && row.expiresAt !== null && row.expiresAt.getTime() <= now;
   return {
     id: row.id,
@@ -80,12 +80,12 @@ export async function proposeAction(ctx: ToolContext, name: string, tool: ActToo
     const row = await prisma.assistantAction.create({ data: { ...base, status: "pending", expiresAt: new Date(ctx.now.getTime() + APPROVAL_MS) } });
     const short = await shortfall(ctx.userId, itemsOf(row), tool);
     return {
-      card: { type: "action", action: toView(row, { short }) },
+      card: { type: "action", action: toView(row, { short, ...(tool.consent ? { consent: true } : {}) }) },
       result: {
         ...(ready.note ? { check: ready.note } : {}),
         waiting: plan.title,
         items: plan.items.map((i) => i.label),
-        note: `NOT done. They see a card with a button, and it happens only if they press it. Typing "yes" doesn't count. Say what the card is for in one short sentence; don't claim anything happened.${short ? " They don't have enough for it; the card says so and how to go on." : ""}`,
+        note: `NOT done. They see a card with a button, and it happens only if they press it. Typing "yes" doesn't count. Say what the card is for in one short sentence; don't claim anything happened.${short ? " They don't have enough for it; the card says so and how to go on." : ""}${tool.consent ? " The card also asks them to tick that they have the right to use both faces." : ""}`,
       },
     };
   }
@@ -167,7 +167,7 @@ const answer = async (userId: string, id: string, extra?: Parameters<typeof toVi
  * on the button, so it can't have grown since.
  * Pressing twice runs it once: the second press gets the first one's result.
  */
-export async function confirmAction(ctx: ToolContext, id: string, { keep, gapCredits }: { keep?: string[]; gapCredits?: number } = {}, tools?: Record<string, Tool>): Promise<ActionAnswer> {
+export async function confirmAction(ctx: ToolContext, id: string, { keep, gapCredits, consent }: { keep?: string[]; gapCredits?: number; consent?: boolean } = {}, tools?: Record<string, Tool>): Promise<ActionAnswer> {
   const row = await load(ctx.userId, id);
   if (!row) return missing();
   if (row.status !== "pending" || (row.expiresAt && row.expiresAt.getTime() <= ctx.now.getTime())) return { ok: true, action: await followed(row) };
@@ -175,6 +175,7 @@ export async function confirmAction(ctx: ToolContext, id: string, { keep, gapCre
   if (!tool || !isActTool(tool) || tool.level !== "approve") return refuse(409, "Clipiro AI can't do that right now.", "unavailable");
   const refusal = await blocked(ctx, tool);
   if (refusal) return refuse(403, refusal, "blocked");
+  if (tool.consent && consent !== true) return refuse(400, "Tick the box to confirm you have the right to use these faces.", "consent");
 
   const shown = itemsOf(row);
   const kept = keep ? shown.filter((i) => keep.includes(i.id)) : shown;
@@ -254,7 +255,15 @@ export async function undoAction(ctx: ToolContext, id: string, tools?: Record<st
 async function followed(row: AssistantAction, extra: Parameters<typeof toView>[1] = {}, known?: ActTool): Promise<AssistantActionView> {
   const registered = Object.hasOwn(TOOLS, row.tool) ? TOOLS[row.tool] : undefined;
   const tool = known ?? (registered && isActTool(registered) ? registered : undefined);
-  const ended = async (r: AssistantAction) => (r.status === "done" && r.jobId && tool?.result ? { ...extra, result: await tool.result(r.userId, r.jobId, itemsOf(r)) } : extra);
+  const ended = async (r: AssistantAction) => {
+    if (r.status !== "done" || !r.jobId) return extra;
+    return {
+      ...extra,
+      ...(tool?.result ? { result: await tool.result(r.userId, r.jobId, itemsOf(r)) } : {}),
+      ...(tool?.files ? { files: await tool.files(r.userId, r.jobId) } : {}),
+    };
+  };
+  if (row.status === "pending" && tool?.consent) extra = { consent: true, ...extra };
   if (row.status === "pending" && tool && extra.short === undefined) {
     const view = toView(row, extra);
     return view.status === "pending" ? { ...view, short: await shortfall(row.userId, view.items, tool) } : view;

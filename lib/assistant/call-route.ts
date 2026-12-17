@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { featureMaintenanceGate } from "@/lib/feature-maintenance";
 import { featureForApiCall } from "@/lib/feature-maintenance-registry";
+import { withCreditCap } from "@/lib/credit-cap";
 
 // Lets an assistant tool run one of the web's own API routes, so the tool gets
 // that route's validation, prices, plan limits, charges and refunds instead of
@@ -19,6 +20,10 @@ export interface RouteCall {
   path: string;
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
+  /** Sent as multipart instead of `body`: the tool routes that take an uploaded file. */
+  form?: FormData;
+  /** The most it may charge: the price on the card (lib/credit-cap.ts). */
+  maxCredits?: number;
   /** Values for the route's [id] segments. */
   params?: Record<string, string>;
   search?: Record<string, string>;
@@ -27,6 +32,8 @@ export interface RouteCall {
 export interface RouteAnswer {
   status: number;
   json: Record<string, unknown>;
+  /** It tried to charge more than `maxCredits`, and was stopped before anything was taken. */
+  overCap?: boolean;
 }
 
 /**
@@ -43,10 +50,18 @@ export async function callRoute(handler: RouteHandler, req: NextRequest, call: R
   const headers = new Headers(req.headers);
   headers.delete("content-length");
   headers.delete("transfer-encoding");
-  headers.set("content-type", "application/json");
+  // A form sets its own content type, with the boundary.
+  if (call.form) headers.delete("content-type");
+  else headers.set("content-type", "application/json");
   const url = new URL(call.path, req.url);
   if (call.search) url.search = new URLSearchParams(call.search).toString();
-  const inner = new NextRequest(url, { method, headers, body: method === "GET" || call.body === undefined ? undefined : JSON.stringify(call.body) });
-  const res = await handler(inner, call.params ? { params: Promise.resolve(call.params) } : undefined);
-  return { status: res.status, json: (await res.json().catch(() => ({}))) as Record<string, unknown> };
+  const body = method === "GET" ? undefined : call.form ?? (call.body === undefined ? undefined : JSON.stringify(call.body));
+  const inner = new NextRequest(url, { method, headers, body });
+  const run = async () => {
+    const res = await handler(inner, call.params ? { params: Promise.resolve(call.params) } : undefined);
+    return { status: res.status, json: (await res.json().catch(() => ({}))) as Record<string, unknown> };
+  };
+  if (call.maxCredits === undefined) return run();
+  const capped = await withCreditCap(call.maxCredits, run);
+  return capped.refused ? { ...capped.value, overCap: true } : capped.value;
 }

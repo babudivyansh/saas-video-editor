@@ -7,6 +7,7 @@ import { TOOL_COSTS } from "@/lib/tool-costs";
 import { tierAtLeast, lowestTier, type TierId } from "@/lib/plans/tiers";
 import { greetingName } from "@/lib/display-name";
 import { currentClient } from "@/lib/request-client";
+import { takeFromCap } from "@/lib/credit-cap";
 
 // Shared credit service. As of the 2026-07 bucket split, the balance lives in
 // three buckets on User — bonusCredits, subscriptionCredits, purchasedCredits
@@ -436,6 +437,12 @@ export async function chargeCredits(params: ChargeCreditsParams): Promise<Charge
       const balances = await getBalances(params.userId);
       return { ok: true, balance: balances.total, generationId: existing.id, replay: true };
     }
+  }
+
+  // Clipiro AI's price cap (lib/credit-cap.ts): more than the card showed is
+  // refused like a shortfall, and the assistant sees why. No cap, no effect.
+  if (!takeFromCap(params.amount)) {
+    return { ok: false, reason: "insufficient_credits", balance: (await getBalances(params.userId)).total };
   }
 
   const cachedCredits = await redis.get(`credits:${params.userId}`);

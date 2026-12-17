@@ -20,6 +20,23 @@ const VIDEOS = [
   { id: "a1", name: "cricket final full match.mp4", minutes: 95 },
   { id: "a2", name: "interview with Meera.mp4", minutes: 42 },
 ];
+/** Their other files, for the AI and free tools (Sprint 7). */
+const FILES = [
+  { id: "i1", name: "logo.png", kind: "image" },
+  { id: "i2", name: "team photo.jpg", kind: "image" },
+  { id: "i3", name: "my selfie.jpg", kind: "image" },
+  { id: "m1", name: "podcast intro.mp3", kind: "audio" },
+  ...VIDEOS.map((v) => ({ id: v.id, name: v.name, kind: "video" })),
+];
+/** The file a media tool's arguments point at, the way lib/assistant/tools/media.ts finds it. */
+const fileFor = (a: Record<string, unknown>, kinds: string[], key = "file") => {
+  const id = s(a[`${key}Id`]);
+  const words = s(a[key]).toLowerCase();
+  const ok = FILES.filter((f) => kinds.includes(f.kind));
+  return id ? ok.find((f) => f.id === id) : words ? ok.find((f) => words.split(/\W+/).some((w) => w.length > 2 && f.name.toLowerCase().includes(w))) : ok[0];
+};
+const card = (title: string, item: string | undefined, credits: number): ToolOutcome =>
+  item ? { result: { waiting: title, items: [item], price: `${credits} AI credits`, note: WAITING } } : { result: { error: "No file in their Assets matches that. Look with list_assets, or ask which one." } };
 
 const s = (v: unknown) => (typeof v === "string" ? v : "");
 const ANSWERS: Record<string, (args: Record<string, unknown>) => ToolOutcome> = {
@@ -64,7 +81,7 @@ Object.assign(ANSWERS, {
     const assets = VIDEOS.filter((v) => has(v.name)).map((v) => ({ id: v.id, name: v.name, kind: "video" }));
     return { result: projects.length + clips.length + assets.length ? { projects, clips, assets, note: "Shown to them as links." } : { found: 0, latestProjects: PROJECTS.map((p) => ({ id: p.id, title: p.title })), note: "Nothing has that name. If one of the latest projects is clearly what they mean, in another language or spelling, use it; otherwise ask." } };
   },
-  get_balance: () => ({ result: { plan: "Creator", billed: "monthly", renewsOn: "2 Jan 2027", clipMinutes: { remaining: 212, allowance: 300 }, aiCredits: { remaining: 38, allowance: 60 }, spentLast7Days: { minutes: 47, credits: 9 }, creditsLast30DaysByTool: [{ label: "Voiceover", credits: 14 }, { label: "Image generator", credits: 8 }] } }),
+  get_balance: () => ({ result: { plan: "Creator", billed: "monthly", renewsOn: "2 Jan 2027", clipMinutes: { remaining: 212, allowance: 300 }, aiCredits: { remaining: 38, allowance: 60 }, spentLast7Days: { minutes: 47, credits: 9 }, creditsLast30DaysByTool: [{ label: "Voiceover", credits: 14 }, { label: "Image generator", credits: 8 }], note: "Answer what they asked in a sentence or two from these numbers; a card shows them too." } }),
   list_payments: () => ({ result: { payments: [{ label: "Creator plan", amount: "₹999.00", status: "paid", date: "2 Dec 2026", invoice: "CLP-0042" }], total: 1, note: "Amounts are on the card; don't repeat them." } }),
   explain_failures: () => ({ result: { failures: [{ what: "Cooking class raw", kind: "AutoClip", when: "11 Dec 2026", reason: "The video has no speech we could find", refund: "18 Clip Minutes returned" }], note: "If a refund is missing, send them to Messages (open_page settings-messages)." } }),
 } satisfies typeof ANSWERS);
@@ -80,7 +97,20 @@ const changed = (a: Record<string, unknown>): ToolOutcome => {
   return { result: items.length ? { done: "as asked", items, note: "Done. The card shows it, with an Undo button." } : { error: "None of those exist on this person's account. Look them up first." } };
 };
 Object.assign(ANSWERS, {
-  list_assets: () => ({ result: { assets: VIDEOS.map((v) => ({ id: v.id, name: v.name, kind: "video", added: "2026-12-10" })) } }),
+  list_assets: () => ({ result: { assets: FILES.map((f) => ({ ...f, added: "2026-12-10" })) } }),
+  make_image: (a: Record<string, unknown>) => (s(a.prompt).length < 3 ? { result: { error: "Ask them what the image should show." } } : card("Make an image", s(a.prompt), 2 * (Number(a.count) || 1))),
+  edit_image: (a: Record<string, unknown>) => card("Edit a photo", fileFor(a, ["image"])?.name, 2),
+  swap_face: (a: Record<string, unknown>) => {
+    const face = fileFor(a, ["image"], "face");
+    const photo = fileFor(a, ["image"], "photo");
+    return !face || !photo || face === photo ? { result: { error: "Ask which image has the face, and which to put it onto." } } : { result: { waiting: "Swap a face", items: [photo.name], note: `${WAITING} The card also asks them to tick that they have the right to use both faces.` } };
+  },
+  make_voiceover: (a: Record<string, unknown>) => card("Make a voiceover", s(a.script) || undefined, 1),
+  edit_audio: (a: Record<string, unknown>) => card(String(a.action), fileFor(a, a.action === "change_voice" ? ["audio"] : ["audio", "video"])?.name, 9),
+  remove_subtitles: (a: Record<string, unknown>) => card("Remove subtitles", fileFor(a, ["video"])?.name, 12),
+  cut_video: (a: Record<string, unknown>) => card("Cut and crop a video", fileFor(a, ["video"])?.name, 0),
+  free_tool: (a: Record<string, unknown>) =>
+    a.action === "download_video" ? (/youtu|instagram/.test(s(a.link)) ? card("Download a video", s(a.link), 0) : { result: { error: "That isn't a YouTube or Instagram video link. Ask for the link." } }) : card(String(a.action), fileFor(a, a.action === "compress_video" ? ["video"] : ["video", "audio"])?.name, 0),
   rename_item: changed,
   duplicate_project: () => ({ result: { error: "Only edits can be copied, not AutoClip projects." } }),
   set_favourite: changed,

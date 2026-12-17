@@ -8,6 +8,7 @@
 // always charged, at EXPORT_4K_CREDIT_COST, and never draws on the allowance.
 
 import { rateLimit } from "@/lib/rate-limit";
+import { redis } from "@/lib/redis";
 import type { TierId } from "@/lib/plans/tiers";
 
 /** The price of a render on the free plan, or past the paid allowance. */
@@ -25,9 +26,24 @@ export const EXPORT_4K_CREDIT_COST = 3;
  * that then fails isn't returned — the allowance is a convenience, not a
  * balance, and 30 a day leaves room for retries.
  */
+const FREE_RENDER_KEY = (userId: string) => `free-render:${userId}`;
+
 export async function localRenderCredits(userId: string, tier: TierId, opts: { is4k?: boolean } = {}): Promise<number> {
   if (opts.is4k) return EXPORT_4K_CREDIT_COST;
   if (tier === "free") return LOCAL_RENDER_CREDIT_COST;
-  const { allowed } = await rateLimit(`free-render:${userId}`, PAID_FREE_RENDERS_PER_DAY, 24 * 60 * 60);
+  const { allowed } = await rateLimit(FREE_RENDER_KEY(userId), PAID_FREE_RENDERS_PER_DAY, 24 * 60 * 60);
   return allowed ? 0 : LOCAL_RENDER_CREDIT_COST;
+}
+
+/**
+ * What the next local render would cost, without using any of today's
+ * allowance: for a price shown before anything runs (a Clipiro AI card).
+ * Same answer as localRenderCredits gives, unless another render takes the
+ * last free one in between; the card's price cap (lib/credit-cap.ts) then
+ * stops the charge and the person is asked again.
+ */
+export async function quoteLocalRenderCredits(userId: string, tier: TierId): Promise<number> {
+  if (tier === "free") return LOCAL_RENDER_CREDIT_COST;
+  const used = Number(await redis.get(`ratelimit:${FREE_RENDER_KEY(userId)}`)) || 0;
+  return used < PAID_FREE_RENDERS_PER_DAY ? 0 : LOCAL_RENDER_CREDIT_COST;
 }

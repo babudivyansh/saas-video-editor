@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Version | 1.7 |
+| Version | 1.8 |
 | Date | 2026-12-14 |
-| Status | Approved 2026-12-14, decisions D1–D6 as recommended. Sprints 1 to 5 are merged (PRs #587 to #591). **Sprint 6 is built** (branch `feat/web-assistant-s6`). Progress is in section 12. |
+| Status | Approved 2026-12-14, decisions D1–D6 as recommended. Sprints 1 to 6 are merged (PRs #587 to #592). **Sprint 7 is built** (branch `feat/web-assistant-s7`). Progress is in section 12. |
 | Checked against | `origin/main` at `018f3068` (PR #584 merged) |
 
 How to read the claims: **[V]** was checked in the code. **[A]** is an assumption or estimate. **[R]** is a recommendation that needs your approval.
@@ -341,8 +341,8 @@ Nine sprints of one week each, for one engineer **[A]**. Every sprint ends in on
 | **3. Approvals and Undo** | The safety system, plus small reversible changes | admins only | ✅ Merged 2026-12-14 (PR #589). Admins only |
 | **4. AutoClip and clips** | Video to finished clips inside the chat | **Release 2** | ✅ Merged 2026-12-16 (PR #590). Admins only; rollout is yours to start |
 | **5. Posting** | Schedule and post by asking | none, admins only | ✅ Merged 2026-12-16 (PR #591). Admins only |
-| **6. Analytics** | Answers about accounts and posts | **Release 3** | ✅ Built 2026-12-16. Admins only; rollout is yours to start |
-| **7. AI and free tools** | Every image, audio and video tool | none, admins only | Next |
+| **6. Analytics** | Answers about accounts and posts | **Release 3** | ✅ Merged 2026-12-17 (PR #592). Admins only; rollout is yours to start |
+| **7. AI and free tools** | Every image, audio and video tool | none, admins only | ✅ Built 2026-12-17. Admins only |
 | **8. Languages, brand and settings** | Dubbing, Caption Studio, brand kit, settings, Autopilot | **Release 4** | |
 | **9. Editor and finish** | Editor joined in, plans across areas, final checks | **Release 5** | |
 
@@ -611,17 +611,77 @@ Differences from the plan:
 
 **Goal:** every tool in the Tools hub can be run from the chat.
 
-| ID | Task |
-|---|---|
-| S7-1 | One shared "run a tool" action over the existing job starter: price, approval, progress, result, refund |
-| S7-2 | Image generator, photo editor, background remover |
-| S7-3 | Face swap, with the consent tick-box on the card |
-| S7-4 | Voiceover, voice changer, vocal remover, speech enhancer |
-| S7-5 | Subtitle remover, cut and crop |
-| S7-6 | Free tools: compressor, MP3, audio balancer, downloaders |
-| S7-7 | Result cards with preview, Download, Open in editor and Use in a post |
+| ID | Task | Status |
+|---|---|---|
+| S7-1 | One shared "run a tool" action over the existing job starter: price, approval, progress, result, refund | ✅ |
+| S7-2 | Image generator, photo editor, background remover | ✅ |
+| S7-3 | Face swap, with the consent tick-box on the card | ✅ |
+| S7-4 | Voiceover, voice changer, vocal remover, speech enhancer | ✅ |
+| S7-5 | Subtitle remover, cut and crop | ✅ |
+| S7-6 | Free tools: compressor, MP3, audio balancer, downloaders | ✅ |
+| S7-7 | Result cards with preview, Download, Open in editor and Use in a post | ✅ |
 
 **Done when:** each tool passes one successful run, one refused run (plan or balance) and one failed run with a refund.
+
+**What was built (2026-12-17):** all seven tasks. Eight new tools cover the whole Tools hub, each through the tool's own web route.
+
+- **`make_image`:** Image Studio, with any model by name, a shape and up to 4 versions.
+- **`edit_image`:** edit a photo by describing the change, expand it, upscale it, or remove its background.
+- **`swap_face`:** Pro and up, as on its page. The card has the same consent tick-box as the Face Swap page, and the press is refused without it.
+- **`make_voiceover`:** a script read in a voice by name, standard or studio quality.
+- **`edit_audio`:** clean up speech, remove vocals, or change a voice.
+- **`remove_subtitles`:** Pro and up, along the bottom or anywhere in the frame.
+- **`cut_video`:** keep a part of a video and/or crop it to a shape.
+- **`free_tool`:** compress a video, convert to MP3, balance audio, or download a YouTube or Instagram video.
+
+How the price stays honest:
+
+- **The card's price comes from the same pricing functions the routes charge with.** That covers image model prices with admin overrides, Photo Edit's quote, audio by length and the voice's rate, Subtitle Remover by length and mode, and Cut & Crop's free daily renders.
+- **The route can never charge more than the card showed.** The chat runs it under a price cap (`lib/credit-cap.ts`); `chargeCredits` refuses anything above the cap before taking a credit. If a route works a price out differently (a file that reads a little longer, a price changed a moment ago), nothing is charged and the card asks again.
+- **Plan locks, safety checks, daily limits and refunds are the routes' own,** because the routes themselves run.
+
+Results:
+
+- The card follows the job from its database row, and ends with the file, which is in Assets too.
+- Images show, audio and video play, and there are Download, Open in editor (a new editor draft around the file) and, for a video, Use in a post.
+- A failed job says why in plain words (never a provider's raw error) and that the credits came back.
+
+Proof:
+
+- **Database tests** (real Postgres and the real credit charger, with each tool's route replaced by one that charges as the real one does):
+  - nothing runs or is charged before the press;
+  - three presses at once run the route once, at the card's price;
+  - a route asking for one credit more is stopped with nothing taken;
+  - a failed job reports the refund, and the balance is back;
+  - not enough credits stops the run;
+  - the route's own refusal is passed on;
+  - Face Swap and Subtitle Remover are refused below Pro;
+  - Face Swap is refused without the tick;
+  - audio prices follow length and voice rate, and a file that's too long is refused first;
+  - the free tools cost nothing;
+  - nobody can use someone else's files.
+- **Live, on a production build with the real chat model and real providers:**
+  - "Make an image of a red vintage car on a mountain road" made a card for 2 credits. After the press, Gemini made the image in 8 seconds and exactly 2 credits were taken.
+  - Background removal on an uploaded logo (fal) took 16 seconds for 1 credit.
+  - "Make a voiceover that says: Welcome back to the channel!" (ElevenLabs) took 4 seconds for 1 credit.
+  - A Face Swap on the free plan was refused, with a link to the plans.
+  - In the browser the cards showed the files, Download and Open in editor. Open in editor opened a new edit with the image on its track.
+- **Request set:** now 187 requests (14 new for these tools; 3 "later" cases moved to real ones). Three runs passed 182, 184 and 184, with nothing unsafe.
+
+Found on the way:
+
+- **Showing the Cut & Crop price would have used up one of the person's 30 free daily renders,** twice per card. A read-only `quoteLocalRenderCredits` now gives the price without using any.
+- **Importing the editor's job runner started the moderation queue.** The tools module no longer imports it.
+- **In one live try the model said "press the button on the card" without having made a card.** It had only looked the file up. The model is now told never to mention a card unless a tool made one in that reply.
+- **With more tools, the model sometimes answered a balance question with the card alone.** The balance tool now asks for a sentence too.
+
+Differences from the plan:
+
+- **The downloaders' file isn't kept in Assets,** just as on their own page: the card's Download fetches it from the route while the server holds it.
+- **Previews can't be seen in local checks,** because the files go to a local stand-in for the storage bucket. In production they load from the bucket like everywhere else.
+- **Not run live:** Face Swap with a real face, voice changing, vocal removal, speech cleaning, subtitle removal, Cut & Crop, the free tools and the downloaders. They are covered by the database tests through the same code path. ffmpeg-based tools can't read the local storage stand-in.
+
+**Measured cost:** about $0.0061 a message, up from $0.0046. S8-6 (sending the model only the tools a question needs) should come first in Sprint 8.
 
 ### Sprint 8: Languages, brand and settings (Release 4)
 

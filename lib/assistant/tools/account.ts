@@ -43,6 +43,8 @@ export const ACCOUNT_TOOLS: Record<string, Tool> = {
           aiCredits,
           spentLast7Days: week,
           creditsLast30DaysByTool: usage.creditsByTool,
+          // With more tools the model sometimes left the card to speak for itself (Sprint 7 request set).
+          note: "Answer what they asked in a sentence or two from these numbers; a card shows them too.",
         },
       };
     },
