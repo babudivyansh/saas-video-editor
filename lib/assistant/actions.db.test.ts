@@ -6,7 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { randomUUID } from "crypto";
 import { NextRequest } from "next/server";
 
-const h = vi.hoisted(() => ({ addCompetitor: vi.fn(async () => ({ ok: true, id: "c" })), enqueue: vi.fn(async () => {}), start: vi.fn(), rerender: vi.fn(), importing: null as null | { afterImport?: () => Promise<string | null>; onFailed?: (w: string) => Promise<void> }, importState: null as object | null, probe: vi.fn(), tier: "pro", maintenance: false, job: null as { status: string; progress: number } | null, me: "", switches: {} as Record<string, { mode: string }>, deleted: [] as string[] }));
+const h = vi.hoisted(() => ({ sent: [] as { slug: string; sent: Record<string, unknown> }[], charge: 0, routeReply: null as null | { status: number; json: object }, overrides: {} as Record<string, { creditCost?: number }>, utility: vi.fn(), addCompetitor: vi.fn(async () => ({ ok: true, id: "c" })), enqueue: vi.fn(async () => {}), start: vi.fn(), rerender: vi.fn(), importing: null as null | { afterImport?: () => Promise<string | null>; onFailed?: (w: string) => Promise<void> }, importState: null as object | null, probe: vi.fn(), tier: "pro", maintenance: false, job: null as { status: string; progress: number } | null, me: "", switches: {} as Record<string, { mode: string }>, deleted: [] as string[] }));
 vi.mock("@/lib/redis", () => ({ redis: { get: vi.fn(async () => JSON.stringify(h.switches)), set: vi.fn(), del: vi.fn(async () => {}) } }));
 vi.mock("@/lib/feature-maintenance", () => ({ isFeatureUnderMaintenance: vi.fn(async () => h.maintenance), featureMaintenanceGate: vi.fn(async () => null) }));
 vi.mock("@/lib/auth", () => ({ getUserTier: vi.fn(async () => h.tier), getAuthUser: vi.fn(async () => (h.me ? { userId: h.me } : null)), requireSubscriber: vi.fn(async () => (h.me ? { userId: h.me, email: "me@test.invalid" } : null)) }));
@@ -19,6 +19,41 @@ vi.mock("@/lib/url-import-jobs", () => ({ startUrlImport: vi.fn(async (a: typeof
 vi.mock("@/lib/url-import", async () => ({ isAllowedSourceUrl: (await import("@clipiro/shared/sources")).isAllowedSourceUrl, UNSUPPORTED_LINK_MESSAGE: "That link isn't supported.", probeSourceUrl: h.probe }));
 vi.mock("@/lib/rate-limit", () => ({ rateLimit: vi.fn(async () => ({ allowed: true, remaining: 1 })) }));
 vi.mock("@/lib/notify", () => ({ notify: vi.fn() }));
+// The AI tool routes (Sprint 7): each charges through the real chargeCredits,
+// as the real ones do, but starts no provider. h.charge is what it asks for.
+const toolRoute = vi.hoisted(() => (slug: string) => ({
+  POST: async (req: import("next/server").NextRequest) => {
+    const multipart = (req.headers.get("content-type") ?? "").includes("multipart");
+    const sent = multipart ? Object.fromEntries((await req.formData()).entries()) : ((await req.json()) as Record<string, unknown>);
+    h.sent.push({ slug, sent });
+    if (h.routeReply) return Response.json(h.routeReply.json, { status: h.routeReply.status });
+    const { chargeCredits } = await import("@/lib/credits");
+    const { getAuthUser } = await import("@/lib/auth");
+    const who = await getAuthUser(req);
+    const charge = await chargeCredits({ userId: who!.userId, amount: h.charge, toolSlug: slug, idempotencyKey: typeof sent.idempotencyKey === "string" ? sent.idempotencyKey : undefined, log: { generationType: "image", prompt: typeof sent.url === "string" ? sent.url : undefined } });
+    if (!charge.ok) return Response.json({ error: `Insufficient credits (need ${h.charge})` }, { status: 402 });
+    return Response.json({ jobId: "mem-1", generationId: charge.generationId }, { status: 202 });
+  },
+}));
+vi.mock("@/app/api/tools/image-generator/route", () => toolRoute("image-generator"));
+vi.mock("@/app/api/tools/photo-edit/route", () => toolRoute("photo-edit"));
+vi.mock("@/app/api/tools/background-remover/route", () => toolRoute("background-remover"));
+vi.mock("@/app/api/tools/face-swap/route", () => toolRoute("face-swap"));
+vi.mock("@/app/api/tools/voiceover/route", () => toolRoute("voiceover"));
+vi.mock("@/app/api/tools/voice-changer/route", () => toolRoute("voice-changer"));
+vi.mock("@/app/api/tools/vocal-remover/route", () => toolRoute("vocal-remover"));
+vi.mock("@/app/api/tools/enhance-speech/route", () => toolRoute("enhance-speech"));
+vi.mock("@/app/api/tools/subtitle-remover/route", () => toolRoute("subtitle-remover"));
+vi.mock("@/app/api/tools/cut-and-crop/route", () => toolRoute("cut-and-crop"));
+vi.mock("@/app/api/tools/youtube-downloader/route", () => toolRoute("youtube-downloader"));
+vi.mock("@/app/api/tools/instagram-downloader/route", () => toolRoute("instagram-downloader"));
+vi.mock("@/lib/mobile/utilities", () => ({ startUtility: h.utility }));
+vi.mock("@/lib/model-overrides", () => ({ getModelOverrides: vi.fn(async () => h.overrides) }));
+vi.mock("@/lib/voices/registry", () => {
+  const voices = [{ slug: "brian", label: "Brian", creditMultiplier: 1 }, { slug: "aria", label: "Aria", creditMultiplier: 2 }];
+  return { getActiveVoices: vi.fn(async () => voices), resolveToolVoice: vi.fn(async (_u: string, s: string) => voices.find((v) => v.slug === s) ?? null) };
+});
+vi.mock("@/lib/mobile/voices", () => ({ resolveVoiceRef: vi.fn(async (_u: string, s: string) => `provider-${s}`) }));
 // The Social Tracker caches its answers in Redis; here every call computes them.
 vi.mock("@/lib/social/cache", async (real) => ({ ...(await real<object>()), cached: async (_k: string, _t: number, compute: () => Promise<unknown>) => compute(), userVersion: async () => "0" }));
 vi.mock("@/lib/social/competitors", async (real) => ({ ...(await real<object>()), competitorTrackingConfigured: () => true, addCompetitor: h.addCompetitor }));
@@ -33,6 +68,9 @@ const { prisma } = await import("@/lib/prisma");
 const { cancelAction, confirmAction, proposeAction, readAction, readActions, undoAction } = await import("./actions");
 const { runTool, TOOLS } = await import("./tools");
 const { isActTool } = await import("./tools/types");
+const { MEDIA_PRICES } = await import("./tools/media");
+const { voiceFxCredits, vocalRemoverCredits, voiceoverCredits } = await import("@/lib/audio-pricing");
+const { refundCredits, markGenerationStatus } = await import("@/lib/credits");
 type ActTool = import("./tools/types").ActTool;
 type ToolContext = import("./tools/types").ToolContext;
 
@@ -191,6 +229,14 @@ describe("somebody else's", () => {
       ["change_posts", { postIds: ["nope"], change: "cancel" }],
       ["change_competitors", { change: "remove", competitorIds: ["nope"] }],
       ["share_report", { kind: "link", accountIds: ["nope"] }],
+      ["make_image", { prompt: "", model: "nope" }],
+      ["edit_image", { action: "remove_background", fileId: a.id }],
+      ["swap_face", { faceId: a.id, photoId: a.id }],
+      ["make_voiceover", { script: "Hi", voice: "their own voice" }],
+      ["edit_audio", { action: "enhance_speech", fileId: a.id }],
+      ["remove_subtitles", { fileId: a.id }],
+      ["cut_video", { fileId: a.id, to: "0:10" }],
+      ["free_tool", { action: "compress_video", fileId: a.id }],
       ...(["move", "tag", "archive", "restore"] as const).map((change): [string, Record<string, unknown>] => ["organise_assets", { change, name: "n", assetIds: [a.id] }]),
     ];
     const before = await prisma.assistantAction.count({ where: { userId: me } });
@@ -805,6 +851,168 @@ describe("analytics (Sprint 6)", () => {
     expect(run.format).toBe("pdf");
     await prisma.socialReportRun.update({ where: { id: run.id }, data: { status: "done" } });
     expect(got(await readAction(me, pdf.id)).status).toBe("done");
+  }));
+});
+
+describe("the AI and free tools (Sprint 7)", () => {
+  const credits = (n: number) => prisma.user.update({ where: { id: me }, data: { bonusCredits: 0, subscriptionCredits: 0, purchasedCredits: n } });
+  const balance = async () => (await prisma.user.findUniqueOrThrow({ where: { id: me }, select: { purchasedCredits: true } })).purchasedCredits;
+  const image = (name: string, over: object = {}, userId = me) => asset(name, { kind: "image", mimeType: "image/png", status: "ready", ...over }, userId);
+  const audio = (name: string, duration: number) => asset(name, { kind: "audio", mimeType: "audio/mpeg", status: "ready", duration });
+  const genOf = async (cardId: string) => (await prisma.assistantAction.findUniqueOrThrow({ where: { id: cardId } })).jobId!.split("|")[0]!;
+
+  beforeEach(() => {
+    h.sent = [];
+    h.routeReply = null;
+    h.overrides = {};
+    h.utility.mockReset();
+    // A file read from Assets for a route that takes an upload.
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(new Uint8Array([1, 2, 3]))));
+  });
+  afterAll(() => vi.unstubAllGlobals());
+
+  it("shows what the tool will charge, and runs nothing before the press", here(async () => {
+    await credits(50);
+    const { card, result } = await ask("make_image", { prompt: "A tiger on a cricket pitch", shape: "16:9", count: 2 });
+    const price = await MEDIA_PRICES.imagePrice("gemini-flash-2.0", 2);
+    expect(price).toBe(4);
+    expect(card).toMatchObject({ kind: "makeImage", status: "pending", items: [{ label: "A tiger on a cricket pitch", cost: { credits: price }, facts: [{ key: "model", value: "Gemini 2.5 Flash Image" }, { key: "shape", value: "16:9" }, { key: "images", value: "2" }] }] });
+    expect(result.note).toMatch(/NOT done/);
+    expect(h.sent).toEqual([]);
+    expect(await balance()).toBe(50);
+    // An admin's new price for the model is the price on the card.
+    h.overrides = { "gemini-flash-2.0": { creditCost: 3 } };
+    expect((await ask("make_image", { prompt: "Again" })).card!.items[0]!.cost).toEqual({ credits: 3 });
+  }));
+
+  it("runs the tool's own route once, with what was shown, at that price, and ends with the file", here(async () => {
+    await credits(50);
+    const card = (await ask("make_image", { prompt: "A tiger", count: 2 })).card!;
+    h.charge = 4;
+    const presses = await Promise.all([1, 2, 3].map(() => confirmAction(ctx(), card.id)));
+    expect(presses.every((p) => p.ok)).toBe(true);
+    expect(h.sent).toHaveLength(1);
+    expect(h.sent[0]).toMatchObject({ slug: "image-generator", sent: { prompt: "A tiger", model: "gemini-flash-2.0", ratio: "1:1", variations: 2 } });
+    expect(await balance()).toBe(46);
+    const gen = await genOf(card.id);
+    expect(got(await readAction(me, card.id))).toMatchObject({ status: "running" });
+    await prisma.generation.update({ where: { id: gen }, data: { progress: 60 } });
+    expect(got(await readAction(me, card.id))).toMatchObject({ status: "running", progress: 60 });
+    const made = await image(`tiger-${RUN}.png`);
+    await prisma.generation.update({ where: { id: gen }, data: { status: "completed", resultAssetId: made.id } });
+    const done = got(await readAction(me, card.id));
+    expect(done).toMatchObject({ status: "done", files: [{ assetId: made.id, name: made.name, kind: "image" }] });
+    const file = done.files![0]!;
+    if (file.url) expect(file.download).toMatch(/^\/api\/media\/download\?src=/);
+  }));
+
+  it("can never charge more than the card: a route asking for more is stopped before it takes anything", here(async () => {
+    await credits(50);
+    const card = (await ask("make_image", { prompt: "A tiger" })).card!;
+    h.charge = 3; // the card said 2
+    const out = got(await confirmAction(ctx(), card.id));
+    expect(out).toMatchObject({ status: "failed", items: [{ state: "failed", why: expect.stringMatching(/price changed.*nothing was charged/i) }] });
+    expect(await balance()).toBe(50);
+  }));
+
+  it("a job that fails says so in plain words, and the credits come back", here(async () => {
+    await credits(50);
+    const photo = await image(`me-${RUN}.png`);
+    const card = (await ask("edit_image", { action: "remove_background", fileId: photo.id })).card!;
+    expect(card).toMatchObject({ kind: "removeBackground", items: [{ id: photo.id, cost: { credits: 1 } }] });
+    h.charge = 1;
+    expect(got(await confirmAction(ctx(), card.id)).status).toBe("running");
+    expect(h.sent[0]).toMatchObject({ slug: "background-remover", sent: { file: expect.any(File) } });
+    expect(await balance()).toBe(49);
+    const gen = await genOf(card.id);
+    await refundCredits({ userId: me, amount: 1, generationId: gen });
+    await markGenerationStatus(gen, "failed", "No person found in the photo");
+    expect(got(await readAction(me, card.id))).toMatchObject({ status: "failed", items: [{ state: "failed", why: "No person found in the photo. Your credits were refunded." }] });
+    expect(await balance()).toBe(50);
+    // A provider's raw error isn't shown.
+    const again = (await ask("edit_image", { action: "remove_background", fileId: photo.id })).card!;
+    await confirmAction(ctx(), again.id);
+    await markGenerationStatus(await genOf(again.id), "failed", "TypeError: fetch failed at https://fal.run/x");
+    expect(got(await readAction(me, again.id)).items[0]!.why).toBe("This didn't work. Your credits were refunded.");
+  }));
+
+  it("not enough credits: says so, and runs nothing", here(async () => {
+    await credits(1);
+    const card = (await ask("make_image", { prompt: "A tiger", count: 3 })).card!;
+    expect(card.short).toEqual({ unit: "credits", need: 6, have: 1 });
+    expect(got(await confirmAction(ctx(), card.id))).toMatchObject({ status: "pending", short: { need: 6 } });
+    expect(h.sent).toEqual([]);
+  }));
+
+  it("the route's own refusal is passed on: plan, safety, limits", here(async () => {
+    await credits(50);
+    const card = (await ask("make_image", { prompt: "Something it won't make" })).card!;
+    h.routeReply = { status: 422, json: { error: "We can't make sexual or nude images. Try a different prompt.", code: "policy_blocked" } };
+    expect(got(await confirmAction(ctx(), card.id))).toMatchObject({ status: "failed", items: [{ why: "We can't make sexual or nude images. Try a different prompt." }] });
+    expect(await balance()).toBe(50);
+  }));
+
+  it("Face Swap and Subtitle Remover are on Pro and up, as on their pages", here(async () => {
+    h.tier = "creator";
+    const face = await image(`face-${RUN}.png`);
+    const photo = await image(`photo-${RUN}.png`);
+    const video = await asset(`subs-${RUN}.mp4`, { status: "ready", duration: 30 });
+    expect((await ask("swap_face", { faceId: face.id, photoId: photo.id })).result.error).toMatch(/Pro plan/);
+    expect((await ask("remove_subtitles", { fileId: video.id })).result.error).toMatch(/Pro plan/);
+  }));
+
+  it("Face Swap runs only with the consent box ticked, and tells the route so", here(async () => {
+    await credits(50);
+    const face = await image(`face2-${RUN}.png`);
+    const photo = await image(`photo2-${RUN}.png`);
+    const card = (await ask("swap_face", { faceId: face.id, photoId: photo.id })).card!;
+    expect(card).toMatchObject({ kind: "swapFace", consent: true, items: [{ id: photo.id, cost: { credits: MEDIA_PRICES.FACE_SWAP_CREDITS }, facts: [{ key: "face", value: face.name }] }] });
+    expect(await confirmAction(ctx(), card.id)).toMatchObject({ ok: false, status: 400, code: "consent" });
+    expect(h.sent).toEqual([]);
+    h.charge = 2;
+    expect(got(await confirmAction(ctx(), card.id, { consent: true })).status).toBe("running");
+    expect(h.sent[0]).toMatchObject({ slug: "face-swap", sent: { consent: "1", characterImage: expect.any(File), targetImage: expect.any(File) } });
+  }));
+
+  it("sound is priced by its length and the voice's rate, like the routes; too long is refused first", here(async () => {
+    const minute = await audio(`talk-${RUN}.mp3`, 61);
+    const enhance = (await ask("edit_audio", { action: "enhance_speech", fileId: minute.id })).card!;
+    expect(enhance).toMatchObject({ kind: "enhanceSpeech", items: [{ cost: { credits: voiceFxCredits(61) }, facts: [{ key: "seconds", value: "1:01" }] }] });
+    expect(voiceFxCredits(61)).toBe(9);
+    expect((await ask("edit_audio", { action: "remove_vocals", fileId: minute.id })).card!.items[0]!.cost).toEqual({ credits: vocalRemoverCredits(61) });
+    expect((await ask("edit_audio", { action: "change_voice", fileId: minute.id, voice: "Aria" })).card!.items[0]).toMatchObject({ cost: { credits: 18 }, facts: [{ key: "seconds" }, { key: "voice", value: "Aria" }] });
+    const long = await audio(`long-${RUN}.mp3`, 200);
+    expect((await ask("edit_audio", { action: "enhance_speech", fileId: long.id })).result.error).toMatch(/up to 1:30/);
+    const script = "x".repeat(600);
+    expect((await ask("make_voiceover", { script, quality: "studio" })).card!.items[0]).toMatchObject({ cost: { credits: voiceoverCredits(600, "studio") }, facts: [{ key: "script" }, { key: "voice", value: "Brian" }, { key: "quality", value: "studio" }] });
+    expect((await ask("make_voiceover", { script: "Hello", voice: "Nobody" })).result.error).toMatch(/no voice by that name/);
+  }));
+
+  it("the free tools cost nothing, and a download comes back as a file to save", here(async () => {
+    const video = await asset(`big-${RUN}.mp4`, { status: "ready", duration: 90 });
+    const card = (await ask("free_tool", { action: "compress_video", fileId: video.id, quality: "low" })).card!;
+    expect(card).toMatchObject({ kind: "compressVideo", items: [{ cost: { credits: 0 }, facts: [{ key: "quality", value: "low" }, { key: "freeTool" }] }] });
+    expect(card.short).toBeNull();
+    const gen = await prisma.generation.create({ data: { userId: me, toolSlug: "video-compressor", generationType: "utility", creditsCost: 0, status: "pending" } });
+    h.utility.mockResolvedValue(Response.json({ jobId: gen.id }, { status: 202 }));
+    expect(got(await confirmAction(ctx(), card.id)).status).toBe("running");
+    expect(h.utility).toHaveBeenCalledWith(expect.anything(), me, expect.objectContaining({ tool: "video-compressor", assetId: video.id, quality: "low" }));
+
+    const dl = (await ask("free_tool", { action: "download_video", link: "https://youtu.be/dQw4w9WgXcQ", quality: "audio" })).card!;
+    expect(dl).toMatchObject({ kind: "downloadVideo", items: [{ detail: "youtube.com", facts: [{ key: "format", value: "MP3" }, { key: "freeTool" }] }] });
+    h.charge = 0;
+    expect(got(await confirmAction(ctx(), dl.id)).status).toBe("running");
+    expect(h.sent[0]).toMatchObject({ slug: "youtube-downloader", sent: { quality: "audio" } });
+    await prisma.generation.update({ where: { id: await genOf(dl.id) }, data: { status: "completed" } });
+    expect(got(await readAction(me, dl.id)).files).toEqual([expect.objectContaining({ assetId: null, download: "/api/tools/youtube-downloader?jobId=mem-1&download=1" })]);
+    expect((await ask("free_tool", { action: "download_video", link: "https://example.com/v" })).result.error).toMatch(/YouTube or Instagram/);
+  }));
+
+  it("cuts only a part that exists, and won't make a card that changes nothing", here(async () => {
+    const video = await asset(`cut-${RUN}.mp4`, { status: "ready", duration: 90 });
+    expect((await ask("cut_video", { fileId: video.id, from: "0:10", to: "0:40", shape: "9:16" })).card!.items[0]!.facts).toEqual([{ key: "seconds", value: "0:10–0:40" }, { key: "shape", value: "9:16" }, { key: "freeTool", value: "" }]); // a paid plan's free renders
+    expect((await ask("cut_video", { fileId: video.id, from: "2:00" })).result.error).toMatch(/only 1:30 long/);
+    expect((await ask("cut_video", { fileId: video.id })).result.error).toMatch(/wouldn't change anything/);
   }));
 });
 

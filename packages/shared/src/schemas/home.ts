@@ -111,7 +111,7 @@ export const assistantActionItemSchema = z.object({
   /** The server's own words for it, when it has any: "The video has no speech we could find". */
   why: z.string().optional(),
   /** What will be done to it, setting by setting. `free` has no value: this one costs nothing. */
-  facts: z.array(z.object({ key: z.enum(["clips", "length", "shape", "layout", "captions", "colour", "focus", "free", "when", "title", "caption", "hashtags", "privacy", "manual", "status", "expires", "period"]), value: z.string() })).optional(),
+  facts: z.array(z.object({ key: z.enum(["clips", "length", "shape", "layout", "captions", "colour", "focus", "free", "when", "title", "caption", "hashtags", "privacy", "manual", "status", "expires", "period", "prompt", "model", "images", "voice", "quality", "script", "mode", "seconds", "format", "face", "freeTool"]), value: z.string() })).optional(),
 });
 export type AssistantActionItem = z.infer<typeof assistantActionItemSchema>;
 
@@ -141,6 +141,24 @@ export const assistantActionSchema = z.object({
     })
     .nullable()
     .optional(),
+  /** The files an AI or free tool made, once it's done (they're in Assets too). */
+  files: z
+    .array(
+      z.object({
+        /** The Assets row; null for a download that isn't kept (the downloaders). */
+        assetId: z.string().nullable(),
+        name: z.string(),
+        kind: z.enum(["image", "audio", "video", "file"]),
+        /** A short-lived address to show or play it. */
+        url: z.string().nullable(),
+        /** Where the Download button goes, on this site. */
+        download: z.string().regex(/^\/(?!\/)/).nullable(),
+      }),
+    )
+    .nullable()
+    .optional(),
+  /** It runs only if they tick that they may use these faces (Face Swap). */
+  consent: z.boolean().optional(),
   /** They don't have enough for it. */
   short: z.object({
     unit: z.enum(["minutes", "credits"]),

@@ -13,6 +13,7 @@ import { useToast } from "@/app/components/ui/Toast";
 import { projectHref } from "@/lib/project-links";
 import { AssistantLink } from "./AssistantLink";
 import { ClipStrip } from "./ClipStrip";
+import { FileResults } from "./FileResults";
 import { useWhen } from "./useWhen";
 import { useAssistant } from "./AssistantContext";
 
@@ -22,7 +23,9 @@ const DANGER = `${PILL} bg-error font-semibold text-bg hover:brightness-110`;
 const ALT = `${PILL} border border-line bg-surface-3 font-medium text-fg hover:border-fg/20`;
 const POLL_MS = 4000;
 /** These start work rather than change something on the spot. */
-const STARTS = new Set(["makeClips", "changeClips"]);
+const STARTS = new Set(["makeClips", "changeClips", "makeImage", "editImage", "expandImage", "upscaleImage", "removeBackground", "swapFace", "makeVoiceover", "enhanceSpeech", "removeVocals", "changeVoice", "removeSubtitles", "cutVideo", "compressVideo", "convertMp3", "balanceAudio", "downloadVideo"]);
+/** Settings whose value is a word to translate (action.values.*), when there is one. */
+const WORDS = new Set(["mode", "quality"]);
 /** These post rather than start something. */
 const POSTS = new Set(["schedulePosts"]);
 
@@ -36,6 +39,7 @@ export function ActionCard({ action }: { action: AssistantActionView }) {
   const [removed, setRemoved] = useState<string[]>([]);
   const [pressing, setPressing] = useState<Press | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [consented, setConsented] = useState(false);
 
   const { id, status } = action;
   const waiting = status === "pending";
@@ -50,6 +54,7 @@ export function ActionCard({ action }: { action: AssistantActionView }) {
     : f.key === "privacy" ? t(`action.privacy.${f.value}` as never)
     : f.key === "period" ? t(`action.periods.${f.value}` as never)
     : f.key === "expires" ? new Date(`${f.value}T12:00:00`).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" })
+    : WORDS.has(f.key) && t.has(`action.values.${f.value}` as never) ? t(`action.values.${f.value}` as never)
     : f.value;
 
   // A background job: look in on it until it ends. Reading the database each
@@ -90,7 +95,7 @@ export function ActionCard({ action }: { action: AssistantActionView }) {
       const res = await fetch(`/api/assistant/actions/${id}/${what}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(what === "confirm" ? { items: items.map((i) => i.id), ...(gapCredits ? { gapCredits } : {}) } : {}),
+        body: JSON.stringify(what === "confirm" ? { items: items.map((i) => i.id), ...(gapCredits ? { gapCredits } : {}), ...(action.consent ? { consent: true } : {}) } : {}),
       });
       const body = (await res.json().catch(() => null)) as { action?: AssistantActionView; error?: string } | null;
       if (res.ok && body?.action) {
@@ -124,6 +129,8 @@ export function ActionCard({ action }: { action: AssistantActionView }) {
 
   // Once its clips are on the card, how it was set up no longer matters.
   const result = status === "done" ? action.result : null;
+  const files = status === "done" && action.files?.length ? action.files : null;
+  const needsTick = waiting && !!action.consent && !consented;
   const gap = waiting && action.short?.gapCredits ? { credits: action.short.gapCredits, minutes: action.short.have } : null;
 
   return (
@@ -150,7 +157,7 @@ export function ActionCard({ action }: { action: AssistantActionView }) {
               </button>
             )}
             </div>
-            {!result && i.facts && (
+            {!result && !files && i.facts && (
               <dl className="flex flex-wrap gap-1.5 pb-1 pt-1.5">
                 {i.facts.map((f) => (
                   <div key={f.key} className="flex max-w-full items-center gap-1 rounded-full bg-surface-3 px-2.5 py-1 text-xs">
@@ -169,6 +176,13 @@ export function ActionCard({ action }: { action: AssistantActionView }) {
         ))}
       </ul>
       {result && <ClipStrip projectId={result.projectId} clips={result.clips} />}
+      {files && <FileResults files={files} />}
+      {waiting && action.consent && (
+        <label className="flex cursor-pointer items-start gap-2.5 rounded-xl bg-surface-3 p-3 text-sm text-fg">
+          <input type="checkbox" checked={consented} onChange={(e) => setConsented(e.target.checked)} className="mt-0.5 h-4 w-4 flex-shrink-0 cursor-pointer accent-[var(--primary)]" />
+          <span>{t("action.consent")}</span>
+        </label>
+      )}
       {waiting && (total.minutes > 0 || total.credits > 0) && <p className="text-sm font-semibold text-fg">{t("action.total", { amount: price(total) })}</p>}
 
       {status === "running" && action.progress !== null && (
@@ -195,7 +209,7 @@ export function ActionCard({ action }: { action: AssistantActionView }) {
             {short ? (
               <AssistantLink href="/dashboard?billing=1&tab=topup" className={gap ? ALT : MAIN}>{t("topUp")}</AssistantLink>
             ) : (
-              <button type="button" onClick={() => void press("confirm")} disabled={pressing !== null} aria-busy={pressing === "confirm"} className={action.danger ? DANGER : MAIN}>
+              <button type="button" onClick={() => void press("confirm")} disabled={pressing !== null || needsTick} aria-busy={pressing === "confirm"} className={action.danger ? DANGER : MAIN}>
                 {action.danger ? t("action.delete") : POSTS.has(action.kind) ? t("action.post") : STARTS.has(action.kind) ? t("action.start") : t("action.approve")}
               </button>
             )}
@@ -207,7 +221,7 @@ export function ActionCard({ action }: { action: AssistantActionView }) {
           <button type="button" onClick={() => void navigator.clipboard.writeText(`${window.location.origin}${action.href}`).then(() => showToast(t("copied"), "success"), () => setProblem(t("copyFailed")))} className={MAIN}>{t("stats.copyLink")}</button>
         )}
         {result && <AssistantLink href={projectHref(result.projectId)} className={MAIN}>{t("reviewClips")}</AssistantLink>}
-        {((status === "done" && !result) || status === "running") && !action.danger && action.href && <AssistantLink href={action.href} className={ALT}>{t("action.open")}</AssistantLink>}
+        {((status === "done" && !result && !files) || status === "running") && !action.danger && action.href && <AssistantLink href={action.href} className={ALT}>{t("action.open")}</AssistantLink>}
         {action.undoable && (
           <button type="button" onClick={() => void press("undo")} disabled={pressing !== null} aria-busy={pressing === "undo"} className={ALT}>{t("action.undo")}</button>
         )}

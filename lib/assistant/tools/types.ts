@@ -117,6 +117,10 @@ export interface ActTool extends ToolBase {
   follow?: (userId: string, jobId: string, items: AssistantActionItem[]) => Promise<Followed>;
   /** The clips to show under it once the job is done. */
   result?: (userId: string, jobId: string, items: AssistantActionItem[]) => Promise<AssistantActionView["result"]>;
+  /** The files it made, once the job is done (the AI and free tools). */
+  files?: (userId: string, jobId: string) => Promise<AssistantActionView["files"]>;
+  /** The card has a tick-box ("I may use these faces"), and the press counts only with it ticked. */
+  consent?: true;
   /** Missing Clip Minutes can be paid in AI credits, if they choose to on the card. */
   creditsCoverMinutes?: boolean;
   /**
