@@ -694,7 +694,7 @@ Differences from the plan:
 | S8-3 | Read and change the brand kit, with Undo | ✅ |
 | S8-4 | Change language and notification preferences, with Undo | ✅ |
 | S8-5 | Autopilot: start and revise an edit. Hidden until `AUTO_EDIT_LIVE` is on | ✅ |
-| S8-6 | Load only the tool groups a request needs, and measure the saving | ✅ built; saving not measured yet |
+| S8-6 | Load only the tool groups a request needs, and measure the saving | ✅ 70% fewer tool tokens in the first round (measured 2026-12-19, see Sprint 9) |
 
 **Done when:** every row in section 5.1 outside the editor works or is handed over, and the test set still passes with all tools on.
 
@@ -788,6 +788,20 @@ The database connections are the limit: with 6 connections, 100 people took twic
 
 Real cost: production has recorded no Clipiro AI replies yet, because the web chat is on for admins only. The limits stay at D3 (100 a day, 1,500 a month). At the measured $0.0019 a message (Sprint 8, with tool groups), a paid user at the monthly cap would cost about $2.85. Set them again after a week of Release 1.
 
+Done after the first build (2026-12-19):
+
+- **The tool-group saving, measured (S8-6)** with `npx tsx scripts/assistant-eval/tool-size.ts`, which needs no model. Every tool costs 35,641 characters (about 8,900 tokens) each round. With groups, the first round averages 10,834 (about 2,700): **70% less**. First measurement: 155 of the 170 requests that call a tool had every tool they needed in the first round; the other 15 needed one extra `load_tools` round. Their words were added to the groups ("openings", "images", "worst", "newsletter", "switch Clipiro to Hindi", "पसंदीदा"…), and now all 170 do. The words were tuned on these same requests, so real messages will miss a little more often.
+- **The editor panels the AI can only point to.** Removing silences, picking music, recording a voiceover and effects need the person. `edit_project` now gives a link to the editor open on that panel (`?panel=`), and a card that also changed something carries the same link.
+- **Translations checked by script.** All 12 languages have every Clipiro AI line. Nothing is left in English by mistake: "Clip Minutes" stays in English on purpose. The placeholders match.
+- **Checked in a browser** on a local production build, signed in as a throwaway admin:
+  - the command bar shows "Open Clipiro AI", and "Ask Clipiro AI: …" under a typed request;
+  - Clipiro AI opens full screen in the editor, with "In the editor: this project" above the message box;
+  - `?panel=silences` opens Remove silences;
+  - a change saved on the server through `lib/editor/server-doc.ts`, followed by the card's signal, moved the open editor from 9:16 to 1:1 with no reload of the page.
+
+  Playwright: 86 passed. The 4 failures are the two sign-in tests and two homepage review tests that always fail on this machine and pass in GitHub's checks. No message was sent to the model, so the live key wasn't used.
+- **The Gemini key, checked again.** A burst of 18 calls still got one "FreeTier" 429, so the request set was not run: it would take from the live site's 15 requests a minute.
+
 Not done yet:
 
 - the request set and the live check (Sprints 8 and 9), which need a Gemini key that is not on the free tier;
@@ -822,10 +836,10 @@ Android actions (a separate app update), a 30-day trash, voice dictation and mor
 
 ### Done means
 
-- [ ] A new user can go from "make Shorts from this video" to finished clips without leaving the chat.
-- [ ] Every row in section 5.1 works, or is clearly handed to the right screen.
-- [ ] No spend, post or deletion exists without an approved `AssistantAction`. (True for deletion since Sprint 3, spending since Sprint 4 and posting since Sprint 5.)
-- [ ] The price on a card always equals the amount charged.
+- [x] A new user can go from "make Shorts from this video" to finished clips without leaving the chat. (Attaching and uploading, a link brought in, the run started at the card's price and its clips on the card are each covered by tests; not yet tried with the live model.)
+- [x] Every row in section 5.1 works, or is clearly handed to the right screen. (Checked row by row 2026-12-19. The last gap, the editor panels that need the person, now links to the editor open on that panel. Autopilot waits for its launch, as planned.)
+- [x] No spend, post or deletion exists without an approved `AssistantAction`. (Every tool that spends, posts or deletes for good is `approve`. Of the `undo` tools, the ones that call a route do so with a price cap of 0, so a charge is refused; the others charge nothing. Tested: every changing tool is undoable or approved, never neither.)
+- [x] The price on a card always equals the amount charged. (The card's price is the cap: a route asking for more is stopped with nothing taken. Every paid tool's database test checks the balance falls by exactly the card's price.)
 - [x] The current Android app still opens its chat after web use. (Covered by tests; not yet tried on a phone.)
 - [ ] The 100-request test passes on the live model.
 - [ ] Real cost per message is known, and the limits are set from it. (Recorded since Sprint 1; waiting for real users.)

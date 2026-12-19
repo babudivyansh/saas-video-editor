@@ -142,7 +142,7 @@ const getEditorProject: ReadTool = {
 
 // ── edit_project ─────────────────────────────────────────────────────────────
 
-const STEPS = ["setFilterAll", "setTransitionAll", "setAdjustAll", "setAspect", "setFps", "setBackground", "setNormalizeAudio", "setCleanVoice", "setSpeedAll", "fadeInOut", "addTitle"] as const;
+const STEPS = ["setFilterAll", "setTransitionAll", "setAdjustAll", "setAspect", "setFps", "setBackground", "setNormalizeAudio", "setCleanVoice", "setSpeedAll", "fadeInOut", "addTitle", "openPanel"] as const;
 
 /** One row on the card per change, in words the card translates. */
 function stepFact(a: CopilotAction): { key: NonNullable<AssistantActionItem["facts"]>[number]["key"]; value: string } | null {
@@ -208,6 +208,7 @@ const editProject: ActTool = {
               seconds: { type: SchemaType.NUMBER, description: "fadeInOut, 0.2 to 3" },
               text: { type: SchemaType.STRING, description: "addTitle, up to 60 characters" },
               at: { type: SchemaType.NUMBER, description: "addTitle start, in seconds" },
+              panel: { type: SchemaType.STRING, format: "enum", enum: ["silences", "music", "voiceover", "effects"], description: "openPanel: work that needs them (removing silences, picking music, recording a voiceover, effects); you get a link to the editor on that panel" },
             },
             required: ["action"],
           },
@@ -217,11 +218,19 @@ const editProject: ActTool = {
     },
   },
   prepare: async (ctx, args) => {
-    const steps = readCopilotActions(args.changes).filter((a) => a.action !== "openPanel");
-    if (!steps.length) return { error: "None of those are changes the editor can make this way. Captions, dubbing, reframing, upscaling, background removal and B-roll are edit_clip_with_ai." };
+    const asked = readCopilotActions(args.changes);
+    const steps = asked.filter((a) => a.action !== "openPanel");
     const found = await findProject(ctx, args);
     if ("error" in found) return { error: found.error! };
-    return { payload: { ids: [found.project.id], changes: steps as never }, ...(found.note ? { note: found.note } : {}) };
+    // Removing silences, picking music, recording a voiceover and effects need
+    // the person: the editor opens on that panel instead (?panel=).
+    const askedPanel = asked.find((a) => a.action === "openPanel");
+    const panel = askedPanel?.action === "openPanel" && askedPanel.panel !== "captions" ? askedPanel : undefined;
+    if (!steps.length && panel) {
+      return { error: `That one needs them in the editor. Give them this link, which opens the right panel: ${editorHref(found.project.id)}&panel=${panel.panel}` };
+    }
+    if (!steps.length) return { error: "None of those are changes the editor can make this way. Captions, dubbing, reframing, upscaling, background removal and B-roll are edit_clip_with_ai." };
+    return { payload: { ids: [found.project.id], changes: steps as never, ...(panel ? { panel: panel.panel } : {}) }, ...(found.note ? { note: found.note } : {}) };
   },
   describe: async (ctx, p) => {
     const t = await timeline(ctx.userId, p.ids[0]!);
@@ -229,7 +238,7 @@ const editProject: ActTool = {
     return {
       kind: "editProject",
       title: "Change the edit",
-      href: editorHref(p.ids[0]!),
+      href: withPanel(p),
       items: t ? [{ id: p.ids[0]!, label: t.title, facts: steps.map(stepFact).filter((f): f is NonNullable<typeof f> => !!f) }] : [],
     };
   },
@@ -240,10 +249,13 @@ const editProject: ActTool = {
     const r = await changeEditorDoc(ctx.userId, id, (doc) => applySteps(doc, steps));
     if (!r.ok) return failed(id, r.why);
     const before = JSON.stringify(r.before.doc).length <= MAX_UNDO_BYTES ? (r.before.doc as never) : null;
-    return { items: { [id]: { state: "done" } }, href: editorHref(id), undo: before ? { projectId: id, version: r.version, before } : null };
+    return { items: { [id]: { state: "done" } }, href: withPanel(p), undo: before ? { projectId: id, version: r.version, before } : null };
   },
   undo: async (ctx, data) => putBack(ctx, data),
 };
+
+/** The editor, on the panel they still need (removing silences, music, …) if they asked for one too. */
+const withPanel = (p: { ids: string[]; panel?: unknown }) => `${editorHref(p.ids[0]!)}${typeof p.panel === "string" ? `&panel=${encodeURIComponent(p.panel)}` : ""}`;
 
 /** Puts the doc back, if nothing has been saved over the change since. */
 async function putBack(ctx: ToolContext, data: unknown): Promise<number> {

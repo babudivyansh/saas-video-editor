@@ -150,7 +150,7 @@ describe("changing the edit (S9-1)", () => {
     const { project } = await editorProject(`Look ${RUN}`);
     const { result, card } = await ask("edit_project", { projectId: project.id, changes: [{ action: "setFilterAll", filter: "cinematic" }, { action: "addTitle", text: "Day one" }, { action: "setAspect", aspect: "1:1" }, { action: "openPanel", panel: "music" }, { action: "nonsense" }] });
     expect(result.note).toMatch(/Undo/);
-    expect(card).toMatchObject({ kind: "editProject", status: "done", undoable: true, href: `/dashboard/editor?projectId=${project.id}`, items: [{ label: `Look ${RUN}`, facts: [{ key: "filter" }, { key: "title", value: "Day one" }, { key: "shape", value: "1:1" }] }] });
+    expect(card).toMatchObject({ kind: "editProject", status: "done", undoable: true, href: `/dashboard/editor?projectId=${project.id}&panel=music`, items: [{ label: `Look ${RUN}`, facts: [{ key: "filter" }, { key: "title", value: "Day one" }, { key: "shape", value: "1:1" }] }] });
     const after = await docNow(project.id);
     expect(after.version).toBe(2);
     expect(after.doc.aspect).toBe("1:1");
@@ -191,6 +191,11 @@ describe("changing the edit (S9-1)", () => {
     const { project } = await editorProject(`Theirs ${RUN}`, {}, them);
     expect((await ask("edit_project", { projectId: project.id, changes: [{ action: "setFps", fps: 60 }] })).result.error).toMatch(/None of their projects/);
     expect((await ask("edit_project", { changes: [{ action: "openPanel", panel: "captions" }] })).result.error).toMatch(/edit_clip_with_ai/);
+    // Work that needs them is a link to the editor, open on that panel.
+    const mine = await editorProject(`Panel ${RUN}`);
+    expect((await ask("edit_project", { projectId: mine.project.id, changes: [{ action: "openPanel", panel: "silences" }] })).result.error).toMatch(new RegExp(`projectId=${mine.project.id}&panel=silences`));
+    const both = await ask("edit_project", { projectId: mine.project.id, changes: [{ action: "fadeInOut", seconds: 1 }, { action: "openPanel", panel: "music" }] });
+    expect(both.card).toMatchObject({ status: "done", href: `/dashboard/editor?projectId=${mine.project.id}&panel=music` });
   }));
 
   it("says what is on the timeline, clip by clip", here(async () => {

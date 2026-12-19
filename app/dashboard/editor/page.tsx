@@ -72,6 +72,7 @@ function EditorPageContent() {
           if (!res.ok) throw new Error("Project not found");
           const { project } = await res.json();
           loadProject(project.id, (project.editorDoc as TimelineDoc) ?? null, project.editorVersion);
+          openPanelFromLink(searchParams.get("panel"));
           setState("ready");
         } else {
           // No project yet, and deliberately none created: opening the editor
@@ -134,4 +135,18 @@ export default function EditorPage() {
       <EditorPageContent />
     </React.Suspense>
   );
+}
+
+/**
+ * ?panel= opens one of the panels the command bar's AI can only point to
+ * (Clipiro AI's edit_project links here, PRD S9-1): the work there needs the
+ * person, like picking music or reviewing silences.
+ */
+function openPanelFromLink(panel: string | null): void {
+  const s = useEditorStore.getState();
+  if (panel === "silences") s.setSilenceOpen(true);
+  else if (panel === "captions") s.setActivePanel("caption");
+  else if (panel === "music") s.setActivePanel("audio");
+  else if (panel === "voiceover") s.setActivePanel("voiceover");
+  else if (panel === "effects") s.setActivePanel("effect");
 }

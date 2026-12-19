@@ -84,17 +84,17 @@ export const TOOL_GROUPS: Record<string, Group[]> = {
  * only: a miss costs one `load_tools` round, a wrong hit a few hundred tokens.
  */
 const WORDS: Record<Group, RegExp> = {
-  clips: /\b(clips?|shorts?|reels?|hooks?|autoclip|highlights?|moments?|captions?|subtitles? style|render|vertical|failed|failure|why did|cut (it|them) (up|into))\b|क्लिप|शॉर्ट|रील|हुक|clip(e|ein|s)? ban|kaat/i,
-  organise: /\b(rename|renam|copy|duplicate|favou?rite|star|collection|folder|tag|archive|restore|delete|remove (the|my|this|that|these|those) (project|clip|file|asset|video)|trash|organi[sz]e|move (it|them|to))\b|नाम बदल|डिलीट|हटा(ओ|दो)? (प्रोजेक्ट|क्लिप)|delete kar|naam badal|favourite/i,
-  posting: /\b(post|posting|schedule|publish|upload to|youtube|instagram|insta|facebook|fb|calendar|connect|best time|when should i)\b|पोस्ट|शेड्यूल|यूट्यूब|इंस्टा|daal do|dalo|post kar/i,
-  analytics: /\b(views?|followers?|subscribers?|engagement|reach|watch time|stats|analytics|insights?|performance|how am i doing|doing|grow(th|ing)?|competitors?|audience|report|share link|best posts?|worst posts?|top posts?|went (up|down)|dropp?ed)\b|व्यूज़?|फ़ॉलोअर|फॉलोअर|रिपोर्ट|views kitne|kaisa chal/i,
-  media: /\b(image|picture|photo|pic|thumbnail|poster|logo|background|bg|face ?swap|swap|voice ?over|voice|narrat|speech|noise|audio|vocals?|instrumental|karaoke|subtitles?|burn(ed|t)?[- ]in|trim|cut (the|my|this|first|last)|crop|compress|smaller|mp3|convert|balance|download|youtu\.?be|instagram\.com|upscale|sharpen|expand|edit (the|my|this) (photo|image|picture))\b|इमेज|फ़ोटो|फोटो|तस्वीर|वॉइसओवर|आवाज़|बैकग्राउंड|background hata|photo|awaaz|aawaz/i,
+  clips: /\b(clips?|shorts?|reels?|hooks?|openings?|autoclip|highlights?|moments?|captions?|subtitles? style|render|vertical|fail\w*|why did|cut (it|them) (up|into))\b|क्लिप|शॉर्ट|रील|हुक|clip(e|ein|s)? ban|kaat/i,
+  organise: /\b(rename|renam|copy|duplicate|favou?rite|star|collection|folder|tag|archive|restore|delete|remove (the|my|this|that|these|those) (project|clip|file|asset|video)|trash|organi[sz]e|move (it|them|to))\b|नाम बदल|डिलीट|हटा(ओ|दो)? (प्रोजेक्ट|क्लिप)|delete kar|naam badal|ka naam|naam .{1,40} kar do|call (it|the \w+( one)?)|favourite|पसंदीदा/i,
+  posting: /\b(post|posting|schedule|publish|upload to|youtube|instagram|insta|facebook|fb|calendar|connect|best time|when should i|going out)\b|पोस्ट|शेड्यूल|यूट्यूब|इंस्टा|daal do|dalo|post kar/i,
+  analytics: /\b(views?|followers?|subscribers?|engagement|reach|watch time|stats|analytics|insights?|performance|how am i doing|doing|grow(th|ing)?|competitors?|audience|report|share link|best posts?|worst posts?|top posts?|did (best|worst)|worst|compare|track(ing)?|went (up|down)|dropp?ed)\b|व्यूज़?|फ़ॉलोअर|फॉलोअर|रिपोर्ट|views kitne|kaisa chal/i,
+  media: /\b(images?|pictures?|photos?|pics?|thumbnail|poster|logo|background|bg|face ?swap|swap|voice ?over|voice|narrat|speech|noise|audio|vocals?|instrumental|karaoke|subtitles?|burn(ed|t)?[- ]in|trim|cut (the|my|this|first|last)|keep only|first \d+ seconds|crop|compress|smaller|mp3|convert|balance|download|youtu\.?be|instagram\.com|upscale|sharpen|expand|edit (the|my|this) (photo|image|picture))\b|इमेज|फ़ोटो|फोटो|तस्वीर|वॉइसओवर|आवाज़|बैकग्राउंड|background hata|photo|awaaz|aawaz/i,
   languages: /\b(dub|dubb(ed|ing)|translat\w*|spanish|hindi|tamil|telugu|marathi|bengali|french|german|portuguese|japanese|chinese|arabic|language version|in (english|another language))\b|डब|अनुवाद|dub kar|translate kar/i,
   brand: /\b(brand|logo|colou?rs?|font|intro|outro|watermark)\b|ब्रांड|लोगो|रंग/i,
-  settings: /\b(language|notifications?|emails?|preferences?|settings?|invoices?|payments?|receipts?|billing history|turn (on|off)|mute|unsubscribe)\b|भाषा|नोटिफ़िकेशन|सेटिंग|notification band/i,
+  settings: /\b(language|notifications?|emails?|preferences?|settings?|invoices?|payments?|receipts?|billing history|turn (on|off)|mute|unsubscribe|newsletter|switch (clipiro|the app|it) to|app (in|me) \w+|\w+ me app)\b|भाषा|नोटिफ़िकेशन|सेटिंग|notification band/i,
   captions: /\b(caption studio|captioned video|caption style|caption template|subtitles? (on|to) (my|a|the) video|add captions)\b|कैप्शन स्टूडियो/i,
   autopilot: /\b(autopilot|auto edit|edit my (raw|take|footage)|raw (take|footage)|b-?roll)\b|ऑटोपायलट/i,
-  editor: /\b(editor|timeline|export|4k|1080p|filters?|transitions?|cinematic|fade|aspect|shape|9:16|16:9|1:1|4:5|frame rate|fps|reframe|upscale|b-?roll|title|speed (it )?up|slow (it )?down|clean (up )?the voice|loudness)\b|एडिटर|एक्सपोर्ट|टाइमलाइन|export kar|editor me/i,
+  editor: /\b(editor|timeline|export|4k|1080p|filters?|transitions?|cinematic|fade|aspect|shape|9:16|16:9|1:1|4:5|frame rate|fps|reframe|upscale|b-?roll|title|speed (it )?up|slow (it )?down|clean (up )?the voice|loudness|vlog|(add )?captions? (to|on) (my|the|this) \w+)\b|एडिटर|एक्सपोर्ट|टाइमलाइन|export kar|editor me/i,
 };
 
 /** The groups a request points to, from its words and the last turns of the conversation. */
