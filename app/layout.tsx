@@ -8,6 +8,7 @@ import { AuthProvider } from "@/app/components/AuthContext";
 import AuthModal from "@/app/components/AuthModal";
 import QueryProvider from "@/app/components/QueryProvider";
 import WebVitals from "@/app/components/analytics/WebVitals";
+import MetaPixel from "@/app/components/analytics/MetaPixel";
 import HtmlLang from "@/app/components/HtmlLang";
 import MotionProvider from "@/app/components/MotionProvider";
 
@@ -92,6 +93,8 @@ export default function RootLayout({
       <body className="theme-emerald min-h-full flex flex-col bg-canvas text-on-canvas">
         {/* Renders nothing; reports Core Web Vitals to our own endpoint. */}
         <WebVitals />
+        {/* Meta Pixel: off unless NEXT_PUBLIC_META_PIXEL_ID is set and Marketing is allowed on /cookies. */}
+        <MetaPixel />
         <HtmlLang />
         <QueryProvider>
           <MotionProvider>

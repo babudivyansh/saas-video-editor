@@ -27,7 +27,8 @@ export const LEGAL_DOCS: LegalDocMeta[] = [
     // 2026-10-12: YouTube posting (youtube.upload) described, the Android app's
     // data, voice cloning at ElevenLabs, and a link to account deletion.
     // 2026-11-10: AI Photo Editor — what is sent to Gemini and fal.ai.
-    updated: "2026-11-10",
+    // 2026-12-19: Meta Pixel + Conversions API for ad measurement.
+    updated: "2026-12-19",
   },
   {
     // A public page Google Play requires: how to delete an account without
@@ -63,7 +64,8 @@ export const LEGAL_DOCS: LegalDocMeta[] = [
     title: "Cookies Policy",
     description: "What cookies we set, why we set them, and how to change your preferences.",
     effective: "2026-06-28",
-    updated: "2026-10-23",
+    // 2026-11-07: Meta Pixel cookies (_fbp, _fbc, meta_evt) under Marketing.
+    updated: "2026-11-07",
   },
 ];
 

@@ -7,7 +7,8 @@ import CookiePreferences from "./CookiePreferences";
 // Every cookie the app sets, by name. Keep in step with the code that sets
 // them: lib/auth.ts (session, locale), app/api/auth/google (google_oauth_state),
 // proxy.ts (affiliate_ref, mkt_attr), app/cookies/CookiePreferences.tsx
-// (the two consent cookies). A cookie added anywhere else belongs here too.
+// (the two consent cookies), lib/meta-capi.ts + Meta's fbevents.js (meta_evt,
+// _fbp, _fbc). A cookie added anywhere else belongs here too.
 const COOKIES: { name: string; purpose: string; duration: string }[] = [
   { name: "session", purpose: "Keeps you signed in. Holds a signed token, not your password.", duration: "7 days" },
   { name: "google_oauth_state", purpose: "Protects “Continue with Google” sign-in against forged requests.", duration: "10 minutes" },
@@ -26,6 +27,21 @@ const MARKETING_COOKIES: { name: string; purpose: string; duration: string }[] =
     name: "mkt_attr",
     purpose: "Records the campaign (utm_source / medium / campaign) of your first visit, so we know which campaigns work.",
     duration: "30 days, cleared at sign-up",
+  },
+  {
+    name: "_fbp",
+    purpose: "Set by the Meta Pixel. Lets Meta connect your visit to our Facebook or Instagram ads.",
+    duration: "90 days",
+  },
+  {
+    name: "_fbc",
+    purpose: "Set by the Meta Pixel when you arrive from one of our Facebook or Instagram ads, recording that click.",
+    duration: "90 days",
+  },
+  {
+    name: "meta_evt",
+    purpose: "Set for a moment after you sign up, so the Meta Pixel reports the sign-up once.",
+    duration: "10 minutes",
   },
 ];
 
@@ -59,7 +75,8 @@ const doc: LegalDoc = {
   intro: (
     <p>
       This policy lists every cookie Clipiro sets, what each one is for, and how to switch off the ones that are
-      optional. We do not use advertising cookies, and we do not load third-party analytics or ad trackers.
+      optional. With Marketing on, we use the Meta Pixel to measure our Facebook and Instagram ads. We do not load
+      third-party analytics.
     </p>
   ),
   sections: [
@@ -92,9 +109,11 @@ const doc: LegalDoc = {
       body: (
         <>
           <p>
-            These only record how you found us. They are never used to show you ads, here or on other sites. Switching
-            Marketing off below stops both cookies being set, and also stops the anonymous button-click counts we use to
-            see which pages lead to sign-ups.
+            These record how you found us, and let Meta tell us which of our Facebook and Instagram ads led to a
+            sign-up or purchase. Meta may also use this to choose who sees our ads. Switching Marketing off below stops
+            all of these cookies being set, stops the Meta Pixel loading and stops our server sending Meta your sign-up
+            and purchase events. It also stops the anonymous button-click counts we use to see which pages lead to
+            sign-ups.
           </p>
           <CookieTable rows={MARKETING_COOKIES} />
         </>
@@ -106,8 +125,11 @@ const doc: LegalDoc = {
       body: (
         <p>
           With Analytics on, your browser sends anonymous page-speed measurements (Core Web Vitals) to our own server.
-          This sets no cookie and carries nothing that identifies you. We do not use Google Analytics or any other
-          third-party analytics service. Switching Analytics off below stops these measurements.
+          This sets no cookie and carries nothing that identifies you. In the first few days after you sign up, we may
+          also record how the app&apos;s screens respond while you use it (a session replay, stored with our
+          error-reporting provider, Sentry) so we can fix confusing steps. Every word, field and image is masked in
+          the recording, so it shows layout and clicks, not what you type or upload. We do not use Google Analytics
+          or any other analytics service. Switching Analytics off below stops both.
         </p>
       ),
     },
@@ -121,7 +143,8 @@ const doc: LegalDoc = {
           <a href="https://razorpay.com/privacy/" target="_blank" rel="noopener noreferrer">
             Razorpay&apos;s privacy policy
           </a>
-          . No other third party sets cookies on Clipiro.
+          . With Marketing on, Meta sets the _fbp and _fbc cookies listed above through the Meta Pixel. No other
+          third party sets cookies on Clipiro.
         </p>
       ),
     },

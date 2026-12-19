@@ -328,11 +328,12 @@ export const EMAIL_REGISTRY: Record<string, TemplateEntry<never>> = {
     title: "Subscription expiring",
     group: "billing",
     category: "creditAlerts",
-    trigger: "Cron at 7, 3 and 1 days before expiry",
+    trigger: "Cron at 7, 3 and 1 days before a cancelled or prepaid plan ends; for an auto-renewing plan only when the bank must approve the renewal",
     build: billing.subscriptionExpiryWarning,
     samples: {
       "7 days": { name: "Divyansh", planName: "Agency", daysLeft: 7, expiryDate: SOON },
       "1 day (urgent)": { name: "Divyansh", planName: "Agency", daysLeft: 1, expiryDate: SOON },
+      "Auto-renewing, bank approval": { name: "Divyansh", planName: "Agency (Yearly)", daysLeft: 3, expiryDate: SOON, renewalNeedsApproval: true, autoRenews: true },
     },
   }),
   "subscription-expired": entry({

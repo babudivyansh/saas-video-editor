@@ -85,6 +85,19 @@ beforeEach(() => {
 });
 
 describe("recordSubscriptionFailure", () => {
+  // A retry of a cycle the customer already cancelled (Razorpay keeps going
+  // under cancel-at-cycle-end) used to send "update your card" after "you've
+  // cancelled" — 2026-11-28.
+  it("records a failure after the customer cancelled but sends nothing", async () => {
+    user.subscriptionCancelledAt = new Date();
+    await recordSubscriptionFailure({ subscriptionId: "sub_1", type: "pending", reason: null });
+
+    expect(events).toHaveLength(1);
+    expect(notifications).toHaveLength(0);
+    expect(emails).toHaveLength(0);
+    expect(user.paymentFailureCount).toBe(0);
+  });
+
   it("records the event, marks the user, notifies in-app and emails once", async () => {
     await recordSubscriptionFailure({
       subscriptionId: "sub_1", type: "payment_failed", reason: "card declined",

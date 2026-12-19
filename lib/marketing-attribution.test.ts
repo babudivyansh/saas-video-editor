@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  attributionFromParams,
   buildAttributionCookie,
   buildFirstTouchCookie,
   isAssetPath,
@@ -114,5 +115,19 @@ describe("parseAttributionCookie", () => {
 
   it("returns null when every field is junk", () => {
     expect(parseAttributionCookie("<a>|<b>|<c>")).toBeNull();
+  });
+});
+
+describe("attributionFromParams", () => {
+  const q = (s: string) => new URLSearchParams(s);
+  it("prefers UTM tags", () => {
+    expect(attributionFromParams(q("utm_source=meta&utm_medium=paid&utm_campaign=bf26&fbclid=x"))).toBe("meta|paid|bf26");
+  });
+  it("falls back to the ad platform click id", () => {
+    expect(attributionFromParams(q("fbclid=IwAR123"))).toBe("facebook|click|");
+    expect(attributionFromParams(q("gclid=abc"))).toBe("google|cpc|");
+  });
+  it("records nothing for a plain visit", () => {
+    expect(attributionFromParams(q("ref=abc"))).toBeNull();
   });
 });

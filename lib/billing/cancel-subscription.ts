@@ -23,7 +23,7 @@ export async function cancelSubscriptionForUser(
 ): Promise<CancelSubscriptionResult> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { subscriptionEndsAt: true, razorpaySubscriptionId: true, subscriptionCancelledAt: true, trialEndsAt: true },
+    select: { subscriptionEndsAt: true, razorpaySubscriptionId: true, subscriptionCancelledAt: true, trialEndsAt: true, paymentFailedAt: true },
   });
   if (!user) return { ok: false, status: 404, error: "User not found" };
 
@@ -46,10 +46,18 @@ export async function cancelSubscriptionForUser(
   // Before this, cancelling a trial failed, and the customer was billed on day
   // 7 despite the checkout promise of "Cancel any time before it ends".
   const inTrial = !!user.trialEndsAt && user.trialEndsAt > new Date();
+  // A charge that is failing right now (pending / halted): the current cycle
+  // is unpaid, and cancel-at-cycle-end leaves Razorpay retrying it for days.
+  // On 2026-11-27 a customer cancelled two minutes after their first charge
+  // failed and was retried twice more, with a "payment failed" email, before
+  // the subscription halted. Cancel it outright: nothing is owed, and access
+  // still runs to subscriptionEndsAt as below.
+  const chargeFailing = !!user.paymentFailedAt;
+  const cancelNow = inTrial || chargeFailing;
 
   if (user.razorpaySubscriptionId) {
     try {
-      await razorpay.subscriptions.cancel(user.razorpaySubscriptionId, !inTrial);
+      await razorpay.subscriptions.cancel(user.razorpaySubscriptionId, !cancelNow);
     } catch (e) {
       logger.error("billing/cancel", `Razorpay cancel failed for sub ${user.razorpaySubscriptionId}`, e);
       return { ok: false, status: 502, error: "Couldn't reach the payment provider — please try again." };

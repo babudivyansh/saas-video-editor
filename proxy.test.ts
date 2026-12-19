@@ -22,7 +22,7 @@ vi.mock("@/lib/rate-limit", () => ({ rateLimit: vi.fn(async () => ({ allowed: tr
 vi.mock("@/lib/marketing-attribution", () => ({
   ATTRIBUTION_COOKIE: "clipiro_attr",
   FIRST_TOUCH_COOKIE: "first_touch",
-  buildAttributionCookie: () => null,
+  attributionFromParams: () => null,
   buildFirstTouchCookie: () => "direct|/",
   isAssetPath: () => false,
 }));
@@ -262,5 +262,39 @@ describe("proxy() — per-feature maintenance", () => {
     featureAdmin = true;
     expect((await proxy(call("https://clipiro.com/api/tools/voiceover", "POST"))).status).toBe(200);
     expect((await proxy(call("https://clipiro.com/dashboard/tools/voiceover"))).headers.get("x-middleware-rewrite")).toBeNull();
+  });
+});
+
+// Marketing pages link into the app through /register?next=<app path>
+// (lib/safe-redirect.ts signupHref), because a bare app path sends a signed-out
+// visitor back to the tool's public page (the /tools/* button loop, 2026-12).
+describe("proxy() — signed-in visitor on /register or /login with next", () => {
+  beforeEach(() => {
+    sessionValid = true;
+  });
+  afterEach(() => {
+    sessionValid = false;
+  });
+
+  it("goes straight to a safe next path", async () => {
+    const res = await proxy(makeRequest("https://clipiro.com/register?next=%2Fdashboard%2Ftools%2Ffree%2Faudio-balancer", "valid-token"));
+    expect(new URL(res.headers.get("location")!).pathname).toBe("/dashboard/tools/free/audio-balancer");
+  });
+
+  it("honours next on /login too", async () => {
+    const res = await proxy(makeRequest("https://clipiro.com/login?next=%2Fdashboard%2Fcreate%2Fauto-clip", "valid-token"));
+    expect(new URL(res.headers.get("location")!).pathname).toBe("/dashboard/create/auto-clip");
+  });
+
+  it("ignores an unsafe next and lands on /dashboard", async () => {
+    const res = await proxy(makeRequest("https://clipiro.com/register?next=%2F%2Fevil.com", "valid-token"));
+    const loc = new URL(res.headers.get("location")!);
+    expect(loc.host).toBe("clipiro.com");
+    expect(loc.pathname).toBe("/dashboard");
+  });
+
+  it("keeps sending the signed-in home page to /dashboard", async () => {
+    const res = await proxy(makeRequest("https://clipiro.com/?next=%2Fdashboard%2Feditor", "valid-token"));
+    expect(new URL(res.headers.get("location")!).pathname).toBe("/dashboard");
   });
 });

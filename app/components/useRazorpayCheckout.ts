@@ -5,6 +5,8 @@ import { useAuth } from "@/app/components/AuthContext";
 import { loadRazorpayScript } from "@/lib/razorpay";
 import { trackFunnel } from "@/app/components/billing/trackFunnel";
 import type { UpgradePlacement } from "@/lib/conversion";
+import { trackMeta } from "@/app/components/analytics/meta";
+import { minorToMajor } from "@/lib/meta-pixel";
 
 // Razorpay attaches its constructor to window once the checkout script loads.
 // Why a trial was refused after the mandate was approved. The subscription is
@@ -83,7 +85,11 @@ export interface StartCheckoutArgs {
 
 type CheckoutResponse =
   | { mode: "order"; orderId: string; amount: number; currency: string; keyId: string; packName: string; credits: number }
-  | { mode: "subscription"; subscriptionId: string; keyId: string; packName: string; credits: number; trial: boolean };
+  | {
+      mode: "subscription"; subscriptionId: string; keyId: string; packName: string; credits: number; trial: boolean;
+      /** First charge in minor units (0 for a trial) — the Pixel's Purchase value. */
+      amount?: number; currency?: string;
+    };
 
 export interface UseRazorpayCheckout {
   startCheckout: (args: StartCheckoutArgs) => Promise<void>;
@@ -142,6 +148,11 @@ export function useRazorpayCheckout(): UseRazorpayCheckout {
         // Set when an attempt in this modal failed because the card can't hold
         // a mandate; shown as a "use UPI" hint if they close without paying.
         let cardMandateFailed = false;
+        const pixelValue =
+          typeof data.amount === "number" && data.currency
+            ? { value: minorToMajor(data.amount), currency: data.currency }
+            : {};
+        trackMeta("InitiateCheckout", { ...pixelValue, content_ids: [planId], content_name: data.packName });
 
         const rzp = new window.Razorpay({
           key: data.keyId,
@@ -194,7 +205,13 @@ export function useRazorpayCheckout(): UseRazorpayCheckout {
             } finally {
               setActiveId(null);
               if (rejection) fail(rejection);
-              else onSuccess?.();
+              else {
+                // Same event id (the payment id) the verify route sends to
+                // Meta server-side, so the sale is counted once.
+                const isTrial = data.mode === "subscription" && data.trial;
+                trackMeta(isTrial ? "StartTrial" : "Purchase", { ...pixelValue, content_ids: [planId] }, response.razorpay_payment_id);
+                onSuccess?.();
+              }
             }
           },
           modal: {

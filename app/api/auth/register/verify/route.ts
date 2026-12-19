@@ -6,6 +6,7 @@ import { logger } from "@/lib/logger";
 import { grantFreeTierMinutes, signupGrantAllowedForIp } from "@/lib/minutes";
 import { attributeReferral } from "@/lib/affiliate";
 import { recordSignupAttribution } from "@/lib/marketing-analytics";
+import { markMetaSignup } from "@/lib/meta-capi";
 import { rateLimit, getClientIp } from "@/lib/rate-limit";
 import { consumeOtp } from "@/lib/otp";
 import { readPendingSignup, clearPendingSignup } from "@/lib/signup-pending";
@@ -131,6 +132,8 @@ export async function POST(req: NextRequest) {
     // Same shape for campaign attribution: record the conversion and clear the
     // first-touch cookie. Never throws; a missing cookie is a no-op.
     await recordSignupAttribution(req, res, "/register", user.id);
+    // Meta Pixel + Conversions API sign-up (consent-gated, never throws).
+    markMetaSignup(req, res, { id: user.id, email: user.email });
 
     sendWelcomeEmail(user.email, greetingName(pending.name), signupMinutes).catch(
       (e) => logger.error("register", "welcome email error", e),

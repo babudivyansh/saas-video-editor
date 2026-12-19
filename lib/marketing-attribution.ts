@@ -46,6 +46,22 @@ export function buildAttributionCookie(
   return parts.join("|");
 }
 
+/**
+ * Attribution for a landing URL's query string: its UTM tags, or failing
+ * those the ad click id the platform appends by itself. Meta's in-app browser
+ * sends no Referer and the 2026-11 ads carried no UTM tags, so 798 ad clicks
+ * left no trace: 327 of 330 signups had no signupSource and none had a
+ * facebook referrer. fbclid is on organic Facebook/Instagram link clicks too,
+ * so it is recorded as a "click", not as paid.
+ */
+export function attributionFromParams(params: { get(name: string): string | null }): string | null {
+  const utm = buildAttributionCookie(params.get("utm_source"), params.get("utm_medium"), params.get("utm_campaign"));
+  if (utm) return utm;
+  if (params.get("fbclid")) return buildAttributionCookie("facebook", "click", null);
+  if (params.get("gclid")) return buildAttributionCookie("google", "cpc", null);
+  return null;
+}
+
 // ── First touch: where a visitor came from, for EVERY signup ────────────────
 //
 // mkt_attr above only exists when the landing URL carried UTM tags, which most

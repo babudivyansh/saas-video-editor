@@ -191,8 +191,9 @@ export async function sendSubscriptionCancelledEmail(
 export async function sendSubscriptionExpiryWarningEmail(
   to: string, name: string, planName: string, daysLeft: number, expiryDate: Date,
   renewalNeedsApproval = false,
+  autoRenews = false,
 ): Promise<void> {
-  await sendTemplate("subscription-expiry-warning", to, { name, planName, daysLeft, expiryDate, renewalNeedsApproval });
+  await sendTemplate("subscription-expiry-warning", to, { name, planName, daysLeft, expiryDate, renewalNeedsApproval, autoRenews });
 }
 
 export async function sendSubscriptionExpiredEmail(

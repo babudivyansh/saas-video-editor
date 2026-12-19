@@ -14,7 +14,7 @@ import { describeRazorpayError, isMissingRazorpayPlan } from "@/lib/billing/razo
 import { redis } from "@/lib/redis";
 import { recordFunnelEvent } from "@/lib/user-events";
 import { isUpgradePlacement } from "@/lib/conversion";
-import { DIWALI, DIWALI_MONTHLY_BONUS_NOTE, diwaliMonthlyBonusApplies, diwaliOfferFor } from "@/lib/campaigns/diwali";
+import { DIWALI, DIWALI_MONTHLY_BONUS_NOTE, diwaliDiscountMinor, diwaliMonthlyBonusApplies, diwaliOfferFor } from "@/lib/campaigns/diwali";
 import { creatorDiscountFor, creatorDiscountMinor } from "@/lib/creator-program";
 import {
   BLACK_FRIDAY, BF26_PACK_NOTE, BF26_PLAN_NOTE, bfPackBonus, bfPackBonusApplies, bfPlanBonus, bfPlanBonusAppliesAtCheckout,
@@ -378,6 +378,17 @@ async function handlePOST(req: NextRequest) {
       type: "checkout",
       meta: { stage: "started", plan: basePlan.slug, placement, trial: wantsTrial },
     });
+    // What the first charge comes to, for the Meta Pixel's Purchase value
+    // (useRazorpayCheckout). A trial charges nothing up front; an offer only
+    // counts when Razorpay accepted it (createSubscription falls back to full
+    // price when it refuses one).
+    const offerDiscountMinor = !offerApplied
+      ? 0
+      : offerToApply === creatorOffer && creator
+        ? creatorDiscountMinor(amountToCharge, creator.discountPct)
+        : diwaliDiscountMinor(amountToCharge);
+    const firstChargeMinor = wantsTrial ? 0 : amountToCharge - offerDiscountMinor;
+
     return NextResponse.json({
       mode: "subscription" as const,
       subscriptionId: subscription.id,
@@ -391,6 +402,8 @@ async function handlePOST(req: NextRequest) {
       ...(offerApplied && creatorOffer && offerToApply === creatorOffer && creator
         ? { creatorDiscountPct: creator.discountPct }
         : {}),
+      amount: firstChargeMinor,
+      currency,
     });
   }
 

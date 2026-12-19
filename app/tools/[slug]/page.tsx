@@ -7,6 +7,7 @@ import MarketingShell from "@/app/components/marketing/MarketingShell";
 import PageHero from "@/app/components/marketing/PageHero";
 import Section from "@/app/components/marketing/Section";
 import { Button } from "@/app/components/ui/Button";
+import { signupHref } from "@/lib/safe-redirect";
 import FaqAccordion from "@/app/components/ui/FaqAccordion";
 import { ALL_TOOLS, CATEGORY_LABELS, getToolBySlug } from "@/app/components/featureLinks";
 import ToolImage from "@/app/components/marketing/ToolImage";
@@ -144,7 +145,7 @@ export default async function ToolPage({ params }: { params: Promise<{ slug: str
         }
       >
         <div className="flex flex-wrap items-center gap-3">
-          <Button href={tool.href} size="lg">
+          <Button href={signupHref(tool.href)} size="lg">
             {slug === "autopilot" ? AUTOPILOT.cta : isFree ? `Use ${tool.title} free` : `Try ${tool.title}`}
           </Button>
           <Button href="/pricing" variant="secondary" size="lg">

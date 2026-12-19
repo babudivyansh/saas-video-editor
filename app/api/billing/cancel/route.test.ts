@@ -27,6 +27,7 @@ interface Row {
   razorpaySubscriptionId: string | null;
   subscriptionCancelledAt: Date | null;
   trialEndsAt: Date | null;
+  paymentFailedAt?: Date | null;
 }
 let row: Row;
 const events: Array<{ reason: string }> = [];
@@ -83,5 +84,20 @@ describe("POST /api/billing/cancel", () => {
     };
     await call();
     expect(cancel).toHaveBeenCalledWith("sub_p", true);
+  });
+
+  // 2026-11-27: a customer cancelled two minutes after their first charge
+  // failed; cancel-at-cycle-end left Razorpay retrying the unpaid cycle.
+  it("cancels outright while a charge is failing, keeping access to the period end", async () => {
+    const end = new Date(Date.now() + 2 * DAY);
+    row = {
+      subscriptionEndsAt: end, razorpaySubscriptionId: "sub_f",
+      subscriptionCancelledAt: null, trialEndsAt: null, paymentFailedAt: new Date(Date.now() - DAY),
+    };
+    const res = await call();
+    expect(res.status).toBe(200);
+    expect(cancel).toHaveBeenCalledWith("sub_f", false);
+    expect(row.subscriptionEndsAt).toEqual(end);
+    expect(events).toEqual([expect.objectContaining({ reason: "user_requested" })]);
   });
 });

@@ -43,6 +43,16 @@ describe("buildCsp", () => {
     }
   });
 
+  it("lets the Meta Pixel load and report, and nothing more from Meta", () => {
+    const csp = buildCsp();
+    expect(directive(csp, "script-src")).toContain("https://connect.facebook.net");
+    expect(directive(csp, "connect-src")).toContain("https://www.facebook.com");
+    expect(directive(csp, "img-src")).toContain("https://www.facebook.com");
+    // No Meta frames (no Like buttons/embeds) and no Meta scripts beyond fbevents' own host.
+    expect(directive(csp, "frame-src")).not.toContain("facebook");
+    expect(directive(csp, "script-src")).not.toContain("https://www.facebook.com");
+  });
+
   it("adds the asset CDN's origin when one is configured", () => {
     vi.stubEnv("CDN_BASE_URL", "https://cdn.clipiro.com/assets/");
     const csp = buildCsp();

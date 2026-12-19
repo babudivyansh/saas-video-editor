@@ -102,8 +102,9 @@ const doc: LegalDoc = {
       body: (
         <>
           <p>
-            We use a small number of first-party cookies, plus browser local storage for editor and app preferences. We
-            do not use advertising cookies, pixel tags, or third-party analytics. The types we use are:
+            We use a small number of first-party cookies, browser local storage for editor and app preferences, and,
+            unless you switch Marketing off, the Meta Pixel to measure our Facebook and Instagram ads. We do not use
+            third-party analytics services. The types we use are:
           </p>
           <ul>
             <li>
@@ -112,11 +113,13 @@ const doc: LegalDoc = {
             </li>
             <li>
               <strong>Marketing cookies (optional):</strong> Record which affiliate link or campaign brought you to
-              Clipiro, so the right affiliate is credited. Never used for ads.
+              Clipiro, so the right affiliate is credited, and let Meta (Facebook and Instagram) tell us which of our
+              ads led to a sign-up or purchase. See &quot;Meta Pixel&quot; below.
             </li>
             <li>
               <strong>Performance measurement (optional):</strong> Anonymous page-speed measurements sent to our own
-              server. No cookie is set.
+              server, and, in your first few days, a masked session replay of the app (layout and clicks, with every
+              word, field and image hidden) kept by Sentry so we can fix confusing steps. No cookie is set.
             </li>
           </ul>
           <p>
@@ -160,8 +163,8 @@ const doc: LegalDoc = {
           <h3>Service Providers</h3>
           <p>
             We share your information with trusted third-party vendors who perform services on our behalf, such as
-            cloud hosting (AWS), payment processing (Razorpay), AI services (Google Gemini, ElevenLabs, fal.ai), and customer
-            communications. These providers are contractually obligated to use your data only to provide their services
+            cloud hosting (AWS), payment processing (Razorpay), AI services (Google Gemini, ElevenLabs, fal.ai), ad
+            measurement (Meta, only with Marketing cookies on), and customer communications. These providers are contractually obligated to use your data only to provide their services
             to us and to maintain appropriate security measures.
           </p>
 
@@ -245,6 +248,20 @@ const doc: LegalDoc = {
             Payment processing is handled by Razorpay. When you make a purchase, your payment details are submitted
             directly to Razorpay and are subject to their privacy policy. We only receive a transaction confirmation
             and the amount; we never see your full card or bank details.
+          </p>
+
+          <h3>Meta Pixel (Facebook and Instagram ads)</h3>
+          <p>
+            Unless you switch Marketing off in our <a href="/cookies">Cookie Preferences</a>, our pages load the Meta
+            Pixel, and our servers send Meta the same events through its Conversions API. Meta receives the pages you
+            visit on Clipiro and when you sign up, start checkout, start a trial or buy a plan, with the amount paid.
+            Your email address and account ID are sent only as one-way hashes, along with your IP address, browser
+            details and Meta&apos;s own cookies. We use this to measure and improve our ads on Facebook and Instagram.
+            We never send Meta your videos, scripts or other content. Meta handles this data under its{" "}
+            <a href="https://www.facebook.com/privacy/policy/" target="_blank" rel="noopener noreferrer">
+              privacy policy
+            </a>
+            .
           </p>
         </>
       ),

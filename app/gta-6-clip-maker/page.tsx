@@ -12,6 +12,7 @@ import SocialProof from "@/app/components/landing/SocialProof";
 import CTABanner from "@/app/components/landing/CTABanner";
 import { getToolImages } from "@/app/tools/toolImages";
 import { GAMING_CAPTION_FAMILIES, GTA6_CONTENT as content, NOT_AFFILIATED, ROCKSTAR_POLICY_URL } from "./content";
+import { signupHref } from "@/lib/safe-redirect";
 
 // A use-case page, not a tool page: AutoClip is the tool, this is who it is
 // for right now. It lives outside /tools/[slug] because ALL_TOOLS is also the
@@ -19,7 +20,7 @@ import { GAMING_CAPTION_FAMILIES, GTA6_CONTENT as content, NOT_AFFILIATED, ROCKS
 
 const SITE_URL = "https://clipiro.com";
 const PATH = "/gta-6-clip-maker";
-const AUTOCLIP_HREF = "/dashboard/create/auto-clip";
+const AUTOCLIP_HREF = signupHref("/dashboard/create/auto-clip");
 
 export const metadata: Metadata = {
   title: content.metaTitle,

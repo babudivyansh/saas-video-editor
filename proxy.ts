@@ -2,9 +2,9 @@ import { randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { SESSION_COOKIE_NAME, verifyToken } from "@/lib/auth";
 import { publicPathForAppPath } from "@/app/components/featureLinks";
-import { withNextParam } from "@/lib/safe-redirect";
+import { getSafeNextPath, withNextParam } from "@/lib/safe-redirect";
 import { isPublicApiRoute } from "@/lib/api-public-routes";
-import { ATTRIBUTION_COOKIE, FIRST_TOUCH_COOKIE, buildAttributionCookie, buildFirstTouchCookie, isAssetPath } from "@/lib/marketing-attribution";
+import { ATTRIBUTION_COOKIE, FIRST_TOUCH_COOKIE, attributionFromParams, buildFirstTouchCookie, isAssetPath } from "@/lib/marketing-attribution";
 
 /** The site's public host (clipiro.com), whatever host the request arrived on. */
 function publicHost(): string {
@@ -231,7 +231,10 @@ export async function proxy(request: NextRequest) {
 
   const isSignedOutOnlyPage = SIGNED_OUT_ONLY_PATHS.includes(pathname);
   if (isSignedOutOnlyPage && auth) {
-    return withCsp(NextResponse.redirect(new URL("/dashboard", request.url)), csp);
+    // Marketing pages link into the app through /register?next=<app path>
+    // (signupHref): a signed-in visitor goes straight to that path.
+    const next = pathname === "/" ? null : getSafeNextPath(request.nextUrl.searchParams.get("next"));
+    return withCsp(NextResponse.redirect(new URL(next ?? "/dashboard", request.url)), csp);
   }
 
   // Page responses additionally get a nonce threaded through as a request
@@ -268,11 +271,7 @@ export async function proxy(request: NextRequest) {
   // signup, whereas one is atomic. Consumed and cleared at registration; see
   // lib/marketing-attribution.ts.
   if (marketingConsent !== "denied" && !request.cookies.get(ATTRIBUTION_COOKIE)) {
-    const attribution = buildAttributionCookie(
-      params.get("utm_source"),
-      params.get("utm_medium"),
-      params.get("utm_campaign"),
-    );
+    const attribution = attributionFromParams(params);
     if (attribution) {
       response.cookies.set(ATTRIBUTION_COOKIE, attribution, {
         maxAge: 30 * 24 * 60 * 60, // 30 days

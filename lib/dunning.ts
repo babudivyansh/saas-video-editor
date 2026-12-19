@@ -28,7 +28,7 @@ const FAILURE_EMAIL_COOLDOWN_HOURS = 24;
 async function findOwner(subscriptionId: string, notesUserId?: string) {
   const bySub = await prisma.user.findUnique({
     where: { razorpaySubscriptionId: subscriptionId },
-    select: { id: true, email: true, name: true, paymentFailedEmailSentAt: true, paymentFailureCount: true },
+    select: { id: true, email: true, name: true, paymentFailedEmailSentAt: true, paymentFailureCount: true, subscriptionCancelledAt: true },
   });
   if (bySub) return bySub;
   if (!notesUserId) return null;
@@ -36,7 +36,7 @@ async function findOwner(subscriptionId: string, notesUserId?: string) {
   // account was lapsed locally while a renewal was still being retried.
   return prisma.user.findUnique({
     where: { id: notesUserId },
-    select: { id: true, email: true, name: true, paymentFailedEmailSentAt: true, paymentFailureCount: true },
+    select: { id: true, email: true, name: true, paymentFailedEmailSentAt: true, paymentFailureCount: true, subscriptionCancelledAt: true },
   });
 }
 
@@ -57,6 +57,12 @@ export async function recordSubscriptionFailure(args: {
     data: { userId: user.id, subscriptionId, type, reason },
   });
 
+  // The customer already cancelled: a retry of the unpaid cycle (Razorpay keeps
+  // going under cancel-at-cycle-end) is not news to act on, and "your payment
+  // didn't go through, update your card" after "you've cancelled" is how the
+  // 2026-11-27 trial customer was told. Keep the event, send nothing.
+  if (user.subscriptionCancelledAt) return;
+
   const now = new Date();
   const updated = await prisma.user.update({
     where: { id: user.id },
@@ -74,8 +80,8 @@ export async function recordSubscriptionFailure(args: {
     type: "billing_payment_failed",
     title: "Your payment didn't go through",
     body: reason
-      ? `We couldn't charge your card: ${reason}. Your plan stays active for now — please update your payment method.`
-      : "We couldn't charge your card. Your plan stays active for now — please update your payment method.",
+      ? `We couldn't charge your card: ${reason}. Your plan stays active for now — we'll retry, or choose your plan again in Billing.`
+      : "We couldn't charge your card. Your plan stays active for now — we'll retry, or choose your plan again in Billing.",
     href: "/dashboard?billing=1",
   }).catch((e) => logger.error("dunning", "in-app notify failed", e));
 
@@ -133,7 +139,7 @@ export async function recordSubscriptionLifecycle(args: {
 
   // A halt is Razorpay giving up on the retries — the point at which the
   // customer genuinely needs to act, so it gets its own in-app notice.
-  if (type === "halted") {
+  if (type === "halted" && !user.subscriptionCancelledAt) {
     await notify({
       userId: user.id,
       type: "billing_subscription_halted",
