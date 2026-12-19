@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { redis } from "@/lib/redis";
 import { prisma } from "@/lib/prisma";
+import { takeMinutesFromCap } from "@/lib/credit-cap";
 import {
   SUBSCRIPTION_ROLLOVER_CAP_MULTIPLIER, FREE_TIER_MONTHLY_BONUS_MINUTES, FREE_TIER_SIGNUP_MINUTES, BONUS_MINUTES_EXPIRY_DAYS,
 } from "@/lib/plans/tiers";
@@ -191,6 +192,8 @@ export async function spendMinutes(params: SpendMinutesParams): Promise<SpendMin
   if (!Number.isInteger(amount) || amount <= 0) {
     throw new Error(`spendMinutes: amount must be a positive integer, got ${amount}`);
   }
+  // Clipiro AI's price cap (lib/credit-cap.ts): more minutes than its card showed is refused, before anything is taken.
+  if (!takeMinutesFromCap(amount)) return { ok: false, reason: "insufficient_minutes", balances: await getMinuteBalances(userId) };
 
   const outcome = await prisma.$transaction(async (tx) => {
     const rows = await tx.$queryRaw<SpendRow[]>`

@@ -141,6 +141,11 @@ export async function spendCredits(params: SpendCreditsParams): Promise<SpendCre
   if (!Number.isInteger(amount) || amount < 0) {
     throw new Error(`spendCredits: amount must be a non-negative integer, got ${amount}`);
   }
+  // Clipiro AI's price cap (lib/credit-cap.ts): more than its card showed is
+  // refused like a shortfall, before anything is taken, and the assistant sees
+  // why. Here, not in chargeCredits, because some routes (the clip dub) spend
+  // directly. Outside a cap, no effect.
+  if (!takeFromCap(amount)) return { ok: false, reason: "insufficient_credits", balances: await getBalances(userId) };
 
   const outcome = await prisma.$transaction(async (tx) => {
     const rows = await tx.$queryRaw<SpendRow[]>`
@@ -437,12 +442,6 @@ export async function chargeCredits(params: ChargeCreditsParams): Promise<Charge
       const balances = await getBalances(params.userId);
       return { ok: true, balance: balances.total, generationId: existing.id, replay: true };
     }
-  }
-
-  // Clipiro AI's price cap (lib/credit-cap.ts): more than the card showed is
-  // refused like a shortfall, and the assistant sees why. No cap, no effect.
-  if (!takeFromCap(params.amount)) {
-    return { ok: false, reason: "insufficient_credits", balance: (await getBalances(params.userId)).total };
   }
 
   const cachedCredits = await redis.get(`credits:${params.userId}`);

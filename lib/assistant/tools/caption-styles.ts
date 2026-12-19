@@ -39,7 +39,7 @@ export function pickCaptions(asked: string, tier: TierId, current?: string | nul
 export const styleName = (id: string | null) => (id ? resolveCaptionTemplate(id).name : "Off");
 
 const COLOURS: Record<string, string> = {
-  yellow: "#FFD60A", red: "#FF3B30", green: "#34C759", lime: "#B8FF3B", blue: "#0A84FF", cyan: "#32D7FF", orange: "#FF9500", pink: "#FF2D95", purple: "#AF52DE", white: "#FFFFFF", gold: "#FFC93C", teal: "#20C9B0",
+  yellow: "#FFD60A", black: "#000000", red: "#FF3B30", green: "#34C759", lime: "#B8FF3B", blue: "#0A84FF", cyan: "#32D7FF", orange: "#FF9500", pink: "#FF2D95", purple: "#AF52DE", white: "#FFFFFF", gold: "#FFC93C", teal: "#20C9B0",
 };
 /** A colour by name or as #RRGGBB, or null. */
 export function pickColour(asked: string): string | null {

@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Version | 1.8 |
+| Version | 1.9 |
 | Date | 2026-12-14 |
-| Status | Approved 2026-12-14, decisions D1–D6 as recommended. Sprints 1 to 6 are merged (PRs #587 to #592). **Sprint 7 is built** (branch `feat/web-assistant-s7`). Progress is in section 12. |
+| Status | Approved 2026-12-14, decisions D1–D6 as recommended. Sprints 1 to 7 are merged (PRs #587 to #593). **Sprint 8 is built** (branch `feat/web-assistant-s8`); its checks with the live model wait for the Gemini key to be topped up. Progress is in section 12. |
 | Checked against | `origin/main` at `018f3068` (PR #584 merged) |
 
 How to read the claims: **[V]** was checked in the code. **[A]** is an assumption or estimate. **[R]** is a recommendation that needs your approval.
@@ -342,8 +342,8 @@ Nine sprints of one week each, for one engineer **[A]**. Every sprint ends in on
 | **4. AutoClip and clips** | Video to finished clips inside the chat | **Release 2** | ✅ Merged 2026-12-16 (PR #590). Admins only; rollout is yours to start |
 | **5. Posting** | Schedule and post by asking | none, admins only | ✅ Merged 2026-12-16 (PR #591). Admins only |
 | **6. Analytics** | Answers about accounts and posts | **Release 3** | ✅ Merged 2026-12-17 (PR #592). Admins only; rollout is yours to start |
-| **7. AI and free tools** | Every image, audio and video tool | none, admins only | ✅ Built 2026-12-17. Admins only |
-| **8. Languages, brand and settings** | Dubbing, Caption Studio, brand kit, settings, Autopilot | **Release 4** | |
+| **7. AI and free tools** | Every image, audio and video tool | none, admins only | ✅ Merged 2026-12-18 (PR #593). Admins only |
+| **8. Languages, brand and settings** | Dubbing, Caption Studio, brand kit, settings, Autopilot | **Release 4** | ✅ Built 2026-12-19; live-model checks pending. Admins only |
 | **9. Editor and finish** | Editor joined in, plans across areas, final checks | **Release 5** | |
 
 **Order matters.** Sprint 3 must finish before any of sprints 4 to 9, because they all use its approval system. After sprint 4, the pairs 5–6 and 7–8 can swap places.
@@ -687,16 +687,59 @@ Differences from the plan:
 
 **Goal:** cover everything left outside the editor.
 
-| ID | Task |
-|---|---|
-| S8-1 | Translate and dub a clip, with price by length |
-| S8-2 | Start a Caption Studio project |
-| S8-3 | Read and change the brand kit, with Undo |
-| S8-4 | Change language and notification preferences, with Undo |
-| S8-5 | Autopilot: start and revise an edit. Hidden until `AUTO_EDIT_LIVE` is on |
-| S8-6 | Load only the tool groups a request needs, and measure the saving |
+| ID | Task | Status |
+|---|---|---|
+| S8-1 | Translate and dub a clip, with price by length | ✅ |
+| S8-2 | Start a Caption Studio project | ✅ |
+| S8-3 | Read and change the brand kit, with Undo | ✅ |
+| S8-4 | Change language and notification preferences, with Undo | ✅ |
+| S8-5 | Autopilot: start and revise an edit. Hidden until `AUTO_EDIT_LIVE` is on | ✅ |
+| S8-6 | Load only the tool groups a request needs, and measure the saving | ✅ built; saving not measured yet |
 
 **Done when:** every row in section 5.1 outside the editor works or is handed over, and the test set still passes with all tools on.
+
+**What was built (2026-12-19):**
+
+- **Only the tools a request needs (`lib/assistant/tool-groups.ts`).** On the web the model now gets:
+  - a small core: finding things, opening a page, help and the balance;
+  - the groups the request's words point to, in English, Hindi and Hinglish, and from the last few turns (so "yes" after a posting card keeps the posting tools);
+  - `load_tools`: one line per other group. When the model needs one, it loads it, and the next round has its tools.
+
+  Every tool belongs to the core or to a group (tested). The Android app, with its few tools, still gets all of them. `EVAL_ALL_TOOLS=1` runs the request set the old way, for comparison. A test request sends less than half of the tool descriptions it used to.
+- **`dub_clip`:** a finished clip dubbed into another language, Pro and up, through the clip page's own dub route. The card shows its per-minute price.
+- **`get_brand_kit` / `change_brand_kit`:** colours (by name or #RRGGBB), font, size, logo and caption style, through the service the app uses. The change happens at once, with Undo. Undo puts back each field it changed, unless that field was changed again since. A kit it made is removed.
+- **`get_preferences` / `change_preferences`:** the language and the emails from Settings → Notifications, with Undo. After a language change, the card sets the language and refreshes the page, as Settings' own switcher does.
+- **`start_caption_project`:** a Caption Studio project from a video, free. The card's Open goes to it. Undo removes it, unless it has been worked on since.
+- **`start_autopilot` / `revise_autopilot`:** admins only until `AUTO_EDIT_LIVE` is on, as the Autopilot page is. The card shows Clip Minutes and credits, worked out the way the start route charges them.
+- **The price cap now covers every spend.** It moved from `chargeCredits` into `spendCredits`, which every credit spend goes through, the dub included, and it gained a Clip Minutes budget in `spendMinutes` for Autopilot.
+
+Proof so far:
+
+- **Database tests** (real Postgres; the dub and Autopilot routes replaced by ones that spend through the real `spendCredits`/`spendMinutes`; Caption Studio through its real route):
+  - the Pro gate on dubbing;
+  - the dub price from the admin-set rate;
+  - a dub asking for more is stopped with nothing taken;
+  - the brand kit and settings Undo, including the fields changed since;
+  - a Caption Studio project removed by Undo, and kept once worked on;
+  - Autopilot hidden from non-admins, priced in minutes and credits, and stopped when it asks for more of either;
+  - nobody can use someone else's clips, files or edits.
+- **Unit tests:** every tool is in a group; groups are picked in three languages; a loaded group is there next round; Android is unchanged.
+- **Type check, lint (no errors), web tests and Android tests** pass.
+
+Not done yet, because the Gemini key's prepaid credits ran out:
+
+- the request set, which shows whether the tool groups keep answers as good as before and how much they save;
+- the live check.
+
+Found on the way:
+
+- **Dubbing spends credits without `chargeCredits`, so the Sprint 7 cap didn't cover it.** The cap now sits in `spendCredits`.
+- **The dub price lived in the AutoClip pipeline module, which starts the render queue when imported.** `getAutoClipPricing` and `computeDubCost` moved to light modules; the old names re-export them.
+
+Differences from the plan:
+
+- **Brand kit has no page of its own on the web** (it's edited from a clip's panel), so its card has no "do it myself" link.
+- **A failed Autopilot revision would show as done.** If a revision fails, the edit goes back to "completed" with its previous video. The card can't tell that apart from success, so it says done.
 
 ### Sprint 9: Editor and finish (Release 5)
 

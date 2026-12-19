@@ -7,6 +7,7 @@ import { ASSISTANT_MODEL, costUsd } from "./model";
 import { proposeAction } from "./actions";
 import { localNow } from "./tools/time";
 import { withoutNotes } from "./notes";
+import { ALL_GROUPS, groupsAsked, groupsFor, inGroups, LOAD_TOOLS, loadToolsDeclaration } from "./tool-groups";
 import { declarationsFor, findTool, runTool, TOOLS } from "./tools";
 import { isActTool, type Tool, type ToolContext } from "./tools/types";
 
@@ -55,7 +56,9 @@ For posting, look up their accounts and posts with list_posts first. To post or 
 For views, followers, engagement and how accounts compare, call get_stats; for best or worst posts, top_posts; for who follows them, get_audience; for competitors, list_competitors. Use only the numbers those tools give, as they give them: never add, average or estimate one yourself. To explain a rise or fall, point to the posts and numbers the tool returned; if it says there isn't enough data, say so.
 To track or stop tracking a competitor, change_competitors; to share their numbers or make a PDF or CSV report, share_report.
 The AI and free tools each have a tool: make_image, edit_image (edits, expanding, sharpening, background removal), swap_face, make_voiceover, edit_audio (clean up speech, remove vocals, change a voice), remove_subtitles, cut_video, and free_tool (compress, MP3, balance audio, download a YouTube or Instagram video). Call the tool straight away with what they asked for; the card shows the price. Never say there is a card unless a tool made one in this reply: looking a file up with list_assets makes no card, so call the tool after it. Use only files from their Assets; if they mean a file they haven't added, ask them to attach it with the paperclip.
-Making clips, changing clips, posting, the AI and free tools, reports, competitors and deleting for good only show a card, and happen only if they press its button. Never say it is started or deleted, and if they type "yes" or "do it", tell them to press the button on the card; don't make the card again.
+To dub a clip into another language, dub_clip. The brand kit: get_brand_kit and change_brand_kit. Their language and emails: get_preferences and change_preferences. A captioned video: start_caption_project.
+You see only some of your tools at first. If what they ask needs one you don't see, call load_tools with its group, then use it; never tell them you can't before you have.
+Making clips, changing clips, posting, dubbing, the AI and free tools, Autopilot, reports, competitors and deleting for good only show a card, and happen only if they press its button. Never say it is started or deleted, and if they type "yes" or "do it", tell them to press the button on the card; don't make the card again.
 A line in [square brackets] about cards says how they stand now. Trust it over anything said before, and don't write such lines yourself.`;
 
 /** The real screens, so it never sends anyone to one that doesn't exist. */
@@ -128,6 +131,9 @@ const safeText = (chunk: { text(): string }) => {
   }
 };
 
+/** The last few turns' words, for which tools a follow-up ("yes", "the second one") needs. */
+const recentText = (history: Content[]) => history.slice(-4).map((c) => c.parts.map((p) => p.text ?? "").join(" "));
+
 /** What a reply used, whether or not it finished. */
 export interface RunUsage {
   model: string;
@@ -156,6 +162,8 @@ export interface RunOptions {
   usage?: RunUsage;
   /** The registry, unless a test or the evaluation stands one in. */
   tools?: Record<string, Tool>;
+  /** Tell the model about every tool at once, as before S8-6 (the evaluation compares both). */
+  allTools?: boolean;
 }
 
 /**
@@ -164,9 +172,16 @@ export interface RunOptions {
  */
 export async function runAssistant(opts: RunOptions, emit: (e: AssistantStreamEvent) => void): Promise<RunResult> {
   const { ctx, signal, tools = TOOLS, usage = noUsage() } = opts;
+  // On the web, only the tools this request seems to need, and load_tools for the rest (./tool-groups.ts).
+  const grouped = ctx.client === "web" && !opts.allTools;
+  const loaded = grouped ? groupsFor(opts.text, recentText(opts.history)) : new Set(ALL_GROUPS);
+  const declared = () => {
+    const menu = grouped ? loadToolsDeclaration(loaded) : null;
+    return [...declarationsFor(ctx, tools, grouped ? (n) => inGroups(n, loaded) : undefined), ...(menu ? [menu] : [])];
+  };
   const chat = opts.startChat
     ? opts.startChat(opts.history)
-    : geminiChat(opts.history, { systemInstruction: systemInstruction(ctx.client, ctx.canAct, `${localNow(ctx.now, ctx.tz)} (${ctx.tz})`), tools: declarationsFor(ctx, tools) });
+    : geminiChat(opts.history, { systemInstruction: systemInstruction(ctx.client, ctx.canAct, `${localNow(ctx.now, ctx.tz)} (${ctx.tz})`), tools: declared() });
   const cards: AssistantCard[] = [];
   let text = "";
   let acted = 0;
@@ -178,7 +193,7 @@ export async function runAssistant(opts: RunOptions, emit: (e: AssistantStreamEv
     let calls;
     let turn: Awaited<ReturnType<ChatLike["sendMessageStream"]>> | undefined;
     try {
-      turn = await chat.sendMessageStream(request, { signal });
+      turn = await chat.sendMessageStream(request, { signal, tools: declared() });
       for await (const chunk of turn.stream) {
         const delta = safeText(chunk);
         if (delta) {
@@ -209,6 +224,13 @@ export async function runAssistant(opts: RunOptions, emit: (e: AssistantStreamEv
       // Gemini 3 gives each call an id and wants it back with the result.
       const id = (call as { id?: string }).id;
       const answer = (response: object) => responses.push({ functionResponse: { name: call.name, response, ...(id ? { id } : {}) } });
+      if (call.name === LOAD_TOOLS) {
+        const asked = groupsAsked((call.args ?? {}) as Record<string, unknown>);
+        for (const g of asked) loaded.add(g);
+        usage.tools.push(`${LOAD_TOOLS}(${asked.join(",")})`);
+        answer(asked.length ? { loaded: asked, note: "Their tools are there now. Call the one you need." } : { error: `No such group. The groups: ${ALL_GROUPS.join(", ")}.` });
+        continue;
+      }
       const tool = findTool(ctx, call.name, tools);
       if (!tool) {
         answer({ error: "No such tool." });

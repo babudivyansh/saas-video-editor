@@ -24,6 +24,8 @@ export interface RouteCall {
   form?: FormData;
   /** The most it may charge: the price on the card (lib/credit-cap.ts). */
   maxCredits?: number;
+  /** And in Clip Minutes, for a route that charges those too. */
+  maxMinutes?: number;
   /** Values for the route's [id] segments. */
   params?: Record<string, string>;
   search?: Record<string, string>;
@@ -62,6 +64,6 @@ export async function callRoute(handler: RouteHandler, req: NextRequest, call: R
     return { status: res.status, json: (await res.json().catch(() => ({}))) as Record<string, unknown> };
   };
   if (call.maxCredits === undefined) return run();
-  const capped = await withCreditCap(call.maxCredits, run);
+  const capped = await withCreditCap(call.maxCredits, run, call.maxMinutes);
   return capped.refused ? { ...capped.value, overCap: true } : capped.value;
 }

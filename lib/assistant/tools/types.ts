@@ -51,6 +51,8 @@ interface ToolBase {
   needsSubscription?: boolean;
   /** Left out on the web for someone actions are switched on for: another tool does it properly. */
   onlyWithoutActions?: boolean;
+  /** Shown only to admins until the feature it starts has launched (Autopilot: lib/auto-edit/launch.ts). */
+  hiddenUntil?: () => boolean;
 }
 
 export interface ReadTool extends ToolBase {

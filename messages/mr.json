@@ -547,6 +547,13 @@
         "convertMp3": "MP3 मध्ये बदला",
         "balanceAudio": "ऑडिओ बॅलन्स करा",
         "downloadVideo": "व्हिडिओ डाउनलोड करा",
+        "dubClip": "{name} मध्ये डब करा",
+        "changeBrandKit": "ब्रँड किट बदला",
+        "changeLanguage": "भाषा बदला",
+        "changeEmails": "तुमचे ईमेल बदला",
+        "startCaptionProject": "कॅप्शन स्टुडिओ प्रोजेक्ट सुरू करा",
+        "startAutopilot": "ऑटोपायलटने एडिट करा",
+        "reviseAutopilot": "ऑटोपायलट एडिट बदला",
         "schedulePosts": "{count, plural, one {# व्हिडिओ पोस्ट करा} other {# व्हिडिओ पोस्ट करा}}",
         "editPosts": "{count, plural, one {# पोस्ट बदला} other {# पोस्ट बदला}}",
         "retryPosts": "{count, plural, one {# पोस्ट पुन्हा करून पहा} other {# पोस्ट पुन्हा करून पहा}}",
@@ -661,7 +668,18 @@
         "seconds": "वेळ",
         "format": "फॉरमॅट",
         "face": "चेहरा यातून",
-        "freeTool": "मोफत"
+        "freeTool": "मोफत",
+        "language": "भाषा",
+        "style": "स्टाइल",
+        "emailOn": "चालू करा",
+        "emailOff": "बंद करा",
+        "font": "फॉन्ट",
+        "size": "आकार",
+        "textColour": "मजकुराचा रंग",
+        "highlight": "हायलाइट",
+        "outline": "आउटलाइन",
+        "shadow": "सावली",
+        "logo": "लोगो"
       }
     }
   }

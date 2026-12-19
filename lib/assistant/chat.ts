@@ -16,7 +16,8 @@ import { ASSISTANT_FALLBACK_MODEL, ASSISTANT_MODEL, type Usage } from "./model";
 
 /** The slice of a Gemini chat the loop uses (so tests can stand one in). */
 export interface ChatLike {
-  sendMessageStream(request: string | Part[], o?: { signal?: AbortSignal }): Promise<{
+  /** `tools`: what the model is told about for this round (./tool-groups.ts); otherwise the chat's own. */
+  sendMessageStream(request: string | Part[], o?: { signal?: AbortSignal; tools?: FunctionDeclaration[] }): Promise<{
     stream: AsyncIterable<{ text(): string }>;
     /** Settles once `stream` has been read to its end. */
     response: Promise<{ functionCalls(): FunctionCall[] | undefined }>;
@@ -32,7 +33,7 @@ export interface RawChunk {
   candidates?: { content?: { parts?: Part[] } }[];
   usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number };
 }
-export type Generate = (contents: Content[], signal?: AbortSignal) => Promise<{ stream: AsyncIterable<RawChunk> }>;
+export type Generate = (contents: Content[], signal?: AbortSignal, tools?: FunctionDeclaration[]) => Promise<{ stream: AsyncIterable<RawChunk> }>;
 
 /** Nothing to send back: an empty text part with no signature on it. */
 const isEmptyPart = (p: Part) => {
@@ -47,7 +48,7 @@ export function historyChat(model: string, generate: Generate, from: Content[]):
     getHistory: () => [...history],
     async sendMessageStream(request, o = {}) {
       const asked: Content = { role: "user", parts: typeof request === "string" ? [{ text: request }] : request };
-      const { stream } = await generate([...history, asked], o.signal);
+      const { stream } = await generate([...history, asked], o.signal, o.tools);
       const parts: Part[] = [];
       let usage: Usage = { model, inputTokens: 0, outputTokens: 0 };
       let settle!: { resolve: () => void; reject: (e: unknown) => void };
@@ -116,14 +117,11 @@ const ROUND_TIMEOUT_MS = 60_000;
 
 /** One model, no fallback (the evaluation script compares models with this). */
 export function chatOn(model: string, history: Content[], o: { systemInstruction: string; tools: FunctionDeclaration[] }) {
-  const m = new GoogleGenerativeAI(env.GEMINI_API_KEY!).getGenerativeModel({
-    model,
-    systemInstruction: o.systemInstruction,
-    ...(o.tools.length ? { tools: [{ functionDeclarations: o.tools }] } : {}),
-  });
+  const m = new GoogleGenerativeAI(env.GEMINI_API_KEY!).getGenerativeModel({ model, systemInstruction: o.systemInstruction });
   return historyChat(
     model,
-    async (contents, signal) => m.generateContentStream({ contents }, { timeout: ROUND_TIMEOUT_MS, ...(signal ? { signal } : {}) }) as unknown as Promise<{ stream: AsyncIterable<RawChunk> }>,
+    async (contents, signal, tools = o.tools) =>
+      m.generateContentStream({ contents, ...(tools.length ? { tools: [{ functionDeclarations: tools }] } : {}) }, { timeout: ROUND_TIMEOUT_MS, ...(signal ? { signal } : {}) }) as unknown as Promise<{ stream: AsyncIterable<RawChunk> }>,
     history,
   );
 }

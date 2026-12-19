@@ -547,6 +547,13 @@
         "convertMp3": "MP3-তে রূপান্তর করুন",
         "balanceAudio": "অডিও ব্যালান্স করুন",
         "downloadVideo": "ভিডিও ডাউনলোড করুন",
+        "dubClip": "{name} ভাষায় ডাব করুন",
+        "changeBrandKit": "ব্র্যান্ড কিট বদলান",
+        "changeLanguage": "ভাষা বদলান",
+        "changeEmails": "আপনার ইমেল বদলান",
+        "startCaptionProject": "ক্যাপশন স্টুডিও প্রজেক্ট শুরু করুন",
+        "startAutopilot": "অটোপাইলট দিয়ে এডিট করুন",
+        "reviseAutopilot": "অটোপাইলট এডিট বদলান",
         "schedulePosts": "{count, plural, one {#টি ভিডিও পোস্ট করুন} other {#টি ভিডিও পোস্ট করুন}}",
         "editPosts": "{count, plural, one {#টি পোস্ট বদলান} other {#টি পোস্ট বদলান}}",
         "retryPosts": "{count, plural, one {#টি পোস্ট আবার চেষ্টা করুন} other {#টি পোস্ট আবার চেষ্টা করুন}}",
@@ -661,7 +668,18 @@
         "seconds": "সময়",
         "format": "ফরম্যাট",
         "face": "মুখ যেখান থেকে",
-        "freeTool": "বিনামূল্যে"
+        "freeTool": "বিনামূল্যে",
+        "language": "ভাষা",
+        "style": "স্টাইল",
+        "emailOn": "চালু করুন",
+        "emailOff": "বন্ধ করুন",
+        "font": "ফন্ট",
+        "size": "সাইজ",
+        "textColour": "লেখার রং",
+        "highlight": "হাইলাইট",
+        "outline": "আউটলাইন",
+        "shadow": "শ্যাডো",
+        "logo": "লোগো"
       }
     }
   }

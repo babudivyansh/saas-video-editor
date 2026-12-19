@@ -22,9 +22,9 @@ vi.mock("@/app/dashboard/assets/hooks/useUploadQueue", async () => {
   };
 });
 vi.mock("@/lib/autoclip-source", async (real) => ({ ...(await real<object>()), readVideoDuration: vi.fn(async (f: File) => (f.name.startsWith("long") ? 99 * 3600 : 600)) }));
-const h = vi.hoisted(() => ({ user: { assistant: true } as { assistant?: boolean; tier?: string }, path: "/dashboard", paid: false, openBilling: vi.fn(), openPlans: vi.fn(), refreshUser: vi.fn() }));
+const h = vi.hoisted(() => ({ refresh: vi.fn(), user: { assistant: true } as { assistant?: boolean; tier?: string }, path: "/dashboard", paid: false, openBilling: vi.fn(), openPlans: vi.fn(), refreshUser: vi.fn() }));
 vi.mock("@/app/components/AuthContext", () => ({ useAuth: () => ({ user: h.user, token: "t", refreshUser: h.refreshUser }) }));
-vi.mock("next/navigation", () => ({ usePathname: () => h.path, useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => h.path, useRouter: () => ({ push: vi.fn(), refresh: h.refresh }) }));
 vi.mock("@/app/components/billing/BillingOverlayContext", () => ({ useBillingOverlay: () => ({ openBilling: h.openBilling }), useOpenPlans: () => h.openPlans }));
 vi.mock("@/app/components/usePlanSummary", () => ({ usePlanSummary: () => ({ hasActivePlan: h.paid }) }));
 // React.lazy instead: loading ChatView inside this factory would wait on itself.
@@ -88,7 +88,7 @@ beforeEach(() => {
 
 const ui = (children: React.ReactNode) =>
   render(
-    <NextIntlClientProvider locale="en" messages={{ Assistant: en.Assistant, Common: en.Common }} timeZone="UTC">
+    <NextIntlClientProvider locale="en" messages={{ Assistant: en.Assistant, Common: en.Common, SettingsNotifications: en.SettingsNotifications }} timeZone="UTC">
       <AssistantProvider>{children}</AssistantProvider>
     </NextIntlClientProvider>,
   );
@@ -493,6 +493,18 @@ describe("action cards", () => {
     const free = await show(tool({ kind: "compressVideo", title: "Compress a video", consent: undefined, items: [{ id: "v", label: "big.mp4", cost: { credits: 0 }, facts: [{ key: "quality", value: "low" }, { key: "freeTool", value: "" }] }] }), /Compress a video/);
     expect(within(free).getByText("Quality").nextSibling).toHaveTextContent("Low");
     expect(within(free).getByText("Free")).toBeInTheDocument();
+  });
+
+  it("name emails in their language, and follow a language change with the page", async () => {
+    const lang = (over: object = {}) => action({ kind: "changeLanguage", title: "Change the language", danger: false, href: null, items: [{ id: "settings", label: "हिन्दी", state: "done", facts: [{ key: "language", value: "हिन्दी" }, { key: "emailOff", value: "newsletter" }] }], ...over });
+    answer = () => Response.json({ action: lang({ status: "undone" }) });
+    const card = await show(lang({ status: "done", undoable: true }), /Change the language/);
+    expect(within(card).getByText("Turn off").nextSibling).toHaveTextContent("Newsletter");
+    const plain = fetch as unknown as (u: string, i?: RequestInit) => Promise<Response>;
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => (url === "/api/auth/me" ? Response.json({ user: { preferredLanguage: "en" } }) : plain(url, init))));
+    await userEvent.click(within(card).getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(h.refresh).toHaveBeenCalled());
+    expect(document.cookie).toContain("locale=en");
   });
 
   it("follow a job until it ends", async () => {

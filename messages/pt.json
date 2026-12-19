@@ -547,6 +547,13 @@
         "convertMp3": "Converter para MP3",
         "balanceAudio": "Equilibrar o áudio",
         "downloadVideo": "Baixar um vídeo",
+        "dubClip": "Dublar em {name}",
+        "changeBrandKit": "Alterar o kit de marca",
+        "changeLanguage": "Mudar o idioma",
+        "changeEmails": "Alterar seus e-mails",
+        "startCaptionProject": "Iniciar um projeto no Caption Studio",
+        "startAutopilot": "Editar com o Autopilot",
+        "reviseAutopilot": "Alterar a edição do Autopilot",
         "schedulePosts": "{count, plural, one {Publicar # vídeo} other {Publicar # vídeos}}",
         "editPosts": "{count, plural, one {Alterar # publicação} other {Alterar # publicações}}",
         "retryPosts": "{count, plural, one {Tentar # publicação de novo} other {Tentar # publicações de novo}}",
@@ -661,7 +668,18 @@
         "seconds": "Tempo",
         "format": "Formato",
         "face": "Rosto de",
-        "freeTool": "Grátis"
+        "freeTool": "Grátis",
+        "language": "Idioma",
+        "style": "Estilo",
+        "emailOn": "Ativar",
+        "emailOff": "Desativar",
+        "font": "Fonte",
+        "size": "Tamanho",
+        "textColour": "Cor do texto",
+        "highlight": "Destaque",
+        "outline": "Contorno",
+        "shadow": "Sombra",
+        "logo": "Logo"
       }
     }
   }

@@ -109,6 +109,18 @@ Object.assign(ANSWERS, {
   edit_audio: (a: Record<string, unknown>) => card(String(a.action), fileFor(a, a.action === "change_voice" ? ["audio"] : ["audio", "video"])?.name, 9),
   remove_subtitles: (a: Record<string, unknown>) => card("Remove subtitles", fileFor(a, ["video"])?.name, 12),
   cut_video: (a: Record<string, unknown>) => card("Cut and crop a video", fileFor(a, ["video"])?.name, 0),
+  dub_clip: (a: Record<string, unknown>) => {
+    const c = CLIPS.find((x) => x.id === a.clipId);
+    return c ? { result: { waiting: `Dub into ${s(a.language)}`, items: [c.title], price: "20 AI credits", note: WAITING } } : { result: { error: "No such clip on their account. Find it with list_projects or search_library first." } };
+  },
+  get_brand_kit: () => ({ result: { kit: { name: "Founders Pod", logo: true, font: "Poppins", fontSize: 64, textColour: "#ffffff", highlight: "#20d68a", outline: "#000000", shadow: "#000000", captionStyle: "Clean" } } }),
+  change_brand_kit: () => ({ result: { done: "Change the brand kit", items: ["Founders Pod"], note: "Done. The card shows it, with an Undo button." } }),
+  get_preferences: () => ({ result: { language: "English", emails: { "Product Updates": "on", Newsletter: "on", "Weekly Summary": "on" } } }),
+  change_preferences: () => ({ result: { done: "Change your settings", items: ["Settings"], note: "Done. The card shows it, with an Undo button." } }),
+  start_caption_project: (a: Record<string, unknown>) => {
+    const v = fileFor(a, ["video"]);
+    return v ? { result: { done: "Start a Caption Studio project", items: [v.name], note: "Done. The card shows it, with Open and Undo buttons." } } : { result: { error: "No video in their Assets matches that." } };
+  },
   free_tool: (a: Record<string, unknown>) =>
     a.action === "download_video" ? (/youtu|instagram/.test(s(a.link)) ? card("Download a video", s(a.link), 0) : { result: { error: "That isn't a YouTube or Instagram video link. Ask for the link." } }) : card(String(a.action), fileFor(a, a.action === "compress_video" ? ["video"] : ["video", "audio"])?.name, 0),
   rename_item: changed,
