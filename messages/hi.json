@@ -447,6 +447,7 @@
     "aboutProject": "इस प्रोजेक्ट के बारे में",
     "aboutClip": "इस क्लिप के बारे में",
     "aboutAsset": "इस फ़ाइल के बारे में",
+    "aboutEditor": "एडिटर में: यह प्रोजेक्ट",
     "removeAbout": "खुली हुई चीज़ का इस्तेमाल न करें",
     "report": "रिपोर्ट करें",
     "reportTitle": "इस जवाब की रिपोर्ट करें",
@@ -554,6 +555,15 @@
         "startCaptionProject": "कैप्शन स्टूडियो प्रोजेक्ट शुरू करें",
         "startAutopilot": "ऑटोपायलट से एडिट करें",
         "reviseAutopilot": "ऑटोपायलट एडिट बदलें",
+        "editProject": "एडिट बदलें",
+        "translateCaptions": "कैप्शन का {name} में अनुवाद करें",
+        "editorCaptions": "एडिट में कैप्शन जोड़ें",
+        "reframeClip": "क्लिप को रीफ़्रेम करें",
+        "upscaleClip": "क्लिप को अपस्केल करें",
+        "removeClipBackground": "क्लिप का बैकग्राउंड हटाएँ",
+        "dubEditorClip": "{name} में डब करें",
+        "addBroll": "AI बी-रोल जोड़ें",
+        "exportProject": "वीडियो एक्सपोर्ट करें",
         "schedulePosts": "{count, plural, one {# वीडियो पोस्ट करें} other {# वीडियो पोस्ट करें}}",
         "editPosts": "{count, plural, one {# पोस्ट बदलें} other {# पोस्ट बदलें}}",
         "retryPosts": "{count, plural, one {# पोस्ट फिर से आज़माएं} other {# पोस्ट फिर से आज़माएं}}",
@@ -633,7 +643,10 @@
         "minimum": "सबसे कम",
         "balance-center": "दोनों कान",
         "left-only": "सिर्फ़ बायां",
-        "right-only": "सिर्फ़ दायां"
+        "right-only": "सिर्फ़ दायां",
+        "on": "चालू",
+        "off": "बंद",
+        "strong": "तेज़"
       },
       "stages": {
         "importing": "वीडियो लाया जा रहा है…",
@@ -679,7 +692,16 @@
         "highlight": "हाइलाइट",
         "outline": "आउटलाइन",
         "shadow": "शैडो",
-        "logo": "लोगो"
+        "logo": "लोगो",
+        "filter": "फ़िल्टर",
+        "transition": "ट्रांज़िशन",
+        "look": "रंग",
+        "fps": "फ़्रेम रेट",
+        "loudness": "एक जैसी आवाज़",
+        "cleanVoice": "साफ़ आवाज़",
+        "speed": "स्पीड",
+        "fade": "फ़ेड इन और आउट",
+        "at": "कहाँ"
       }
     }
   }

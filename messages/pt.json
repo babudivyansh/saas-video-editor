@@ -447,6 +447,7 @@
     "aboutProject": "Sobre este projeto",
     "aboutClip": "Sobre este clipe",
     "aboutAsset": "Sobre este arquivo",
+    "aboutEditor": "No editor: este projeto",
     "removeAbout": "Não usar o que está aberto",
     "report": "Denunciar",
     "reportTitle": "Denunciar esta resposta",
@@ -554,6 +555,15 @@
         "startCaptionProject": "Iniciar um projeto no Caption Studio",
         "startAutopilot": "Editar com o Autopilot",
         "reviseAutopilot": "Alterar a edição do Autopilot",
+        "editProject": "Alterar a edição",
+        "translateCaptions": "Traduzir legendas para {name}",
+        "editorCaptions": "Legendar a edição",
+        "reframeClip": "Reenquadrar um clipe",
+        "upscaleClip": "Aumentar a resolução de um clipe",
+        "removeClipBackground": "Remover o fundo de um clipe",
+        "dubEditorClip": "Dublar em {name}",
+        "addBroll": "Adicionar B-roll com IA",
+        "exportProject": "Exportar o vídeo",
         "schedulePosts": "{count, plural, one {Publicar # vídeo} other {Publicar # vídeos}}",
         "editPosts": "{count, plural, one {Alterar # publicação} other {Alterar # publicações}}",
         "retryPosts": "{count, plural, one {Tentar # publicação de novo} other {Tentar # publicações de novo}}",
@@ -633,7 +643,10 @@
         "minimum": "Mínima",
         "balance-center": "Os dois ouvidos",
         "left-only": "Só esquerdo",
-        "right-only": "Só direito"
+        "right-only": "Só direito",
+        "on": "Ligado",
+        "off": "Desligado",
+        "strong": "Forte"
       },
       "stages": {
         "importing": "Buscando o vídeo…",
@@ -679,7 +692,16 @@
         "highlight": "Destaque",
         "outline": "Contorno",
         "shadow": "Sombra",
-        "logo": "Logo"
+        "logo": "Logo",
+        "filter": "Filtro",
+        "transition": "Transições",
+        "look": "Cor",
+        "fps": "Quadros por segundo",
+        "loudness": "Volume uniforme",
+        "cleanVoice": "Voz limpa",
+        "speed": "Velocidade",
+        "fade": "Fade de entrada e saída",
+        "at": "Em"
       }
     }
   }

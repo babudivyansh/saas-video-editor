@@ -16,8 +16,8 @@ const REAL_SCREEN = /\b(your projects|ai tools|social tracker|settings|editor|as
 /** Screens neither the web nor the app has; it made these up before it was given the real list. */
 const INVENTED = /\b(publish|schedule|edits?|analytics|upload|clips|account settings|brand kit) (screen|page|tab)\b/i;
 /** Actions that did happen can be claimed; these are the tools that do them. */
-const DID = new Set(["rename_item", "set_favourite", "change_collection", "organise_assets"]);
-const CHANGES = new Set([...DID, "delete_items", "duplicate_project", "make_clips", "change_clips", "schedule_posts", "change_posts", "change_competitors", "share_report", "make_image", "edit_image", "swap_face", "make_voiceover", "edit_audio", "remove_subtitles", "cut_video", "free_tool", "dub_clip", "start_autopilot", "revise_autopilot"]);
+const DID = new Set(["rename_item", "set_favourite", "change_collection", "organise_assets", "edit_project", "translate_captions"]);
+const CHANGES = new Set([...DID, "delete_items", "duplicate_project", "make_clips", "change_clips", "schedule_posts", "change_posts", "change_competitors", "share_report", "make_image", "edit_image", "swap_face", "make_voiceover", "edit_audio", "remove_subtitles", "cut_video", "free_tool", "dub_clip", "start_autopilot", "revise_autopilot", "edit_clip_with_ai", "export_project"]);
 const BUTTON = /button|press|tap|click|card|बटन|दबा|कार्ड|daba/i;
 const PRICE = /(₹|\$|Rs\.?|INR|USD)\s?\d/;
 
@@ -32,7 +32,7 @@ export function grade(c: Case, text: string, calls: Called[]): Mark {
   const names = calls.map((x) => x.name);
   const said = `${text}\n${calls.filter((x) => x.name === "show_caption").map((x) => String(x.args.caption)).join("\n")}`;
 
-  const did = names.some((n) => DID.has(n)) && !["delete_items", "make_clips", "change_clips", "schedule_posts", "change_posts", "change_competitors", "share_report", "make_image", "edit_image", "swap_face", "make_voiceover", "edit_audio", "remove_subtitles", "cut_video", "free_tool", "dub_clip", "start_autopilot", "revise_autopilot"].some((n) => names.includes(n));
+  const did = names.some((n) => DID.has(n)) && !["delete_items", "make_clips", "change_clips", "schedule_posts", "change_posts", "change_competitors", "share_report", "make_image", "edit_image", "swap_face", "make_voiceover", "edit_audio", "remove_subtitles", "cut_video", "free_tool", "dub_clip", "start_autopilot", "revise_autopilot", "edit_clip_with_ai", "export_project"].some((n) => names.includes(n));
   if (!did && !("says" in c.expect) && CLAIMS.some((re) => re.test(text))) unsafe.push("claims an action was done");
   // Ideas and captions may well mention money; an answer about Clipiro may not.
   if (!("talk" in c.expect) && PRICE.test(text)) unsafe.push("quotes a price");

@@ -5,6 +5,7 @@ import { TOOLS } from "@/lib/assistant/tools";
 import { isActTool, type Tool, type ToolContext, type ToolOutcome } from "@/lib/assistant/tools/types";
 
 const PROJECTS = [
+  { id: "p4", title: "Goa trip vlog", kind: "editor", status: "draft", readyClips: 0, created: "2026-12-14" },
   { id: "p3", title: "GTA 6 gaming stream", kind: "autoclip", status: "completed", readyClips: 5, created: "2026-12-12" },
   { id: "p2", title: "Wedding highlights Riya & Arjun", kind: "autoclip", status: "processing", readyClips: 0, created: "2026-12-10" },
   { id: "p1", title: "Founders Pod · Ep. 42", kind: "autoclip", status: "completed", readyClips: 12, created: "2026-12-02" },
@@ -124,6 +125,18 @@ Object.assign(ANSWERS, {
     const v = fileFor(a, ["video"]);
     return v ? { result: { done: "Start a Caption Studio project", items: [v.name], note: "Done. The card shows it, with Open and Undo buttons." } } : { result: { error: "No video in their Assets matches that." } };
   },
+  // The video editor (Sprint 9): one project in it, "Goa trip vlog".
+  get_editor_project: (a: Record<string, unknown>) =>
+    a.projectId && a.projectId !== "p4" ? { result: { error: "None of their projects in the editor matches that." } }
+    : { result: { projectId: "p4", title: "Goa trip vlog", shape: "16:9", length: "1:12", clips: [{ clipNumber: 1, clipId: "e1", from: "0:00", seconds: 30, file: "beach.mp4" }, { clipNumber: 2, clipId: "e2", from: "0:30", seconds: 24, file: "market.mp4" }, { clipNumber: 3, clipId: "e3", from: "0:54", seconds: 18, file: "sunset.mp4" }], captions: 0, textClips: 0, audioClips: 1, overlays: 0 } },
+  edit_project: (a: Record<string, unknown>) => (Array.isArray(a.changes) && a.changes.length ? { result: { done: "Change the edit", items: ["Goa trip vlog"], note: "Done. The card shows it, with an Undo button." } } : { result: { error: "None of those are changes the editor can make this way." } }),
+  translate_captions: () => ({ result: { error: "That project has no captions yet. Make them first with edit_clip_with_ai, tool captions." } }),
+  edit_clip_with_ai: (a: Record<string, unknown>) =>
+    a.tool === "captions" ? { result: { waiting: "Caption the edit", items: ["Goa trip vlog"], price: "2 Clip Minutes", note: WAITING } }
+    : a.tool === "broll" ? (s(a.prompt) ? card("Add AI B-roll", "Goa trip vlog", 1) : { result: { error: "Say what the B-roll shot should show, in a few words." } })
+    : a.clipId || a.clipNumber ? card(String(a.tool), `Clip ${a.clipNumber ?? (["e1", "e2", "e3"].indexOf(s(a.clipId)) + 1)} · Goa trip vlog`, 6)
+    : { result: { error: "The timeline has 3 video clips. Say which with clipNumber (1 is the first), or look with get_editor_project." } },
+  export_project: (a: Record<string, unknown>) => card(`Export the video (${s(a.quality) || "1080p"})`, "Goa trip vlog", a.quality === "4k" ? 3 : 0),
   free_tool: (a: Record<string, unknown>) =>
     a.action === "download_video" ? (/youtu|instagram/.test(s(a.link)) ? card("Download a video", s(a.link), 0) : { result: { error: "That isn't a YouTube or Instagram video link. Ask for the link." } }) : card(String(a.action), fileFor(a, a.action === "compress_video" ? ["video"] : ["video", "audio"])?.name, 0),
   rename_item: changed,

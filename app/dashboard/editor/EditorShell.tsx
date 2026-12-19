@@ -18,6 +18,7 @@ import ResizeHandle from "./components/ui/ResizeHandle";
 import { useModKey } from "./hooks/useModKey";
 import { useEditorStore } from "./store/editorStore";
 import { useAutosave } from "./hooks/useAutosave";
+import { useProjectChanged } from "./hooks/useProjectChanged";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import SidebarTabs from "./components/SidebarTabs";
 import PreviewStage from "./components/PreviewStage";
@@ -76,6 +77,7 @@ export default function EditorShell() {
   const modKey = useModKey();
 
   useAutosave();
+  useProjectChanged();
   useKeyboardShortcuts();
   useBalanceRefresh();
 

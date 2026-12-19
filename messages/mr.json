@@ -447,6 +447,7 @@
     "aboutProject": "या प्रोजेक्टबद्दल",
     "aboutClip": "या क्लिपबद्दल",
     "aboutAsset": "या फाइलबद्दल",
+    "aboutEditor": "एडिटरमध्ये: हा प्रोजेक्ट",
     "removeAbout": "उघडलेली गोष्ट वापरू नका",
     "report": "तक्रार करा",
     "reportTitle": "या उत्तराची तक्रार करा",
@@ -554,6 +555,15 @@
         "startCaptionProject": "कॅप्शन स्टुडिओ प्रोजेक्ट सुरू करा",
         "startAutopilot": "ऑटोपायलटने एडिट करा",
         "reviseAutopilot": "ऑटोपायलट एडिट बदला",
+        "editProject": "एडिट बदला",
+        "translateCaptions": "कॅप्शनचे {name} मध्ये भाषांतर करा",
+        "editorCaptions": "एडिटला कॅप्शन जोडा",
+        "reframeClip": "क्लिप रीफ्रेम करा",
+        "upscaleClip": "क्लिप अपस्केल करा",
+        "removeClipBackground": "क्लिपची बॅकग्राउंड काढा",
+        "dubEditorClip": "{name} मध्ये डब करा",
+        "addBroll": "AI बी-रोल जोडा",
+        "exportProject": "व्हिडिओ एक्सपोर्ट करा",
         "schedulePosts": "{count, plural, one {# व्हिडिओ पोस्ट करा} other {# व्हिडिओ पोस्ट करा}}",
         "editPosts": "{count, plural, one {# पोस्ट बदला} other {# पोस्ट बदला}}",
         "retryPosts": "{count, plural, one {# पोस्ट पुन्हा करून पहा} other {# पोस्ट पुन्हा करून पहा}}",
@@ -633,7 +643,10 @@
         "minimum": "सर्वात कमी",
         "balance-center": "दोन्ही कान",
         "left-only": "फक्त डावा",
-        "right-only": "फक्त उजवा"
+        "right-only": "फक्त उजवा",
+        "on": "चालू",
+        "off": "बंद",
+        "strong": "जोरदार"
       },
       "stages": {
         "importing": "व्हिडिओ आणत आहे…",
@@ -679,7 +692,16 @@
         "highlight": "हायलाइट",
         "outline": "आउटलाइन",
         "shadow": "सावली",
-        "logo": "लोगो"
+        "logo": "लोगो",
+        "filter": "फिल्टर",
+        "transition": "ट्रान्झिशन",
+        "look": "रंग",
+        "fps": "फ्रेम रेट",
+        "loudness": "एकसारखा आवाज",
+        "cleanVoice": "स्वच्छ आवाज",
+        "speed": "वेग",
+        "fade": "फेड इन आणि आउट",
+        "at": "कुठे"
       }
     }
   }

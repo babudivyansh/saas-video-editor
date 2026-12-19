@@ -17,6 +17,7 @@ import { ClipStrip } from "./ClipStrip";
 import { FileResults } from "./FileResults";
 import { useWhen } from "./useWhen";
 import { useAssistant } from "./AssistantContext";
+import { PROJECT_CHANGED } from "./events";
 
 const PILL = "inline-flex min-h-10 items-center rounded-full px-4 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary/70 disabled:opacity-50";
 const MAIN = `${PILL} bg-primary font-semibold text-on-primary hover:bg-primary-hover`;
@@ -24,9 +25,11 @@ const DANGER = `${PILL} bg-error font-semibold text-bg hover:brightness-110`;
 const ALT = `${PILL} border border-line bg-surface-3 font-medium text-fg hover:border-fg/20`;
 const POLL_MS = 4000;
 /** These start work rather than change something on the spot. */
-const STARTS = new Set(["makeClips", "changeClips", "dubClip", "startAutopilot", "reviseAutopilot", "makeImage", "editImage", "expandImage", "upscaleImage", "removeBackground", "swapFace", "makeVoiceover", "enhanceSpeech", "removeVocals", "changeVoice", "removeSubtitles", "cutVideo", "compressVideo", "convertMp3", "balanceAudio", "downloadVideo"]);
+const STARTS = new Set(["editorCaptions", "reframeClip", "upscaleClip", "removeClipBackground", "dubEditorClip", "addBroll", "exportProject", "makeClips", "changeClips", "dubClip", "startAutopilot", "reviseAutopilot", "makeImage", "editImage", "expandImage", "upscaleImage", "removeBackground", "swapFace", "makeVoiceover", "enhanceSpeech", "removeVocals", "changeVoice", "removeSubtitles", "cutVideo", "compressVideo", "convertMp3", "balanceAudio", "downloadVideo"]);
 /** Settings whose value is a word to translate (action.values.*), when there is one. */
-const WORDS = new Set(["mode", "quality"]);
+const WORDS = new Set(["mode", "quality", "loudness", "cleanVoice"]);
+/** These change a project's timeline (lib/assistant/tools/editor.ts). */
+const EDITS = new Set(["editProject", "translateCaptions", "editorCaptions", "reframeClip", "upscaleClip", "removeClipBackground", "dubEditorClip", "addBroll"]);
 /** These post rather than start something. */
 const POSTS = new Set(["schedulePosts"]);
 
@@ -93,6 +96,17 @@ export function ActionCard({ action }: { action: AssistantActionView }) {
       router.refresh();
     })();
   }, [status, action.kind, router]);
+
+  // A change to a project in the editor (or its Undo): an editor open on it
+  // reloads to show it (app/dashboard/editor/hooks/useProjectChanged.ts).
+  const editing = useRef(status);
+  useEffect(() => {
+    if (editing.current === status) return;
+    editing.current = status;
+    if (!EDITS.has(action.kind) || (status !== "done" && status !== "undone")) return;
+    const projectId = action.href?.match(/[?&]projectId=([^&]+)/)?.[1];
+    if (projectId) window.dispatchEvent(new CustomEvent(PROJECT_CHANGED, { detail: { projectId: decodeURIComponent(projectId) } }));
+  }, [status, action.kind, action.href]);
 
   // Something that costs has moved on: the balance in the header has too.
   const { refreshUser } = useAuth();

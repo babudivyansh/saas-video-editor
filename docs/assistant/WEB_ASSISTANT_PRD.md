@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Version | 1.9 |
+| Version | 2.0 |
 | Date | 2026-12-14 |
-| Status | Approved 2026-12-14, decisions D1–D6 as recommended. Sprints 1 to 7 are merged (PRs #587 to #593). **Sprint 8 is built** (branch `feat/web-assistant-s8`); its checks with the live model wait for the Gemini key to be topped up. Progress is in section 12. |
+| Status | Approved 2026-12-14, decisions D1–D6 as recommended. Sprints 1 to 8 are merged (PRs #587 to #594). **Sprint 9 is built** (branch `feat/web-assistant-s9`). The live-model checks for Sprints 8 and 9 wait for a Gemini key that is not on the free tier. Progress is in section 12. |
 | Checked against | `origin/main` at `018f3068` (PR #584 merged) |
 
 How to read the claims: **[V]** was checked in the code. **[A]** is an assumption or estimate. **[R]** is a recommendation that needs your approval.
@@ -343,8 +343,8 @@ Nine sprints of one week each, for one engineer **[A]**. Every sprint ends in on
 | **5. Posting** | Schedule and post by asking | none, admins only | ✅ Merged 2026-12-16 (PR #591). Admins only |
 | **6. Analytics** | Answers about accounts and posts | **Release 3** | ✅ Merged 2026-12-17 (PR #592). Admins only; rollout is yours to start |
 | **7. AI and free tools** | Every image, audio and video tool | none, admins only | ✅ Merged 2026-12-18 (PR #593). Admins only |
-| **8. Languages, brand and settings** | Dubbing, Caption Studio, brand kit, settings, Autopilot | **Release 4** | ✅ Built 2026-12-19; live-model checks pending. Admins only |
-| **9. Editor and finish** | Editor joined in, plans across areas, final checks | **Release 5** | |
+| **8. Languages, brand and settings** | Dubbing, Caption Studio, brand kit, settings, Autopilot | **Release 4** | ✅ Merged 2026-12-19 (PR #594); live-model checks pending. Admins only |
+| **9. Editor and finish** | Editor joined in, plans across areas, final checks | **Release 5** | ✅ Built 2026-12-19; live-model checks and the Hindi reader pending. Admins only |
 
 **Order matters.** Sprint 3 must finish before any of sprints 4 to 9, because they all use its approval system. After sprint 4, the pairs 5–6 and 7–8 can swap places.
 
@@ -745,17 +745,59 @@ Differences from the plan:
 
 **Goal:** one assistant everywhere, ready for everybody.
 
-| ID | Task |
-|---|---|
-| S9-1 | Join the editor copilot to Clipiro AI, keeping its command bar and single undo step |
-| S9-2 | Add editor captions, dub, translate, reframe, upscale, B-roll and background removal, with approval when they cost credits |
-| S9-3 | Export from the chat, including the 4K plan and length rules |
-| S9-4 | Plans across areas: "Clip this, caption in Hindi, schedule the best three" |
-| S9-5 | Full security review and a load test |
-| S9-6 | Accessibility check, and a Hindi and Hinglish check by a fluent reader |
-| S9-7 | Final limits set from real cost; help articles and the launch announcement |
+| ID | Task | Status |
+|---|---|---|
+| S9-1 | Join the editor copilot to Clipiro AI, keeping its command bar and single undo step | ✅ |
+| S9-2 | Add editor captions, dub, translate, reframe, upscale, B-roll and background removal, with approval when they cost credits | ✅ |
+| S9-3 | Export from the chat, including the 4K plan and length rules | ✅ |
+| S9-4 | Plans across areas: "Clip this, caption in Hindi, schedule the best three" | ✅ built; live model not tried yet |
+| S9-5 | Full security review and a load test | ✅ |
+| S9-6 | Accessibility check, and a Hindi and Hinglish check by a fluent reader | ✅ accessibility; Hindi sheet ready for the reader |
+| S9-7 | Final limits set from real cost; help articles and the launch announcement | Help and announcement draft ✅; limits wait for real use |
 
 **Done when:** every box under "Done means" below is ticked.
+
+**What was built (2026-12-19):**
+
+- **The editor joined to Clipiro AI (S9-1).**
+  - Clipiro AI now opens inside the editor. The command bar (Ctrl+K) keeps its own quick plan, and gains "Ask Clipiro AI: …" for anything longer, plus "Open Clipiro AI". In the editor, the chat knows which project is open.
+  - `get_editor_project` lists what is on a timeline, clip by clip.
+  - `edit_project` makes the command bar's own changes (filter, transitions, colour, shape, frame rate, canvas colour, loudness, voice clean-up, speed, fades, a title) through the same validator (`lib/editor/copilot.ts`). They happen at once, as one step, with Undo. Undo puts the edit back only if nothing was saved over it since.
+  - Every change goes through `lib/editor/server-doc.ts` with the autosave's version check. An editor open on the project reloads to show the change. If it has unsaved work, it shows its "saved somewhere else" banner instead. Nothing is overwritten unseen, and the replaced version is kept in Version history.
+- **The editor's AI tools (S9-2).**
+  - `edit_clip_with_ai` covers captions for the whole edit (Clip Minutes), smart reframe, upscale, background removal and dubbing (the last three Pro and up), and AI B-roll. Each shows a card with the price worked out the way its route works it out. The tool calls the editor's own route under the card's price cap.
+  - When the job is done, its result goes onto the timeline once, as the editor itself places it (`lib/editor/ai-result-doc.ts`): a new file swapped in, a camera path, a dub under the clip, or B-roll on a free lane. If the clip was removed meanwhile, the card says the file is in Assets.
+  - Captions from the chat are limited to 5 minutes of speech. Longer edits are sent to the Captions panel.
+  - `translate_captions` translates the captions on the timeline, free, with Undo.
+- **Export from the chat (S9-3).** `export_project` handles 1080p, and 4K only on Pro and up for videos up to 5 minutes. Both are refused before any card if they don't fit. The card's price is today's real one, often free on a paid plan, and the finished video appears on the card.
+- **Plans across areas (S9-4).** The model is told to say the plan in one line, start the first step, and take the next once the earlier card shows done. Nine new requests cover the editor and a three-step plan.
+- **Security review and load test (S9-5).**
+  - Review: every new tool scopes the project, clip, job and file to the person. The routes check the file's owner again. Prices are capped. Undo only restores a version nobody has saved over. A result is placed under a claim, so two looks can't place it twice. Words the model passes in are re-checked by the editor's own validator. No secret or price goes into a prompt.
+  - Load test: `npm run load:assistant` drives many chats at once through the real chat route, Postgres and Redis, with a stand-in model. Each message has three rounds: look, change a project, answer. The results are in the table below.
+- **Accessibility (S9-6).** A component test runs axe over the chat with every kind of card: done with Undo, waiting with a price, running, done with files, and the red delete card. It finds no problems. Colour contrast is left to the eye, because jsdom draws nothing. `docs/assistant/HINDI_REVIEW.md` lists all 273 lines Clipiro AI shows in Hindi next to the English, and the 64 Hindi and Hinglish test requests, for a fluent reader to mark.
+- **Help and announcement (S9-7).** The help article gains "In the video editor" and "Several steps at once". `docs/assistant/LAUNCH_ANNOUNCEMENT.md` drafts the banner, email, social post and blog outline. Nothing has been sent.
+
+Load test results (2026-12-19, local Postgres with 15 connections, as production; the stand-in model waits 400 ms a round):
+
+| People at once × messages | Failed | Changes wrong | Our own time per message, p50 / p95 |
+|---|---|---|---|
+| 40 × 5 | 0 | 0 | 0.6 s / 1.0 s |
+| 100 × 3 | 0 | 0 | 1.5 s / 3.0 s |
+
+The database connections are the limit: with 6 connections, 100 people took twice as long. A real model takes 1 to 3 seconds a round, so it, not our side, sets the wait.
+
+Real cost: production has recorded no Clipiro AI replies yet, because the web chat is on for admins only. The limits stay at D3 (100 a day, 1,500 a month). At the measured $0.0019 a message (Sprint 8, with tool groups), a paid user at the monthly cap would cost about $2.85. Set them again after a week of Release 1.
+
+Not done yet:
+
+- the request set and the live check (Sprints 8 and 9), which need a Gemini key that is not on the free tier;
+- the Hindi and Hinglish check by a fluent reader;
+- limits from real use.
+
+Differences from the plan:
+
+- **An export uses the last saved version.** If the editor has unsaved changes, they aren't in it. The tool's description says so.
+- **A finished AI result is placed when the card is next looked at** (the open card checks every few seconds), not by the job itself. If nobody looks, it stays in Assets until the card is opened.
 
 ---
 

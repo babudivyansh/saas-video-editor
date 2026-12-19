@@ -652,6 +652,7 @@
     "aboutProject": "About this project",
     "aboutClip": "About this clip",
     "aboutAsset": "About this file",
+    "aboutEditor": "In the editor: this project",
     "removeAbout": "Don’t use what’s open",
     "report": "Report",
     "reportTitle": "Report this reply",
@@ -759,6 +760,15 @@
         "startCaptionProject": "Start a Caption Studio project",
         "startAutopilot": "Edit with Autopilot",
         "reviseAutopilot": "Change the Autopilot edit",
+        "editProject": "Change the edit",
+        "translateCaptions": "Translate captions into {name}",
+        "editorCaptions": "Caption the edit",
+        "reframeClip": "Reframe a clip",
+        "upscaleClip": "Upscale a clip",
+        "removeClipBackground": "Remove a clip's background",
+        "dubEditorClip": "Dub into {name}",
+        "addBroll": "Add AI B-roll",
+        "exportProject": "Export the video",
         "schedulePosts": "{count, plural, one {Post # video} other {Post # videos}}",
         "editPosts": "{count, plural, one {Change # post} other {Change # posts}}",
         "retryPosts": "{count, plural, one {Try # post again} other {Try # posts again}}",
@@ -838,7 +848,10 @@
         "minimum": "Lowest",
         "balance-center": "Both ears",
         "left-only": "Left only",
-        "right-only": "Right only"
+        "right-only": "Right only",
+        "on": "On",
+        "off": "Off",
+        "strong": "Strong"
       },
       "stages": {
         "importing": "Getting the video…",
@@ -884,7 +897,16 @@
         "highlight": "Highlight",
         "outline": "Outline",
         "shadow": "Shadow",
-        "logo": "Logo"
+        "logo": "Logo",
+        "filter": "Filter",
+        "transition": "Transitions",
+        "look": "Colour",
+        "fps": "Frame rate",
+        "loudness": "Even loudness",
+        "cleanVoice": "Clean voice",
+        "speed": "Speed",
+        "fade": "Fade in and out",
+        "at": "At"
       }
     }
   }

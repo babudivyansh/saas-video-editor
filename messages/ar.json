@@ -447,6 +447,7 @@
     "aboutProject": "حول هذا المشروع",
     "aboutClip": "حول هذا المقطع",
     "aboutAsset": "حول هذا الملف",
+    "aboutEditor": "في المحرر: هذا المشروع",
     "removeAbout": "عدم استخدام ما هو مفتوح",
     "report": "إبلاغ",
     "reportTitle": "الإبلاغ عن هذا الرد",
@@ -554,6 +555,15 @@
         "startCaptionProject": "بدء مشروع في Caption Studio",
         "startAutopilot": "المونتاج باستخدام Autopilot",
         "reviseAutopilot": "تغيير مونتاج Autopilot",
+        "editProject": "تغيير المونتاج",
+        "translateCaptions": "ترجمة الترجمات النصية إلى {name}",
+        "editorCaptions": "إضافة ترجمة نصية للمونتاج",
+        "reframeClip": "إعادة تأطير مقطع",
+        "upscaleClip": "رفع دقة مقطع",
+        "removeClipBackground": "إزالة خلفية مقطع",
+        "dubEditorClip": "دبلجة إلى {name}",
+        "addBroll": "إضافة لقطات B-roll بالذكاء الاصطناعي",
+        "exportProject": "تصدير الفيديو",
         "schedulePosts": "{count, plural, one {نشر فيديو واحد} two {نشر فيديوين} few {نشر # فيديوهات} other {نشر # فيديو}}",
         "editPosts": "{count, plural, one {تغيير منشور واحد} two {تغيير منشورين} few {تغيير # منشورات} other {تغيير # منشورًا}}",
         "retryPosts": "{count, plural, one {إعادة محاولة منشور واحد} two {إعادة محاولة منشورين} few {إعادة محاولة # منشورات} other {إعادة محاولة # منشورًا}}",
@@ -633,7 +643,10 @@
         "minimum": "الأدنى",
         "balance-center": "الأذنان",
         "left-only": "اليسرى فقط",
-        "right-only": "اليمنى فقط"
+        "right-only": "اليمنى فقط",
+        "on": "تشغيل",
+        "off": "إيقاف",
+        "strong": "قوي"
       },
       "stages": {
         "importing": "جارٍ جلب الفيديو…",
@@ -679,7 +692,16 @@
         "highlight": "التمييز",
         "outline": "الحدود",
         "shadow": "الظل",
-        "logo": "الشعار"
+        "logo": "الشعار",
+        "filter": "فلتر",
+        "transition": "انتقالات",
+        "look": "اللون",
+        "fps": "معدل الإطارات",
+        "loudness": "صوت متوازن",
+        "cleanVoice": "صوت نقي",
+        "speed": "السرعة",
+        "fade": "تلاشي في البداية والنهاية",
+        "at": "عند"
       }
     }
   }

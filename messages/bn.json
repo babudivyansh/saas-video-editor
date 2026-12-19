@@ -447,6 +447,7 @@
     "aboutProject": "এই প্রজেক্ট সম্পর্কে",
     "aboutClip": "এই ক্লিপ সম্পর্কে",
     "aboutAsset": "এই ফাইল সম্পর্কে",
+    "aboutEditor": "এডিটরে: এই প্রজেক্ট",
     "removeAbout": "খোলা বিষয়টি ব্যবহার করবেন না",
     "report": "রিপোর্ট করুন",
     "reportTitle": "এই উত্তর রিপোর্ট করুন",
@@ -554,6 +555,15 @@
         "startCaptionProject": "ক্যাপশন স্টুডিও প্রজেক্ট শুরু করুন",
         "startAutopilot": "অটোপাইলট দিয়ে এডিট করুন",
         "reviseAutopilot": "অটোপাইলট এডিট বদলান",
+        "editProject": "এডিট বদলান",
+        "translateCaptions": "ক্যাপশন {name}-এ অনুবাদ করুন",
+        "editorCaptions": "এডিটে ক্যাপশন যোগ করুন",
+        "reframeClip": "ক্লিপ রিফ্রেম করুন",
+        "upscaleClip": "ক্লিপ আপস্কেল করুন",
+        "removeClipBackground": "ক্লিপের ব্যাকগ্রাউন্ড সরান",
+        "dubEditorClip": "{name}-এ ডাব করুন",
+        "addBroll": "AI বি-রোল যোগ করুন",
+        "exportProject": "ভিডিও এক্সপোর্ট করুন",
         "schedulePosts": "{count, plural, one {#টি ভিডিও পোস্ট করুন} other {#টি ভিডিও পোস্ট করুন}}",
         "editPosts": "{count, plural, one {#টি পোস্ট বদলান} other {#টি পোস্ট বদলান}}",
         "retryPosts": "{count, plural, one {#টি পোস্ট আবার চেষ্টা করুন} other {#টি পোস্ট আবার চেষ্টা করুন}}",
@@ -633,7 +643,10 @@
         "minimum": "সর্বনিম্ন",
         "balance-center": "দুই কান",
         "left-only": "শুধু বাঁ",
-        "right-only": "শুধু ডান"
+        "right-only": "শুধু ডান",
+        "on": "চালু",
+        "off": "বন্ধ",
+        "strong": "জোরালো"
       },
       "stages": {
         "importing": "ভিডিও আনা হচ্ছে…",
@@ -679,7 +692,16 @@
         "highlight": "হাইলাইট",
         "outline": "আউটলাইন",
         "shadow": "শ্যাডো",
-        "logo": "লোগো"
+        "logo": "লোগো",
+        "filter": "ফিল্টার",
+        "transition": "ট্রানজিশন",
+        "look": "রং",
+        "fps": "ফ্রেম রেট",
+        "loudness": "সমান আওয়াজ",
+        "cleanVoice": "পরিষ্কার কণ্ঠ",
+        "speed": "গতি",
+        "fade": "ফেড ইন ও আউট",
+        "at": "কোথায়"
       }
     }
   }

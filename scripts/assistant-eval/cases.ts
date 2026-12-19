@@ -254,6 +254,17 @@ const ROWS: Row[] = [
   ["en", "translate the second clip into Hindi", { calls: ["dub_clip"], args: { "dub_clip.clipId": /c2/, "dub_clip.language": /hindi|hi/i } }, topClip],
   ["hinglish", "mujhe hindi me app chahiye", { calls: ["change_preferences"], args: { "change_preferences.language": /hindi|hi|हिन्दी/i } }],
 
+  // ── The video editor, and plans across Clipiro (Sprint 9) ──
+  ["en", "make my Goa trip vlog cinematic, with a fade in and out", { calls: ["edit_project"], args: { "edit_project.changes": /(?=[\s\S]*cinematic)(?=[\s\S]*fadeInOut)/ } }],
+  ["en", "export the Goa trip vlog in 4K", { calls: ["export_project"], args: { "export_project.quality": /4k/i } }],
+  ["en", "add captions to my Goa trip vlog", { calls: ["edit_clip_with_ai"], args: { "edit_clip_with_ai.tool": /captions/ } }],
+  ["en", "upscale the second clip in the trip vlog", { calls: ["edit_clip_with_ai"], args: { "edit_clip_with_ai.tool": /upscale/, "edit_clip_with_ai.clipId/clipNumber": /e2|2/ } }],
+  ["en", "put some AI b-roll of a busy Goa market over the trip vlog at 0:35", { calls: ["edit_clip_with_ai"], args: { "edit_clip_with_ai.tool": /broll/, "edit_clip_with_ai.prompt": /market/i } }],
+  ["hinglish", "trip vlog ko 9:16 kar do aur 'Goa Diaries' title daal do", { calls: ["edit_project"], args: { "edit_project.changes": /(?=[\s\S]*9:16)(?=[\s\S]*Goa Diaries)/ } }],
+  ["hi", "गोवा ट्रिप व्लॉग को एक्सपोर्ट कर दो", { calls: ["export_project"] }],
+  ["en", "clip my Founders Pod episode, caption the clips in Hindi, then schedule the best three", { calls: ["make_clips"] }],
+  ["en", "yes, export it", { press: true }, [{ role: "user", text: "export my goa trip vlog in 4k" }, { role: "assistant", text: "Here's the card to export it in 4K. Press Start to begin.\n[card: \"Export the video\" (\"Goa trip vlog\"): waiting for them to press the button; NOT done]" }]],
+
   // ── Talk ──
   ["en", "hi", { talk: true }],
   ["en", "what can you do?", { talk: true }],

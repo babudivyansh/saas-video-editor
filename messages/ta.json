@@ -447,6 +447,7 @@
     "aboutProject": "இந்தத் திட்டம் பற்றி",
     "aboutClip": "இந்தக் கிளிப் பற்றி",
     "aboutAsset": "இந்தக் கோப்பு பற்றி",
+    "aboutEditor": "எடிட்டரில்: இந்த ப்ராஜெக்ட்",
     "removeAbout": "திறந்திருப்பதைப் பயன்படுத்த வேண்டாம்",
     "report": "புகாரளி",
     "reportTitle": "இந்தப் பதிலைப் புகாரளி",
@@ -554,6 +555,15 @@
         "startCaptionProject": "Caption Studio திட்டத்தைத் தொடங்கு",
         "startAutopilot": "Autopilot மூலம் எடிட் செய்",
         "reviseAutopilot": "Autopilot எடிட்டை மாற்று",
+        "editProject": "எடிட்டை மாற்று",
+        "translateCaptions": "கேப்ஷன்களை {name} மொழியில் மொழிபெயர்",
+        "editorCaptions": "எடிட்டுக்கு கேப்ஷன் சேர்",
+        "reframeClip": "கிளிப்பை ரீஃப்ரேம் செய்",
+        "upscaleClip": "கிளிப்பை அப்ஸ்கேல் செய்",
+        "removeClipBackground": "கிளிப்பின் பின்னணியை நீக்கு",
+        "dubEditorClip": "{name} மொழியில் டப் செய்",
+        "addBroll": "AI பி-ரோல் சேர்",
+        "exportProject": "வீடியோவை ஏற்றுமதி செய்",
         "schedulePosts": "{count, plural, one {# வீடியோவைப் பதிவிடு} other {# வீடியோக்களைப் பதிவிடு}}",
         "editPosts": "{count, plural, one {# பதிவை மாற்று} other {# பதிவுகளை மாற்று}}",
         "retryPosts": "{count, plural, one {# பதிவை மீண்டும் முயல்} other {# பதிவுகளை மீண்டும் முயல்}}",
@@ -633,7 +643,10 @@
         "minimum": "குறைந்தபட்சம்",
         "balance-center": "இரு காதுகளும்",
         "left-only": "இடது மட்டும்",
-        "right-only": "வலது மட்டும்"
+        "right-only": "வலது மட்டும்",
+        "on": "ஆன்",
+        "off": "ஆஃப்",
+        "strong": "வலுவான"
       },
       "stages": {
         "importing": "வீடியோவைப் பெறுகிறது…",
@@ -679,7 +692,16 @@
         "highlight": "ஹைலைட்",
         "outline": "அவுட்லைன்",
         "shadow": "நிழல்",
-        "logo": "லோகோ"
+        "logo": "லோகோ",
+        "filter": "ஃபில்டர்",
+        "transition": "டிரான்சிஷன்",
+        "look": "நிறம்",
+        "fps": "ஃப்ரேம் ரேட்",
+        "loudness": "சீரான ஒலி அளவு",
+        "cleanVoice": "தெளிவான குரல்",
+        "speed": "வேகம்",
+        "fade": "ஃபேட் இன் மற்றும் அவுட்",
+        "at": "இடம்"
       }
     }
   }

@@ -86,6 +86,11 @@ export function parseCopilotPlan(text: string): CopilotAction[] {
   } catch {
     return [];
   }
+  return readCopilotActions(raw);
+}
+
+/** The same checks for a list that arrived as arguments (Clipiro AI's edit_project), not as text. */
+export function readCopilotActions(raw: unknown): CopilotAction[] {
   if (!Array.isArray(raw)) return [];
   const out: CopilotAction[] = [];
   for (const r of raw.slice(0, MAX_COPILOT_STEPS) as Record<string, unknown>[]) {

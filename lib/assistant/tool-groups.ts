@@ -22,6 +22,7 @@ export const GROUPS = {
   settings: "Their language, notifications and other preferences; payments and invoices",
   captions: "Caption Studio: a captioned video from scratch, caption styles",
   autopilot: "Autopilot: a raw take edited for them, and changes to that edit",
+  editor: "The video editor: a project's look, shape, speed, fades and titles; captions and their translation on the timeline; reframe, upscale, background removal, dub and B-roll on a clip; export to MP4 or 4K",
 } as const;
 export type Group = keyof typeof GROUPS;
 export const ALL_GROUPS = Object.keys(GROUPS) as Group[];
@@ -71,6 +72,11 @@ export const TOOL_GROUPS: Record<string, Group[]> = {
   start_caption_project: ["captions"],
   start_autopilot: ["autopilot"],
   revise_autopilot: ["autopilot"],
+  get_editor_project: ["editor"],
+  edit_project: ["editor"],
+  translate_captions: ["editor", "languages"],
+  edit_clip_with_ai: ["editor"],
+  export_project: ["editor"],
 };
 
 /**
@@ -88,6 +94,7 @@ const WORDS: Record<Group, RegExp> = {
   settings: /\b(language|notifications?|emails?|preferences?|settings?|invoices?|payments?|receipts?|billing history|turn (on|off)|mute|unsubscribe)\b|भाषा|नोटिफ़िकेशन|सेटिंग|notification band/i,
   captions: /\b(caption studio|captioned video|caption style|caption template|subtitles? (on|to) (my|a|the) video|add captions)\b|कैप्शन स्टूडियो/i,
   autopilot: /\b(autopilot|auto edit|edit my (raw|take|footage)|raw (take|footage)|b-?roll)\b|ऑटोपायलट/i,
+  editor: /\b(editor|timeline|export|4k|1080p|filters?|transitions?|cinematic|fade|aspect|shape|9:16|16:9|1:1|4:5|frame rate|fps|reframe|upscale|b-?roll|title|speed (it )?up|slow (it )?down|clean (up )?the voice|loudness)\b|एडिटर|एक्सपोर्ट|टाइमलाइन|export kar|editor me/i,
 };
 
 /** The groups a request points to, from its words and the last turns of the conversation. */
