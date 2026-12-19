@@ -547,6 +547,13 @@
         "convertMp3": "MP3 ஆக மாற்று",
         "balanceAudio": "ஆடியோவைச் சமன் செய்",
         "downloadVideo": "வீடியோவைப் பதிவிறக்கு",
+        "dubClip": "{name} மொழியில் டப் செய்",
+        "changeBrandKit": "பிராண்ட் கிட்டை மாற்று",
+        "changeLanguage": "மொழியை மாற்று",
+        "changeEmails": "உங்கள் மின்னஞ்சல்களை மாற்று",
+        "startCaptionProject": "Caption Studio திட்டத்தைத் தொடங்கு",
+        "startAutopilot": "Autopilot மூலம் எடிட் செய்",
+        "reviseAutopilot": "Autopilot எடிட்டை மாற்று",
         "schedulePosts": "{count, plural, one {# வீடியோவைப் பதிவிடு} other {# வீடியோக்களைப் பதிவிடு}}",
         "editPosts": "{count, plural, one {# பதிவை மாற்று} other {# பதிவுகளை மாற்று}}",
         "retryPosts": "{count, plural, one {# பதிவை மீண்டும் முயல்} other {# பதிவுகளை மீண்டும் முயல்}}",
@@ -661,7 +668,18 @@
         "seconds": "நேரம்",
         "format": "வடிவம்",
         "face": "முகம் இதிலிருந்து",
-        "freeTool": "இலவசம்"
+        "freeTool": "இலவசம்",
+        "language": "மொழி",
+        "style": "பாணி",
+        "emailOn": "இயக்கு",
+        "emailOff": "நிறுத்து",
+        "font": "எழுத்துரு",
+        "size": "அளவு",
+        "textColour": "உரை நிறம்",
+        "highlight": "ஹைலைட்",
+        "outline": "அவுட்லைன்",
+        "shadow": "நிழல்",
+        "logo": "லோகோ"
       }
     }
   }

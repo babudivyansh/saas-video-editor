@@ -111,7 +111,7 @@ export const assistantActionItemSchema = z.object({
   /** The server's own words for it, when it has any: "The video has no speech we could find". */
   why: z.string().optional(),
   /** What will be done to it, setting by setting. `free` has no value: this one costs nothing. */
-  facts: z.array(z.object({ key: z.enum(["clips", "length", "shape", "layout", "captions", "colour", "focus", "free", "when", "title", "caption", "hashtags", "privacy", "manual", "status", "expires", "period", "prompt", "model", "images", "voice", "quality", "script", "mode", "seconds", "format", "face", "freeTool"]), value: z.string() })).optional(),
+  facts: z.array(z.object({ key: z.enum(["clips", "length", "shape", "layout", "captions", "colour", "focus", "free", "when", "title", "caption", "hashtags", "privacy", "manual", "status", "expires", "period", "prompt", "model", "images", "voice", "quality", "script", "mode", "seconds", "format", "face", "freeTool", "language", "style", "emailOn", "emailOff", "font", "size", "textColour", "highlight", "outline", "shadow", "logo"]), value: z.string() })).optional(),
 });
 export type AssistantActionItem = z.infer<typeof assistantActionItemSchema>;
 

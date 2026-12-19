@@ -6,7 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { randomUUID } from "crypto";
 import { NextRequest } from "next/server";
 
-const h = vi.hoisted(() => ({ sent: [] as { slug: string; sent: Record<string, unknown> }[], charge: 0, routeReply: null as null | { status: number; json: object }, overrides: {} as Record<string, { creditCost?: number }>, utility: vi.fn(), addCompetitor: vi.fn(async () => ({ ok: true, id: "c" })), enqueue: vi.fn(async () => {}), start: vi.fn(), rerender: vi.fn(), importing: null as null | { afterImport?: () => Promise<string | null>; onFailed?: (w: string) => Promise<void> }, importState: null as object | null, probe: vi.fn(), tier: "pro", maintenance: false, job: null as { status: string; progress: number } | null, me: "", switches: {} as Record<string, { mode: string }>, deleted: [] as string[] }));
+const h = vi.hoisted(() => ({ sent: [] as { slug: string; sent: Record<string, unknown> }[], charge: 0, minutes: 0, routeReply: null as null | { status: number; json: object }, overrides: {} as Record<string, { creditCost?: number }>, utility: vi.fn(), addCompetitor: vi.fn(async () => ({ ok: true, id: "c" })), enqueue: vi.fn(async () => {}), start: vi.fn(), rerender: vi.fn(), importing: null as null | { afterImport?: () => Promise<string | null>; onFailed?: (w: string) => Promise<void> }, importState: null as object | null, probe: vi.fn(), tier: "pro", maintenance: false, job: null as { status: string; progress: number } | null, me: "", switches: {} as Record<string, { mode: string }>, deleted: [] as string[] }));
 vi.mock("@/lib/redis", () => ({ redis: { get: vi.fn(async () => JSON.stringify(h.switches)), set: vi.fn(), del: vi.fn(async () => {}) } }));
 vi.mock("@/lib/feature-maintenance", () => ({ isFeatureUnderMaintenance: vi.fn(async () => h.maintenance), featureMaintenanceGate: vi.fn(async () => null) }));
 vi.mock("@/lib/auth", () => ({ getUserTier: vi.fn(async () => h.tier), getAuthUser: vi.fn(async () => (h.me ? { userId: h.me } : null)), requireSubscriber: vi.fn(async () => (h.me ? { userId: h.me, email: "me@test.invalid" } : null)) }));
@@ -54,6 +54,41 @@ vi.mock("@/lib/voices/registry", () => {
   return { getActiveVoices: vi.fn(async () => voices), resolveToolVoice: vi.fn(async (_u: string, s: string) => voices.find((v) => v.slug === s) ?? null) };
 });
 vi.mock("@/lib/mobile/voices", () => ({ resolveVoiceRef: vi.fn(async (_u: string, s: string) => `provider-${s}`) }));
+// Sprint 8: the dub and Autopilot routes charge through the real spendCredits /
+// spendMinutes (so the price cap is real), but start no provider. h.charge and
+// h.minutes are what they ask for.
+const spendingRoute = vi.hoisted(() => (kind: "dub" | "autopilot" | "revise") => ({
+  POST: async (req: import("next/server").NextRequest, rc?: { params: Promise<Record<string, string>> }) => {
+    const body = (await req.json()) as Record<string, unknown>;
+    h.sent.push({ slug: kind, sent: body });
+    if (h.routeReply) return Response.json(h.routeReply.json, { status: h.routeReply.status });
+    const { prisma } = await import("@/lib/prisma");
+    const { spendCredits } = await import("@/lib/credits");
+    const { spendMinutes } = await import("@/lib/minutes");
+    const { getAuthUser } = await import("@/lib/auth");
+    const userId = (await getAuthUser(req))!.userId;
+    if (kind === "autopilot" && h.minutes) {
+      const m = await spendMinutes({ userId, amount: h.minutes, reason: "spend:auto-edit" });
+      if (!m.ok) return Response.json({ error: "Not enough Clip Minutes", code: "insufficient_minutes" }, { status: 402 });
+    }
+    const c = await spendCredits({ userId, amount: h.charge, reason: `spend:${kind}` });
+    if (!c.ok) return Response.json({ error: "insufficient_credits" }, { status: 402 });
+    if (kind === "dub") {
+      const { clipId } = await rc!.params;
+      const dub = await prisma.clipDub.create({ data: { clipId, targetLang: String(body.targetLang), status: "dubbing", userId } });
+      return Response.json({ dub }, { status: 201 });
+    }
+    if (kind === "revise") {
+      await prisma.project.update({ where: { id: String(body.projectId) }, data: { status: "processing", progress: 0 } });
+      return Response.json({ projectId: body.projectId, summary: "Calmer" }, { status: 202 });
+    }
+    const p = await prisma.project.create({ data: { userId, title: "Take", productType: "editor", status: "processing", subtitlesStyle: { autoEdit: { templateId: body.templateId } } } });
+    return Response.json({ projectId: p.id }, { status: 202 });
+  },
+}));
+vi.mock("@/app/api/projects/[id]/clips/[clipId]/dub/route", () => spendingRoute("dub"));
+vi.mock("@/app/api/auto-edit/route", () => spendingRoute("autopilot"));
+vi.mock("@/app/api/auto-edit/revise/route", () => spendingRoute("revise"));
 // The Social Tracker caches its answers in Redis; here every call computes them.
 vi.mock("@/lib/social/cache", async (real) => ({ ...(await real<object>()), cached: async (_k: string, _t: number, compute: () => Promise<unknown>) => compute(), userVersion: async () => "0" }));
 vi.mock("@/lib/social/competitors", async (real) => ({ ...(await real<object>()), competitorTrackingConfigured: () => true, addCompetitor: h.addCompetitor }));
@@ -237,6 +272,12 @@ describe("somebody else's", () => {
       ["remove_subtitles", { fileId: a.id }],
       ["cut_video", { fileId: a.id, to: "0:10" }],
       ["free_tool", { action: "compress_video", fileId: a.id }],
+      ["dub_clip", { clipId: c.id, language: "Spanish" }],
+      ["change_brand_kit", { logoId: a.id }],
+      ["change_preferences", {}],
+      ["start_caption_project", { fileId: a.id }],
+      ["start_autopilot", { fileId: a.id }],
+      ["revise_autopilot", { editId: p.id, change: "calmer" }],
       ...(["move", "tag", "archive", "restore"] as const).map((change): [string, Record<string, unknown>] => ["organise_assets", { change, name: "n", assetIds: [a.id] }]),
     ];
     const before = await prisma.assistantAction.count({ where: { userId: me } });
@@ -1013,6 +1054,128 @@ describe("the AI and free tools (Sprint 7)", () => {
     expect((await ask("cut_video", { fileId: video.id, from: "0:10", to: "0:40", shape: "9:16" })).card!.items[0]!.facts).toEqual([{ key: "seconds", value: "0:10–0:40" }, { key: "shape", value: "9:16" }, { key: "freeTool", value: "" }]); // a paid plan's free renders
     expect((await ask("cut_video", { fileId: video.id, from: "2:00" })).result.error).toMatch(/only 1:30 long/);
     expect((await ask("cut_video", { fileId: video.id })).result.error).toMatch(/wouldn't change anything/);
+  }));
+});
+
+describe("languages, brand and settings (Sprint 8)", () => {
+  const credits = (n: number, minutes = 0) => prisma.user.update({ where: { id: me }, data: { bonusCredits: 0, subscriptionCredits: 0, purchasedCredits: n, bonusMinutes: 0, subscriptionMinutes: 0, purchasedMinutes: minutes } });
+  const balance = async () => prisma.user.findUniqueOrThrow({ where: { id: me }, select: { purchasedCredits: true, purchasedMinutes: true } });
+
+  beforeEach(async () => {
+    h.sent = [];
+    h.routeReply = null;
+    h.minutes = 0;
+    if (up) {
+      await prisma.brandKit.deleteMany({ where: { userId: me } });
+      await prisma.notificationPreference.deleteMany({ where: { userId: me } });
+      await prisma.user.update({ where: { id: me }, data: { preferredLanguage: "en" } });
+    }
+  });
+
+  it("dubs a clip on Pro, at its per-minute price, only after the press, never for more", here(async () => {
+    await credits(100);
+    const p = await project(`Dub ${RUN}`, { productType: "auto-clip" });
+    const c = await clip(p.id, "Funding truth", { durationSec: 75, videoUrl: "https://clipiro-test.s3.amazonaws.com/c.mp4" });
+    h.tier = "creator";
+    expect((await ask("dub_clip", { clipId: c.id, language: "Spanish" })).result.error).toMatch(/Pro plan/);
+    h.tier = "pro";
+    const { computeDubCost } = await import("@/lib/autoclip-pricing");
+    const { getAutoClipPricing } = await import("@/lib/autoclip-pricing-config");
+    const price = computeDubCost(75, (await getAutoClipPricing()).dubPerMinute);
+    const card = (await ask("dub_clip", { clipId: c.id, language: "español" })).card!;
+    expect(card).toMatchObject({ kind: "dubClip", name: "Spanish", items: [{ id: c.id, cost: { credits: price }, facts: [{ key: "language", value: "Spanish" }, { key: "seconds", value: "1:15" }] }] });
+    expect(h.sent).toEqual([]);
+    h.charge = price + 1;
+    expect(got(await confirmAction(ctx(), card.id))).toMatchObject({ status: "failed", items: [{ why: expect.stringMatching(/price changed/) }] });
+    expect((await balance()).purchasedCredits).toBe(100);
+    const again = (await ask("dub_clip", { clipId: c.id, language: "Spanish" })).card!;
+    h.charge = price;
+    expect(got(await confirmAction(ctx(), again.id)).status).toBe("running");
+    expect((await balance()).purchasedCredits).toBe(100 - price);
+    expect((await ask("dub_clip", { clipId: c.id, language: "Spanish" })).result.error).toMatch(/already being made/);
+    const dub = await prisma.clipDub.findFirstOrThrow({ where: { clipId: c.id } });
+    await prisma.clipDub.update({ where: { id: dub.id }, data: { status: "ready", videoUrl: "https://clipiro-test.s3.amazonaws.com/dub.mp4" } });
+    expect(got(await readAction(me, again.id))).toMatchObject({ status: "done", files: [{ assetId: null, kind: "video", name: "Funding truth (Spanish).mp4" }] });
+    expect((await ask("dub_clip", { clipId: c.id, language: "Klingon" })).result.error).toMatch(/doesn't have that language/);
+  }));
+
+  it("changes the brand kit at once; Undo puts back what it changed, not what changed since", here(async () => {
+    const made = (await ask("change_brand_kit", { textColour: "yellow", font: "anton" })).card!;
+    expect(made).toMatchObject({ kind: "changeBrandKit", status: "done", undoable: true, items: [{ facts: [{ key: "font", value: "Anton" }, { key: "textColour", value: "#ffd60a" }] }] });
+    const kit = await prisma.brandKit.findFirstOrThrow({ where: { userId: me } });
+    expect(kit.fontName).toBe("Anton");
+    // A kit it made goes again.
+    expect(got(await undoAction(ctx(), made.id)).status).toBe("undone");
+    expect(await prisma.brandKit.count({ where: { userId: me } })).toBe(0);
+
+    await ask("change_brand_kit", { name: "Mine", font: "Poppins", highlight: "#20d68a" });
+    const change = (await ask("change_brand_kit", { highlight: "red", fontSize: 80 })).card!;
+    expect((await prisma.brandKit.findFirstOrThrow({ where: { userId: me } })).fontSize).toBe(80);
+    // They change the size again themselves; Undo leaves that, and puts the colour back.
+    await prisma.brandKit.updateMany({ where: { userId: me }, data: { fontSize: 96 } });
+    expect(got(await undoAction(ctx(), change.id)).status).toBe("undone");
+    const back = await prisma.brandKit.findFirstOrThrow({ where: { userId: me } });
+    expect([back.fontSize, (await import("@/lib/ass-color")).assToHex(back.highlightColor!).toLowerCase()]).toEqual([96, "#20d68a"]);
+    expect((await ask("change_brand_kit", { textColour: "sort of bluish" })).result.error).toMatch(/#RRGGBB/);
+  }));
+
+  it("changes the language and emails at once, with Undo", here(async () => {
+    const card = (await ask("change_preferences", { language: "Hindi", emailsOff: ["newsletter", "weeklySummary"] })).card!;
+    expect(card).toMatchObject({ kind: "changeLanguage", status: "done", items: [{ facts: [{ key: "language", value: "हिन्दी" }, { key: "emailOff", value: "newsletter" }, { key: "emailOff", value: "weeklySummary" }] }] });
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: me } })).preferredLanguage).toBe("hi");
+    expect(await prisma.notificationPreference.findUniqueOrThrow({ where: { userId: me } })).toMatchObject({ newsletter: false, weeklySummary: false, productUpdates: true });
+    // They set Tamil themselves since: Undo leaves the language, and turns the emails back on.
+    await prisma.user.update({ where: { id: me }, data: { preferredLanguage: "ta" } });
+    expect(got(await undoAction(ctx(), card.id)).status).toBe("undone");
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: me } })).preferredLanguage).toBe("ta");
+    expect(await prisma.notificationPreference.findUniqueOrThrow({ where: { userId: me } })).toMatchObject({ newsletter: true, weeklySummary: true });
+    expect((await ask("change_preferences", { language: "Klingon" })).result.error).toMatch(/isn't in that language/);
+  }));
+
+  it("starts a Caption Studio project from their video, free; Undo removes it unless they've worked on it", here(async () => {
+    const v = await asset(`talk-${RUN}.mp4`, { status: "ready", duration: 45, width: 1080, height: 1920 });
+    const card = (await ask("start_caption_project", { fileId: v.id, shape: "1:1" })).card!;
+    expect(card).toMatchObject({ kind: "startCaptionProject", status: "done", undoable: true, href: expect.stringMatching(/^\/dashboard\/captions\/.+\?step=edit$/), items: [{ facts: [{ key: "shape", value: "1:1" }, { key: "freeTool" }] }] });
+    const id = card.href!.split("/")[3]!.split("?")[0]!;
+    expect(await prisma.project.findUniqueOrThrow({ where: { id } })).toMatchObject({ userId: me, productType: "captions", sourceAssetId: v.id });
+    expect(got(await undoAction(ctx(), card.id)).status).toBe("undone");
+    expect(await prisma.project.findUnique({ where: { id } })).toBeNull();
+    const kept = (await ask("start_caption_project", { fileId: v.id })).card!;
+    const keptId = kept.href!.split("/")[3]!.split("?")[0]!;
+    await prisma.project.update({ where: { id: keptId }, data: { title: "Worked on" } });
+    expect(got(await undoAction(ctx(), kept.id))).toMatchObject({ status: "done", notice: "undo_changed" });
+  }));
+
+  it("Autopilot: admins only until launch, priced in minutes and credits, held to both", here(async () => {
+    const { findTool } = await import("./tools");
+    expect(findTool({ client: "web", canAct: true, isAdmin: false }, "start_autopilot")).toBeUndefined();
+    expect(findTool({ client: "web", canAct: true, isAdmin: true }, "start_autopilot")).toBeDefined();
+    await credits(50, 20);
+    const take = await asset(`take-${RUN}.mp4`, { status: "ready", duration: 95 });
+    const card = (await ask("start_autopilot", { fileId: take.id, style: "velocity", notes: "keep it punchy" }, ctx({ isAdmin: true }))).card!;
+    const { AUTOPILOT_PRICE } = await import("./tools/studio");
+    const price = await AUTOPILOT_PRICE(me, 95, "velocity");
+    expect(price.minutes).toBe(2);
+    expect(card).toMatchObject({ kind: "startAutopilot", items: [{ cost: price, facts: [{ key: "style" }, { key: "seconds", value: "1:35" }, { key: "focus", value: "keep it punchy" }] }] });
+    h.minutes = price.minutes + 1;
+    h.charge = price.credits;
+    expect(got(await confirmAction(ctx({ isAdmin: true }), card.id))).toMatchObject({ status: "failed", items: [{ why: expect.stringMatching(/price changed/) }] });
+    expect(await balance()).toEqual({ purchasedCredits: 50, purchasedMinutes: 20 });
+    const again = (await ask("start_autopilot", { fileId: take.id, style: "velocity" }, ctx({ isAdmin: true }))).card!;
+    h.minutes = price.minutes;
+    expect(got(await confirmAction(ctx({ isAdmin: true }), again.id)).status).toBe("running");
+    expect(await balance()).toEqual({ purchasedCredits: 50 - price.credits, purchasedMinutes: 20 - price.minutes });
+    const editId = (await prisma.assistantAction.findUniqueOrThrow({ where: { id: again.id } })).jobId!;
+    await prisma.project.update({ where: { id: editId }, data: { status: "completed", progress: 100, videoUrl: "https://clipiro-test.s3.amazonaws.com/edit.mp4" } });
+    expect(got(await readAction(me, again.id))).toMatchObject({ status: "done", files: [{ kind: "video" }] });
+
+    const revise = (await ask("revise_autopilot", { change: "calmer pace" }, ctx({ isAdmin: true }))).card!;
+    expect(revise).toMatchObject({ kind: "reviseAutopilot", items: [{ id: editId, cost: { credits: 2 } }] });
+    h.charge = 2;
+    expect(got(await confirmAction(ctx({ isAdmin: true }), revise.id)).status).toBe("running");
+    expect(h.sent.at(-1)).toMatchObject({ slug: "revise", sent: { projectId: editId, message: "calmer pace" } });
+    const long = await asset(`long-${RUN}.mp4`, { status: "ready", duration: 600 });
+    expect((await ask("start_autopilot", { fileId: long.id }, ctx({ isAdmin: true }))).result.error).toMatch(/up to 3 minutes/);
   }));
 });
 

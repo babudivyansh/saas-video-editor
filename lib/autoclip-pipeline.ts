@@ -7,7 +7,7 @@
 import type { ReframeAspect } from "@/lib/reframe";
 import { Prisma, type Clip } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { AUTOCLIP_PRICING_DEFAULTS, analysisRefId, parseAutoClipPricing, type AutoClipPricing } from "@/lib/autoclip-pricing";
+import { analysisRefId } from "@/lib/autoclip-pricing";
 import { restoreSpend, grantCredits } from "@/lib/credits";
 import { addRunAiCost, chargeRunMinutes, refundRunMinutes, type RunQuote } from "@/lib/autoclip-minutes";
 import { overflowCreditsFor } from "@/lib/plans/tiers";
@@ -154,15 +154,7 @@ export {
 } from "@/lib/autoclip-pricing";
 import { projectHref } from "@/lib/project-links";
 
-export async function getAutoClipPricing(): Promise<AutoClipPricing> {
-  try {
-    const row = await prisma.config.findUnique({ where: { key: "autoclip_pricing" } });
-    if (!row) return AUTOCLIP_PRICING_DEFAULTS;
-    return parseAutoClipPricing(JSON.parse(row.value));
-  } catch {
-    return AUTOCLIP_PRICING_DEFAULTS;
-  }
-}
+export { getAutoClipPricing } from "@/lib/autoclip-pricing-config";
 
 // What to persist on Project.failureReason for the UI to render.
 //

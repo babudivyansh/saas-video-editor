@@ -98,3 +98,14 @@ export function billableCaptionMinutes(durationSec: number): number {
   if (!Number.isFinite(durationSec) || durationSec <= 0) return 1;
   return Math.max(1, Math.ceil(durationSec / CAPTION_SECONDS_PER_MINUTE));
 }
+
+/**
+ * A clip dub's price: per started minute of clip, at the admin-set rate
+ * (lib/autoclip-dub.ts explains the rate). Here, with no server imports, so
+ * Clipiro AI can quote it without loading the dub queue.
+ */
+export function computeDubCost(durationSec: number, dubPerMinute: number): number {
+  // Always at least one minute's worth: a 4-second dub still spins up a full
+  // ElevenLabs job.
+  return Math.max(1, Math.ceil(Math.max(durationSec, 0) / 60) * dubPerMinute);
+}

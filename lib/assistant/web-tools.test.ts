@@ -31,7 +31,7 @@ const { describeAbout } = await import("./about");
 
 const ctx = { userId: "u1", tz: "Asia/Kolkata", now: new Date("2026-12-14T06:00:00Z"), client: "web" as const, isAdmin: false, canAct: false };
 const run = (name: string, args: Record<string, unknown> = {}) => runTool(ctx, TOOLS[name] as ReadTool, args);
-const WEB_ONLY = ["connect_account", "explain_failures", "get_audience", "get_balance", "get_help", "get_stats", "list_assets", "list_competitors", "list_payments", "list_posts", "open_page", "search_library", "top_posts"];
+const WEB_ONLY = ["connect_account", "explain_failures", "get_audience", "get_balance", "get_brand_kit", "get_help", "get_preferences", "get_stats", "list_assets", "list_competitors", "list_payments", "list_posts", "open_page", "search_library", "top_posts"];
 
 beforeEach(() => {
   vi.resetAllMocks();

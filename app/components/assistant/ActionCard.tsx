@@ -6,6 +6,7 @@
 // and sends the presses.
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import type { AssistantActionItem, AssistantActionView } from "@clipiro/shared";
 import { useAuth } from "@/app/components/AuthContext";
@@ -23,7 +24,7 @@ const DANGER = `${PILL} bg-error font-semibold text-bg hover:brightness-110`;
 const ALT = `${PILL} border border-line bg-surface-3 font-medium text-fg hover:border-fg/20`;
 const POLL_MS = 4000;
 /** These start work rather than change something on the spot. */
-const STARTS = new Set(["makeClips", "changeClips", "makeImage", "editImage", "expandImage", "upscaleImage", "removeBackground", "swapFace", "makeVoiceover", "enhanceSpeech", "removeVocals", "changeVoice", "removeSubtitles", "cutVideo", "compressVideo", "convertMp3", "balanceAudio", "downloadVideo"]);
+const STARTS = new Set(["makeClips", "changeClips", "dubClip", "startAutopilot", "reviseAutopilot", "makeImage", "editImage", "expandImage", "upscaleImage", "removeBackground", "swapFace", "makeVoiceover", "enhanceSpeech", "removeVocals", "changeVoice", "removeSubtitles", "cutVideo", "compressVideo", "convertMp3", "balanceAudio", "downloadVideo"]);
 /** Settings whose value is a word to translate (action.values.*), when there is one. */
 const WORDS = new Set(["mode", "quality"]);
 /** These post rather than start something. */
@@ -33,6 +34,7 @@ type Press = "confirm" | "cancel" | "undo";
 
 export function ActionCard({ action }: { action: AssistantActionView }) {
   const t = useTranslations("Assistant");
+  const emails = useTranslations("SettingsNotifications.categories");
   const locale = useLocale();
   const assistant = useAssistant();
   const update = assistant?.chat.updateAction;
@@ -55,6 +57,7 @@ export function ActionCard({ action }: { action: AssistantActionView }) {
     : f.key === "period" ? t(`action.periods.${f.value}` as never)
     : f.key === "expires" ? new Date(`${f.value}T12:00:00`).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" })
     : WORDS.has(f.key) && t.has(`action.values.${f.value}` as never) ? t(`action.values.${f.value}` as never)
+    : (f.key === "emailOn" || f.key === "emailOff") && emails.has(`${f.value}.label` as never) ? emails(`${f.value}.label` as never)
     : f.value;
 
   // A background job: look in on it until it ends. Reading the database each
@@ -75,6 +78,21 @@ export function ActionCard({ action }: { action: AssistantActionView }) {
       clearInterval(timer);
     };
   }, [id, status, update]);
+
+  // The language changed (or was put back): the page follows, as Settings' language switcher does.
+  const router = useRouter();
+  const was = useRef(status);
+  useEffect(() => {
+    if (was.current === status) return;
+    was.current = status;
+    if (action.kind !== "changeLanguage" || (status !== "done" && status !== "undone")) return;
+    void (async () => {
+      const res = await fetch("/api/auth/me").catch(() => null);
+      const lang = res?.ok ? ((await res.json()) as { user?: { preferredLanguage?: string } }).user?.preferredLanguage : null;
+      if (lang && /^[a-z]{2}$/.test(lang)) document.cookie = `locale=${lang}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax`;
+      router.refresh();
+    })();
+  }, [status, action.kind, router]);
 
   // Something that costs has moved on: the balance in the header has too.
   const { refreshUser } = useAuth();

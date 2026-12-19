@@ -71,11 +71,7 @@ export type FinishDubPayload = DubPayload;
  * below is deliberately conservative and the feature is Pro-gated until the real
  * ElevenLabs per-minute figure is confirmed — see TOOL_COSTS["clip-dub"].
  */
-export function computeDubCost(durationSec: number, dubPerMinute: number): number {
-  // Always at least one minute's worth: a 4-second dub still spins up a full
-  // ElevenLabs job.
-  return Math.max(1, Math.ceil(Math.max(durationSec, 0) / 60) * dubPerMinute);
-}
+export { computeDubCost } from "@/lib/autoclip-pricing";
 
 // Two separate queues (not one) so a stuck/slow finish phase for one dub
 // can't block a different dub's start phase, and so admin ops/heartbeats can

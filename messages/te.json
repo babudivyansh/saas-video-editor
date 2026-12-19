@@ -547,6 +547,13 @@
         "convertMp3": "MP3కి మార్చు",
         "balanceAudio": "ఆడియోను బ్యాలెన్స్ చేయి",
         "downloadVideo": "వీడియోను డౌన్‌లోడ్ చేయి",
+        "dubClip": "{name}లోకి డబ్ చేయి",
+        "changeBrandKit": "బ్రాండ్ కిట్ మార్చు",
+        "changeLanguage": "భాష మార్చు",
+        "changeEmails": "మీ ఈమెయిల్స్ మార్చు",
+        "startCaptionProject": "Caption Studio ప్రాజెక్ట్ ప్రారంభించు",
+        "startAutopilot": "Autopilotతో ఎడిట్ చేయి",
+        "reviseAutopilot": "Autopilot ఎడిట్ మార్చు",
         "schedulePosts": "{count, plural, one {# వీడియోను పోస్ట్ చేయి} other {# వీడియోలను పోస్ట్ చేయి}}",
         "editPosts": "{count, plural, one {# పోస్ట్‌ను మార్చు} other {# పోస్ట్‌లను మార్చు}}",
         "retryPosts": "{count, plural, one {# పోస్ట్‌ను మళ్లీ ప్రయత్నించు} other {# పోస్ట్‌లను మళ్లీ ప్రయత్నించు}}",
@@ -661,7 +668,18 @@
         "seconds": "సమయం",
         "format": "ఫార్మాట్",
         "face": "ముఖం దీని నుండి",
-        "freeTool": "ఉచితం"
+        "freeTool": "ఉచితం",
+        "language": "భాష",
+        "style": "స్టైల్",
+        "emailOn": "ఆన్ చేయి",
+        "emailOff": "ఆఫ్ చేయి",
+        "font": "ఫాంట్",
+        "size": "పరిమాణం",
+        "textColour": "టెక్స్ట్ రంగు",
+        "highlight": "హైలైట్",
+        "outline": "అవుట్‌లైన్",
+        "shadow": "నీడ",
+        "logo": "లోగో"
       }
     }
   }

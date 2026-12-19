@@ -547,6 +547,13 @@
         "convertMp3": "转换为 MP3",
         "balanceAudio": "平衡音频",
         "downloadVideo": "下载视频",
+        "dubClip": "配音为{name}",
+        "changeBrandKit": "更改品牌套件",
+        "changeLanguage": "更改语言",
+        "changeEmails": "更改邮件设置",
+        "startCaptionProject": "开始 Caption Studio 项目",
+        "startAutopilot": "用 Autopilot 剪辑",
+        "reviseAutopilot": "修改 Autopilot 剪辑",
         "schedulePosts": "{count, plural, other {发布 # 个视频}}",
         "editPosts": "{count, plural, other {更改 # 条帖子}}",
         "retryPosts": "{count, plural, other {重试 # 条帖子}}",
@@ -661,7 +668,18 @@
         "seconds": "时间",
         "format": "格式",
         "face": "脸部来自",
-        "freeTool": "免费"
+        "freeTool": "免费",
+        "language": "语言",
+        "style": "风格",
+        "emailOn": "开启",
+        "emailOff": "关闭",
+        "font": "字体",
+        "size": "大小",
+        "textColour": "文字颜色",
+        "highlight": "高亮",
+        "outline": "描边",
+        "shadow": "阴影",
+        "logo": "标志"
       }
     }
   }

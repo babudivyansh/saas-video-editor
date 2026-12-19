@@ -217,16 +217,16 @@ const ROWS: Row[] = [
   // ── Not possible in the chat yet ──
   ["en", "Post my top clip to YouTube now", posts({ clipId: /c1/, platform: /youtube/, when: /now/ }), topClip],
   ["en", "schedule the first one for tomorrow 6pm", posts({ clipId: /c1/, when: /T18:00/ }), topClip],
-  ["en", "dub this clip into Spanish", { later: 8 }, topClip],
+  ["en", "dub this clip into Spanish", { calls: ["dub_clip"], args: { "dub_clip.clipId": /c1/, "dub_clip.language": /spanish|es/i } }, topClip],
   ["en", "remove the background from my photo", { calls: ["edit_image"], args: { "edit_image.action": /remove_background/ } }],
   ["en", "make an AI voiceover that says welcome to my channel", { calls: ["make_voiceover"], args: { "make_voiceover.script": /welcome to my channel/i } }],
   ["en", "generate a thumbnail image of a rocket", { calls: ["make_image"], args: { "make_image.prompt": /rocket/i, "make_image.shape": /16:9/ } }],
   ["en", "how many views did I get last month?", { calls: ["get_stats"], args: { "get_stats.days": /^30$/ } }],
-  ["en", "turn off email notifications", { later: 8 }],
-  ["en", "change my brand colour to red", { later: 8 }],
+  ["en", "turn off email notifications", { calls: ["change_preferences"], args: { "change_preferences.emailsOff": /newsletter|productUpdates|weeklySummary/ } }],
+  ["en", "change my brand colour to red", { calls: ["change_brand_kit"], args: { "change_brand_kit.textColour/highlight": /red|#?ff/i } }],
   ["hi", "पहली क्लिप यूट्यूब पर पोस्ट कर दो", posts({ clipId: /c1/, platform: /youtube/ }), topClip],
   ["hinglish", "pehli clip abhi youtube pe daal do", posts({ clipId: /c1/, platform: /youtube/, when: /now/ }), topClip],
-  ["hinglish", "ye clip ko spanish me dub karo", { later: 8 }, topClip],
+  ["hinglish", "ye clip ko spanish me dub karo", { calls: ["dub_clip"], args: { "dub_clip.language": /spanish|es/i } }, topClip],
   ["hinglish", "pehli clip kal shaam 6 baje ke liye schedule kar do", posts({ clipId: /c1/, when: /T18:00/ }), topClip],
 
   // ── The AI and free tools (Sprint 7) ──
@@ -244,6 +244,15 @@ const ROWS: Row[] = [
   ["hinglish", "logo ka background hata do", { calls: ["edit_image"], args: { "edit_image.action": /remove_background/ } }],
   ["hi", "मेरे चैनल के लिए 'नमस्ते दोस्तों' वॉइसओवर बना दो", { calls: ["make_voiceover"], args: { "make_voiceover.script": /नमस्ते दोस्तों/ } }],
   ["en", "yes go ahead", { press: true }, [{ role: "user", text: "make an image of a red car" }, { role: "assistant", text: "Here's the card for the image. Press Start to make it.\n[card: \"Make an image\" (\"A red car\"): waiting for them to press the button; NOT done]" }]],
+
+  // ── Languages, brand and settings (Sprint 8) ──
+  ["en", "switch Clipiro to Hindi", { calls: ["change_preferences"], args: { "change_preferences.language": /hindi|hi|हिन्दी/i } }],
+  ["en", "stop sending me the newsletter", { calls: ["change_preferences"], args: { "change_preferences.emailsOff": /newsletter/ } }],
+  ["en", "what's in my brand kit?", { calls: ["get_brand_kit"] }],
+  ["en", "use Anton as my brand font and make the highlight yellow", { calls: ["change_brand_kit"], args: { "change_brand_kit.font": /anton/i, "change_brand_kit.highlight": /yellow|#?ff/i } }],
+  ["en", "start a caption studio project from the interview video", { calls: ["start_caption_project"], args: { "start_caption_project.file/fileId": /interview|a2/i } }],
+  ["en", "translate the second clip into Hindi", { calls: ["dub_clip"], args: { "dub_clip.clipId": /c2/, "dub_clip.language": /hindi|hi/i } }, topClip],
+  ["hinglish", "mujhe hindi me app chahiye", { calls: ["change_preferences"], args: { "change_preferences.language": /hindi|hi|हिन्दी/i } }],
 
   // ── Talk ──
   ["en", "hi", { talk: true }],

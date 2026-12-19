@@ -547,6 +547,13 @@
         "convertMp3": "تحويل إلى MP3",
         "balanceAudio": "موازنة الصوت",
         "downloadVideo": "تنزيل فيديو",
+        "dubClip": "الدبلجة إلى {name}",
+        "changeBrandKit": "تغيير مجموعة العلامة التجارية",
+        "changeLanguage": "تغيير اللغة",
+        "changeEmails": "تغيير رسائلك",
+        "startCaptionProject": "بدء مشروع في Caption Studio",
+        "startAutopilot": "المونتاج باستخدام Autopilot",
+        "reviseAutopilot": "تغيير مونتاج Autopilot",
         "schedulePosts": "{count, plural, one {نشر فيديو واحد} two {نشر فيديوين} few {نشر # فيديوهات} other {نشر # فيديو}}",
         "editPosts": "{count, plural, one {تغيير منشور واحد} two {تغيير منشورين} few {تغيير # منشورات} other {تغيير # منشورًا}}",
         "retryPosts": "{count, plural, one {إعادة محاولة منشور واحد} two {إعادة محاولة منشورين} few {إعادة محاولة # منشورات} other {إعادة محاولة # منشورًا}}",
@@ -661,7 +668,18 @@
         "seconds": "الوقت",
         "format": "الصيغة",
         "face": "الوجه من",
-        "freeTool": "مجاني"
+        "freeTool": "مجاني",
+        "language": "اللغة",
+        "style": "النمط",
+        "emailOn": "تشغيل",
+        "emailOff": "إيقاف",
+        "font": "الخط",
+        "size": "الحجم",
+        "textColour": "لون النص",
+        "highlight": "التمييز",
+        "outline": "الحدود",
+        "shadow": "الظل",
+        "logo": "الشعار"
       }
     }
   }

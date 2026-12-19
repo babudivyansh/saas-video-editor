@@ -4,6 +4,7 @@
 //   npm run eval:assistant                         the model in lib/assistant/model.ts
 //   npm run eval:assistant -- gemini-3.6-flash     another one (or several)
 //   npm run eval:assistant -- --only 12,40         some requests, with full replies
+//   EVAL_ALL_TOOLS=1 npm run eval:assistant         every tool on every round (before S8-6), to compare
 //
 // Needs GEMINI_API_KEY. A full run costs a few cents. Run it before any change
 // to the model, the prompt or a tool. Exits 1 below the pass marks.
@@ -72,6 +73,8 @@ async function main() {
               tools: fixtureTools(calls),
               startChat: (from) => chatOn(model, from, { systemInstruction: systemInstruction("web", true), tools: declarationsFor({ client: "web", canAct: true }) }),
               usage,
+              // EVAL_ALL_TOOLS=1: every tool on every round, as before S8-6, to compare.
+              allTools: process.env.EVAL_ALL_TOOLS === "1",
             },
             () => {},
           );

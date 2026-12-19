@@ -547,6 +547,13 @@
         "convertMp3": "MP3に変換",
         "balanceAudio": "音声のバランスを調整",
         "downloadVideo": "動画をダウンロード",
+        "dubClip": "{name}に吹き替え",
+        "changeBrandKit": "ブランドキットを変更",
+        "changeLanguage": "言語を変更",
+        "changeEmails": "メール設定を変更",
+        "startCaptionProject": "Caption Studioのプロジェクトを開始",
+        "startAutopilot": "Autopilotで編集",
+        "reviseAutopilot": "Autopilotの編集を変更",
         "schedulePosts": "{count, plural, other {#本の動画を投稿}}",
         "editPosts": "{count, plural, other {#件の投稿を変更}}",
         "retryPosts": "{count, plural, other {#件の投稿を再試行}}",
@@ -661,7 +668,18 @@
         "seconds": "時間",
         "format": "形式",
         "face": "顔の元画像",
-        "freeTool": "無料"
+        "freeTool": "無料",
+        "language": "言語",
+        "style": "スタイル",
+        "emailOn": "オンにする",
+        "emailOff": "オフにする",
+        "font": "フォント",
+        "size": "サイズ",
+        "textColour": "文字の色",
+        "highlight": "ハイライト",
+        "outline": "縁取り",
+        "shadow": "影",
+        "logo": "ロゴ"
       }
     }
   }

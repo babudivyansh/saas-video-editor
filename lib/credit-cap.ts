@@ -12,14 +12,19 @@ import { AsyncLocalStorage } from "node:async_hooks";
 
 interface Cap {
   left: number;
+  /** Clip Minutes it may spend; undefined = not capped. */
+  minutesLeft?: number;
   refused: boolean;
 }
 
 const caps = new AsyncLocalStorage<Cap>();
 
-/** Runs `work` with at most `max` credits to spend. `refused` says whether a charge was turned away for being over it. */
-export async function withCreditCap<T>(max: number, work: () => Promise<T>): Promise<{ value: T; refused: boolean }> {
-  const cap: Cap = { left: Math.max(0, Math.floor(max)), refused: false };
+/**
+ * Runs `work` with at most `max` credits (and, if given, `maxMinutes` Clip
+ * Minutes) to spend. `refused` says whether a charge was turned away for being over it.
+ */
+export async function withCreditCap<T>(max: number, work: () => Promise<T>, maxMinutes?: number): Promise<{ value: T; refused: boolean }> {
+  const cap: Cap = { left: Math.max(0, Math.floor(max)), ...(maxMinutes === undefined ? {} : { minutesLeft: Math.max(0, Math.floor(maxMinutes)) }), refused: false };
   const value = await caps.run(cap, work);
   return { value, refused: cap.refused };
 }
@@ -33,5 +38,17 @@ export function takeFromCap(amount: number): boolean {
     return false;
   }
   cap.left -= amount;
+  return true;
+}
+
+/** The same for Clip Minutes (lib/minutes.ts spendMinutes). Always true outside a cap, or when minutes aren't capped. */
+export function takeMinutesFromCap(amount: number): boolean {
+  const cap = caps.getStore();
+  if (cap?.minutesLeft === undefined) return true;
+  if (amount > cap.minutesLeft) {
+    cap.refused = true;
+    return false;
+  }
+  cap.minutesLeft -= amount;
   return true;
 }

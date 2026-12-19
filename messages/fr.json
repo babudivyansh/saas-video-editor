@@ -547,6 +547,13 @@
         "convertMp3": "Convertir en MP3",
         "balanceAudio": "Équilibrer l’audio",
         "downloadVideo": "Télécharger une vidéo",
+        "dubClip": "Doubler en {name}",
+        "changeBrandKit": "Modifier le kit de marque",
+        "changeLanguage": "Changer la langue",
+        "changeEmails": "Modifier vos e-mails",
+        "startCaptionProject": "Lancer un projet Caption Studio",
+        "startAutopilot": "Monter avec Autopilot",
+        "reviseAutopilot": "Modifier le montage Autopilot",
         "schedulePosts": "{count, plural, one {Publier # vidéo} other {Publier # vidéos}}",
         "editPosts": "{count, plural, one {Modifier # publication} other {Modifier # publications}}",
         "retryPosts": "{count, plural, one {Réessayer # publication} other {Réessayer # publications}}",
@@ -661,7 +668,18 @@
         "seconds": "Durée",
         "format": "Format",
         "face": "Visage de",
-        "freeTool": "Gratuit"
+        "freeTool": "Gratuit",
+        "language": "Langue",
+        "style": "Style",
+        "emailOn": "Activer",
+        "emailOff": "Désactiver",
+        "font": "Police",
+        "size": "Taille",
+        "textColour": "Couleur du texte",
+        "highlight": "Surlignage",
+        "outline": "Contour",
+        "shadow": "Ombre",
+        "logo": "Logo"
       }
     }
   }
