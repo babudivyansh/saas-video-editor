@@ -113,6 +113,9 @@ Object.assign(ANSWERS, {
     const c = CLIPS.find((x) => x.id === a.clipId);
     return c ? { result: { waiting: `Dub into ${s(a.language)}`, items: [c.title], price: "20 AI credits", note: WAITING } } : { result: { error: "No such clip on their account. Find it with list_projects or search_library first." } };
   },
+  // Admins only until Autopilot launches; the evaluation's account isn't one, so these are never offered.
+  start_autopilot: () => ({ result: { error: "Autopilot is coming soon." } }),
+  revise_autopilot: () => ({ result: { error: "Autopilot is coming soon." } }),
   get_brand_kit: () => ({ result: { kit: { name: "Founders Pod", logo: true, font: "Poppins", fontSize: 64, textColour: "#ffffff", highlight: "#20d68a", outline: "#000000", shadow: "#000000", captionStyle: "Clean" } } }),
   change_brand_kit: () => ({ result: { done: "Change the brand kit", items: ["Founders Pod"], note: "Done. The card shows it, with an Undo button." } }),
   get_preferences: () => ({ result: { language: "English", emails: { "Product Updates": "on", Newsletter: "on", "Weekly Summary": "on" } } }),
