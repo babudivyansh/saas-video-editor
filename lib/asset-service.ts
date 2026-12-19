@@ -237,6 +237,8 @@ export async function adoptUploadedBytes(
     await prisma.pendingUpload.delete({ where: { id: pending.id } }).catch(() => {});
     logger.error("asset-service", "S3 upload failed", e);
     trackOnboardingEvent(userId, "asset_upload_failed", { sourceFeature, reason: "s3" });
+    // A credentials failure breaks every upload, not just this one: page staff.
+    void import("@/lib/admin/staff-alerts").then((m) => m.alertStorageAuthFailure(e)).catch(() => {});
     throw new Error("Upload failed");
   }
 

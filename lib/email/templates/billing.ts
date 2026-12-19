@@ -130,7 +130,7 @@ export function subscriptionRenewed(p: {
 export function paymentFailed(p: { name: string; reason: string | null; attempt: number }): EmailDocument {
   return {
     subject: `Action needed: your ${PRODUCT_NAME} payment didn't go through`,
-    preheader: "Your plan is still active — update your payment method to keep it that way.",
+    preheader: "Your plan is still active — here's how to keep it that way.",
     blocks: [
       { kind: "heading", text: "We couldn't process your payment" },
       {
@@ -149,7 +149,17 @@ export function paymentFailed(p: { name: string; reason: string | null; attempt:
               recurring payments.`
           : "The usual causes are an expired card, insufficient balance, or a bank block on recurring payments.",
       },
-      { kind: "button", href: BILLING_URL, label: "Update payment method" },
+      // A saved card can't be swapped on a Razorpay India subscription (it
+      // needs a new mandate), so this used to promise "Update payment method"
+      // on a billing page that says that isn't supported. Picking the plan
+      // again from Billing starts the new mandate at the end of the period
+      // already paid for (resumeFromPeriodEnd), so nobody pays twice.
+      {
+        kind: "paragraph",
+        text: html`We'll retry the same card. If it keeps failing, open Billing and choose your plan again with a
+          working card or UPI: the new payment only starts when your current period ends, so you won't pay twice.`,
+      },
+      { kind: "button", href: BILLING_URL, label: "Open billing" },
       {
         kind: "paragraph",
         tone: "fine",
@@ -285,7 +295,28 @@ export function subscriptionExpiryWarning(p: {
   /** A yearly renewal above RBI's ₹15,000 no-OTP e-mandate limit: the bank
    *  asks the customer to approve it, so tell them to watch for that. */
   renewalNeedsApproval?: boolean;
+  /** The plan renews by itself (a live mandate, not cancelled). It is only
+   *  emailed when the bank must approve the renewal, and then it must not
+   *  say "expires" or "renew": until 2026-12 every subscriber, trialists
+   *  included, was told their plan was expiring and shown what they'd lose. */
+  autoRenews?: boolean;
 }): EmailDocument {
+  if (p.autoRenews) {
+    return {
+      subject: `Approve your ${PRODUCT_NAME} ${p.planName} renewal on ${formatDate(p.expiryDate)}`,
+      preheader: `Your ${p.planName} plan renews on ${formatDate(p.expiryDate)}. Your bank will ask you to approve it.`,
+      blocks: [
+        { kind: "heading", text: `Your ${p.planName} renews on ${formatDate(p.expiryDate)}` },
+        {
+          kind: "paragraph",
+          text: html`Hi ${greet(p.name)}, your plan renews automatically, so there's nothing to buy. Because the
+            renewal is over ₹15,000, RBI rules mean your bank will send you a UPI or card OTP request on that day:
+            <strong>approve it</strong> to keep your plan running without a break.`,
+        },
+        { kind: "button", href: BILLING_URL, label: "View billing" },
+      ],
+    };
+  }
   const urgent = p.daysLeft <= 1;
   return {
     subject: urgent

@@ -42,6 +42,16 @@ export default function CookiePreferences() {
     // events. Analytics: WebVitals.tsx. A year is a reasonable horizon.
     writeConsent(MARKETING_COOKIE, preferences.marketing);
     writeConsent(ANALYTICS_COOKIE, preferences.analytics);
+    // Marketing off also removes the Meta Pixel's own cookies. fbevents.js sets
+    // them on the registrable domain (.clipiro.com), so clear both spellings.
+    // The Pixel itself stops reporting at once (trackMeta re-reads consent).
+    if (!preferences.marketing) {
+      const root = window.location.hostname.split(".").slice(-2).join(".");
+      for (const name of ["_fbp", "_fbc", "meta_evt"]) {
+        document.cookie = `${name}=; path=/; max-age=0`;
+        document.cookie = `${name}=; path=/; max-age=0; domain=.${root}`;
+      }
+    }
     setIsSaved(true);
     setTimeout(() => setIsSaved(false), 3000);
   };
@@ -76,7 +86,7 @@ export default function CookiePreferences() {
         <div className="flex items-center justify-between gap-4 p-4 rounded-xl border border-line bg-panel">
           <div>
             <p className="text-sm font-bold text-fg">Marketing</p>
-            <p className="text-xs text-fg-muted mt-0.5">Records which affiliate link or campaign brought you here. Never used for ads.</p>
+            <p className="text-xs text-fg-muted mt-0.5">Records which affiliate link or campaign brought you here, and lets Meta measure our Facebook and Instagram ads.</p>
           </div>
           <Switch
             checked={preferences.marketing}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getSafeNextPath, withNextParam } from "./safe-redirect";
+import { getSafeNextPath, signupHref, withNextParam } from "./safe-redirect";
 
 describe("getSafeNextPath", () => {
   it("accepts a plain internal path", () => {
@@ -79,5 +79,11 @@ describe("withNextParam", () => {
   it("returns the target unchanged when next is unsafe", () => {
     expect(withNextParam("/login", "https://evil.com")).toBe("/login");
     expect(withNextParam("/login", null)).toBe("/login");
+  });
+});
+
+describe("signupHref", () => {
+  it("routes a marketing link into the app through sign-up", () => {
+    expect(signupHref("/dashboard/tools/free/audio-balancer")).toBe("/register?next=%2Fdashboard%2Ftools%2Ffree%2Faudio-balancer");
   });
 });

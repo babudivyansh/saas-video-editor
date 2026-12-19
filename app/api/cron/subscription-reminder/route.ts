@@ -15,6 +15,7 @@ import { cronSecretMatches } from "@/lib/cron-auth";
 import { renewalNeedsApproval } from "@/lib/plans/tiers";
 import { greetingName } from "@/lib/display-name";
 import { withCronTracking } from "@/lib/cron-tracking";
+import { planEndEmailKind } from "@/lib/billing/plan-end-email";
 
 // Daily cron — fires subscription expiry warnings (7d, 3d, 1d before) and
 // "subscription expired" emails the day after expiry.
@@ -52,7 +53,7 @@ async function handleGET(req: NextRequest) {
         subscriptionEndsAt: { gte: windowStart, lte: windowEnd },
         NOT: { expiryReminderSentAt: { equals: new Date("2000-01-07") } }, // placeholder, use string tracking below
       },
-      select: { id: true, email: true, name: true, subscriptionEndsAt: true, planId: true, expiryReminderSentAt: true, subscriptionCurrency: true },
+      select: { id: true, email: true, name: true, subscriptionEndsAt: true, planId: true, expiryReminderSentAt: true, subscriptionCurrency: true, subscriptionCancelledAt: true, razorpaySubscriptionId: true, trialEndsAt: true },
     });
 
     for (const u of users) {
@@ -62,15 +63,18 @@ async function handleGET(req: NextRequest) {
       if (sentMarker === targetMarker) continue;
 
       try {
-        if (await shouldSendCategory(u.id, "creditAlerts")) {
-          const plan = u.planId ? await prisma.plan.findUnique({ where: { id: u.planId }, select: { name: true, priceInPaise: true } }) : null;
+        const plan = u.planId ? await prisma.plan.findUnique({ where: { id: u.planId }, select: { name: true, priceInPaise: true } }) : null;
+        const needsApproval = !!plan && renewalNeedsApproval({ priceInPaise: plan.priceInPaise, currency: u.subscriptionCurrency });
+        const kind = planEndEmailKind(u, needsApproval, now);
+        if (kind && (await shouldSendCategory(u.id, "creditAlerts"))) {
           await sendSubscriptionExpiryWarningEmail(
             u.email,
             greetingName(u.name),
             plan?.name ?? "Pro",
             7,
             u.subscriptionEndsAt!,
-            !!plan && renewalNeedsApproval({ priceInPaise: plan.priceInPaise, currency: u.subscriptionCurrency }),
+            needsApproval,
+            kind === "renewing",
           );
         }
         await prisma.user.update({ where: { id: u.id }, data: { expiryReminderSentAt: windowStart } });
@@ -92,7 +96,7 @@ async function handleGET(req: NextRequest) {
 
     const users = await prisma.user.findMany({
       where: { subscriptionEndsAt: { gte: windowStart, lte: windowEnd } },
-      select: { id: true, email: true, name: true, subscriptionEndsAt: true, planId: true, expiryReminderSentAt: true, subscriptionCurrency: true, subscriptionCancelledAt: true },
+      select: { id: true, email: true, name: true, subscriptionEndsAt: true, planId: true, expiryReminderSentAt: true, subscriptionCurrency: true, subscriptionCancelledAt: true, razorpaySubscriptionId: true, trialEndsAt: true },
     });
 
     for (const u of users) {
@@ -101,15 +105,18 @@ async function handleGET(req: NextRequest) {
       if (sentMarker === targetMarker) continue;
 
       try {
-        if (await shouldSendCategory(u.id, "creditAlerts")) {
-          const plan = u.planId ? await prisma.plan.findUnique({ where: { id: u.planId }, select: { name: true, priceInPaise: true } }) : null;
+        const plan = u.planId ? await prisma.plan.findUnique({ where: { id: u.planId }, select: { name: true, priceInPaise: true } }) : null;
+        const needsApproval = !!plan && renewalNeedsApproval({ priceInPaise: plan.priceInPaise, currency: u.subscriptionCurrency });
+        const kind = planEndEmailKind(u, needsApproval, now);
+        if (kind && (await shouldSendCategory(u.id, "creditAlerts"))) {
           await sendSubscriptionExpiryWarningEmail(
             u.email,
             greetingName(u.name),
             plan?.name ?? "Pro",
             3,
             u.subscriptionEndsAt!,
-            !!plan && renewalNeedsApproval({ priceInPaise: plan.priceInPaise, currency: u.subscriptionCurrency }),
+            needsApproval,
+            kind === "renewing",
           );
         }
         // The in-app notice and phone push (NOTIF-T2), once per term like the email.
@@ -142,7 +149,7 @@ async function handleGET(req: NextRequest) {
 
     const users = await prisma.user.findMany({
       where: { subscriptionEndsAt: { gte: windowStart, lte: windowEnd } },
-      select: { id: true, email: true, name: true, subscriptionEndsAt: true, planId: true, expiryReminderSentAt: true, subscriptionCurrency: true },
+      select: { id: true, email: true, name: true, subscriptionEndsAt: true, planId: true, expiryReminderSentAt: true, subscriptionCurrency: true, subscriptionCancelledAt: true, razorpaySubscriptionId: true, trialEndsAt: true },
     });
 
     for (const u of users) {
@@ -151,15 +158,18 @@ async function handleGET(req: NextRequest) {
       if (sentMarker === targetMarker) continue;
 
       try {
-        if (await shouldSendCategory(u.id, "creditAlerts")) {
-          const plan = u.planId ? await prisma.plan.findUnique({ where: { id: u.planId }, select: { name: true, priceInPaise: true } }) : null;
+        const plan = u.planId ? await prisma.plan.findUnique({ where: { id: u.planId }, select: { name: true, priceInPaise: true } }) : null;
+        const needsApproval = !!plan && renewalNeedsApproval({ priceInPaise: plan.priceInPaise, currency: u.subscriptionCurrency });
+        const kind = planEndEmailKind(u, needsApproval, now);
+        if (kind && (await shouldSendCategory(u.id, "creditAlerts"))) {
           await sendSubscriptionExpiryWarningEmail(
             u.email,
             greetingName(u.name),
             plan?.name ?? "Pro",
             1,
             u.subscriptionEndsAt!,
-            !!plan && renewalNeedsApproval({ priceInPaise: plan.priceInPaise, currency: u.subscriptionCurrency }),
+            needsApproval,
+            kind === "renewing",
           );
         }
         await prisma.user.update({ where: { id: u.id }, data: { expiryReminderSentAt: windowStart } });

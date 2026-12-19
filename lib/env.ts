@@ -207,6 +207,13 @@ const schema = z.object({
   // pages_manage_posts: Instagram/Facebook posts then go out automatically
   // instead of being the person's turn (lib/social/meta-publish.ts).
   META_PUBLISH_ENABLED: z.enum(["true", "false"]).optional(),
+  // Meta Pixel + Conversions API (lib/meta-pixel.ts, lib/meta-capi.ts). The
+  // Pixel id is public and inlined at build time; the CAPI token is a secret
+  // from Events Manager → dataset → Settings → Conversions API.
+  NEXT_PUBLIC_META_PIXEL_ID: z.string().optional(),
+  META_CAPI_ACCESS_TOKEN: z.string().optional(),
+  /** Events Manager → Test events code, e.g. TEST12345. Unset in normal running. */
+  META_CAPI_TEST_EVENT_CODE: z.string().optional(),
   // Competitor tracking public-data vendor (pay-as-you-go). Feature is hidden
   // until the key is set; the monthly budget hard-caps vendor spend.
   SCRAPECREATORS_API_KEY: z.string().optional(),

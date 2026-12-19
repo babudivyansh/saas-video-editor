@@ -23,6 +23,7 @@ import { ReviewPromptProvider } from "@/app/components/reviews/ReviewPromptProvi
 import { SettingsOverlayProvider, useSettingsOverlay } from "@/app/components/settings/SettingsOverlayContext";
 import { AssistantProvider } from "@/app/components/assistant/AssistantContext";
 import { SkipLink } from "@/app/components/ui/SkipLink";
+import { NewUserReplay } from "@/app/components/analytics/NewUserReplay";
 
 const CHROMELESS_PREFIXES = ["/dashboard/editor", "/dashboard/admin", "/dashboard/captions"];
 
@@ -126,6 +127,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
         <CreditModalProvider>
           <SettingsOverlayProvider>
             <AssistantProvider>
+              <NewUserReplay />
               <ShellChrome>{children}</ShellChrome>
             </AssistantProvider>
           </SettingsOverlayProvider>

@@ -11,6 +11,7 @@ import ShowcaseGlow from "@/app/components/marketing/ShowcaseGlow";
 import { CheckIcon, ArrowRightIcon } from "@/app/components/landing/icons";
 import { AUTOPILOT } from "@/lib/campaigns/autopilot";
 import { TOOL_IMAGES } from "@/app/tools/toolImages";
+import { signupHref } from "@/lib/safe-redirect";
 
 const HERO = TOOL_IMAGES.autopilot.primary;
 
@@ -63,7 +64,7 @@ export default function AutopilotTeaser() {
                 </ol>
                 <div className="mt-8 flex flex-wrap items-center gap-4">
                   <Link
-                    href="/dashboard/auto-edit"
+                    href={signupHref("/dashboard/auto-edit")}
                     className="inline-flex min-h-[48px] items-center gap-2 rounded-full bg-primary px-6 text-sm font-bold text-on-primary no-underline transition-colors hover:bg-primary-hover"
                   >
                     {AUTOPILOT.cta}

@@ -47,6 +47,12 @@ export const DOWNLOADER_THUMBNAIL_HOSTS = [
   "https://*.fbcdn.net",
 ] as const;
 
+/** The Meta Pixel (app/components/analytics/MetaPixel.tsx): fbevents.js and its
+ *  config script come from connect.facebook.net; events go to www.facebook.com
+ *  as a fetch/beacon, or as a 1×1 image request when those are unavailable. */
+export const META_PIXEL_SCRIPT_HOST = "https://connect.facebook.net";
+export const META_PIXEL_EVENT_HOST = "https://www.facebook.com";
+
 export function buildCsp(): string {
   const isDev = process.env.NODE_ENV === "development";
   const assets = ["https://*.amazonaws.com", cdnSource()].filter(Boolean).join(" ");
@@ -54,15 +60,15 @@ export function buildCsp(): string {
     "default-src 'self'",
     // checkout.js (checkout.razorpay.com) pulls more of Razorpay's scripts in,
     // e.g. its risk-detection bundle from cdn.razorpay.com.
-    `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://checkout.razorpay.com https://*.razorpay.com`,
+    `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://checkout.razorpay.com https://*.razorpay.com ${META_PIXEL_SCRIPT_HOST}`,
     "style-src 'self' 'unsafe-inline'",
     // Stock thumbnails and hover previews load straight from the providers
     // (the hosts in lib/stock-hosts.ts) until the user adds one.
     // The YouTube/Instagram downloaders preview the video's own thumbnail,
     // which comes from YouTube's and Instagram's image CDNs.
-    `img-src 'self' data: blob: ${assets} https://lh3.googleusercontent.com https://images.pexels.com https://usercontent.jamendo.com https://*.giphy.com ${DOWNLOADER_THUMBNAIL_HOSTS.join(" ")}`,
+    `img-src 'self' data: blob: ${assets} https://lh3.googleusercontent.com https://images.pexels.com https://usercontent.jamendo.com https://*.giphy.com ${DOWNLOADER_THUMBNAIL_HOSTS.join(" ")} ${META_PIXEL_EVENT_HOST}`,
     `media-src 'self' blob: ${assets} https://storage.googleapis.com https://videos.pexels.com https://player.vimeo.com https://*.jamendo.com`,
-    `connect-src 'self' blob: ${assets} https://api.razorpay.com https://*.razorpay.com https://*.sentry.io https://*.ingest.sentry.io`,
+    `connect-src 'self' blob: ${assets} https://api.razorpay.com https://*.razorpay.com https://*.sentry.io https://*.ingest.sentry.io ${META_PIXEL_SCRIPT_HOST} ${META_PIXEL_EVENT_HOST}`,
     "frame-src 'self' https://api.razorpay.com https://*.razorpay.com",
     "font-src 'self' data:",
     "worker-src 'self' blob:",

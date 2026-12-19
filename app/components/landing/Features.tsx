@@ -7,6 +7,7 @@ import Reveal from "@/app/components/Reveal";
 import ShowcaseGlow from "@/app/components/marketing/ShowcaseGlow";
 import { CheckIcon, ArrowRightIcon } from "@/app/components/landing/icons";
 import { VOICE_COUNT_LABEL } from "@/app/components/landing/stats";
+import { signupHref } from "@/lib/safe-redirect";
 
 type Pillar = {
   illustration: React.ReactNode;
@@ -39,7 +40,7 @@ const PILLARS: Pillar[] = [
       "Turn podcasts, streams, and long uploads into ready-to-post vertical clips — AI finds the hooks, cuts the moments, and burns in captions.",
     bullets: ["Viral-moment detection", "Karaoke-style auto captions", "9:16, 1:1 & 16:9 exports"],
     cta: "Start clipping",
-    href: "/dashboard/create/auto-clip",
+    href: signupHref("/dashboard/create/auto-clip"),
     accent: "from-teal-300 to-emerald-500",
   },
   {
@@ -58,7 +59,7 @@ const PILLARS: Pillar[] = [
       "Generate what you're missing: AI images, lifelike voiceovers, face swaps, background removal, and more — all in one place.",
     bullets: [`${VOICE_COUNT_LABEL} AI voices`, "AI image generation", "Image, audio & video enhancers"],
     cta: "Explore AI tools",
-    href: "/dashboard/tools",
+    href: signupHref("/dashboard/tools"),
     accent: "from-cyan-300 to-teal-500",
   },
   {
@@ -77,7 +78,7 @@ const PILLARS: Pillar[] = [
       "Everyday video chores, free and instant: compress videos, convert to MP3, balance audio, and download from YouTube or Instagram.",
     bullets: ["No credits required", "No watermarks", "Works right in your browser"],
     cta: "Try free tools",
-    href: "/dashboard/tools/free",
+    href: signupHref("/dashboard/tools/free"),
     accent: "from-emerald-300 to-teal-400",
   },
 ];

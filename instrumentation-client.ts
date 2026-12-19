@@ -11,4 +11,10 @@ Sentry.init({
   dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
   tracesSampleRate: 0.1,
   enabled: !!process.env.NEXT_PUBLIC_SENTRY_DSN,
+  // Session replay never starts by itself (sample rate 0): NewUserReplay
+  // starts it in the app for accounts in their first days, unless Analytics
+  // is switched off. Everything on screen is masked: text, inputs, media.
+  replaysSessionSampleRate: 0,
+  replaysOnErrorSampleRate: 0,
+  integrations: [Sentry.replayIntegration({ maskAllText: true, maskAllInputs: true, blockAllMedia: true })],
 });

@@ -55,3 +55,17 @@ export function withNextParam(targetPath: string, next: string | null | undefine
   const sep = targetPath.includes("?") ? "&" : "?";
   return `${targetPath}${sep}next=${encodeURIComponent(safe)}`;
 }
+
+/**
+ * Link from a public (marketing) page into the app. A signed-out visitor goes
+ * through sign-up and lands on `appPath` afterwards; a signed-in one is sent
+ * straight on by proxy.ts, which honours `next` on /register and /login.
+ *
+ * Never link a marketing page to a bare app path: proxy.ts sends a signed-out
+ * hit on a bare tool path to that tool's public page, so the tool page's own
+ * button sent its visitor back to the page they were on (all 20 /tools/* pages,
+ * from 2026-08-15 until this helper).
+ */
+export function signupHref(appPath: string): string {
+  return withNextParam("/register", appPath);
+}

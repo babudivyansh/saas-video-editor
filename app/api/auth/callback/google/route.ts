@@ -10,6 +10,7 @@ import { env } from "@/lib/env";
 import { appUrl } from "@/lib/social/oauth";
 import { mintTwoFactorTicket } from "@/lib/two-factor-ticket";
 import { recordSignupAttribution } from "@/lib/marketing-analytics";
+import { markMetaSignup } from "@/lib/meta-capi";
 import { rateLimit, getClientIp } from "@/lib/rate-limit";
 import { withNextParam } from "@/lib/safe-redirect";
 import { decodeNextFromState } from "@/lib/oauth-state";
@@ -143,6 +144,8 @@ export async function GET(req: NextRequest) {
       // Same shape for campaign attribution: record the conversion and clear
       // the first-touch cookie. Never throws; a missing cookie is a no-op.
       await recordSignupAttribution(req, res, "/api/auth/callback/google", user.id);
+      // Meta Pixel + Conversions API sign-up (consent-gated, never throws).
+      markMetaSignup(req, res, { id: user.id, email: user.email });
       // ── Welcome email for new Google signup (non-fatal) ───────────
       sendWelcomeEmail(user.email, greetingName(user.name), user.minutes ?? 0).catch(
         (e) => logger.error("google-callback", "welcome email error", e)

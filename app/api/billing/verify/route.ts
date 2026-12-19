@@ -5,6 +5,8 @@ import { getAuthUser } from "@/lib/auth";
 import { fulfillPayment, type FulfillNotes } from "@/lib/fulfillment";
 import { env } from "@/lib/env";
 import { withRateLimit } from "@/lib/with-rate-limit";
+import { appPage, sendMetaServerEvent } from "@/lib/meta-capi";
+import { minorToMajor } from "@/lib/meta-pixel";
 
 const razorpay = createRazorpay();
 
@@ -53,6 +55,17 @@ async function handlePOST(req: NextRequest) {
 
   const amountInPaise = order.amount_paid ?? order.amount ?? 0;
   const result = await fulfillPayment({ paymentId, orderId, amountInPaise, currency: order.currency, notes });
+
+  // Meta Conversions API: the browser fired the same Purchase with this
+  // payment id as its event id, so Meta keeps one. Consent-gated, never throws.
+  void sendMetaServerEvent(req, {
+    eventName: "Purchase",
+    eventId: paymentId,
+    user: { id: auth.userId, email: auth.email },
+    value: minorToMajor(amountInPaise),
+    currency: order.currency ?? "INR",
+    sourceUrl: appPage(req, "/pricing"),
+  });
 
   return NextResponse.json({ success: true, fulfilled: result.fulfilled, alreadyProcessed: result.alreadyProcessed });
 }

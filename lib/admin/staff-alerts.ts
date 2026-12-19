@@ -105,6 +105,39 @@ export async function alertRenewalFailed(args: { subscriptionId: string; userId?
   }
 }
 
+/** S3 errors that mean the app's own AWS credentials are wrong, not the file. */
+const STORAGE_AUTH_ERRORS = new Set(["InvalidAccessKeyId", "SignatureDoesNotMatch", "ExpiredToken", "AccessDenied", "CredentialsProviderError"]);
+
+export function isStorageAuthError(e: unknown): boolean {
+  const name = (e as { name?: string; Code?: string } | null)?.name ?? (e as { Code?: string } | null)?.Code;
+  return !!name && STORAGE_AUTH_ERRORS.has(name);
+}
+
+/**
+ * Uploads are failing because S3 refuses the app's credentials. On 2026-12-08
+ * a rejected access key failed every upload for about 16.5 hours and was only
+ * seen afterwards in Sentry. One alert per hour while it lasts.
+ */
+export async function alertStorageAuthFailure(e: unknown): Promise<void> {
+  try {
+    if (!isStorageAuthError(e)) return;
+    const hour = new Date().toISOString().slice(0, 13);
+    await alertStaff(`storage-auth:${hour}`, {
+      title: "Uploads are failing: S3 rejected our credentials",
+      summary: "Every upload fails until the AWS access key in the server environment is fixed.",
+      tone: "danger",
+      rows: [
+        { label: "Error", value: (e as { name?: string }).name ?? "unknown" },
+        { label: "Message", value: ((e as Error).message ?? "").slice(0, 200) },
+      ],
+      href: "/admin/ops",
+      hrefLabel: "Open Ops",
+    }, 3600);
+  } catch (err) {
+    logger.warn("staff-alerts", "storage-auth alert failed", { reason: (err as Error).message });
+  }
+}
+
 /** A refund was mirrored from Razorpay. */
 export async function alertRefund(args: { paymentId: string; refundId?: string | null; partial: boolean }): Promise<void> {
   try {

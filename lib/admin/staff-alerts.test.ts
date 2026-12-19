@@ -31,7 +31,7 @@ vi.mock("@/lib/admin/signup-alerts", () => ({
   sendToEach: async (to: string[], _tag: string, send: (a: string) => Promise<unknown>) => Promise.all(to.map(send)),
 }));
 
-const { alertIfFirstPayment, alertRefund, alertRenewalFailed, noteAutoClipFailure, noteContentReport, REPORT_FLOOD_THRESHOLD } = await import("./staff-alerts");
+const { alertIfFirstPayment, alertRefund, alertRenewalFailed, alertStorageAuthFailure, isStorageAuthError, noteAutoClipFailure, noteContentReport, REPORT_FLOOD_THRESHOLD } = await import("./staff-alerts");
 const titles = () => sendAdminStaffAlertEmail.mock.calls.map((c) => c[1].title);
 
 beforeEach(() => {
@@ -99,5 +99,20 @@ describe("staff alerts", () => {
   it("never throws when the count fails", async () => {
     reportCount.mockRejectedValueOnce(new Error("db down"));
     await expect(noteContentReport("u1", 20)).resolves.toBeUndefined();
+  });
+});
+
+// 2026-12-08: a rejected AWS key failed every upload for ~16.5 hours unnoticed.
+describe("storage credential alert", () => {
+  const keyError = Object.assign(new Error("The AWS Access Key Id you provided does not exist"), { name: "InvalidAccessKeyId" });
+  it("pages staff once per hour on a credentials failure", async () => {
+    await alertStorageAuthFailure(keyError);
+    await alertStorageAuthFailure(keyError);
+    expect(titles()).toEqual(["Uploads are failing: S3 rejected our credentials"]);
+  });
+  it("ignores an ordinary upload error", async () => {
+    await alertStorageAuthFailure(new Error("socket hang up"));
+    expect(sendAdminStaffAlertEmail).not.toHaveBeenCalled();
+    expect(isStorageAuthError({ name: "SignatureDoesNotMatch" })).toBe(true);
   });
 });
