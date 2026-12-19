@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Version | 1.9 |
+| Version | 2.0 |
 | Date | 2026-12-14 |
-| Status | Approved 2026-12-14, decisions D1–D6 as recommended. Sprints 1 to 7 are merged (PRs #587 to #593). **Sprint 8 is built** (branch `feat/web-assistant-s8`); its checks with the live model wait for the Gemini key to be topped up. Progress is in section 12. |
+| Status | Approved 2026-12-14, decisions D1–D6 as recommended. Sprints 1 to 8 are merged (PRs #587 to #594). **Sprint 9 is built** (branch `feat/web-assistant-s9`). The live-model checks for Sprints 8 and 9 wait for a Gemini key that is not on the free tier. Progress is in section 12. |
 | Checked against | `origin/main` at `018f3068` (PR #584 merged) |
 
 How to read the claims: **[V]** was checked in the code. **[A]** is an assumption or estimate. **[R]** is a recommendation that needs your approval.
@@ -343,8 +343,8 @@ Nine sprints of one week each, for one engineer **[A]**. Every sprint ends in on
 | **5. Posting** | Schedule and post by asking | none, admins only | ✅ Merged 2026-12-16 (PR #591). Admins only |
 | **6. Analytics** | Answers about accounts and posts | **Release 3** | ✅ Merged 2026-12-17 (PR #592). Admins only; rollout is yours to start |
 | **7. AI and free tools** | Every image, audio and video tool | none, admins only | ✅ Merged 2026-12-18 (PR #593). Admins only |
-| **8. Languages, brand and settings** | Dubbing, Caption Studio, brand kit, settings, Autopilot | **Release 4** | ✅ Built 2026-12-19; live-model checks pending. Admins only |
-| **9. Editor and finish** | Editor joined in, plans across areas, final checks | **Release 5** | |
+| **8. Languages, brand and settings** | Dubbing, Caption Studio, brand kit, settings, Autopilot | **Release 4** | ✅ Merged 2026-12-19 (PR #594); live-model checks pending. Admins only |
+| **9. Editor and finish** | Editor joined in, plans across areas, final checks | **Release 5** | ✅ Built 2026-12-19; live-model checks and the Hindi reader pending. Admins only |
 
 **Order matters.** Sprint 3 must finish before any of sprints 4 to 9, because they all use its approval system. After sprint 4, the pairs 5–6 and 7–8 can swap places.
 
@@ -694,7 +694,7 @@ Differences from the plan:
 | S8-3 | Read and change the brand kit, with Undo | ✅ |
 | S8-4 | Change language and notification preferences, with Undo | ✅ |
 | S8-5 | Autopilot: start and revise an edit. Hidden until `AUTO_EDIT_LIVE` is on | ✅ |
-| S8-6 | Load only the tool groups a request needs, and measure the saving | ✅ built; saving not measured yet |
+| S8-6 | Load only the tool groups a request needs, and measure the saving | ✅ 70% fewer tool tokens in the first round (measured 2026-12-19, see Sprint 9) |
 
 **Done when:** every row in section 5.1 outside the editor works or is handed over, and the test set still passes with all tools on.
 
@@ -745,17 +745,73 @@ Differences from the plan:
 
 **Goal:** one assistant everywhere, ready for everybody.
 
-| ID | Task |
-|---|---|
-| S9-1 | Join the editor copilot to Clipiro AI, keeping its command bar and single undo step |
-| S9-2 | Add editor captions, dub, translate, reframe, upscale, B-roll and background removal, with approval when they cost credits |
-| S9-3 | Export from the chat, including the 4K plan and length rules |
-| S9-4 | Plans across areas: "Clip this, caption in Hindi, schedule the best three" |
-| S9-5 | Full security review and a load test |
-| S9-6 | Accessibility check, and a Hindi and Hinglish check by a fluent reader |
-| S9-7 | Final limits set from real cost; help articles and the launch announcement |
+| ID | Task | Status |
+|---|---|---|
+| S9-1 | Join the editor copilot to Clipiro AI, keeping its command bar and single undo step | ✅ |
+| S9-2 | Add editor captions, dub, translate, reframe, upscale, B-roll and background removal, with approval when they cost credits | ✅ |
+| S9-3 | Export from the chat, including the 4K plan and length rules | ✅ |
+| S9-4 | Plans across areas: "Clip this, caption in Hindi, schedule the best three" | ✅ built; live model not tried yet |
+| S9-5 | Full security review and a load test | ✅ |
+| S9-6 | Accessibility check, and a Hindi and Hinglish check by a fluent reader | ✅ accessibility; Hindi sheet ready for the reader |
+| S9-7 | Final limits set from real cost; help articles and the launch announcement | Help and announcement draft ✅; limits wait for real use |
 
 **Done when:** every box under "Done means" below is ticked.
+
+**What was built (2026-12-19):**
+
+- **The editor joined to Clipiro AI (S9-1).**
+  - Clipiro AI now opens inside the editor. The command bar (Ctrl+K) keeps its own quick plan, and gains "Ask Clipiro AI: …" for anything longer, plus "Open Clipiro AI". In the editor, the chat knows which project is open.
+  - `get_editor_project` lists what is on a timeline, clip by clip.
+  - `edit_project` makes the command bar's own changes (filter, transitions, colour, shape, frame rate, canvas colour, loudness, voice clean-up, speed, fades, a title) through the same validator (`lib/editor/copilot.ts`). They happen at once, as one step, with Undo. Undo puts the edit back only if nothing was saved over it since.
+  - Every change goes through `lib/editor/server-doc.ts` with the autosave's version check. An editor open on the project reloads to show the change. If it has unsaved work, it shows its "saved somewhere else" banner instead. Nothing is overwritten unseen, and the replaced version is kept in Version history.
+- **The editor's AI tools (S9-2).**
+  - `edit_clip_with_ai` covers captions for the whole edit (Clip Minutes), smart reframe, upscale, background removal and dubbing (the last three Pro and up), and AI B-roll. Each shows a card with the price worked out the way its route works it out. The tool calls the editor's own route under the card's price cap.
+  - When the job is done, its result goes onto the timeline once, as the editor itself places it (`lib/editor/ai-result-doc.ts`): a new file swapped in, a camera path, a dub under the clip, or B-roll on a free lane. If the clip was removed meanwhile, the card says the file is in Assets.
+  - Captions from the chat are limited to 5 minutes of speech. Longer edits are sent to the Captions panel.
+  - `translate_captions` translates the captions on the timeline, free, with Undo.
+- **Export from the chat (S9-3).** `export_project` handles 1080p, and 4K only on Pro and up for videos up to 5 minutes. Both are refused before any card if they don't fit. The card's price is today's real one, often free on a paid plan, and the finished video appears on the card.
+- **Plans across areas (S9-4).** The model is told to say the plan in one line, start the first step, and take the next once the earlier card shows done. Nine new requests cover the editor and a three-step plan.
+- **Security review and load test (S9-5).**
+  - Review: every new tool scopes the project, clip, job and file to the person. The routes check the file's owner again. Prices are capped. Undo only restores a version nobody has saved over. A result is placed under a claim, so two looks can't place it twice. Words the model passes in are re-checked by the editor's own validator. No secret or price goes into a prompt.
+  - Load test: `npm run load:assistant` drives many chats at once through the real chat route, Postgres and Redis, with a stand-in model. Each message has three rounds: look, change a project, answer. The results are in the table below.
+- **Accessibility (S9-6).** A component test runs axe over the chat with every kind of card: done with Undo, waiting with a price, running, done with files, and the red delete card. It finds no problems. Colour contrast is left to the eye, because jsdom draws nothing. `docs/assistant/HINDI_REVIEW.md` lists all 273 lines Clipiro AI shows in Hindi next to the English, and the 64 Hindi and Hinglish test requests, for a fluent reader to mark.
+- **Help and announcement (S9-7).** The help article gains "In the video editor" and "Several steps at once". `docs/assistant/LAUNCH_ANNOUNCEMENT.md` drafts the banner, email, social post and blog outline. Nothing has been sent.
+
+Load test results (2026-12-19, local Postgres with 15 connections, as production; the stand-in model waits 400 ms a round):
+
+| People at once × messages | Failed | Changes wrong | Our own time per message, p50 / p95 |
+|---|---|---|---|
+| 40 × 5 | 0 | 0 | 0.6 s / 1.0 s |
+| 100 × 3 | 0 | 0 | 1.5 s / 3.0 s |
+
+The database connections are the limit: with 6 connections, 100 people took twice as long. A real model takes 1 to 3 seconds a round, so it, not our side, sets the wait.
+
+Real cost: production has recorded no Clipiro AI replies yet, because the web chat is on for admins only. The limits stay at D3 (100 a day, 1,500 a month). At the measured $0.0019 a message (Sprint 8, with tool groups), a paid user at the monthly cap would cost about $2.85. Set them again after a week of Release 1.
+
+Done after the first build (2026-12-19):
+
+- **The tool-group saving, measured (S8-6)** with `npx tsx scripts/assistant-eval/tool-size.ts`, which needs no model. Every tool costs 35,641 characters (about 8,900 tokens) each round. With groups, the first round averages 10,834 (about 2,700): **70% less**. First measurement: 155 of the 170 requests that call a tool had every tool they needed in the first round; the other 15 needed one extra `load_tools` round. Their words were added to the groups ("openings", "images", "worst", "newsletter", "switch Clipiro to Hindi", "पसंदीदा"…), and now all 170 do. The words were tuned on these same requests, so real messages will miss a little more often.
+- **The editor panels the AI can only point to.** Removing silences, picking music, recording a voiceover and effects need the person. `edit_project` now gives a link to the editor open on that panel (`?panel=`), and a card that also changed something carries the same link.
+- **Translations checked by script.** All 12 languages have every Clipiro AI line. Nothing is left in English by mistake: "Clip Minutes" stays in English on purpose. The placeholders match.
+- **Checked in a browser** on a local production build, signed in as a throwaway admin:
+  - the command bar shows "Open Clipiro AI", and "Ask Clipiro AI: …" under a typed request;
+  - Clipiro AI opens full screen in the editor, with "In the editor: this project" above the message box;
+  - `?panel=silences` opens Remove silences;
+  - a change saved on the server through `lib/editor/server-doc.ts`, followed by the card's signal, moved the open editor from 9:16 to 1:1 with no reload of the page.
+
+  Playwright: 86 passed. The 4 failures are the two sign-in tests and two homepage review tests that always fail on this machine and pass in GitHub's checks. No message was sent to the model, so the live key wasn't used.
+- **The Gemini key, checked again.** A burst of 18 calls still got one "FreeTier" 429, so the request set was not run: it would take from the live site's 15 requests a minute.
+
+Not done yet:
+
+- the request set and the live check (Sprints 8 and 9), which need a Gemini key that is not on the free tier;
+- the Hindi and Hinglish check by a fluent reader;
+- limits from real use.
+
+Differences from the plan:
+
+- **An export uses the last saved version.** If the editor has unsaved changes, they aren't in it. The tool's description says so.
+- **A finished AI result is placed when the card is next looked at** (the open card checks every few seconds), not by the job itself. If nobody looks, it stays in Assets until the card is opened.
 
 ---
 
@@ -780,10 +836,10 @@ Android actions (a separate app update), a 30-day trash, voice dictation and mor
 
 ### Done means
 
-- [ ] A new user can go from "make Shorts from this video" to finished clips without leaving the chat.
-- [ ] Every row in section 5.1 works, or is clearly handed to the right screen.
-- [ ] No spend, post or deletion exists without an approved `AssistantAction`. (True for deletion since Sprint 3, spending since Sprint 4 and posting since Sprint 5.)
-- [ ] The price on a card always equals the amount charged.
+- [x] A new user can go from "make Shorts from this video" to finished clips without leaving the chat. (Attaching and uploading, a link brought in, the run started at the card's price and its clips on the card are each covered by tests; not yet tried with the live model.)
+- [x] Every row in section 5.1 works, or is clearly handed to the right screen. (Checked row by row 2026-12-19. The last gap, the editor panels that need the person, now links to the editor open on that panel. Autopilot waits for its launch, as planned.)
+- [x] No spend, post or deletion exists without an approved `AssistantAction`. (Every tool that spends, posts or deletes for good is `approve`. Of the `undo` tools, the ones that call a route do so with a price cap of 0, so a charge is refused; the others charge nothing. Tested: every changing tool is undoable or approved, never neither.)
+- [x] The price on a card always equals the amount charged. (The card's price is the cap: a route asking for more is stopped with nothing taken. Every paid tool's database test checks the balance falls by exactly the card's price.)
 - [x] The current Android app still opens its chat after web use. (Covered by tests; not yet tried on a phone.)
 - [ ] The 100-request test passes on the live model.
 - [ ] Real cost per message is known, and the limits are set from it. (Recorded since Sprint 1; waiting for real users.)

@@ -507,6 +507,48 @@ describe("action cards", () => {
     expect(document.cookie).toContain("locale=en");
   });
 
+  it("have no accessibility problems axe can find (PRD S9-6)", async () => {
+    const axe = (await import("axe-core")).default;
+    const files = [{ assetId: "as1", name: "trip.mp4", kind: "video", url: "https://cdn.test/trip.mp4", download: "/api/media/download?src=x&name=trip.mp4" }];
+    history = {
+      messages: [
+        saved("m0", "user", "make it cinematic, caption it and export it"),
+        saved("m1", "assistant", "Here's the plan: the look now, then **captions**, then the export.", [
+          { type: "action", action: action({ id: "a1", kind: "editProject", title: "Change the edit", danger: false, status: "done", undoable: true, href: "/dashboard/editor?projectId=p1", items: [{ id: "p1", label: "Trip", state: "done", facts: [{ key: "filter", value: "Cinematic" }, { key: "fade", value: "1s" }, { key: "colour", value: "#000000" }] }] }) },
+          { type: "action", action: action({ id: "a2", kind: "editorCaptions", title: "Caption the edit", danger: false, status: "pending", items: [{ id: "p1", label: "Trip", cost: { minutes: 2 } }] }) },
+          { type: "action", action: action({ id: "a3", kind: "exportProject", title: "Export the video", danger: false, status: "running", progress: 40, items: [{ id: "p1", label: "Trip", state: "done" }] }) },
+          { type: "action", action: action({ id: "a4", kind: "upscaleClip", title: "Upscale a clip", danger: false, status: "done", items: [{ id: "p1", label: "Clip 1 · Trip", state: "done" }], files }) },
+          { type: "action", action: action({ id: "a5", kind: "deleteClips", status: "pending" }) },
+        ]),
+      ],
+      remaining: 3,
+      limit: 20,
+    };
+    const { container } = ui(<ChatView />);
+    await screen.findByRole("region", { name: /Change the edit/ });
+    await screen.findByRole("region", { name: /Delete 2 clips/ });
+    // jsdom draws nothing, so colour contrast is checked by eye in the browser instead.
+    const found = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
+    expect(found.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+  });
+
+  it("tell an open editor when the edit changed, or was put back, so it reloads", async () => {
+    const edit = (over: object = {}) => action({ kind: "editProject", title: "Change the edit", danger: false, href: "/dashboard/editor?projectId=p%201", items: [{ id: "p 1", label: "Trip", state: "done", facts: [{ key: "filter", value: "Cinematic" }, { key: "loudness", value: "on" }] }], ...over });
+    const heard: string[] = [];
+    const listen = (e: Event) => heard.push((e as CustomEvent<{ projectId: string }>).detail.projectId);
+    window.addEventListener("clipiro:project-changed", listen);
+    try {
+      answer = () => Response.json({ action: edit({ status: "undone" }) });
+      const card = await show(edit({ status: "done", undoable: true }), /Change the edit/);
+      expect(within(card).getByText("Even loudness").nextSibling).toHaveTextContent("On");
+      expect(heard).toEqual([]); // it was already done when it was shown
+      await userEvent.click(within(card).getByRole("button", { name: "Undo" }));
+      await waitFor(() => expect(heard).toEqual(["p 1"]));
+    } finally {
+      window.removeEventListener("clipiro:project-changed", listen);
+    }
+  });
+
   it("follow a job until it ends", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
@@ -587,6 +629,8 @@ describe("the ways in", () => {
     expect(aboutFromUrl("/dashboard/projects/p1", "")).toEqual({ kind: "project", id: "p1" });
     expect(aboutFromUrl("/dashboard/projects/p1", "?clip=c1")).toEqual({ kind: "clip", id: "c1" });
     expect(aboutFromUrl("/dashboard/assets/a1", "")).toEqual({ kind: "asset", id: "a1" });
+    expect(aboutFromUrl("/dashboard/editor", "?projectId=p9")).toEqual({ kind: "editor", id: "p9" });
+    expect(aboutFromUrl("/dashboard/editor", "")).toBeUndefined();
     for (const path of ["/dashboard", "/dashboard/projects", "/dashboard/projects/collections/x", "/dashboard/assets"]) expect(aboutFromUrl(path, "")).toBeUndefined();
   });
 });

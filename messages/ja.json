@@ -447,6 +447,7 @@
     "aboutProject": "このプロジェクトについて",
     "aboutClip": "このクリップについて",
     "aboutAsset": "このファイルについて",
+    "aboutEditor": "エディターで開いているプロジェクト",
     "removeAbout": "開いている内容を使わない",
     "report": "報告",
     "reportTitle": "この返信を報告",
@@ -554,6 +555,15 @@
         "startCaptionProject": "Caption Studioのプロジェクトを開始",
         "startAutopilot": "Autopilotで編集",
         "reviseAutopilot": "Autopilotの編集を変更",
+        "editProject": "編集を変更",
+        "translateCaptions": "字幕を{name}に翻訳",
+        "editorCaptions": "編集に字幕を付ける",
+        "reframeClip": "クリップをリフレーム",
+        "upscaleClip": "クリップを高画質化",
+        "removeClipBackground": "クリップの背景を削除",
+        "dubEditorClip": "{name}に吹き替え",
+        "addBroll": "AI Bロールを追加",
+        "exportProject": "動画を書き出す",
         "schedulePosts": "{count, plural, other {#本の動画を投稿}}",
         "editPosts": "{count, plural, other {#件の投稿を変更}}",
         "retryPosts": "{count, plural, other {#件の投稿を再試行}}",
@@ -633,7 +643,10 @@
         "minimum": "最低",
         "balance-center": "両耳",
         "left-only": "左のみ",
-        "right-only": "右のみ"
+        "right-only": "右のみ",
+        "on": "オン",
+        "off": "オフ",
+        "strong": "強"
       },
       "stages": {
         "importing": "動画を取得中…",
@@ -679,7 +692,16 @@
         "highlight": "ハイライト",
         "outline": "縁取り",
         "shadow": "影",
-        "logo": "ロゴ"
+        "logo": "ロゴ",
+        "filter": "フィルター",
+        "transition": "トランジション",
+        "look": "色",
+        "fps": "フレームレート",
+        "loudness": "音量をそろえる",
+        "cleanVoice": "声をクリアに",
+        "speed": "速度",
+        "fade": "フェードイン・アウト",
+        "at": "位置"
       }
     }
   }

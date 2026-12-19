@@ -447,6 +447,7 @@
     "aboutProject": "Zu diesem Projekt",
     "aboutClip": "Zu diesem Clip",
     "aboutAsset": "Zu dieser Datei",
+    "aboutEditor": "Im Editor: dieses Projekt",
     "removeAbout": "Geöffnetes nicht verwenden",
     "report": "Melden",
     "reportTitle": "Diese Antwort melden",
@@ -554,6 +555,15 @@
         "startCaptionProject": "Caption-Studio-Projekt starten",
         "startAutopilot": "Mit Autopilot schneiden",
         "reviseAutopilot": "Autopilot-Schnitt ändern",
+        "editProject": "Schnitt ändern",
+        "translateCaptions": "Untertitel auf {name} übersetzen",
+        "editorCaptions": "Schnitt untertiteln",
+        "reframeClip": "Clip neu ausrichten",
+        "upscaleClip": "Clip hochskalieren",
+        "removeClipBackground": "Hintergrund eines Clips entfernen",
+        "dubEditorClip": "Auf {name} synchronisieren",
+        "addBroll": "KI-B-Roll hinzufügen",
+        "exportProject": "Video exportieren",
         "schedulePosts": "{count, plural, one {# Video posten} other {# Videos posten}}",
         "editPosts": "{count, plural, one {# Beitrag ändern} other {# Beiträge ändern}}",
         "retryPosts": "{count, plural, one {# Beitrag erneut versuchen} other {# Beiträge erneut versuchen}}",
@@ -633,7 +643,10 @@
         "minimum": "Minimal",
         "balance-center": "Beide Ohren",
         "left-only": "Nur links",
-        "right-only": "Nur rechts"
+        "right-only": "Nur rechts",
+        "on": "An",
+        "off": "Aus",
+        "strong": "Stark"
       },
       "stages": {
         "importing": "Video wird geholt…",
@@ -679,7 +692,16 @@
         "highlight": "Hervorhebung",
         "outline": "Kontur",
         "shadow": "Schatten",
-        "logo": "Logo"
+        "logo": "Logo",
+        "filter": "Filter",
+        "transition": "Übergänge",
+        "look": "Farbe",
+        "fps": "Bildrate",
+        "loudness": "Gleichmäßige Lautstärke",
+        "cleanVoice": "Klare Stimme",
+        "speed": "Tempo",
+        "fade": "Ein- und Ausblenden",
+        "at": "Bei"
       }
     }
   }

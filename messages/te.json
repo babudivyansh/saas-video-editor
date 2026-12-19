@@ -447,6 +447,7 @@
     "aboutProject": "ఈ ప్రాజెక్ట్ గురించి",
     "aboutClip": "ఈ క్లిప్ గురించి",
     "aboutAsset": "ఈ ఫైల్ గురించి",
+    "aboutEditor": "ఎడిటర్‌లో: ఈ ప్రాజెక్ట్",
     "removeAbout": "తెరిచి ఉన్నదాన్ని ఉపయోగించవద్దు",
     "report": "రిపోర్ట్ చేయండి",
     "reportTitle": "ఈ సమాధానాన్ని రిపోర్ట్ చేయండి",
@@ -554,6 +555,15 @@
         "startCaptionProject": "Caption Studio ప్రాజెక్ట్ ప్రారంభించు",
         "startAutopilot": "Autopilotతో ఎడిట్ చేయి",
         "reviseAutopilot": "Autopilot ఎడిట్ మార్చు",
+        "editProject": "ఎడిట్ మార్చండి",
+        "translateCaptions": "క్యాప్షన్‌లను {name}లోకి అనువదించండి",
+        "editorCaptions": "ఎడిట్‌కు క్యాప్షన్‌లు జోడించండి",
+        "reframeClip": "క్లిప్‌ను రీఫ్రేమ్ చేయండి",
+        "upscaleClip": "క్లిప్‌ను అప్‌స్కేల్ చేయండి",
+        "removeClipBackground": "క్లిప్ బ్యాక్‌గ్రౌండ్ తీసివేయండి",
+        "dubEditorClip": "{name}లో డబ్ చేయండి",
+        "addBroll": "AI బి-రోల్ జోడించండి",
+        "exportProject": "వీడియోను ఎగుమతి చేయండి",
         "schedulePosts": "{count, plural, one {# వీడియోను పోస్ట్ చేయి} other {# వీడియోలను పోస్ట్ చేయి}}",
         "editPosts": "{count, plural, one {# పోస్ట్‌ను మార్చు} other {# పోస్ట్‌లను మార్చు}}",
         "retryPosts": "{count, plural, one {# పోస్ట్‌ను మళ్లీ ప్రయత్నించు} other {# పోస్ట్‌లను మళ్లీ ప్రయత్నించు}}",
@@ -633,7 +643,10 @@
         "minimum": "కనిష్ఠ",
         "balance-center": "రెండు చెవులు",
         "left-only": "ఎడమ మాత్రమే",
-        "right-only": "కుడి మాత్రమే"
+        "right-only": "కుడి మాత్రమే",
+        "on": "ఆన్",
+        "off": "ఆఫ్",
+        "strong": "బలమైన"
       },
       "stages": {
         "importing": "వీడియోను తెస్తోంది…",
@@ -679,7 +692,16 @@
         "highlight": "హైలైట్",
         "outline": "అవుట్‌లైన్",
         "shadow": "నీడ",
-        "logo": "లోగో"
+        "logo": "లోగో",
+        "filter": "ఫిల్టర్",
+        "transition": "ట్రాన్సిషన్‌లు",
+        "look": "రంగు",
+        "fps": "ఫ్రేమ్ రేట్",
+        "loudness": "సమాన శబ్దం",
+        "cleanVoice": "స్పష్టమైన గొంతు",
+        "speed": "వేగం",
+        "fade": "ఫేడ్ ఇన్ మరియు అవుట్",
+        "at": "ఎక్కడ"
       }
     }
   }

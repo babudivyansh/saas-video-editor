@@ -258,7 +258,7 @@ function Notice({ text, action }: { text: string; action?: { label: string; onCl
   );
 }
 
-const ABOUT_KEY = { project: "aboutProject", clip: "aboutClip", asset: "aboutAsset" } as const;
+const ABOUT_KEY = { project: "aboutProject", clip: "aboutClip", asset: "aboutAsset", editor: "aboutEditor" } as const;
 
 function AboutChip({ about, onRemove }: { about: AssistantAbout; onRemove: () => void }) {
   const t = useTranslations("Assistant");

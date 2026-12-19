@@ -447,6 +447,7 @@
     "aboutProject": "À propos de ce projet",
     "aboutClip": "À propos de ce clip",
     "aboutAsset": "À propos de ce fichier",
+    "aboutEditor": "Dans l'éditeur : ce projet",
     "removeAbout": "Ne pas utiliser ce qui est ouvert",
     "report": "Signaler",
     "reportTitle": "Signaler cette réponse",
@@ -554,6 +555,15 @@
         "startCaptionProject": "Lancer un projet Caption Studio",
         "startAutopilot": "Monter avec Autopilot",
         "reviseAutopilot": "Modifier le montage Autopilot",
+        "editProject": "Modifier le montage",
+        "translateCaptions": "Traduire les sous-titres en {name}",
+        "editorCaptions": "Sous-titrer le montage",
+        "reframeClip": "Recadrer un clip",
+        "upscaleClip": "Améliorer la résolution d'un clip",
+        "removeClipBackground": "Supprimer l'arrière-plan d'un clip",
+        "dubEditorClip": "Doubler en {name}",
+        "addBroll": "Ajouter du B-roll IA",
+        "exportProject": "Exporter la vidéo",
         "schedulePosts": "{count, plural, one {Publier # vidéo} other {Publier # vidéos}}",
         "editPosts": "{count, plural, one {Modifier # publication} other {Modifier # publications}}",
         "retryPosts": "{count, plural, one {Réessayer # publication} other {Réessayer # publications}}",
@@ -633,7 +643,10 @@
         "minimum": "Minimale",
         "balance-center": "Les deux oreilles",
         "left-only": "Gauche uniquement",
-        "right-only": "Droite uniquement"
+        "right-only": "Droite uniquement",
+        "on": "Activé",
+        "off": "Désactivé",
+        "strong": "Fort"
       },
       "stages": {
         "importing": "Récupération de la vidéo…",
@@ -679,7 +692,16 @@
         "highlight": "Surlignage",
         "outline": "Contour",
         "shadow": "Ombre",
-        "logo": "Logo"
+        "logo": "Logo",
+        "filter": "Filtre",
+        "transition": "Transitions",
+        "look": "Couleur",
+        "fps": "Images par seconde",
+        "loudness": "Volume homogène",
+        "cleanVoice": "Voix nette",
+        "speed": "Vitesse",
+        "fade": "Fondu d'entrée et de sortie",
+        "at": "À"
       }
     }
   }

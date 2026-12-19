@@ -111,7 +111,7 @@ export const assistantActionItemSchema = z.object({
   /** The server's own words for it, when it has any: "The video has no speech we could find". */
   why: z.string().optional(),
   /** What will be done to it, setting by setting. `free` has no value: this one costs nothing. */
-  facts: z.array(z.object({ key: z.enum(["clips", "length", "shape", "layout", "captions", "colour", "focus", "free", "when", "title", "caption", "hashtags", "privacy", "manual", "status", "expires", "period", "prompt", "model", "images", "voice", "quality", "script", "mode", "seconds", "format", "face", "freeTool", "language", "style", "emailOn", "emailOff", "font", "size", "textColour", "highlight", "outline", "shadow", "logo"]), value: z.string() })).optional(),
+  facts: z.array(z.object({ key: z.enum(["clips", "length", "shape", "layout", "captions", "colour", "focus", "free", "when", "title", "caption", "hashtags", "privacy", "manual", "status", "expires", "period", "prompt", "model", "images", "voice", "quality", "script", "mode", "seconds", "format", "face", "freeTool", "language", "style", "emailOn", "emailOff", "font", "size", "textColour", "highlight", "outline", "shadow", "logo", "filter", "transition", "look", "fps", "loudness", "cleanVoice", "speed", "fade", "at"]), value: z.string() })).optional(),
 });
 export type AssistantActionItem = z.infer<typeof assistantActionItemSchema>;
 
@@ -262,7 +262,7 @@ export const assistantMessageSchema = z.object({
 export type AssistantMessage = z.infer<typeof assistantMessageSchema>;
 
 /** What the person has open, so "caption this one" works. The server checks it's theirs. */
-export const assistantAboutSchema = z.object({ kind: z.enum(["project", "clip", "asset"]), id: z.string().min(1).max(64) });
+export const assistantAboutSchema = z.object({ kind: z.enum(["project", "clip", "asset", "editor"]), id: z.string().min(1).max(64) });
 export type AssistantAbout = z.infer<typeof assistantAboutSchema>;
 
 export const assistantSendRequest = z.object({ text: z.string().trim().min(1, "Type a message").max(2000), about: assistantAboutSchema.optional() });

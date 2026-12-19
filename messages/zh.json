@@ -447,6 +447,7 @@
     "aboutProject": "关于此项目",
     "aboutClip": "关于此片段",
     "aboutAsset": "关于此文件",
+    "aboutEditor": "在编辑器中：此项目",
     "removeAbout": "不使用当前打开的内容",
     "report": "举报",
     "reportTitle": "举报此回复",
@@ -554,6 +555,15 @@
         "startCaptionProject": "开始 Caption Studio 项目",
         "startAutopilot": "用 Autopilot 剪辑",
         "reviseAutopilot": "修改 Autopilot 剪辑",
+        "editProject": "修改剪辑",
+        "translateCaptions": "将字幕翻译成{name}",
+        "editorCaptions": "为剪辑添加字幕",
+        "reframeClip": "重新构图片段",
+        "upscaleClip": "提升片段画质",
+        "removeClipBackground": "移除片段背景",
+        "dubEditorClip": "配音为{name}",
+        "addBroll": "添加 AI 空镜",
+        "exportProject": "导出视频",
         "schedulePosts": "{count, plural, other {发布 # 个视频}}",
         "editPosts": "{count, plural, other {更改 # 条帖子}}",
         "retryPosts": "{count, plural, other {重试 # 条帖子}}",
@@ -633,7 +643,10 @@
         "minimum": "最低",
         "balance-center": "双耳",
         "left-only": "仅左声道",
-        "right-only": "仅右声道"
+        "right-only": "仅右声道",
+        "on": "开",
+        "off": "关",
+        "strong": "强"
       },
       "stages": {
         "importing": "正在获取视频…",
@@ -679,7 +692,16 @@
         "highlight": "高亮",
         "outline": "描边",
         "shadow": "阴影",
-        "logo": "标志"
+        "logo": "标志",
+        "filter": "滤镜",
+        "transition": "转场",
+        "look": "色彩",
+        "fps": "帧率",
+        "loudness": "统一响度",
+        "cleanVoice": "清晰人声",
+        "speed": "速度",
+        "fade": "淡入淡出",
+        "at": "位置"
       }
     }
   }

@@ -36,6 +36,8 @@ export const useAssistant = () => useContext(Ctx);
 /** What the address bar says is open, so "caption this one" works. */
 export function aboutFromUrl(pathname: string, search: string): AssistantAbout | undefined {
   const params = new URLSearchParams(search);
+  const editing = pathname === "/dashboard/editor" ? params.get("projectId") : null;
+  if (editing) return { kind: "editor", id: editing };
   const project = pathname.match(/^\/dashboard\/projects\/(?!collections(?:\/|$))([^/]+)/)?.[1];
   if (project) {
     const clip = params.get("preview") ?? params.get("clip");

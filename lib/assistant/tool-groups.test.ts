@@ -55,6 +55,10 @@ describe("tool groups", () => {
     expect(g("turn off the newsletter emails")).toContain("settings");
     expect(g("पहली क्लिप यूट्यूब पर पोस्ट कर दो")).toEqual(expect.arrayContaining(["clips", "posting"]));
     expect(g("logo ka background hata do")).toContain("media");
+    expect(g("make it cinematic and export in 4K")).toContain("editor");
+    expect(g("isko editor me 9:16 kar do")).toContain("editor");
+    // In the editor, the line saying so brings the editor's tools.
+    expect(g('[They are in the video editor with this project open: "Trip", projectId p1.]\nadd a fade')).toContain("editor");
     // "yes" belongs to whatever the card before was about.
     expect(g("yes", ['Here\'s the card.\n[card: "Post 2 videos" ("Funding"): waiting for them to press the button; NOT done]'])).toContain("posting");
   });

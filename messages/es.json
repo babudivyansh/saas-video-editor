@@ -447,6 +447,7 @@
     "aboutProject": "Sobre este proyecto",
     "aboutClip": "Sobre este clip",
     "aboutAsset": "Sobre este archivo",
+    "aboutEditor": "En el editor: este proyecto",
     "removeAbout": "No usar lo que está abierto",
     "report": "Denunciar",
     "reportTitle": "Denunciar esta respuesta",
@@ -554,6 +555,15 @@
         "startCaptionProject": "Empezar un proyecto en Caption Studio",
         "startAutopilot": "Editar con Autopilot",
         "reviseAutopilot": "Cambiar la edición de Autopilot",
+        "editProject": "Cambiar la edición",
+        "translateCaptions": "Traducir subtítulos al {name}",
+        "editorCaptions": "Subtitular la edición",
+        "reframeClip": "Reencuadrar un clip",
+        "upscaleClip": "Mejorar la resolución de un clip",
+        "removeClipBackground": "Quitar el fondo de un clip",
+        "dubEditorClip": "Doblar al {name}",
+        "addBroll": "Añadir B-roll con IA",
+        "exportProject": "Exportar el vídeo",
         "schedulePosts": "{count, plural, one {Publicar # vídeo} other {Publicar # vídeos}}",
         "editPosts": "{count, plural, one {Cambiar # publicación} other {Cambiar # publicaciones}}",
         "retryPosts": "{count, plural, one {Reintentar # publicación} other {Reintentar # publicaciones}}",
@@ -633,7 +643,10 @@
         "minimum": "Mínima",
         "balance-center": "Ambos oídos",
         "left-only": "Solo izquierdo",
-        "right-only": "Solo derecho"
+        "right-only": "Solo derecho",
+        "on": "Activado",
+        "off": "Desactivado",
+        "strong": "Fuerte"
       },
       "stages": {
         "importing": "Obteniendo el vídeo…",
@@ -679,7 +692,16 @@
         "highlight": "Resaltado",
         "outline": "Contorno",
         "shadow": "Sombra",
-        "logo": "Logo"
+        "logo": "Logo",
+        "filter": "Filtro",
+        "transition": "Transiciones",
+        "look": "Color",
+        "fps": "Fotogramas por segundo",
+        "loudness": "Volumen uniforme",
+        "cleanVoice": "Voz limpia",
+        "speed": "Velocidad",
+        "fade": "Fundido de entrada y salida",
+        "at": "En"
       }
     }
   }

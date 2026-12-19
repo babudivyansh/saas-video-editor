@@ -278,6 +278,10 @@ describe("somebody else's", () => {
       ["start_caption_project", { fileId: a.id }],
       ["start_autopilot", { fileId: a.id }],
       ["revise_autopilot", { editId: p.id, change: "calmer" }],
+      ["edit_project", { projectId: p.id, changes: [{ action: "setFps", fps: 60 }] }],
+      ["translate_captions", { projectId: p.id, language: "Hindi" }],
+      ["edit_clip_with_ai", { tool: "reframe", projectId: p.id, clipNumber: 1 }],
+      ["export_project", { projectId: p.id }],
       ...(["move", "tag", "archive", "restore"] as const).map((change): [string, Record<string, unknown>] => ["organise_assets", { change, name: "n", assetIds: [a.id] }]),
     ];
     const before = await prisma.assistantAction.count({ where: { userId: me } });

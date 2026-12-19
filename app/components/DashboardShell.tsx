@@ -107,14 +107,16 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   //   BillingOverlay — its panel calls useReviewPromptTrigger, so it sits inside
   //   CreditModal   — its 402 modal links into billing, so it sits inside that
   //   SettingsOverlay — its Billing item opens billing, so it sits inside that too
-  //   Assistant — its links open any of the above, so it sits innermost. Not in
-  //     the editor, which has its own AI command bar (PRD section 7.1)
+  //   Assistant — its links open any of the above, so it sits innermost. In
+  //     the editor too, opened from its command bar (PRD S9-1); not in admin
+  //     or Caption Studio
   if (CHROMELESS_PREFIXES.some((p) => pathname.startsWith(p))) {
+    const inEditor = pathname.startsWith("/dashboard/editor");
     return (
       <ReviewPromptProvider>
         <BillingOverlayProvider>
           <CreditModalProvider>
-            <SettingsOverlayProvider>{children}</SettingsOverlayProvider>
+            <SettingsOverlayProvider>{inEditor ? <AssistantProvider>{children}</AssistantProvider> : children}</SettingsOverlayProvider>
           </CreditModalProvider>
         </BillingOverlayProvider>
       </ReviewPromptProvider>

@@ -11,6 +11,7 @@ import { Search, Sparkles } from "lucide-react";
 import { clientAuthToken } from "@/lib/client-session";
 import { describeAction, summarizeDoc, type CopilotAction } from "@/lib/editor/copilot";
 import { Modal } from "@/app/components/ui/Modal";
+import { useAssistant } from "@/app/components/assistant/AssistantContext";
 import { useEditorStore, type PanelKind } from "../store/editorStore";
 import { downloadCaptionsSrt } from "./header/downloadCaptions";
 import { findFillerWords } from "@/lib/editor/ripple-cut";
@@ -45,6 +46,9 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
   const [plan, setPlan] = useState<CopilotAction[] | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
+  // Clipiro AI (PRD S9-1): the whole assistant, for what the command bar can't
+  // do on its own (exporting, dubbing, captions, posting). Null when it's off.
+  const assistant = useAssistant();
 
   const askAi = async () => {
     setAiBusy(true);
@@ -131,11 +135,19 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
   const matches = q
     ? commands.filter((c) => `${c.label} ${c.words ?? ""} ${c.group}`.toLowerCase().includes(q))
     : [...recentCommands, ...commands];
-  // Anything longer than a word or two can go to the AI copilot.
+  // Anything longer than a word or two can go to the AI copilot, or to Clipiro
+  // AI, which knows this project is open (AssistantContext aboutFromUrl).
+  const askAssistant: Command[] = assistant
+    ? [{ id: "ask-assistant", group: "AI", label: `Ask Clipiro AI: “${query.trim()}”`, words: "", run: () => assistant.open({ text: query.trim() }) }]
+    : [];
+  const openAssistant: Command[] =
+    assistant && (!q || "clipiro ai assistant chat help export dub caption schedule post".includes(q))
+      ? [{ id: "open-assistant", group: "AI", label: "Open Clipiro AI", words: "assistant chat", run: () => assistant.open() }]
+      : [];
   const results: Command[] =
     q.length >= 6 && q.includes(" ")
-      ? [{ id: "ask-ai", group: "AI", label: `Ask AI: “${query.trim()}”`, words: "", run: () => void askAi() }, ...matches]
-      : matches;
+      ? [{ id: "ask-ai", group: "AI", label: `Ask AI: “${query.trim()}”`, words: "", run: () => void askAi() }, ...askAssistant, ...matches]
+      : [...openAssistant, ...matches];
   const safeActive = Math.min(active, Math.max(0, results.length - 1));
 
   const run = (c: Command | undefined) => {
