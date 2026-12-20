@@ -41,7 +41,8 @@ vi.mock("@/lib/email", () => ({ sendPasswordChangedAlertEmail: vi.fn(async () =>
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn() } }));
 
 const { POST } = await import("./route");
-const { revokeAllApiKeys } = await import("@/lib/auth");
+const { revokeAllApiKeys, invalidateAllSessions } = await import("@/lib/auth");
+const { logger } = await import("@/lib/logger");
 
 function post(body: unknown): NextRequest {
   return new NextRequest("http://localhost/api/auth/change-password", {
@@ -65,6 +66,19 @@ describe("POST /api/auth/change-password", () => {
       where: { id: "u1" },
       data: expect.objectContaining({ passwordHash: "new-hash" }),
     }));
+    expect(revokeAllApiKeys).toHaveBeenCalledWith("u1");
+    // Every other session goes; the one that typed the new password stays.
+    expect(invalidateAllSessions).toHaveBeenCalledWith("u1", "s1");
+  });
+
+  // Security report 2026-12-18: a failed revoke was swallowed and the user was
+  // told everything worked while the other device stayed signed in.
+  it("says so (503) and logs when the other sessions could not be signed out", async () => {
+    vi.mocked(invalidateAllSessions).mockRejectedValueOnce(new Error("redis down"));
+    const res = await POST(post({ currentPassword: "correct-current", newPassword: "longenough1" }));
+    expect(res.status).toBe(503);
+    expect((await res.json()).error).toMatch(/couldn't sign out your other devices/);
+    expect(logger.error).toHaveBeenCalledWith("change-password", "failed to sign out other sessions", expect.any(Error));
     expect(revokeAllApiKeys).toHaveBeenCalledWith("u1");
   });
 

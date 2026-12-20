@@ -41,7 +41,13 @@ async function handlePOST(req: NextRequest) {
   // Kill every OTHER active session — the device that just typed the new
   // password correctly stays signed in (matches Stripe/GitHub/Vercel; forcing
   // this tab to also re-login immediately after a successful change is bad UX).
-  await invalidateAllSessions(auth.userId, auth.sessionId).catch(() => {});
+  // A failure here must not pass silently: the whole point of changing a
+  // password after a compromise is that the intruder's session dies.
+  let otherSessionsRevoked = true;
+  await invalidateAllSessions(auth.userId, auth.sessionId).catch((e) => {
+    otherSessionsRevoked = false;
+    logger.error("change-password", "failed to sign out other sessions", e);
+  });
   // API keys have no "this device" to keep — all of them go.
   await revokeAllApiKeys(auth.userId);
 
@@ -50,6 +56,12 @@ async function handlePOST(req: NextRequest) {
   sendPasswordChangedAlertEmail(user.email, greetingName(user.name), timeStr)
     .catch((e) => logger.error("change-password", "alert email error", e));
 
+  if (!otherSessionsRevoked) {
+    return NextResponse.json(
+      { error: "Your password was changed, but we couldn't sign out your other devices. Use \"Sign out all other devices\" under Security, or try again in a minute." },
+      { status: 503 },
+    );
+  }
   return NextResponse.json({ success: true });
 }
 

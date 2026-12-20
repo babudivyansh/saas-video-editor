@@ -39,7 +39,8 @@ async function handlePOST(req: NextRequest) {
   // Removing the account's strongest control shouldn't leave any other device
   // holding a session that outlived it. Same keep-this-device shape as
   // change-password: whoever just re-typed the password stays signed in.
-  await invalidateAllSessions(auth.userId, auth.sessionId).catch(() => {});
+  await invalidateAllSessions(auth.userId, auth.sessionId)
+    .catch((e) => logger.error("2fa-disable", "failed to sign out other sessions", e));
   await revokeAllApiKeys(auth.userId);
 
   const timeStr = new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" });

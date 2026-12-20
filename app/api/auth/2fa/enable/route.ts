@@ -55,7 +55,8 @@ async function handlePOST(req: NextRequest) {
   // session (which never passed the new second factor) is signed out. This
   // device, which just proved the code, stays signed in — same shape as
   // disable and change-password.
-  await invalidateAllSessions(auth.userId, auth.sessionId).catch(() => {});
+  await invalidateAllSessions(auth.userId, auth.sessionId)
+    .catch((e) => logger.error("2fa-enable", "failed to sign out other sessions", e));
 
   const user = await prisma.user.findUnique({
     where: { id: auth.userId },

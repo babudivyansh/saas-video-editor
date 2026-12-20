@@ -27,6 +27,13 @@ vi.mock("@/lib/redis", () => ({
   r.getStrict = (key) => r.get(key);
   r.setStrict = (key, value, ttl) => r.set(key, value, "EX", ttl);
   r.delStrict = (key) => r.del(key);
+  // Atomic, like the real Lua script: nothing awaits between compare and write.
+  r.compareAndSet = async (key, expected, next, ttl) => {
+    if ((store.get(key as string) ?? null) !== expected) return false;
+    if (next === null) store.delete(key as string);
+    else { store.set(key as string, next as string); ttls.set(key as string, ttl as number); }
+    return true;
+  };
 }
 vi.mock("@/lib/prisma", () => ({
   prisma: { user: { findUnique: vi.fn(async ({ where }: { where: { id: string } }) => users.get(where.id) ?? null) } },
