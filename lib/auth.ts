@@ -76,8 +76,9 @@ export function clearSessionCookie(res: NextResponse): void {
 // every other device). Each user's active sessions live under a single Redis
 // key as a JSON array: lib/redis.ts's shared wrapper only exposes get/set/del
 // (no native Set command, and no Set support in its in-memory fallback), so a
-// read-modify-write array is the pattern that actually fits it, rather than
-// bolting on a new Redis primitive for this one feature.
+// read-modify-write array is the pattern that actually fits it. Every write
+// goes through updateSessions (compare-and-set), so concurrent writers can't
+// undo each other — above all, can't bring back a revoked session.
 //
 // Deploying this is a one-time breaking change for whoever's already logged
 // in: existing tokens have no `sessionId` claim, getAuthUser below rejects
@@ -113,11 +114,7 @@ function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-// strict: revocation paths. A read that silently returned the empty fallback
-// during an outage, then a write back of that, would "revoke" nothing while
-// reporting success (lib/redis.ts, STRICT).
-async function readSessions(userId: string, strict = false): Promise<SessionRecord[]> {
-  const raw = strict ? await redis.getStrict(sessionsKey(userId)) : await redis.get(sessionsKey(userId));
+function parseSessions(raw: string | null): SessionRecord[] {
   if (!raw) return [];
   let records: SessionRecord[];
   try {
@@ -129,18 +126,50 @@ async function readSessions(userId: string, strict = false): Promise<SessionReco
   return records.filter((r) => r.expiresAt > now);
 }
 
-async function writeSessions(userId: string, records: SessionRecord[], strict = false): Promise<void> {
-  if (records.length === 0) {
-    if (strict) await redis.delStrict(sessionsKey(userId));
-    else await redis.del(sessionsKey(userId));
-    return;
+// strict: revocation paths. A read that silently returned the empty fallback
+// during an outage, then a write back of that, would "revoke" nothing while
+// reporting success (lib/redis.ts, STRICT).
+async function readSessions(userId: string, strict = false): Promise<SessionRecord[]> {
+  return parseSessions(strict ? await redis.getStrict(sessionsKey(userId)) : await redis.get(sessionsKey(userId)));
+}
+
+const SESSION_UPDATE_ATTEMPTS = 8;
+
+/**
+ * The only way the session list is written. `mutate` gets the live records
+ * and returns the list to store (or null to write nothing) plus a result.
+ * The write is a compare-and-set against exactly what was read, retried on
+ * conflict, so two writers can never lose each other's change.
+ *
+ * Before this, every writer was a plain GET-then-SET of the whole array. A
+ * request from another device that bumped its lastSeenAt (or a login, a
+ * country backfill, a mobile refresh) could read the list just before a
+ * password change revoked the other sessions and write it back just after
+ * — restoring every session the revoke had removed. That is how a session
+ * survived "change password" (security report, 2026-12-18).
+ */
+async function updateSessions<T>(
+  userId: string,
+  mutate: (records: SessionRecord[]) => { records: SessionRecord[] | null; result: T },
+  strict = false,
+): Promise<T> {
+  const key = sessionsKey(userId);
+  for (let attempt = 0; attempt < SESSION_UPDATE_ATTEMPTS; attempt++) {
+    const raw = strict ? await redis.getStrict(key) : await redis.get(key);
+    const { records, result } = mutate(parseSessions(raw));
+    if (records === null) return result;
+    let next: string | null = null;
+    let ttl: number | undefined;
+    if (records.length > 0) {
+      // The key lives as long as its longest session: a 60-day mobile session
+      // must not vanish because a 7-day web session wrote the key last.
+      const longest = Math.max(...records.map((r) => r.expiresAt));
+      ttl = Math.max(1, Math.ceil((longest - Date.now()) / 1000));
+      next = JSON.stringify(records);
+    }
+    if (await redis.compareAndSet(key, raw, next, ttl, { strict })) return result;
   }
-  // The key lives as long as its longest session: a 60-day mobile session
-  // must not vanish because a 7-day web session wrote the key last.
-  const longest = Math.max(...records.map((r) => r.expiresAt));
-  const ttl = Math.max(1, Math.ceil((longest - Date.now()) / 1000));
-  if (strict) await redis.setStrict(sessionsKey(userId), JSON.stringify(records), ttl);
-  else await redis.set(sessionsKey(userId), JSON.stringify(records), "EX", ttl);
+  throw new Error(`session list for ${userId} kept changing under concurrent writes`);
 }
 
 export interface SessionMeta {
@@ -152,8 +181,7 @@ export interface SessionMeta {
 /** Registers a newly-issued token as one active session among possibly several. */
 export async function cacheSession(userId: string, sessionId: string, token: string, meta: SessionMeta): Promise<void> {
   const now = Date.now();
-  const records = await readSessions(userId);
-  records.push({
+  const record: SessionRecord = {
     sessionId,
     tokenHash: hashToken(token),
     device: meta.device,
@@ -162,8 +190,8 @@ export async function cacheSession(userId: string, sessionId: string, token: str
     createdAt: now,
     lastSeenAt: now,
     expiresAt: now + SESSION_TTL * 1000,
-  });
-  await writeSessions(userId, records);
+  };
+  await updateSessions(userId, (records) => ({ records: [...records, record], result: undefined }));
 }
 
 /** Every active session for a user, newest-activity first, never exposing the token hash. */
@@ -175,8 +203,7 @@ export async function listSessions(userId: string): Promise<SessionInfo[]> {
 }
 
 export async function invalidateOneSession(userId: string, sessionId: string): Promise<void> {
-  const records = await readSessions(userId, true);
-  await writeSessions(userId, records.filter((r) => r.sessionId !== sessionId), true);
+  await updateSessions(userId, (records) => ({ records: records.filter((r) => r.sessionId !== sessionId), result: undefined }), true);
 }
 
 /** Kills every session, or every session except one (e.g. the one that just changed the password). */
@@ -185,8 +212,7 @@ export async function invalidateAllSessions(userId: string, exceptSessionId?: st
     await redis.delStrict(sessionsKey(userId));
     return;
   }
-  const records = await readSessions(userId, true);
-  await writeSessions(userId, records.filter((r) => r.sessionId === exceptSessionId), true);
+  await updateSessions(userId, (records) => ({ records: records.filter((r) => r.sessionId === exceptSessionId), result: undefined }), true);
 }
 
 // Back-compat name for admin call sites that want everything gone (suspend,
@@ -198,11 +224,12 @@ export async function invalidateSession(userId: string): Promise<void> {
 
 /** Best-effort activity timestamp bump — never awaited by the caller, never fails the auth check it runs alongside. */
 function touchSession(userId: string, sessionId: string): void {
-  readSessions(userId).then((records) => {
+  updateSessions(userId, (records) => {
     const match = records.find((r) => r.sessionId === sessionId);
-    if (!match || Date.now() - match.lastSeenAt < 5 * 60 * 1000) return; // throttle writes to once per 5min per session
+    // Gone (revoked meanwhile) or seen recently: write nothing. Throttles writes to once per 5min per session.
+    if (!match || Date.now() - match.lastSeenAt < 5 * 60 * 1000) return { records: null, result: undefined };
     match.lastSeenAt = Date.now();
-    return writeSessions(userId, records);
+    return { records, result: undefined };
   }).catch(() => { /* best-effort */ });
 }
 
@@ -400,12 +427,11 @@ export async function convertToMobileSession(webToken: string): Promise<MobileTo
   } catch {
     return null;
   }
-  const records = await readSessions(payload.userId);
-  const record = records.find((r) => r.sessionId === payload.sessionId && r.tokenHash === hashToken(webToken));
-  if (!record) return null;
-  const tokens = rotateMobileTokens(payload, record);
-  await writeSessions(payload.userId, records);
-  return tokens;
+  return updateSessions(payload.userId, (records) => {
+    const record = records.find((r) => r.sessionId === payload.sessionId && r.tokenHash === hashToken(webToken));
+    if (!record) return { records: null, result: null };
+    return { records, result: rotateMobileTokens(payload, record) };
+  });
 }
 
 function parseRefreshToken(token: string): { userId: string; sessionId: string } | null {
@@ -423,42 +449,49 @@ export async function refreshMobileSession(refreshToken: string): Promise<Mobile
   const record = records.find((r) => r.sessionId === ids.sessionId && r.client === "mobile");
   if (!record) return { ok: false, reason: "invalid" };
   const hash = hashToken(refreshToken);
+  const dropSession = () => updateSessions(ids.userId, (live) => ({ records: live.filter((r) => r.sessionId !== ids.sessionId), result: undefined }));
   if (record.refreshHash !== hash) {
     if (record.retiredRefreshHashes?.includes(hash)) {
-      await writeSessions(ids.userId, records.filter((r) => r.sessionId !== ids.sessionId));
+      await dropSession();
       return { ok: false, reason: "reused" };
     }
     return { ok: false, reason: "invalid" };
   }
   const user = await prisma.user.findUnique({ where: { id: ids.userId }, select: { email: true, suspendedAt: true, deactivatedAt: true } });
   if (!user || user.suspendedAt || user.deactivatedAt) {
-    await writeSessions(ids.userId, records.filter((r) => r.sessionId !== ids.sessionId));
+    await dropSession();
     return { ok: false, reason: "invalid" };
   }
-  const tokens = rotateMobileTokens({ userId: ids.userId, email: user.email, sessionId: ids.sessionId }, record);
-  await writeSessions(ids.userId, records);
-  return { ok: true, tokens };
+  // Rotate against the live list: the session may have been revoked (or this
+  // refresh token used by a racing call) while the user lookup ran.
+  return updateSessions<MobileRefreshResult>(ids.userId, (live) => {
+    const current = live.find((r) => r.sessionId === ids.sessionId && r.client === "mobile" && r.refreshHash === hash);
+    if (!current) return { records: null, result: { ok: false, reason: "invalid" } };
+    const tokens = rotateMobileTokens({ userId: ids.userId, email: user.email, sessionId: ids.sessionId }, current);
+    return { records: live, result: { ok: true, tokens } };
+  });
 }
 
 /** Ends the mobile session a refresh token (current or retired) belongs to; which one, or null. */
 export async function revokeMobileSession(refreshToken: string): Promise<{ userId: string; sessionId: string } | null> {
   const ids = parseRefreshToken(refreshToken);
   if (!ids) return null;
-  const records = await readSessions(ids.userId, true);
   const hash = hashToken(refreshToken);
-  const record = records.find((r) => r.sessionId === ids.sessionId && (r.refreshHash === hash || r.retiredRefreshHashes?.includes(hash)));
-  if (!record) return null;
-  await writeSessions(ids.userId, records.filter((r) => r.sessionId !== ids.sessionId), true);
-  return ids;
+  return updateSessions(ids.userId, (records) => {
+    const record = records.find((r) => r.sessionId === ids.sessionId && (r.refreshHash === hash || r.retiredRefreshHashes?.includes(hash)));
+    if (!record) return { records: null, result: null };
+    return { records: records.filter((r) => r.sessionId !== ids.sessionId), result: ids };
+  }, true);
 }
 
 /** Backfills the country on an already-cached session once an async geo lookup resolves. */
 export async function updateSessionCountry(userId: string, sessionId: string, country: string): Promise<void> {
-  const records = await readSessions(userId);
-  const match = records.find((r) => r.sessionId === sessionId);
-  if (!match) return;
-  match.country = country;
-  await writeSessions(userId, records);
+  await updateSessions(userId, (records) => {
+    const match = records.find((r) => r.sessionId === sessionId);
+    if (!match) return { records: null, result: undefined };
+    match.country = country;
+    return { records, result: undefined };
+  });
 }
 
 /**

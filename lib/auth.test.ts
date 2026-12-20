@@ -56,6 +56,16 @@ vi.mock("@/lib/redis", () => ({
   r.getStrict = (key) => r.get(key);
   r.setStrict = (key, value, ttl) => r.set(key, value, "EX", ttl);
   r.delStrict = (key) => r.del(key);
+  // Atomic in the real Redis (a Lua script); here too, since nothing awaits
+  // between the compare and the write.
+  r.compareAndSet = async (key, expected, next) => {
+    const userId = (key as string).replace("sessions:", "");
+    const records = sessions.get(userId);
+    const current = records && records.length > 0 ? JSON.stringify(records) : null;
+    if (current !== expected) return false;
+    sessions.set(userId, next === null ? [] : JSON.parse(next as string));
+    return true;
+  };
 }
 
 vi.mock("@/lib/prisma", () => ({
@@ -183,6 +193,64 @@ describe("multi-session support", () => {
     expect(await getAuthUser(reqWithUA(a.token))).toBeNull();
     expect(await getAuthUser(reqWithUA(b.token))).toBeNull();
     expect(await listSessions("user-1")).toHaveLength(0);
+  });
+
+  // Security report 2026-12-18: a session survived a password change. Every
+  // writer used to GET the whole list and SET it back, so a request from the
+  // other device that read the list just before the revoke and wrote its
+  // activity bump just after put the revoked session back.
+  it("a revoke racing another device's activity write-back is not undone — the password-change bug", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const current = await completeLogin(reqWithUA("", "browser-a"), { id: "user-1", email: "user-1@test.com" });
+      const other = await completeLogin(reqWithUA("", "browser-b"), { id: "user-1", email: "user-1@test.com" });
+      vi.setSystemTime(Date.now() + 10 * 60 * 1000); // past the 5-min activity throttle, so B's next request writes
+
+      // Hold B's activity write-back between its read and its write, then run
+      // the revoke inside that gap.
+      const { redis } = await import("@/lib/redis");
+      const r = redis as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>;
+      const realCas = r.compareAndSet;
+      let release!: () => void;
+      const gate = new Promise<void>((res) => { release = res; });
+      let held = false;
+      r.compareAndSet = async (...args) => {
+        if (!held) { held = true; await gate; }
+        return realCas(...args);
+      };
+      try {
+        expect(await getAuthUser(reqWithUA(other.token))).not.toBeNull(); // starts B's write-back
+        await vi.waitFor(() => expect(held).toBe(true));
+        await invalidateAllSessions("user-1", current.sessionId); // A changes the password
+        release();
+        await new Promise((res) => setTimeout(res, 0));
+        await new Promise((res) => setTimeout(res, 0));
+      } finally {
+        r.compareAndSet = realCas;
+      }
+
+      expect(await getAuthUser(reqWithUA(other.token))).toBeNull();
+      expect(await getAuthUser(reqWithUA(current.token))).not.toBeNull();
+      expect((await listSessions("user-1")).map((s) => s.sessionId)).toEqual([current.sessionId]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a login racing a revoke keeps both: the revoke still lands and the new session is not dropped", async () => {
+    const current = await completeLogin(reqWithUA("", "browser-a"), { id: "user-1", email: "user-1@test.com" });
+    const other = await completeLogin(reqWithUA("", "browser-b"), { id: "user-1", email: "user-1@test.com" });
+    const [, fresh] = await Promise.all([
+      invalidateAllSessions("user-1", current.sessionId),
+      completeLogin(reqWithUA("", "browser-c"), { id: "user-1", email: "user-1@test.com" }),
+    ]);
+    expect(await getAuthUser(reqWithUA(other.token))).toBeNull();
+    expect(await getAuthUser(reqWithUA(current.token))).not.toBeNull();
+    // Either order is fine for the new login, but it must never bring B back.
+    const ids = (await listSessions("user-1")).map((s) => s.sessionId);
+    expect(ids).not.toContain(other.sessionId);
+    expect(ids).toContain(current.sessionId);
+    void fresh;
   });
 
   it("listSessions never exposes the stored token hash, and captures a real device label from the User-Agent", async () => {

@@ -291,6 +291,24 @@ async function strictly<T>(op: string, run: () => Promise<T>, fallbackRun: () =>
   throw new RedisUnavailableError(op, lastErr);
 }
 
+// KEYS[1] key; ARGV: hasExpected, expected, hasNext, next, ttlSeconds (0 = none).
+const CAS_SCRIPT = `
+local cur = redis.call('GET', KEYS[1])
+if ARGV[1] == '0' then
+  if cur then return 0 end
+elseif cur ~= ARGV[2] then
+  return 0
+end
+if ARGV[3] == '0' then
+  redis.call('DEL', KEYS[1])
+elseif tonumber(ARGV[5]) > 0 then
+  redis.call('SET', KEYS[1], ARGV[4], 'EX', tonumber(ARGV[5]))
+else
+  redis.call('SET', KEYS[1], ARGV[4])
+end
+return 1
+`;
+
 // Thin wrapper that transparently falls back to in-memory when Redis is down
 export const redis = {
   /** GET that throws instead of reading the fallback (see STRICT above). */
@@ -308,6 +326,40 @@ export const redis = {
   /** DEL that throws instead of deleting from the fallback (see STRICT above). */
   delStrict(key: string): Promise<void> {
     return strictly("DEL", async () => { await client.del(key); }, () => fallbackDel(key));
+  },
+  /**
+   * Compare-and-set, atomically: writes `next` (or deletes the key when
+   * `next` is null) only while the key still holds exactly `expected` (null =
+   * key absent). Returns false, writing nothing, when someone else changed
+   * the key since the caller read it — the caller re-reads and tries again.
+   *
+   * This is what stops a read-modify-write from undoing another writer's
+   * change: lib/auth.ts's session list used plain GET-then-SET, so an
+   * activity bump that read the list before a revoke and wrote it after put
+   * the revoked session straight back. `strict` throws instead of falling
+   * back, like the *Strict methods above.
+   */
+  compareAndSet(key: string, expected: string | null, next: string | null, ttlSeconds?: number, { strict = false } = {}): Promise<boolean> {
+    const run = async () => {
+      const applied = await client.eval(CAS_SCRIPT, 1, key, expected === null ? "0" : "1", expected ?? "", next === null ? "0" : "1", next ?? "", String(ttlSeconds ?? 0));
+      return applied === 1;
+    };
+    const local = () => {
+      if (fallbackGet(key) !== expected) return false;
+      if (next === null) fallbackDel(key);
+      else fallbackSet(key, next, ttlSeconds);
+      return true;
+    };
+    if (strict) return strictly("CAS", run, local);
+    return (async () => {
+      try {
+        await ready();
+        return await run();
+      } catch (err) {
+        logFallback("CAS", err);
+        return local();
+      }
+    })();
   },
   async get(key: string): Promise<string | null> {
     try {
