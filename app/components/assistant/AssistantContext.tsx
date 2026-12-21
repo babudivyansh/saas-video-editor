@@ -1,23 +1,19 @@
 "use client";
 
-// Clipiro AI over any dashboard page, the way Billing and Settings open:
+// Clipiro AI over any dashboard page, as a chat bubble at the bottom right:
 //
 //   const assistant = useAssistant();      // null when it's off for this person
 //   assistant?.open({ text: "Find my best hooks" })
 //
-// Opens full screen, never as a side drawer. The same conversation has a page
-// of its own at /dashboard/assistant.
+// Pops up above its button (AssistantWidget), full screen on phones. The same
+// conversation has a page of its own at /dashboard/assistant.
 
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
-import dynamic from "next/dynamic";
 import type { AssistantAbout } from "@clipiro/shared";
 import { useAuth } from "@/app/components/AuthContext";
-import { Modal } from "@/app/components/ui/Modal";
 import { useAssistantChat, type AssistantChat } from "./useAssistantChat";
 import { useAttachment, type AttachmentApi } from "./useAttachment";
-
-// Only loaded once somebody opens it.
-const ChatView = dynamic(() => import("./ChatView").then((m) => m.ChatView), { ssr: false });
+import { AssistantWidget } from "./AssistantWidget";
 
 interface AssistantApi {
   chat: AssistantChat;
@@ -65,6 +61,7 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
     [send],
   );
   const close = useCallback(() => setOpen(false), []);
+  const openEmpty = useCallback(() => open(), [open]);
   const clearAbout = useCallback(() => setAbout(undefined), []);
   const api = useMemo(() => ({ chat, attachment, open, close, about, clearAbout }), [chat, attachment, open, close, about, clearAbout]);
 
@@ -72,9 +69,7 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
     <Ctx.Provider value={user?.assistant ? api : null}>
       {children}
       {user?.assistant && (
-        <Modal open={isOpen} onClose={close} variant="fullscreen" ariaLabel="Clipiro AI" panelClassName="flex flex-col !overflow-hidden">
-          <ChatView inOverlay />
-        </Modal>
+<AssistantWidget isOpen={isOpen} onOpen={openEmpty} onClose={close} />
       )}
     </Ctx.Provider>
   );

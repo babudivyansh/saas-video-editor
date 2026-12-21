@@ -604,6 +604,45 @@ describe("the ways in", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
+  it("the chat button pops the panel up over the page, and closes it again", async () => {
+    localStorage.removeItem("clipiro-ai-privacy-seen");
+    ui(<p>page</p>);
+    const launcher = screen.getByRole("button", { name: "Open Clipiro AI" });
+    expect(launcher).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(launcher);
+    const panel = await screen.findByRole("dialog", { name: "Clipiro AI" });
+    // Not a modal: the page underneath stays usable.
+    expect(panel).toHaveAttribute("aria-modal", "false");
+    expect(screen.getByText("page")).toBeVisible();
+    expect(await within(panel).findByText("Hi! I'm Clipiro AI. What are we making today?")).toBeInTheDocument();
+    expect(within(panel).getByText("Quick actions")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Close Clipiro AI", expanded: true })).toBeInTheDocument();
+
+    // The note about where messages go, gone for good once closed.
+    expect(within(panel).getByRole("link", { name: "privacy policy" })).toHaveAttribute("href", "/privacy");
+    await userEvent.click(within(panel).getByRole("button", { name: "Dismiss" }));
+    expect(within(panel).queryByRole("link", { name: "privacy policy" })).toBeNull();
+    expect(localStorage.getItem("clipiro-ai-privacy-seen")).toBe("1");
+
+    await userEvent.click(within(panel).getAllByRole("button", { name: "Close Clipiro AI" })[0]!);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByRole("button", { name: "Open Clipiro AI" })).toHaveFocus();
+
+    await userEvent.click(screen.getByRole("button", { name: "Open Clipiro AI" }));
+    await screen.findByRole("dialog", { name: "Clipiro AI" });
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("the chat button isn't on the chat's own page or in the editor", () => {
+    for (const path of ["/dashboard/assistant", "/dashboard/editor"]) {
+      h.path = path;
+      const { unmount } = ui(<p>page</p>);
+      expect(screen.queryByRole("button", { name: "Open Clipiro AI" })).toBeNull();
+      unmount();
+    }
+  });
+
   it("Home's box asks straight away, and just opens it when empty", async () => {
     ui(<AskAssistantBar />);
     await userEvent.type(screen.getByRole("textbox", { name: "Ask Clipiro AI" }), "make shorts{Enter}");
