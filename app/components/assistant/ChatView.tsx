@@ -1,9 +1,10 @@
 "use client";
 
-// Clipiro AI's chat, on its own page and in the overlay (AssistantContext).
+// Clipiro AI's chat, on its own page and in the pop-up panel (AssistantWidget).
 // The conversation itself lives in useAssistantChat; this draws it.
 
 import { useEffect, useId, useRef, useState } from "react";
+import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { REPORT_REASONS, type AssistantAbout, type AssistantSuggestion, type ReportReason } from "@clipiro/shared";
 import { Button } from "@/app/components/ui/Button";
@@ -21,27 +22,49 @@ import type { ChatMessage, LiveReply } from "./useAssistantChat";
 import type { AttachmentApi } from "./useAttachment";
 
 const MAX = 2000;
+const squareButton = "flex h-9 w-9 items-center justify-center rounded-xl border border-line bg-surface-2 text-fg-muted outline-none transition-colors hover:bg-surface-3 hover:text-fg focus-visible:ring-2 focus-visible:ring-primary/70";
 const VIDEO_FILES = [...ACCEPTED_VIDEO_TYPES, ...ACCEPTED_VIDEO_EXTENSIONS].join(",");
 
 /** Until the server has said what suits this account. */
 const USUAL: AssistantSuggestion[] = ["hooks", "shorts", "time", "balance"];
 const SUGGESTION = { upload: "suggestUpload", link: "suggestLink", how: "suggestHow", shorts: "suggestShorts", hooks: "suggestHooks", caption: "suggestCaption", time: "suggestTime", balance: "suggestBalance", failed: "suggestFailed", posts: "suggestPosts" } as const satisfies Record<AssistantSuggestion, string>;
 
-export function ChatView({ inOverlay = false }: { inOverlay?: boolean }) {
+/** `popup`: in the panel over a page, which knows what that page has open. */
+export type ChatVariant = "page" | "popup";
+
+const PRIVACY_SEEN = "clipiro-ai-privacy-seen";
+
+export function ChatView({ variant = "page" }: { variant?: ChatVariant }) {
   return (
     <ToastProvider>
-      <Chat inOverlay={inOverlay} />
+      <Chat popup={variant === "popup"} />
     </ToastProvider>
   );
 }
 
-function Chat({ inOverlay }: { inOverlay: boolean }) {
+function Chat({ popup }: { popup: boolean }) {
   const t = useTranslations("Assistant");
   const { showToast } = useToast();
   const assistant = useAssistant();
   const [draft, setDraft] = useState("");
   const [clearing, setClearing] = useState(false);
   const [reporting, setReporting] = useState<string | null>(null);
+  // The note about where messages go, until it's been closed once.
+  // The panel only ever draws in the browser (next/dynamic, ssr: false).
+  const [privacyNote, setPrivacyNote] = useState(() => {
+    if (!popup) return false;
+    try {
+      return localStorage.getItem(PRIVACY_SEEN) !== "1";
+    } catch {
+      return true;
+    }
+  });
+  const hidePrivacyNote = () => {
+    setPrivacyNote(false);
+    try {
+      localStorage.setItem(PRIVACY_SEEN, "1");
+    } catch {}
+  };
   const input = useRef<HTMLTextAreaElement>(null);
   const files = useRef<HTMLInputElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -96,7 +119,9 @@ function Chat({ inOverlay }: { inOverlay: boolean }) {
   const attached: AssistantAbout | undefined = file?.assetId ? { kind: "asset", id: file.assetId } : undefined;
   // A message about a video that isn't there yet would be answered without it.
   const uploading = file !== null && (file.state === "checking" || file.state === "uploading" || file.state === "processing");
-  const about = attached ?? (inOverlay ? assistant.about : undefined);
+  const about = attached ?? (popup ? assistant.about : undefined);
+  const status = chat.remaining !== null && chat.load === "ready" ? t("messagesLeft", { count: chat.remaining }) : t("subtitle");
+  const width = popup ? "w-full" : "mx-auto w-full max-w-3xl";
 
   const send = (text: string, retry?: ChatMessage) => {
     if (busy) return;
@@ -121,16 +146,41 @@ function Chat({ inOverlay }: { inOverlay: boolean }) {
 
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col">
-      <header className={`mx-auto flex w-full max-w-3xl flex-shrink-0 items-center justify-between gap-3 px-4 pb-3 ${inOverlay ? "-mt-9 pr-16 lg:pr-4" : "pt-5"}`}>
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-primary text-on-primary"><IcSpark /></span>
-          <div className="min-w-0">
-            <h1 className="truncate text-base font-bold text-fg">Clipiro AI</h1>
-            <p className="truncate text-xs text-fg-muted">{chat.remaining !== null && chat.load === "ready" ? t("messagesLeft", { count: chat.remaining }) : t("subtitle")}</p>
+      {popup ? (
+        <header className="flex flex-shrink-0 items-center justify-between gap-3 border-b border-line px-4 py-3.5 pt-[max(0.875rem,env(safe-area-inset-top))]">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl border border-primary/30 bg-primary/15 text-primary"><IcSpark className="h-5 w-5" /></span>
+            <div className="min-w-0">
+              <h2 className="truncate text-sm font-extrabold uppercase tracking-wide text-fg">Clipiro AI</h2>
+              <p className="flex items-center gap-1.5 truncate text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
+                <span className="h-1.5 w-1.5 flex-shrink-0 rounded-full bg-success" aria-hidden="true" />
+                <span className="truncate">{status}</span>
+              </p>
+            </div>
           </div>
-        </div>
-        {chat.messages.length > 0 && <Button type="button" variant="secondary" size="sm" onClick={() => setClearing(true)}>{t("newChat")}</Button>}
-      </header>
+          <div className="flex flex-shrink-0 items-center gap-1.5">
+            {chat.messages.length > 0 && (
+              <button type="button" onClick={() => setClearing(true)} aria-label={t("newChat")} title={t("newChat")} className={squareButton}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" className="h-[18px] w-[18px]" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 002 2h8a2 2 0 002-2l1-12M9 7V4h6v3" /></svg>
+              </button>
+            )}
+            <button type="button" onClick={assistant.close} aria-label={t("closeChat")} title={t("closeChat")} className={squareButton}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-[18px] w-[18px]" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+            </button>
+          </div>
+        </header>
+      ) : (
+        <header className="mx-auto flex w-full max-w-3xl flex-shrink-0 items-center justify-between gap-3 px-4 pb-3 pt-5">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-primary text-on-primary"><IcSpark /></span>
+            <div className="min-w-0">
+              <h1 className="truncate text-base font-bold text-fg">Clipiro AI</h1>
+              <p className="truncate text-xs text-fg-muted">{status}</p>
+            </div>
+          </div>
+          {chat.messages.length > 0 && <Button type="button" variant="secondary" size="sm" onClick={() => setClearing(true)}>{t("newChat")}</Button>}
+        </header>
+      )}
 
       <div
         ref={scroller}
@@ -144,7 +194,7 @@ function Chat({ inOverlay }: { inOverlay: boolean }) {
         aria-label={t("conversation")}
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40"
       >
-        <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col gap-5 px-4 py-4">
+        <div className={`flex min-h-full flex-col gap-5 px-4 py-4 ${width}`}>
           {empty && (chat.load === "idle" || chat.load === "loading") && (
             <div className="space-y-3" aria-hidden="true">
               <div className="ml-auto h-11 w-1/2 animate-pulse rounded-2xl bg-surface-2" />
@@ -153,7 +203,24 @@ function Chat({ inOverlay }: { inOverlay: boolean }) {
           )}
           {chat.load === "failed" && <Notice text={t("loadFailed")} action={{ label: t("tryAgain"), onClick: () => void chat.refresh() }} />}
           {chat.load === "unavailable" && <Notice text={t("unavailable")} />}
-          {empty && chat.load === "ready" && (
+          {empty && chat.load === "ready" && popup && (
+            <div className="space-y-5">
+              <p className="w-fit max-w-[85%] rounded-2xl rounded-tl-md border border-line bg-surface-2 px-4 py-3 text-sm font-semibold leading-relaxed text-fg">{t("greeting")}</p>
+              <div>
+                <p className="mb-2.5 px-1 text-[11px] font-bold uppercase tracking-wider text-fg-subtle">{t("quickActions")}</p>
+                <ul className="flex flex-wrap gap-2">
+                  {(chat.suggestions ?? USUAL).map((key) => (
+                    <li key={key}>
+                      <button type="button" onClick={() => suggest(key)} className="min-h-10 rounded-full border border-line bg-surface-2 px-3.5 py-2 text-left text-[13px] font-medium text-fg outline-none transition-colors hover:border-primary/40 hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-primary/70">
+                        {t(SUGGESTION[key])}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          )}
+          {empty && chat.load === "ready" && !popup && (
             <div className="my-auto text-center">
               <h2 className="text-2xl font-bold tracking-tight text-fg">{t("emptyTitle")}</h2>
               <p className="mx-auto mt-2 max-w-md text-sm text-fg-muted">{t("emptyBody")}</p>
@@ -177,9 +244,20 @@ function Chat({ inOverlay }: { inOverlay: boolean }) {
       {/* Screen readers hear a finished reply once, not every word as it lands. */}
       <p className="sr-only" aria-live="polite">{chat.announce}</p>
 
+      {popup && privacyNote && chat.load !== "unavailable" && (
+        <div className="flex flex-shrink-0 items-start gap-3 border-t border-line px-4 py-3">
+          <p className="min-w-0 flex-1 text-xs leading-relaxed text-fg-muted">
+            {t.rich("privacyNote", { link: (c) => <Link href="/privacy" target="_blank" className="font-semibold text-primary underline underline-offset-2 hover:text-primary-hover">{c}</Link> })}
+          </p>
+          <button type="button" onClick={hidePrivacyNote} aria-label={t("dismissNote")} title={t("dismissNote")} className="-mr-1.5 -mt-1 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-fg-muted outline-none hover:bg-surface-3 hover:text-fg focus-visible:ring-2 focus-visible:ring-primary/70">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="h-3.5 w-3.5" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" /></svg>
+          </button>
+        </div>
+      )}
+
       {chat.load !== "unavailable" && (
         <form
-          className="mx-auto w-full max-w-3xl flex-shrink-0 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2"
+          className={`flex-shrink-0 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 ${width} ${popup ? "border-t border-line pt-3" : ""}`}
           onSubmit={(e) => {
             e.preventDefault();
             send(draft);
@@ -199,7 +277,7 @@ function Chat({ inOverlay }: { inOverlay: boolean }) {
               if (picked) void attachment.pick(picked).then(() => input.current?.focus());
             }}
           />
-          <div className="flex items-end gap-2 rounded-3xl border border-line bg-surface-2 p-2 transition-colors focus-within:border-primary/50">
+          <div className={`flex items-end gap-2 border border-line bg-surface-2 p-2 transition-colors focus-within:border-primary/50 ${popup ? "rounded-2xl" : "rounded-3xl"}`}>
             <button type="button" onClick={() => files.current?.click()} aria-label={t("attach")} title={t("attach")} className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full text-fg-muted outline-none hover:bg-surface-3 hover:text-fg focus-visible:ring-2 focus-visible:ring-primary/70">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" className="h-[18px] w-[18px]" aria-hidden="true"><path d="M20.5 11.5l-8.6 8.6a5.5 5.5 0 01-7.8-7.8l8.9-8.9a3.7 3.7 0 015.2 5.2l-8.9 8.9a1.8 1.8 0 01-2.6-2.6l8.2-8.2" /></svg>
             </button>
@@ -218,19 +296,19 @@ function Chat({ inOverlay }: { inOverlay: boolean }) {
               aria-label={t("inputLabel")}
               placeholder={t("placeholder")}
               // 16px: iOS zooms the page into anything smaller.
-              className="max-h-[33dvh] min-h-10 min-w-0 flex-1 resize-none bg-transparent px-1 py-2 text-base text-fg outline-none placeholder:text-fg-subtle"
+              className="max-h-[25dvh] min-h-10 min-w-0 flex-1 resize-none bg-transparent px-1 py-2 text-base text-fg outline-none placeholder:text-fg-subtle"
             />
             {busy ? (
               <button type="button" onClick={chat.stop} aria-label={t("stop")} title={t("stop")} className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full border border-line bg-surface-3 text-fg outline-none hover:border-fg/20 focus-visible:ring-2 focus-visible:ring-primary/70">
                 <svg viewBox="0 0 24 24" fill="currentColor" className="h-3.5 w-3.5" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2" /></svg>
               </button>
             ) : (
-              <button type="submit" disabled={uploading || (!draft.trim() && !attached)} aria-label={t("send")} title={uploading ? t("waitForUpload") : t("send")} className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-primary text-on-primary outline-none hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-primary/70 disabled:opacity-40">
+              <button type="submit" disabled={uploading || (!draft.trim() && !attached)} aria-label={t("send")} title={uploading ? t("waitForUpload") : t("send")} className={`flex h-10 w-10 flex-shrink-0 items-center justify-center bg-primary text-on-primary outline-none hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-primary/70 disabled:opacity-40 ${popup ? "rounded-xl" : "rounded-full"}`}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.25} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" /></svg>
               </button>
             )}
           </div>
-          <p className="mt-2 text-center text-[11px] text-fg-subtle">{t("disclaimer")}</p>
+          <p className={`mt-2 text-center text-fg-subtle ${popup ? "text-[10px] font-semibold uppercase tracking-wider" : "text-[11px]"}`}>{t("disclaimer")}</p>
         </form>
       )}
 
