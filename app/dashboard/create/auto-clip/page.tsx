@@ -29,6 +29,7 @@ import { usesFacecam, type FacecamBox, type SpeakerMode } from "@/lib/speaker-mo
 import { LayoutTemplatePicker } from "@/app/components/auto-clip/LayoutTemplatePicker";
 import { FacecamBoxPicker } from "@/app/components/auto-clip/FacecamBoxPicker";
 import { BF_COPY, useBlackFridayLive } from "@/app/components/campaign/BlackFriday";
+import { useStepHistory } from "@/app/hooks/useStepHistory";
 
 // Mirrors the limits printed on the drop zone (and enforced server-side).
 
@@ -330,10 +331,22 @@ function AutoClipFlow() {
     setReframingPreset("balanced"); setRemoveSilence(false); setSilenceThresholdMs(400); setRemoveFillers(false);
     setSmartAutoReframe(true); setZoomStrength("medium"); setSpeakerMode("auto"); setFacecamBox(null); setSmoothness(50); setTrackingSpeed(50);
     setAdvancedOpen(false); setStep(1); setPreset(null);
-    router.push("/dashboard/create/auto-clip");
+    // replace, not push: the step history unwinds back to this page's first
+    // entry, and a pushed entry on top would leave Back landing mid-flow.
+    router.replace("/dashboard/create/auto-clip");
   }, [reset, handleClearFile, router]);
 
   const canGenerate = (!!file || !!importedUrl || !!pickedAsset || !!retryProject) && !durationError && !submitting;
+
+  // Browser Back/Forward move between the three questions instead of
+  // leaving AutoClip. Steps 2 and 3 need a video; nothing moves once the
+  // upload/create has started.
+  useStepHistory(step, (target) => {
+    if (submitting || genStatus === "uploading" || genStatus === "creating") return false;
+    const sourced = !!file || !!importedUrl || !!pickedAsset || !!retryProject;
+    if (target > 1 && !sourced) return false;
+    setStep(target as FlowStep);
+  });
 
   // Between Generate and the run's project page: the upload, then the create
   // call. A run that fails before it has a project is said here, with its

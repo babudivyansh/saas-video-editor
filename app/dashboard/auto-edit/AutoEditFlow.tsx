@@ -47,6 +47,7 @@ import { EditingScreen } from "./autopilot/EditingScreen";
 import { MontageScreen, type MontageClip } from "./autopilot/MontageScreen";
 import { MONTAGE_FORMATS, montageFormatOf, type MontageFormatId } from "@/lib/auto-edit/montage-formats";
 import { Icon, type IconName } from "./autopilot/icons";
+import { useStepHistory } from "@/app/hooks/useStepHistory";
 
 // ── Shapes from GET /api/auto-edit?projectId= ───────────────────────────────
 
@@ -219,6 +220,16 @@ export function AutoEditFlow() {
 
   const [projectId, setProjectId] = useState<string | null>(search.get("project"));
   const [status, setStatus] = useState<Status | null>(null);
+  // Back/Forward between /auto-edit and ?project= keeps the page mounted, so
+  // follow the URL here (initial state only reads it once).
+  const urlProject = search.get("project");
+  const lastUrlProject = useRef(urlProject);
+  useEffect(() => {
+    if (urlProject === lastUrlProject.current) return;
+    lastUrlProject.current = urlProject;
+    setProjectId(urlProject);
+    setStatus(null);
+  }, [urlProject]);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   // Pick state
@@ -552,6 +563,15 @@ export function AutoEditFlow() {
   const screen: "pick" | "progress" | "result" | "failed" =
     !projectId ? "pick" : !status ? "progress" : status.status === "completed" ? "result" : status.status === "failed" ? "failed" : "progress";
   const step = screen === "pick" ? (source ? 1 : 0) : screen === "result" ? 4 : 2;
+
+  // Browser Back: from a run (its own ?project= entry) back to the picker,
+  // and from "Here's the plan" back to the empty picker, instead of leaving
+  // Autopilot. A started run keeps going and stays in Projects.
+  useStepHistory(screen === "pick" ? (source ? 1 : 0) : 1, (target) => {
+    if (starting) return false;
+    if (target === 0) { setProjectId(null); setStatus(null); clearSource(); setTweakError(null); return; }
+    if (!source) return false;
+  });
   const heading = batchId ? "Your bulk edit" : screen === "pick" ? (source ? "Here’s the plan" : mode === "montage" ? "Cut your clips into a trending montage" : "Turn your raw take into a finished Reel") : screen === "result" ? "Your video is ready" : screen === "failed" ? "This edit didn't finish" : tweaking || (status?.meta.tweaks && processing) ? "Re-editing your video…" : "Editing your video…";
   const currentStyle = status ? (status.meta.live?.templateId ?? status.meta.templateId) : styleId;
   // A montage has no talking take: no style switching, tweaks or chat revisions.

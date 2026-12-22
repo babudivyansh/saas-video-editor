@@ -7,6 +7,7 @@ import { useUploadEntitlement } from "@/app/hooks/useUploadEntitlement";
 import { Button } from "@/app/components/ui/Button";
 import { ToolPlanGate, useToolAccess } from "@/app/components/ToolPlanGate";
 import { ToolWorkspace, ToolBadge, CostRow, StageEmpty, StageProgress, RecentResults } from "@/app/components/tools/ToolWorkspace";
+import { useToolSteps } from "@/app/hooks/useStepHistory";
 
 // Must match CREDIT_COST in app/api/tools/face-swap/route.ts.
 const CREDIT_COST = 2;
@@ -249,6 +250,16 @@ export default function FaceSwapTool() {
 
   const busy = job.status === "processing";
   const canGenerate = !!charSlot.file && !!targSlot.file && consent && !busy;
+
+  // Browser Back steps back through the tool (result → settings → empty)
+  // instead of leaving it.
+  useToolSteps({
+    hasInput: !!charSlot.file || !!targSlot.file,
+    hasResult: job.status !== "idle",
+    busy,
+    clearInput: reset,
+    clearResult: () => { job.reset(); if (resultUrl) URL.revokeObjectURL(resultUrl); setResultUrl(null); },
+  });
 
   return (
     <ToolWorkspace

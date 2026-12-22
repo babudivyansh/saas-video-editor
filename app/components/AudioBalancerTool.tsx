@@ -6,6 +6,7 @@ import { useUploadEntitlement } from "@/app/hooks/useUploadEntitlement";
 import { useAuth } from "@/app/components/AuthContext";
 import { Button } from "@/app/components/ui/Button";
 import { ToolWorkspace, ToolBadge, ToolField, CostRow, FileDrop, OptionCards, StageEmpty, StageProgress } from "@/app/components/tools/ToolWorkspace";
+import { useToolSteps } from "@/app/hooks/useStepHistory";
 
 interface BalanceMode {
   id: string;
@@ -167,6 +168,16 @@ export default function AudioBalancerTool() {
   const stage = file ? (job.status === "idle" ? "ready" : job.status) : "idle";
   const canSubmit = stage === "ready" || stage === "error";
   const busy = stage === "processing";
+
+  // Browser Back steps back through the tool (result → settings → empty)
+  // instead of leaving it.
+  useToolSteps({
+    hasInput: !!file,
+    hasResult: job.status !== "idle",
+    busy,
+    clearInput: clearFile,
+    clearResult: () => { balanceAgain(); },
+  });
   const modeLocked = stage === "processing" || stage === "done";
   const modeLabel = BALANCE_MODES.find(m => m.id === balanceMode)?.label ?? balanceMode;
 

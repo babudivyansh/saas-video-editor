@@ -8,6 +8,7 @@ import { useUploadEntitlement } from "@/app/hooks/useUploadEntitlement";
 import { AUDIO_RATE_LABEL } from "@/lib/audio-pricing";
 import { Button } from "@/app/components/ui/Button";
 import { ToolWorkspace, ToolBadge, ToolField, CostRow, FileDrop, Segmented, StageEmpty, StageProgress, RecentResults } from "@/app/components/tools/ToolWorkspace";
+import { useToolSteps } from "@/app/hooks/useStepHistory";
 
 
 
@@ -135,6 +136,16 @@ export default function EnhanceSpeechTool() {
 
   const busy = job.status === "processing";
   const done = job.status === "done" && !!downloadUrl;
+
+  // Browser Back steps back through the tool (result → settings → empty)
+  // instead of leaving it.
+  useToolSteps({
+    hasInput: !!file,
+    hasResult: job.status !== "idle",
+    busy,
+    clearInput: removeFile,
+    clearResult: () => { job.reset(); if (downloadUrl) { URL.revokeObjectURL(downloadUrl); setDownloadUrl(null); } setCompareView("after"); },
+  });
 
   return (
     <ToolWorkspace
