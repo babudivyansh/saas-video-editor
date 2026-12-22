@@ -1,7 +1,9 @@
+import { HolidayPageLoader } from "@/app/components/campaign/HolidayMoments";
 import { Skeleton, SkeletonGrid } from "@/app/components/ui/Skeleton";
 
 export default function DashboardLoading() {
   return (
+    <HolidayPageLoader>
     <div className="p-6 space-y-6">
       <div className="space-y-2">
         <Skeleton className="h-7 w-56" />
@@ -14,5 +16,6 @@ export default function DashboardLoading() {
       </div>
       <SkeletonGrid count={8} />
     </div>
+    </HolidayPageLoader>
   );
 }

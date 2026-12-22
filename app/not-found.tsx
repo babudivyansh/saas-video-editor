@@ -3,6 +3,7 @@ import Image from "next/image";
 import SiteNavbar from "@/app/components/SiteNavbar";
 import SiteFooter from "@/app/components/SiteFooter";
 import NotFoundSecondaryLink from "@/app/components/NotFoundSecondaryLink";
+import HolidayNotFound from "@/app/components/campaign/HolidayNotFound";
 
 // Wrapped in the marketing navbar and footer so a dead link still leaves the
 // visitor somewhere they can navigate from. No request APIs in here
@@ -12,6 +13,7 @@ export default function NotFound() {
   return (
     <>
       <SiteNavbar />
+      <HolidayNotFound>
       <main className="min-h-[70vh] bg-bg text-fg flex flex-col items-center justify-center px-4 py-20">
         <div className="flex flex-col items-center text-center max-w-md">
           <Image src="/icon.png" alt="" width={48} height={48} className="rounded-xl" />
@@ -31,6 +33,7 @@ export default function NotFound() {
           </div>
         </div>
       </main>
+      </HolidayNotFound>
       <SiteFooter />
     </>
   );

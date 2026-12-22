@@ -3,7 +3,7 @@
 // jump when real content arrives.
 
 export function Skeleton({ className = "" }: { className?: string }) {
-  return <div className={`animate-pulse rounded-[var(--radius-card)] bg-surface-3 ${className}`} />;
+  return <div className={`holiday-frost animate-pulse rounded-[var(--radius-card)] bg-surface-3 ${className}`} />;
 }
 
 export function SkeletonCard() {

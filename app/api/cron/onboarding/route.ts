@@ -14,6 +14,7 @@ import { env } from "@/lib/env";
 import { cronSecretMatches } from "@/lib/cron-auth";
 import { greetingName } from "@/lib/display-name";
 import { withCronTracking } from "@/lib/cron-tracking";
+import { sendHolidayCheckoutReminders } from "@/lib/holiday-reminder";
 
 // Hourly cron — drives the onboarding email sequence for new users.
 //
@@ -31,6 +32,9 @@ import { withCronTracking } from "@/lib/cron-tracking";
 //         first completed AutoClip run (moved here from lib/credit-events.ts,
 //         which fired it on a CREDIT spend — AutoClip spends minutes, so most
 //         users who got clips never received it).
+//
+// Holiday sale: one reminder, 3h+ after a checkout opened during the Christmas
+//         or New Year sale and not finished (lib/holiday-reminder.ts).
 //
 // Activity used to be "credits < 10", which AutoClip never touches, and the
 // "no activity" day-1 email had no activity check at all. Everything below
@@ -70,7 +74,7 @@ async function handleGET(req: NextRequest) {
   }
 
   const now = new Date();
-  const results = { nudge: 0, day1: 0, day1Skipped: 0, day3: 0, day7: 0, expiring: 0, firstClips: 0, errors: 0 };
+  const results = { nudge: 0, day1: 0, day1Skipped: 0, day3: 0, day7: 0, expiring: 0, firstClips: 0, holidayCheckout: 0, errors: 0 };
 
   function daysAgo(d: number) {
     return new Date(now.getTime() - d * 24 * 60 * 60 * 1000);
@@ -270,6 +274,14 @@ async function handleGET(req: NextRequest) {
     }
   } catch (e) {
     logger.error("cron/onboarding", "first-clips batch error", e);
+  }
+
+  // ── Unfinished holiday-sale checkouts ─────────────────────────────────────
+  try {
+    results.holidayCheckout = await sendHolidayCheckoutReminders(now);
+  } catch (e) {
+    logger.error("cron/onboarding", "holiday checkout batch error", e);
+    results.errors++;
   }
 
   return NextResponse.json({ ok: true, ...results, at: now.toISOString() });

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { SettledSnow } from "@/app/components/campaign/SettledSnow";
 
 /**
  * A card that links somewhere. One <li> per card, so it must sit inside a
@@ -28,7 +29,8 @@ export default function LinkCard({
   icon?: ReactNode;
 }) {
   return (
-    <li>
+    <li className="relative">
+      <SettledSnow />
       <Link
         href={href}
         className="group flex h-full flex-col rounded-2xl border border-card-border bg-panel p-6 transition-all duration-200 hover:border-brand/40 hover:shadow-[0_6px_24px_-8px_rgba(51,92,255,0.22)]"

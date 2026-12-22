@@ -21,7 +21,11 @@ import { currentClient } from "@/lib/request-client";
  * was recorded before, so nobody could tell "never saw an offer" from "tried
  * to pay and gave up".
  */
-export type UserEventType = "signup" | "download" | "upgrade_prompt" | "plans_viewed" | "checkout";
+export type UserEventType = "signup" | "download" | "upgrade_prompt" | "plans_viewed" | "checkout"
+  /** Christmas / New Year 2026: a gift-calendar door opened, a badge earned. */
+  | "holiday_gift" | "holiday_badge"
+  /** The one "you didn't finish checkout" email of a holiday sale. */
+  | "holiday_reminder";
 
 export interface UpgradePromptMeta {
   placement: UpgradePlacement;
@@ -39,6 +43,8 @@ export interface CheckoutEventMeta {
   plan: string;
   placement: UpgradePlacement;
   trial?: boolean;
+  /** Set on "started": the New Year offer is INR only. */
+  currency?: "INR" | "USD";
   /** Razorpay's error code/description on a failed payment. */
   reason?: string;
 }
@@ -71,6 +77,9 @@ type MetaFor<T extends UserEventType> =
   : T extends "download" ? DownloadEventMeta
   : T extends "upgrade_prompt" ? UpgradePromptMeta
   : T extends "plans_viewed" ? PlansViewedMeta
+  : T extends "holiday_gift" ? { door: string; minutes: number }
+  : T extends "holiday_badge" ? { badge: string }
+  : T extends "holiday_reminder" ? { sale: "xmas" | "ny"; plan: string }
   : CheckoutEventMeta;
 
 export async function recordUserEvent<T extends UserEventType>(

@@ -4,6 +4,7 @@ import React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import Reveal from "@/app/components/Reveal";
+import { SettledSnow } from "@/app/components/campaign/SettledSnow";
 import ShowcaseGlow from "@/app/components/marketing/ShowcaseGlow";
 import { CheckIcon, ArrowRightIcon } from "@/app/components/landing/icons";
 import { PILLAR_COPY } from "@/app/components/landing/content";
@@ -77,6 +78,7 @@ const PILLARS: Pillar[] = [
 function PillarCard({ pillar }: { pillar: Pillar }) {
   return (
     <ShowcaseGlow radius="rounded-[20px]" inset="-inset-2" className="h-full">
+    <SettledSnow />
     <div className="group flex h-full flex-col overflow-hidden rounded-[20px] border border-card-border bg-panel shadow-card transition-all duration-200 hover:-translate-y-1 hover:shadow-card-hover">
       {/* Illustration band — sized to the image's own aspect ratio so the
           whole picture shows, instead of a fixed height that crops it. */}

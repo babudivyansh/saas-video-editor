@@ -13,6 +13,7 @@ import HtmlLang from "@/app/components/HtmlLang";
 import WebMcpTools from "@/app/components/WebMcpTools";
 import MotionProvider from "@/app/components/MotionProvider";
 import HolidayEffects from "@/app/components/campaign/HolidayEffects";
+import HolidayExtras from "@/app/components/campaign/HolidayExtras";
 
 // Geist replaces Plus Jakarta Sans as the UI face for the emerald design
 // system: a neutral grotesk reads as more restrained at the large heading
@@ -107,6 +108,7 @@ export default function RootLayout({
               <AuthModal />
               {/* Christmas / New Year sale effects; renders nothing outside the sales. */}
               <HolidayEffects />
+              <HolidayExtras />
             </AuthProvider>
           </MotionProvider>
         </QueryProvider>

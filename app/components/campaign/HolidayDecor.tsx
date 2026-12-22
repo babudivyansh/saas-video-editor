@@ -25,6 +25,7 @@ import { CHRISTMAS, currentMinutesSale } from "@/lib/campaigns/black-friday";
 import { NEW_YEAR } from "@/lib/campaigns/new-year";
 import { useBlackFridayLive } from "./BlackFriday";
 import { useNewYearLive } from "./NewYear";
+import { SettledSnow } from "./SettledSnow";
 import s from "./holiday.module.css";
 
 export type HolidaySeason = "xmas" | "ny";
@@ -32,8 +33,10 @@ export type HolidaySeason = "xmas" | "ny";
 export function useHolidaySeason(): HolidaySeason | null {
   const minutesSaleLive = useBlackFridayLive();
   const nyLive = useNewYearLive();
-  if (minutesSaleLive && currentMinutesSale().code === CHRISTMAS.code) return "xmas";
+  // The two windows never overlap, so New Year being "live" during Christmas
+  // can only be ?nyPreview=live: the preview wins.
   if (nyLive) return "ny";
+  if (minutesSaleLive && currentMinutesSale().code === CHRISTMAS.code) return "xmas";
   return null;
 }
 
@@ -411,7 +414,9 @@ export function HolidayDashboardCard() {
   const xmas = season === "xmas";
   const c = COPY[season];
   return (
-    <section aria-label={c.label} className={`relative mx-auto flex max-w-[1120px] overflow-hidden rounded-[20px] font-sans ${xmas ? `${s.xmasCard} text-white` : s.limeSoft}`}>
+    <div className="relative mx-auto max-w-[1120px]">
+    <SettledSnow />
+    <section aria-label={c.label} className={`relative flex overflow-hidden rounded-[20px] font-sans ${xmas ? `${s.xmasCard} text-white` : s.limeSoft}`}>
       {xmas ? <Snowfall count={28} fall={260} /> : <Confetti count={26} fall={260} />}
       <div className="relative z-[1] flex flex-1 flex-col gap-3 p-6 sm:p-7 md:pr-0">
         <div className="flex flex-wrap items-center gap-2.5">
@@ -441,6 +446,7 @@ export function HolidayDashboardCard() {
         {xmas ? <ClipTree scale={0.4} className="absolute bottom-1 right-12" /> : <Balloons2027 size={70} className="absolute bottom-6 right-6" />}
       </div>
     </section>
+    </div>
   );
 }
 

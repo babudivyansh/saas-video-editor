@@ -386,7 +386,7 @@ async function handlePOST(req: NextRequest) {
 
     await recordFunnelEvent(auth.userId, {
       type: "checkout",
-      meta: { stage: "started", plan: basePlan.slug, placement, trial: wantsTrial },
+      meta: { stage: "started", plan: basePlan.slug, placement, trial: wantsTrial, currency },
     });
     // What the first charge comes to, for the Meta Pixel's Purchase value
     // (useRazorpayCheckout). A trial charges nothing up front; an offer only
@@ -445,7 +445,7 @@ async function handlePOST(req: NextRequest) {
     return NextResponse.json({ error: "Could not start checkout. Please try again." }, { status: 502 });
   }
 
-  await recordFunnelEvent(auth.userId, { type: "checkout", meta: { stage: "started", plan: basePlan.slug, placement } });
+  await recordFunnelEvent(auth.userId, { type: "checkout", meta: { stage: "started", plan: basePlan.slug, placement, currency } });
   return NextResponse.json({
     mode: "order" as const,
     orderId: order.id,

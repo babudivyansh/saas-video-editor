@@ -45,7 +45,7 @@ const BUCKET_COLUMN: Record<MinuteBucket, "bonusMinutes" | "subscriptionMinutes"
   purchased: "purchasedMinutes",
 };
 
-async function refreshMinuteCache(userId: string, total: number): Promise<void> {
+export async function refreshMinuteCache(userId: string, total: number): Promise<void> {
   try {
     await redis.set(`minutes:${userId}`, String(total), "EX", 3600);
   } catch {

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { BulbProgress } from "@/app/components/campaign/HolidayMoments";
 import type { ProjectClipsResponse } from "./model";
 import rs from "./runstate.module.css";
 
@@ -146,9 +147,11 @@ export function ProjectRunState({ projectId, data, listHref }: { projectId: stri
           </h1>
           <div className="flex w-full max-w-md flex-col gap-2">
             {/* Real progress: the average of the clips' own render progress. */}
-            <div className={rs.bar} role="progressbar" aria-label="Clips rendered" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
-              <i style={{ width: `${pct}%` }} />
-            </div>
+            <BulbProgress pct={pct}>
+              <div className={rs.bar} role="progressbar" aria-label="Clips rendered" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+                <i style={{ width: `${pct}%` }} />
+              </div>
+            </BulbProgress>
             <p className="text-[15px] text-fg-muted tabular-nums">{ready} of {clips.length} clips ready</p>
           </div>
           <p className="text-[15px] text-fg-muted">When they&rsquo;re all done you&rsquo;ll review them one at a time, then see them all together.</p>

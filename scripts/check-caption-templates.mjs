@@ -15,7 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as fontkit from "fontkit";
-import { CAPTION_TEMPLATES, LEGACY_TEMPLATE_ALIASES, parseCaptionSample } from "../packages/shared/src/captions/templates.ts";
+import { CAPTION_TEMPLATES, HOLIDAY_CAPTION_TEMPLATES, LEGACY_TEMPLATE_ALIASES, parseCaptionSample } from "../packages/shared/src/captions/templates.ts";
 import { EMOJI_SET, emojiAssetName } from "../packages/shared/src/captions/emoji.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -23,8 +23,10 @@ const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, "lib/captions/engine
 const bundled = new Set(manifest.map((f) => f.family));
 const problems = [];
 
+// The limited-time holiday styles render like any other, so they pass the same checks.
+const ALL = [...CAPTION_TEMPLATES, ...HOLIDAY_CAPTION_TEMPLATES];
 const ids = new Set();
-for (const t of CAPTION_TEMPLATES) {
+for (const t of ALL) {
   if (ids.has(t.id)) problems.push(`duplicate id "${t.id}"`);
   ids.add(t.id);
   if (!/^[a-z0-9-]+$/.test(t.id)) problems.push(`id "${t.id}" is not a lowercase slug`);
@@ -32,21 +34,21 @@ for (const t of CAPTION_TEMPLATES) {
 }
 
 const looks = new Map();
-for (const t of CAPTION_TEMPLATES) {
+for (const t of ALL) {
   const key = [t.type.font, t.motion, t.container, t.colors.accent.toUpperCase()].join("|");
   if (looks.has(key)) problems.push(`${t.id} looks the same as ${looks.get(key)} (font + motion + container + accent)`);
   else looks.set(key, t.id);
 }
 
 const emoji = new Set(EMOJI_SET);
-for (const t of CAPTION_TEMPLATES) for (const tok of parseCaptionSample(t.sample)) if (tok.emoji) emoji.add(tok.emoji);
+for (const t of ALL) for (const tok of parseCaptionSample(t.sample)) if (tok.emoji) emoji.add(tok.emoji);
 for (const e of emoji) {
   if (!fs.existsSync(path.join(ROOT, "public/emoji", emojiAssetName(e)))) problems.push(`emoji ${e} has no image (run scripts/sync-caption-emoji.mjs)`);
 }
 
 const fontFile = (family, weight) => manifest.find((f) => f.family === family && f.weight === weight && !f.italic)?.file;
 const glyphFonts = [fontFile("Inter", 700), fontFile("Noto Sans Symbols 2", 400)].filter(Boolean).map((f) => fontkit.openSync(path.join(ROOT, "public/fonts", f)));
-for (const t of CAPTION_TEMPLATES) {
+for (const t of ALL) {
   for (const ch of Array.from(t.symbols?.glyphs ?? "")) {
     if (!ch.trim()) continue;
     const cp = ch.codePointAt(0);

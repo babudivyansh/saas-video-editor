@@ -508,6 +508,20 @@ export const EMAIL_REGISTRY: Record<string, TemplateEntry<never>> = {
       "trial used": { name: "Divyansh", minutesLeft: 4, expiresAt: new Date("2026-12-20T00:00:00Z"), trialEligible: false },
     },
   }),
+  "holiday-checkout-reminder": entry({
+    id: "holiday-checkout-reminder",
+    title: "Holiday sale: checkout not finished",
+    group: "lifecycle",
+    category: "marketingEmails",
+    trigger: "Onboarding cron, 3h+ after an unfinished checkout during the Christmas or New Year sale (once per sale)",
+    build: lifecycle.holidayCheckoutReminder,
+    samples: {
+      "Christmas, minute pack": { name: "Divyansh", offer: { sale: "xmas", what: "pack", name: "300 Clip Minutes", minutes: 300 } },
+      "Christmas, plan": { name: "Divyansh", offer: { sale: "xmas", what: "plan", name: "Pro", minutes: 300 } },
+      "New Year, yearly": { name: "Divyansh", offer: { sale: "ny", yearly: true } },
+      "New Year, monthly": { name: "Divyansh", offer: { sale: "ny", yearly: false } },
+    },
+  }),
   "reengagement-7d": entry({
     id: "reengagement-7d",
     title: "Re-engagement (7 days)",

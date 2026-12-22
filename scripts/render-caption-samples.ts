@@ -10,7 +10,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { CAPTION_TEMPLATES, parseCaptionSample, type CaptionTemplateSpec } from "@clipiro/shared/caption-templates";
+import { CAPTION_TEMPLATES, HOLIDAY_CAPTION_TEMPLATES, parseCaptionSample, type CaptionTemplateSpec } from "@clipiro/shared/caption-templates";
 import { buildCaptionTrack, buildCaptionFilterChain } from "@/lib/captions/engine";
 import { ffmpegBin } from "@/utils/ffmpeg-render";
 
@@ -18,10 +18,11 @@ const W = 1080;
 const H = 1920;
 const WORD_MS = 360;
 
+const ALL = [...CAPTION_TEMPLATES, ...HOLIDAY_CAPTION_TEMPLATES];
 const [outArg, ...ids] = process.argv.slice(2);
-const outDir = path.resolve(outArg && !CAPTION_TEMPLATES.some((t) => t.id === outArg) ? outArg : ".caption-samples");
-if (outArg && CAPTION_TEMPLATES.some((t) => t.id === outArg)) ids.unshift(outArg);
-const templates = ids.length ? CAPTION_TEMPLATES.filter((t) => ids.includes(t.id)) : CAPTION_TEMPLATES;
+const outDir = path.resolve(outArg && !ALL.some((t) => t.id === outArg) ? outArg : ".caption-samples");
+if (outArg && ALL.some((t) => t.id === outArg)) ids.unshift(outArg);
+const templates = ids.length ? ALL.filter((t) => ids.includes(t.id)) : CAPTION_TEMPLATES;
 fs.mkdirSync(outDir, { recursive: true });
 
 export function sampleWords(t: CaptionTemplateSpec) {

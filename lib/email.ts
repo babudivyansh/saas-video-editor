@@ -21,6 +21,7 @@
 // load-bearing. Leaving those checks in place is deliberate: removing them is a
 // separate change with its own review.
 
+import type { HolidayCheckoutOffer } from "./email/templates/lifecycle";
 import { MIN_PAYOUT_AMOUNT } from "@/lib/affiliate-constants";
 import { signTrackToken } from "@/lib/reviews/email-track-token";
 import { sendTemplate, type EmailAttachment, type SendResult } from "@/lib/email/send";
@@ -278,6 +279,13 @@ export async function sendMinutesExpiringEmail(
   to: string, name: string, minutesLeft: number, expiresAt: Date, trialEligible: boolean,
 ): Promise<void> {
   await sendTemplate("minutes-expiring", to, { name, minutesLeft, expiresAt, trialEligible });
+}
+
+/** Christmas / New Year 2026: checkout opened and not finished (lib/holiday-reminder.ts). */
+export async function sendHolidayCheckoutReminderEmail(
+  to: string, userId: string, name: string, offer: HolidayCheckoutOffer, idempotencyKey: string,
+): Promise<SendResult["status"]> {
+  return (await sendTemplate("holiday-checkout-reminder", to, { name, offer }, { userId, idempotencyKey })).status;
 }
 
 export async function sendOnboardingDay1Email(

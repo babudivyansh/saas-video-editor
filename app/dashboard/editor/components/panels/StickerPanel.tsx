@@ -13,6 +13,7 @@ import AssetCard from "./shared/AssetCard";
 import SearchField from "./shared/SearchField";
 import { playUiSound } from "../../hooks/useUiSound";
 import PanelStatus from "./shared/PanelStatus";
+import HolidayStickers from "./HolidayStickers";
 
 export default function StickerPanel() {
   const addImageClip = useEditorStore((s) => s.addImageClip);
@@ -44,6 +45,7 @@ export default function StickerPanel() {
 
   return (
     <div className="editor-stagger flex flex-col gap-3 p-3">
+      <HolidayStickers />
       <SearchField value={query} onChange={setQuery} placeholder="Search stickers…" />
 
       {error && <p className="text-xs text-red-400">{error}</p>}

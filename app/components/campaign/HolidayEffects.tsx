@@ -7,7 +7,8 @@
 //                  (New Year) at the cursor
 //   Slide-in offer a short offer slides in on a page visit, at most three a
 //                  session, never on pricing or checkout
-//   Gift button    bottom-left (tablet and up); opens a gift-box popup
+//   Gift button    bottom-left (tablet and up); opens a gift-box popup, with
+//                  the switch for the optional jingle (off by default)
 //   Phone bar      a sticky offer bar on marketing pages on phones
 //   Celebration    celebrateHoliday("…") showers the screen (clips ready)
 //   Fireworks      a countdown in the last seconds of 2026 and fireworks with
@@ -23,6 +24,7 @@ import { useOptionalAuthUser } from "@/app/components/AuthContext";
 import { PLANS_HREF } from "@/app/components/billing/BillingOverlayContext";
 import { NEW_YEAR } from "@/lib/campaigns/new-year";
 import { holidayCopy, useHolidayLastDay, useHolidaySeason, type HolidaySeason } from "./HolidayDecor";
+import { playJingle, setHolidaySound, useHolidaySound } from "./holidaySound";
 import s from "./holiday.module.css";
 
 const CELEBRATE_EVENT = "clipiro:holiday-celebrate";
@@ -50,7 +52,7 @@ function seeded(n: number, seed: number): number[] {
   return out;
 }
 
-function useReducedMotion(): boolean {
+export function useReducedMotion(): boolean {
   const [reduced, setReduced] = useState(false);
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -79,7 +81,7 @@ const LAST_DAY_OFFER: Record<HolidaySeason, { title: string; text: string }> = {
   ny: { title: `Last day for ${NEW_YEAR.totalPct}% off`, text: "The New Year Sale ends tonight, 11:59 PM IST." },
 };
 
-function GiftIcon({ season, size = 30 }: { season: HolidaySeason; size?: number }) {
+export function GiftIcon({ season, size = 30 }: { season: HolidaySeason; size?: number }) {
   const xmas = season === "xmas";
   return (
     <svg aria-hidden="true" width={size} height={size} viewBox="0 0 70 70">
@@ -352,6 +354,7 @@ export default function HolidayEffects() {
 
   // Gift popup
   const [giftOpen, setGiftOpen] = useState(false);
+  const sound = useHolidaySound();
   useEffect(() => {
     if (!giftOpen) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setGiftOpen(false); };
@@ -427,7 +430,7 @@ export default function HolidayEffects() {
       {/* Gift button */}
       <button
         type="button"
-        onClick={() => setGiftOpen(true)}
+        onClick={() => { playJingle(season); setGiftOpen(true); }}
         aria-label={xmas ? "Open your Christmas gift" : "Open your New Year deal"}
         className={`fixed bottom-6 left-6 z-[91] hidden h-16 w-16 items-center justify-center rounded-full shadow-[0_16px_36px_rgba(0,0,0,0.5)] md:flex ${xmas ? s.redGift : "bg-[#c8ff55]"} ${lastDay ? s.urgent : ""}`}
       >
@@ -469,6 +472,19 @@ export default function HolidayEffects() {
                 Maybe later
               </button>
             </div>
+            <button
+              type="button"
+              aria-pressed={sound}
+              onClick={() => setHolidaySound(!sound)}
+              className="mt-4 inline-flex min-h-10 items-center gap-2.5 rounded-full bg-white/10 px-4 text-[13px] font-bold hover:bg-white/15"
+            >
+              <span aria-hidden="true" className="flex h-4 items-center gap-[3px]">
+                {[0.5, 0.8, 0.65, 0.9].map((d) => (
+                  <span key={d} className={`h-4 w-[3px] rounded-full bg-current ${sound ? s.eq : "scale-y-[.2]"}`} style={{ animationDuration: `${d}s` }} />
+                ))}
+              </span>
+              {sound ? "Jingle on" : "Jingle off"}
+            </button>
           </div>
         </div>
       )}
