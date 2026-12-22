@@ -15,9 +15,10 @@ import { Modal } from "@/app/components/ui/Modal";
 import { formatMoney, type Currency } from "@/lib/currency-shared";
 import { minorUnits } from "@/lib/plans/display";
 import { TRIAL_DAYS } from "@/lib/plans/tiers";
+import { NEW_YEAR, newYearDiscountMinor, newYearOfferApplies } from "@/lib/campaigns/new-year";
 import { DIWALI, diwaliDiscountMinor, diwaliMonthlyBonus, diwaliMonthlyBonusApplies, diwaliOfferApplies } from "@/lib/campaigns/diwali";
 import { creatorDiscountApplies } from "@/app/components/billing/useCreatorDiscount";
-import { useBlackFridayLive } from "@/app/components/campaign/BlackFriday";
+import { BF_COPY, useBlackFridayLive } from "@/app/components/campaign/BlackFriday";
 import { bfPlanBonus } from "@/lib/campaigns/black-friday";
 import type { DbPlan } from "./types";
 
@@ -54,11 +55,14 @@ export function CheckoutModal(props: {
   // the total Razorpay takes on the first yearly payment.
   const diwali = diwaliOfferApplies({ intervalMonths: months, currency, trial });
   const diwaliOff = diwali ? diwaliDiscountMinor(priceMinor) : 0;
+  // New Year Sale: mirrors newYearOfferFor(); never alongside Diwali.
+  const newYear = !diwali && newYearOfferApplies({ intervalMonths: months, currency, trial });
+  const newYearOff = newYear ? newYearDiscountMinor(priceMinor) : 0;
   // Creator partner discount — mirrors app/api/billing/checkout: INR, not a
   // trial, and never on top of another offer.
-  const creator = creatorDiscount && creatorDiscountApplies({ currency, trial, otherOffer: diwali }) ? creatorDiscount : null;
+  const creator = creatorDiscount && creatorDiscountApplies({ currency, trial, otherOffer: diwali || newYear }) ? creatorDiscount : null;
   const creatorOff = creator ? Math.round((priceMinor * creator.pct) / 100) : 0;
-  const dueNow = trial ? 0 : priceMinor - diwaliOff - creatorOff;
+  const dueNow = trial ? 0 : priceMinor - diwaliOff - newYearOff - creatorOff;
   // Diwali 2026 monthly bonus — mirrors the checkout note + first-charge grant.
   const monthlyBonus = diwaliMonthlyBonusApplies({ intervalMonths: months })
     ? diwaliMonthlyBonus(plan.monthlyMinutes ?? 0, plan.monthlyCredits ?? 0)
@@ -126,6 +130,16 @@ export function CheckoutModal(props: {
               </div>
             )}
 
+            {newYear && (
+              <div className="flex items-start justify-between gap-2 text-sm">
+                <span className="min-w-0 text-success">
+                  {NEW_YEAR.label} · extra {NEW_YEAR.extraPct}% off
+                  <span className="block text-xs text-fg-subtle">First yearly payment · applied automatically</span>
+                </span>
+                <span className="whitespace-nowrap text-success">−{formatMoney(newYearOff, currency)}</span>
+              </div>
+            )}
+
             {creator && creatorOff > 0 && (
               <div className="flex items-start justify-between gap-2 text-sm">
                 <span className="min-w-0 text-success">
@@ -155,7 +169,7 @@ export function CheckoutModal(props: {
             {bfBonus > 0 && (
               <div className="flex items-start justify-between gap-2 text-sm">
                 <span className="min-w-0 text-success">
-                  Black Friday bonus: +{bfBonus.toLocaleString("en-IN")} Clip Minutes
+                  {BF_COPY.label} bonus: +{bfBonus.toLocaleString("en-IN")} Clip Minutes
                   <span className="block text-xs text-fg-subtle">
                     {(plan.monthlyMinutes ?? 0) + bfBonus} in month 1 · {trial ? "added with your first payment" : "added with this payment"}
                   </span>

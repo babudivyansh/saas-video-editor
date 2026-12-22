@@ -16,6 +16,8 @@ import Link from "next/link";
 import { TIER_LABEL } from "@/lib/plans/tiers";
 import { formatMoney, type Currency } from "@/lib/currency-shared";
 import { minorUnits, type DisplayPlan } from "@/lib/plans/display";
+import { BF_COPY } from "@/app/components/campaign/BlackFriday";
+import { NEW_YEAR, newYearDiscountMinor, newYearOfferApplies } from "@/lib/campaigns/new-year";
 
 const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
@@ -81,8 +83,14 @@ export function ConfirmPlanDialog({
   }, []);
 
   const price = formatMoney(minorUnits(plan, currency), currency);
-  const creatorOff = creatorDiscount ? Math.round((minorUnits(plan, currency) * creatorDiscount.pct) / 100) : 0;
-  const dueNow = formatMoney(minorUnits(plan, currency) - creatorOff, currency);
+  // New Year Sale: mirrors the server's newYearOfferFor() (yearly, INR, no
+  // trial here). Razorpay takes one offer, so it and the creator discount
+  // never stack — the caller already drops the creator one when this applies.
+  const newYearOff = newYearOfferApplies({ intervalMonths: plan.intervalMonths ?? 1, currency, trial: false })
+    ? newYearDiscountMinor(minorUnits(plan, currency))
+    : 0;
+  const creatorOff = creatorDiscount && !newYearOff ? Math.round((minorUnits(plan, currency) * creatorDiscount.pct) / 100) : 0;
+  const dueNow = formatMoney(minorUnits(plan, currency) - creatorOff - newYearOff, currency);
   const yearly = (plan.intervalMonths ?? 1) > 1;
   const options = [...plans].sort(
     (a, b) => (a.intervalMonths ?? 1) - (b.intervalMonths ?? 1) || minorUnits(a, currency) - minorUnits(b, currency),
@@ -149,6 +157,16 @@ export function ConfirmPlanDialog({
           <span className="flex-shrink-0 whitespace-nowrap font-semibold text-fg">{price}<span className="font-normal text-fg-subtle">{yearly ? " / year" : " / month"}</span></span>
         </div>
 
+        {newYearOff > 0 && (
+          <div className="mt-2 flex items-center justify-between gap-3 rounded-xl border border-tint-emerald-border bg-tint-emerald px-3.5 py-2.5 text-sm">
+            <span className="text-success">
+              {NEW_YEAR.label} · extra {NEW_YEAR.extraPct}% off
+              <span className="block text-xs text-fg-subtle">First yearly payment · applied automatically</span>
+            </span>
+            <span className="flex-shrink-0 whitespace-nowrap font-semibold text-success">−{formatMoney(newYearOff, currency)}</span>
+          </div>
+        )}
+
         {creatorDiscount && creatorOff > 0 && (
           <div className="mt-2 flex items-center justify-between gap-3 rounded-xl border border-tint-emerald-border bg-tint-emerald px-3.5 py-2.5 text-sm">
             <span className="text-success">
@@ -162,7 +180,7 @@ export function ConfirmPlanDialog({
         {bfBonusMinutes > 0 && (
           <div className="mt-2 flex items-center justify-between gap-3 rounded-xl border border-tint-emerald-border bg-tint-emerald px-3.5 py-2.5 text-sm">
             <span className="text-success">
-              Black Friday bonus: +{bfBonusMinutes.toLocaleString("en-IN")} Clip Minutes
+              {BF_COPY.label} bonus: +{bfBonusMinutes.toLocaleString("en-IN")} Clip Minutes
               <span className="block text-xs text-fg-subtle">Month 1 doubled · added with this payment</span>
             </span>
             <span className="flex-shrink-0 whitespace-nowrap font-semibold text-success">2×</span>

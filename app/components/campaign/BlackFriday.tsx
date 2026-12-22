@@ -1,12 +1,12 @@
 "use client";
 
-// Shared client pieces for the Black Friday 2026 offer (lib/campaigns/
+// Shared client pieces for the 2× Clip Minutes sales (Black Friday, Christmas) (lib/campaigns/
 // black-friday.ts): the live-window hook every surface keys off, the "2×" tag,
 // and the copy, worded once. Dark emerald system only — no campaign palette.
 
 import { useEffect, useState } from "react";
 import { useOptionalAuthUser } from "@/app/components/AuthContext";
-import { BLACK_FRIDAY, bfPackBonus, bfPlanBonus, blackFridayPhase, hasRunningPaidPlan, type BlackFridayPhase } from "@/lib/campaigns/black-friday";
+import { bfPackBonus, bfPlanBonus, blackFridayPhase, currentMinutesSale, hasRunningPaidPlan, type BlackFridayPhase } from "@/lib/campaigns/black-friday";
 
 /** Campaign phase, re-checked every 30s so a page left open across the
  *  opening (or the close on 30 Nov) switches by itself.
@@ -52,19 +52,23 @@ export function bfPlanEligibleFor(user: { subscriptionEndsAt?: string | null; tr
   });
 }
 
+/** The copy for the 2× minutes sale being shown (Black Friday or Christmas,
+ *  lib/campaigns/black-friday.ts). Getters, so the name and end date follow
+ *  the clock: the live sale, or in an admin preview the next one. */
 export const BF_COPY = {
-  label: "Black Friday",
-  packTag: "2× Black Friday",
+  get label() { return currentMinutesSale().label; },
+  get packTag() { return `2× ${currentMinutesSale().label}`; },
   // Only Clip Minutes double; credits do not, so the tag says which.
   planTag: "2× minutes, month 1",
-  ticker: `Black Friday: 2× Clip Minutes on every pack and plan · ends ${BLACK_FRIDAY.endLabel}`,
-  packs: `Packs are 2× until ${BLACK_FRIDAY.endLabel}`,
-  trial: `Subscribe before ${BLACK_FRIDAY.endLabel} and your first month's minutes are doubled`,
+  get ticker() { const s = currentMinutesSale(); return `${s.label}: 2× Clip Minutes on every pack and plan · ends ${s.endLabel}`; },
+  get packs() { return `Packs are 2× until ${currentMinutesSale().endLabel}`; },
+  get trial() { return `Subscribe before ${currentMinutesSale().endLabel} and your first month's minutes are doubled`; },
+  get endLabel() { return currentMinutesSale().endLabel; },
   /** "800 Clip Minutes in month 1, then 400/mo" */
   monthOne: (monthlyMinutes: number) =>
     `${(monthlyMinutes + bfPlanBonus(monthlyMinutes)).toLocaleString("en-IN")} Clip Minutes in month 1, then ${monthlyMinutes.toLocaleString("en-IN")}/mo`,
   packTotal: (packMinutes: number) => packMinutes + bfPackBonus(packMinutes),
-} as const;
+};
 
 /** Small "2× …" pill. Lime on near-black, the system's accent. */
 export function BfTag({ children = BF_COPY.packTag, className = "" }: { children?: React.ReactNode; className?: string }) {

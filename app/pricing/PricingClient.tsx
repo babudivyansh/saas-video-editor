@@ -30,7 +30,8 @@ import { CompareTable } from "./_components/CompareTable";
 import { CheckoutModal } from "./_components/CheckoutModal";
 import { useCreatorDiscount } from "@/app/components/billing/useCreatorDiscount";
 import PricingOfferRibbon from "@/app/components/campaign/PricingOfferRibbon";
-import { bfPlanEligibleFor, useBlackFridayLive } from "@/app/components/campaign/BlackFriday";
+import { NewYearPricingBox } from "@/app/components/campaign/NewYear";
+import { BF_COPY, bfPlanEligibleFor, useBlackFridayLive } from "@/app/components/campaign/BlackFriday";
 import { bfPackBonus, bfPlanBonus } from "@/lib/campaigns/black-friday";
 import type { DbPlan, ToolCost } from "./_components/types";
 import { GST_RATE_PERCENT } from "@/lib/invoice/seller";
@@ -165,8 +166,8 @@ function PricingPageInner({ initialPlans }: { initialPlans: DbPlan[] }) {
       showToast(
         bonus > 0
           ? params.get("kind") === "plan"
-            ? `Payment successful! Your first month has ${total.toLocaleString("en-IN")} Clip Minutes, including +${bonus.toLocaleString("en-IN")} Black Friday bonus.`
-            : `Payment successful! ${total.toLocaleString("en-IN")} Clip Minutes are on their way, including +${bonus.toLocaleString("en-IN")} Black Friday bonus.`
+            ? `Payment successful! Your first month has ${total.toLocaleString("en-IN")} Clip Minutes, including +${bonus.toLocaleString("en-IN")} ${BF_COPY.label} bonus.`
+            : `Payment successful! ${total.toLocaleString("en-IN")} Clip Minutes are on their way, including +${bonus.toLocaleString("en-IN")} ${BF_COPY.label} bonus.`
           : "Payment successful! Credits will appear in your account shortly.",
       );
       window.history.replaceState({}, "", "/pricing");
@@ -273,6 +274,8 @@ function PricingPageInner({ initialPlans }: { initialPlans: DbPlan[] }) {
 
       {/* Diwali 2026 offer — nothing outside 8–15 Nov. */}
       <PricingOfferRibbon term={term} onTerm={setTerm} currency={currency} />
+      {/* New Year Sale — 27 Dec to 5 Jan, once its Razorpay offer is set. */}
+      <NewYearPricingBox term={term} onTerm={setTerm} currency={currency} />
 
       {/* ── Plans ── */}
       <section id="plans" className="mx-auto relative mt-12 w-full scroll-mt-24 max-w-[80rem] px-4 md:px-10 sm:mt-14">

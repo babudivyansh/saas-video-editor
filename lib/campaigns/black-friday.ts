@@ -39,11 +39,56 @@ export const BLACK_FRIDAY = {
   endLabelLong: "30 Nov 2026, 11:59 PM IST",
 } as const;
 
+/** Christmas Sale 2026 — the same 2× Clip Minutes offer, run again on the
+ *  same code path (packs doubled; a new plan's month 1 doubled). It hands over
+ *  to the New Year Sale (lib/campaigns/new-year.ts) at midnight IST on 27 Dec. */
+export const CHRISTMAS = {
+  /** 23 Dec 2026, 00:00 IST. */
+  startsAt: Date.parse("2026-12-23T00:00:00+05:30"),
+  /** 26 Dec 2026, 23:59:59 IST. */
+  endsAt: Date.parse("2026-12-26T23:59:59+05:30"),
+  packBonusPct: 100,
+  planBonusPct: 100,
+  code: "XMAS26",
+  endLabel: "26 Dec",
+  endLabelLong: "26 Dec 2026, 11:59 PM IST",
+} as const;
+
+/** A 2× Clip Minutes sale window, and the name shoppers see for it. */
+export interface MinutesSale {
+  code: string;
+  label: string;
+  startsAt: number;
+  endsAt: number;
+  endLabel: string;
+  endLabelLong: string;
+}
+
+/** Every 2× minutes sale, in date order. The notes key (`bf26`), the note
+ *  values and the ledger reasons are shared: the plan bonus stays once per
+ *  account across all of them, which is what "new plans" means. */
+export const MINUTES_SALES: readonly MinutesSale[] = [
+  { ...BLACK_FRIDAY, label: "Black Friday" },
+  { ...CHRISTMAS, label: "Christmas" },
+];
+
+/** The sale running at `now`, if any. */
+export function liveMinutesSale(now: number = Date.now()): MinutesSale | null {
+  return MINUTES_SALES.find((s) => now >= s.startsAt && now <= s.endsAt) ?? null;
+}
+
+/** The sale the copy talks about: the live one, else the next one (what an
+ *  admin preview shows), else the last one. */
+export function currentMinutesSale(now: number = Date.now()): MinutesSale {
+  return liveMinutesSale(now) ?? MINUTES_SALES.find((s) => s.startsAt > now) ?? MINUTES_SALES[MINUTES_SALES.length - 1];
+}
+
 export type BlackFridayPhase = "before" | "live" | "over";
 
+/** "live" while ANY 2× minutes sale is running (Black Friday or Christmas). */
 export function blackFridayPhase(now: number = Date.now()): BlackFridayPhase {
+  if (liveMinutesSale(now)) return "live";
   if (now < BLACK_FRIDAY.startsAt) return "before";
-  if (now <= BLACK_FRIDAY.endsAt) return "live";
   return "over";
 }
 
