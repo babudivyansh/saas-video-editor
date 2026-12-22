@@ -6,6 +6,7 @@ import { Tooltip } from "@/app/components/ui/Tooltip";
 import { useReviewPromptTrigger } from "@/app/components/reviews/ReviewPromptProvider";
 import { Button } from "@/app/components/ui/Button";
 import { ToolWorkspace, ToolBadge, ToolField, CostRow, StageEmpty } from "@/app/components/tools/ToolWorkspace";
+import { useStepHistory } from "@/app/hooks/useStepHistory";
 
 function IcInfo() {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" className="w-3.5 h-3.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>;
@@ -102,6 +103,16 @@ export default function BrainstormerTool() {
   };
 
   const canGenerate = topic.trim().length > 0 && stage !== "loading";
+
+  // Browser Back from the ideas returns to the empty form instead of
+  // leaving the tool. A request in flight can't be stepped back from.
+  const brainstormStep = stage === "loading" || stage === "done" ? 1 : 0;
+  useStepHistory(brainstormStep, (target) => {
+    if (stage === "loading" || target > brainstormStep) return false;
+    setStage("idle");
+    setIdeas([]);
+    setErrorMsg("");
+  });
 
   const handleGenerate = async () => {
     if (!canGenerate) return;

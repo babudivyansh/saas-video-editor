@@ -6,6 +6,7 @@ import { useReviewPromptTrigger } from "@/app/components/reviews/ReviewPromptPro
 import { Button } from "@/app/components/ui/Button";
 import { FREE_TOOL_DAILY_CAPS } from "@/lib/free-tools";
 import { ToolWorkspace, ToolBadge, ToolField, CostRow, Segmented, StageEmpty } from "@/app/components/tools/ToolWorkspace";
+import { useStepHistory } from "@/app/hooks/useStepHistory";
 
 // The YouTube and Instagram downloader pages (2026-10-14 tools audit). They
 // were two near-identical copies; Instagram buffered the whole download inside
@@ -117,6 +118,16 @@ export default function DownloaderTool(props: DownloaderToolProps) {
   const [history, setHistory] = useState<{ id: string; title: string; label: string }[]>([]);
   const submittingRef = useRef(false);
   const downloadedForJobId = useRef<string | null>(null);
+
+  const downloadBusy = job.status === "processing";
+  // Browser Back from the loaded video's formats returns to the link box
+  // instead of leaving the tool. Not while a download is being prepared.
+  useStepHistory(info ? 1 : 0, (target) => {
+    if (downloadBusy || target > (info ? 1 : 0)) return false;
+    setInfo(null);
+    setQuality(null);
+    setError("");
+  });
 
   async function fetchInfo() {
     const trimmed = url.trim();

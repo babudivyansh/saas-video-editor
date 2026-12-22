@@ -19,6 +19,7 @@ import { quote, FREE_DAILY_EDITS, PHOTO_EDIT_ACTIONS, type PhotoEditAction } fro
 import { EXPAND_RATIOS, type ExpandRatio } from "@/lib/photo-edit/ratios";
 import { downloadFile } from "@/lib/download-file";
 import { planTagLabel } from "@/lib/plans/tiers";
+import { useStepHistory } from "@/app/hooks/useStepHistory";
 
 // Photo Edit workspace. One photo, a chain of versions: every edit applies to
 // the version on screen and adds a new one, which the strip below lets the user
@@ -109,6 +110,17 @@ export default function PhotoEditTool() {
 
   const working = job.status === "processing";
   const active = versions[current] ?? null;
+
+  // Browser Back walks back through the versions you've viewed, then to
+  // the empty picker, instead of leaving the tool. Step = version shown + 1.
+  // Versions stay (they're saved in Assets); only the view moves.
+  const versionStep = versions.length ? current + 1 : 0;
+  useStepHistory(versionStep, (target) => {
+    if (working) return false;
+    if (target === 0) { setVersions([]); setCurrent(0); return; }
+    if (target > versions.length) return false;
+    setCurrent(target - 1);
+  });
   const parent = active && active.parent != null ? versions[active.parent] : null;
 
   const pickableModels = useMemo(() => EDIT_MODELS.filter((m) => overrides[m.id]?.enabled !== false), [overrides]);

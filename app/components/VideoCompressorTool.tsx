@@ -7,6 +7,7 @@ import { useAuth } from "@/app/components/AuthContext";
 import { useModKey } from "./useModKey";
 import { Button } from "@/app/components/ui/Button";
 import { ToolWorkspace, ToolBadge, ToolField, CostRow, FileDrop, OptionCards, StageEmpty, StageProgress } from "@/app/components/tools/ToolWorkspace";
+import { useToolSteps } from "@/app/hooks/useStepHistory";
 
 interface QualityOption {
   id: string;
@@ -214,6 +215,16 @@ export default function VideoCompressorTool() {
 
   const canSubmit = stage === "ready" || stage === "error";
   const busy = stage === "processing";
+
+  // Browser Back steps back through the tool (result → settings → empty)
+  // instead of leaving it.
+  useToolSteps({
+    hasInput: !!file,
+    hasResult: job.status !== "idle",
+    busy,
+    clearInput: clearFile,
+    clearResult: () => { compressAgain(); },
+  });
   const locked = stage === "processing" || stage === "done";
   const qualityLabel = QUALITY_OPTIONS.find(q => q.id === quality)?.label ?? quality;
 

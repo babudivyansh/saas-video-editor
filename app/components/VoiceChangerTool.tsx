@@ -9,6 +9,7 @@ import VoiceLibraryPicker, { VoiceAvatar, voiceLanguageLabel } from "@/app/compo
 import { useUploadEntitlement } from "@/app/hooks/useUploadEntitlement";
 import { Button } from "@/app/components/ui/Button";
 import { ToolWorkspace, ToolBadge, ToolField, CostRow, FileDrop, StageEmpty, StageProgress, RecentResults } from "@/app/components/tools/ToolWorkspace";
+import { useToolSteps } from "@/app/hooks/useStepHistory";
 
 // Priced by length since 2026-09-26 — the route charges voiceFxCredits(duration).
 const VOICE_CHANGER_RATE = AUDIO_RATE_LABEL["voice-changer"];
@@ -166,6 +167,16 @@ export default function VoiceChangerTool() {
 
   const busy = job.status === "processing";
   const done = job.status === "done" && !!downloadUrl;
+
+  // Browser Back steps back through the tool (result → settings → empty)
+  // instead of leaving it.
+  useToolSteps({
+    hasInput: !!audioFile,
+    hasResult: job.status !== "idle",
+    busy,
+    clearInput: () => { setAudioFile(null); setPickError(""); job.reset(); if (downloadUrl) { URL.revokeObjectURL(downloadUrl); setDownloadUrl(null); } },
+    clearResult: () => { job.reset(); if (downloadUrl) { URL.revokeObjectURL(downloadUrl); setDownloadUrl(null); } },
+  });
 
   return (
     <>

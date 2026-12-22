@@ -10,6 +10,7 @@ import { ToolPlanGate, useToolAccess } from "@/app/components/ToolPlanGate";
 import { Button } from "@/app/components/ui/Button";
 import { ToolWorkspace, ToolBadge, ToolField, CostRow, FileDrop, OptionCards, Segmented, StageEmpty, StageProgress, RecentResults } from "@/app/components/tools/ToolWorkspace";
 import { RegionPicker, type FractionBox } from "@/app/components/tools/RegionPicker";
+import { useToolSteps } from "@/app/hooks/useStepHistory";
 
 type Capabilities = Record<SubtitleRemoverMode, boolean>;
 
@@ -208,6 +209,16 @@ export default function SubtitleRemoverTool() {
 
   const isComplete = job.status === "done";
   const busy = job.status === "processing";
+
+  // Browser Back steps back through the tool (result → settings → empty)
+  // instead of leaving it.
+  useToolSteps({
+    hasInput: !!file,
+    hasResult: job.status !== "idle",
+    busy,
+    clearInput: removeFile,
+    clearResult: () => { job.reset(); if (downloadUrl) { URL.revokeObjectURL(downloadUrl); setDownloadUrl(null); } setCompareView("after"); },
+  });
   const fmtLen = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
   const regionsDetected = typeof job.meta?.regionsDetected === "number" ? job.meta.regionsDetected : null;
   const resultNote = regionsDetected == null || regionsDetected < 0

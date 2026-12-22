@@ -4,6 +4,7 @@ import { useAuth } from "@/app/components/AuthContext";
 import { useJobPolling } from "./useJobPolling";
 import { useReviewPromptTrigger } from "@/app/components/reviews/ReviewPromptProvider";
 import { useUploadEntitlement } from "@/app/hooks/useUploadEntitlement";
+import { useToolSteps } from "@/app/hooks/useStepHistory";
 import { Button } from "@/app/components/ui/Button";
 import { ToolWorkspace, ToolBadge, ToolField, CostRow, FileDrop, Segmented, StageEmpty, StageProgress, RecentResults } from "@/app/components/tools/ToolWorkspace";
 
@@ -188,6 +189,18 @@ export default function BackgroundRemoverTool() {
   const busy = stage === "processing";
   const done = stage === "done" && !!resultUrl;
   const bgFill = BACKGROUNDS.find(([v]) => v === background)?.[2] ?? null;
+
+  useToolSteps({
+    hasInput: !!file,
+    hasResult: job.status !== "idle",
+    busy,
+    clearInput: clearFile,
+    clearResult: () => {
+      job.reset();
+      if (resultUrl) { URL.revokeObjectURL(resultUrl); setResultUrl(null); }
+      setCompareView("after");
+    },
+  });
 
   return (
     <ToolWorkspace
