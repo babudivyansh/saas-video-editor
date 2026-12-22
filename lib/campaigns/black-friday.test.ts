@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   BLACK_FRIDAY, BF26_PLAN_NOTE, bfPackBonus, bfPackBonusApplies, bfPlanBonus, bfPlanBonusAppliesAtCheckout,
-  bfPlanBonusEligibleAtCharge, blackFridayPhase, hasRunningPaidPlan,
+  bfPlanBonusEligibleAtCharge, blackFridayPhase, hasRunningPaidPlan, CHRISTMAS, currentMinutesSale, liveMinutesSale,
 } from "./black-friday";
 
 const BEFORE = Date.parse("2026-11-24T16:59:59+05:30");
@@ -98,5 +98,33 @@ describe("plans — eligibility at the first charge (trial carry-over)", () => {
     expect(bfPlanBonus(400)).toBe(400);
     expect(bfPlanBonus(1000)).toBe(1000);
     expect(bfPlanBonus(0)).toBe(0);
+  });
+});
+
+describe("Christmas 2026 — same 2× offer, its own window", () => {
+  const XMAS_OPEN = Date.parse("2026-12-23T00:00:00+05:30");
+  const XMAS_LAST = Date.parse("2026-12-26T23:59:59+05:30");
+  const fresh = { kind: "subscription", subscriptionEndsAt: null, trialEndsAt: null };
+
+  it("is live 23 Dec 00:00 → 26 Dec 23:59:59 IST and nowhere around it", () => {
+    expect(blackFridayPhase(XMAS_OPEN - 1000)).toBe("over");
+    expect(blackFridayPhase(XMAS_OPEN)).toBe("live");
+    expect(blackFridayPhase(XMAS_LAST)).toBe("live");
+    expect(blackFridayPhase(XMAS_LAST + 1000)).toBe("over");
+  });
+
+  it("doubles packs and stamps new plans inside the window", () => {
+    expect(bfPackBonusApplies("minute_pack", XMAS_OPEN)).toBe(true);
+    expect(bfPackBonusApplies("minute_pack", XMAS_LAST + 1000)).toBe(false);
+    expect(bfPlanBonusAppliesAtCheckout(fresh, XMAS_LAST)).toBe(true);
+    expect(bfPlanBonusAppliesAtCheckout(fresh, XMAS_LAST + 1000)).toBe(false);
+  });
+
+  it("names the live sale, and the next one between sales (admin preview)", () => {
+    expect(liveMinutesSale(XMAS_OPEN)?.code).toBe(CHRISTMAS.code);
+    expect(liveMinutesSale(OPEN)?.code).toBe(BLACK_FRIDAY.code);
+    expect(liveMinutesSale(AFTER)).toBeNull();
+    expect(currentMinutesSale(AFTER).label).toBe("Christmas");
+    expect(currentMinutesSale(XMAS_LAST + DAY).label).toBe("Christmas");
   });
 });

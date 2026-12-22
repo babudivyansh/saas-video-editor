@@ -8,13 +8,14 @@ import Link from "next/link";
 import { DIWALI } from "@/lib/campaigns/diwali";
 import { Diya, Marquee, OFFER_COPY, Toran, useDiwaliOffers, useDiwaliPhase, useDismissed } from "./DiwaliDecor";
 import { BF_COPY, useBlackFridayLive } from "./BlackFriday";
+import { NewYearTicker, useNewYearLive } from "./NewYear";
 import { AUTOPILOT } from "@/lib/campaigns/autopilot";
 
 /** Height the ticker adds to the header, px. Keep in sync with the markup. */
 export const SITE_TICKER_HEIGHT = 40;
 
 const DISMISS_KEY = "clipiro:diwali26:site-ticker";
-const BF_DISMISS_KEY = "clipiro:bf26:site-ticker";
+const BF_DISMISS_KEY = "clipiro:minutes-sale:site-ticker";
 // Its own key per stage, so people who closed "Coming soon" still see "New" at launch.
 const AUTOPILOT_DISMISS_KEY = AUTOPILOT.live ? "clipiro:autopilot-live:site-ticker" : "clipiro:autopilot-soon:site-ticker";
 
@@ -30,7 +31,11 @@ export function useSiteTicker(): { visible: boolean; dismiss: () => void } {
   const [dismissed, dismiss] = useDismissed(DISMISS_KEY, "session", false);
   // Between seasonal offers the bar announces Clipiro Autopilot (Coming soon, then New).
   const [apDismissed, apDismiss] = useDismissed(AUTOPILOT_DISMISS_KEY, "session", false);
+  // New Year Sale (27 Dec - 5 Jan IST), its own dismissal.
+  const nyLive = useNewYearLive();
+  const [nyDismissed, nyDismiss] = useDismissed("clipiro:ny26:site-ticker", "session", false);
   if (bfLive) return { visible: !bfDismissed, dismiss: bfDismiss };
+  if (nyLive) return { visible: !nyDismissed, dismiss: nyDismiss };
   if (phase === "over") return { visible: !apDismissed, dismiss: apDismiss };
   return { visible: !dismissed, dismiss };
 }
@@ -77,7 +82,7 @@ function BlackFridayTicker({ onDismiss }: { onDismiss: () => void }) {
   const items = [BF_COPY.ticker, "Applied automatically · no code needed"];
   const row = [...items, ...items, ...items, ...items];
   return (
-    <div role="region" aria-label="Black Friday offer" className="relative flex h-10 items-center border-b border-line bg-surface-1 font-sans">
+    <div role="region" aria-label={`${BF_COPY.label} offer`} className="relative flex h-10 items-center border-b border-line bg-surface-1 font-sans">
       <style>{`html{scroll-padding-top:${SITE_TICKER_HEIGHT}px}`}</style>
       <span className="flex h-full shrink-0 items-center bg-primary px-3 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-on-primary">
         2× {BF_COPY.label}
@@ -112,8 +117,10 @@ function BlackFridayTicker({ onDismiss }: { onDismiss: () => void }) {
 
 export default function SiteLaunchTicker({ onDismiss }: { onDismiss: () => void }) {
   const bfLive = useBlackFridayLive();
+  const nyLive = useNewYearLive();
   const { phase } = useDiwaliPhase();
   if (bfLive) return <BlackFridayTicker onDismiss={onDismiss} />;
+  if (nyLive) return <NewYearTicker onDismiss={onDismiss} />;
   if (phase === "over") return <AutopilotTicker onDismiss={onDismiss} />;
   return <DiwaliTicker onDismiss={onDismiss} />;
 }

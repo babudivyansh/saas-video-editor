@@ -8,11 +8,12 @@ import { useBillingOverlay } from "@/app/components/billing/BillingOverlayContex
 import { DIWALI } from "@/lib/campaigns/diwali";
 import { Diya, Marquee, OFFER_COPY, Sparkle, useDiwaliOffers, useDismissed } from "./DiwaliDecor";
 import { BF_COPY, useBlackFridayLive } from "./BlackFriday";
-import { BLACK_FRIDAY } from "@/lib/campaigns/black-friday";
+import { currentMinutesSale } from "@/lib/campaigns/black-friday";
+import { NewYearStrip, useNewYearLive } from "./NewYear";
 
 /** Black Friday 2026 (24 Nov 5 PM - 30 Nov IST): same strip, dark emerald system. */
 function BlackFridayStrip() {
-  const [dismissed, dismiss] = useDismissed("clipiro:bf26:dash-strip");
+  const [dismissed, dismiss] = useDismissed(`clipiro:${currentMinutesSale().code.toLowerCase()}:dash-strip`);
   const { openBilling } = useBillingOverlay();
   if (dismissed) return null;
   const items = [
@@ -20,14 +21,14 @@ function BlackFridayStrip() {
     { text: "Packs: double the minutes, same price", cls: "" },
     { text: "New plans: first month of minutes doubled", cls: "" },
     { text: "Applied automatically · no code needed", cls: "" },
-    { text: `Ends ${BLACK_FRIDAY.endLabel}`, cls: "font-bold text-fg" },
+    { text: `Ends ${BF_COPY.endLabel}`, cls: "font-bold text-fg" },
   ];
   const row = [...items, ...items, ...items];
   return (
-    <div role="region" aria-label="Black Friday offer" className="relative flex h-12 shrink-0 items-center overflow-hidden border-b border-line bg-surface-1 font-sans">
+    <div role="region" aria-label={`${BF_COPY.label} offer`} className="relative flex h-12 shrink-0 items-center overflow-hidden border-b border-line bg-surface-1 font-sans">
       <div className="relative z-[1] flex h-full items-center bg-primary pl-4 pr-3 font-mono text-xs font-semibold uppercase tracking-[0.08em] text-on-primary whitespace-nowrap sm:pl-5">
         <span className="hidden sm:inline">2× {BF_COPY.label}</span>
-        <span className="sm:hidden">2× BF</span>
+        <span className="sm:hidden">2× min</span>
       </div>
       <Marquee duration={40} className="min-w-0 flex-1">
         {row.map((t, i) => (
@@ -60,7 +61,10 @@ function BlackFridayStrip() {
 
 export default function DashboardOfferStrip() {
   const bfLive = useBlackFridayLive();
-  return bfLive ? <BlackFridayStrip /> : <DiwaliStrip />;
+  const nyLive = useNewYearLive();
+  if (bfLive) return <BlackFridayStrip />;
+  if (nyLive) return <NewYearStrip />;
+  return <DiwaliStrip />;
 }
 
 function DiwaliStrip() {

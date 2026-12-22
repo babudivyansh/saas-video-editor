@@ -16,8 +16,9 @@ import { recordFunnelEvent } from "@/lib/user-events";
 import { isUpgradePlacement } from "@/lib/conversion";
 import { DIWALI, DIWALI_MONTHLY_BONUS_NOTE, diwaliDiscountMinor, diwaliMonthlyBonusApplies, diwaliOfferFor } from "@/lib/campaigns/diwali";
 import { creatorDiscountFor, creatorDiscountMinor } from "@/lib/creator-program";
+import { NEW_YEAR, newYearDiscountMinor, newYearOfferFor } from "@/lib/campaigns/new-year";
 import {
-  BLACK_FRIDAY, BF26_PACK_NOTE, BF26_PLAN_NOTE, bfPackBonus, bfPackBonusApplies, bfPlanBonus, bfPlanBonusAppliesAtCheckout,
+  currentMinutesSale, BF26_PACK_NOTE, BF26_PLAN_NOTE, bfPackBonus, bfPackBonusApplies, bfPlanBonus, bfPlanBonusAppliesAtCheckout,
 } from "@/lib/campaigns/black-friday";
 
 // How long one open coupon checkout blocks a second one for the same user.
@@ -68,8 +69,8 @@ async function handlePOST(req: NextRequest) {
     });
   }
   const bfNotes: Record<string, string> = bfPack
-    ? { bf26: BF26_PACK_NOTE, bfCampaign: BLACK_FRIDAY.code }
-    : bfPlan ? { bf26: BF26_PLAN_NOTE, bfCampaign: BLACK_FRIDAY.code } : {};
+    ? { bf26: BF26_PACK_NOTE, bfCampaign: currentMinutesSale().code }
+    : bfPlan ? { bf26: BF26_PLAN_NOTE, bfCampaign: currentMinutesSale().code } : {};
   // What the checkout modal shows as "Black Friday bonus: +N Clip Minutes".
   const bfBonusMinutes = bfPack ? bfPackBonus(basePlan.minutes ?? 0) : bfPlan ? bfPlanBonus(basePlan.monthlyMinutes ?? 0) : 0;
 
@@ -275,14 +276,22 @@ async function handlePOST(req: NextRequest) {
       currency,
       trial: wantsTrial,
     });
+    // New Year Sale (lib/campaigns/new-year.ts): the same mechanism, 27 Dec –
+    // 5 Jan, extra 20% off a yearly INR subscription's first payment.
+    const newYearOffer = diwaliOffer ? undefined : newYearOfferFor({
+      intervalMonths: basePlan.intervalMonths ?? 1,
+      currency,
+      trial: wantsTrial,
+    });
+    const campaignOffer = diwaliOffer ?? newYearOffer;
     // Creator partner discount (lib/creator-program.ts): a Razorpay Offer on
     // the referred buyer's first subscription. INR only (the offer is set up
     // in INR), not on a free trial (its first charge is deferred, as with
     // Diwali), and never stacked — Razorpay takes one offer_id, and a live
     // campaign offer wins.
-    const creator = !diwaliOffer && currency === "INR" && !wantsTrial ? await creatorDiscountFor(auth.userId) : null;
+    const creator = !campaignOffer && currency === "INR" && !wantsTrial ? await creatorDiscountFor(auth.userId) : null;
     const creatorOffer = creator?.razorpayOfferId;
-    const offerToApply = diwaliOffer ?? creatorOffer;
+    const offerToApply = campaignOffer ?? creatorOffer;
     const diwaliMonthlyBonus = diwaliMonthlyBonusApplies({ intervalMonths: basePlan.intervalMonths ?? 1 });
 
     const createSubscriptionRaw = (planId: string, offerId?: string) => razorpay.subscriptions.create({
@@ -310,6 +319,7 @@ async function handlePOST(req: NextRequest) {
           // trial start / activation so "first charge" lines quote it.
           currency,
           ...(offerId && offerId === diwaliOffer ? { campaign: DIWALI.code, offerId } : {}),
+          ...(offerId && offerId === newYearOffer ? { campaign: NEW_YEAR.code, offerId } : {}),
           ...(offerId && offerId === creatorOffer && creator ? { campaign: "creator", offerId, creatorAffiliateId: creator.affiliateId } : {}),
           // Monthly plans bought 8–15 Nov: the first charge adds a bonus
           // (lib/fulfillment.ts). Stamped here so the window is judged at
@@ -337,7 +347,7 @@ async function handlePOST(req: NextRequest) {
         const plain = await createSubscriptionRaw(planId);
         logger.error(
           "billing/checkout",
-          `${offerToApply === diwaliOffer ? "Diwali" : "Creator"} offer ${offerToApply} refused for ${basePlan.slug} — charging full price: ${describeRazorpayError(e)}`,
+          `${offerToApply === diwaliOffer ? "Diwali" : offerToApply === newYearOffer ? "New Year" : "Creator"} offer ${offerToApply} refused for ${basePlan.slug} — charging full price: ${describeRazorpayError(e)}`,
           e,
         );
         return plain;
@@ -386,7 +396,9 @@ async function handlePOST(req: NextRequest) {
       ? 0
       : offerToApply === creatorOffer && creator
         ? creatorDiscountMinor(amountToCharge, creator.discountPct)
-        : diwaliDiscountMinor(amountToCharge);
+        : offerToApply === newYearOffer
+          ? newYearDiscountMinor(amountToCharge)
+          : diwaliDiscountMinor(amountToCharge);
     const firstChargeMinor = wantsTrial ? 0 : amountToCharge - offerDiscountMinor;
 
     return NextResponse.json({

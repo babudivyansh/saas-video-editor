@@ -14,6 +14,7 @@ import { PlanCard } from "@/app/components/billing/PlanCard";
 import { ConfirmPlanDialog } from "@/app/components/billing/ConfirmPlanDialog";
 import { useCreatorDiscount, creatorDiscountApplies } from "@/app/components/billing/useCreatorDiscount";
 import { diwaliOfferApplies } from "@/lib/campaigns/diwali";
+import { newYearOfferApplies } from "@/lib/campaigns/new-year";
 import { bfPlanBonus } from "@/lib/campaigns/black-friday";
 import { BF_COPY, BfTag, bfPlanEligibleFor, useBlackFridayLive } from "@/app/components/campaign/BlackFriday";
 import {
@@ -214,7 +215,9 @@ export function PlansModal({ onPurchaseSuccess, resumeFromPeriodEnd = false, onM
               creatorDiscountApplies({
                 currency,
                 trial: false,
-                otherOffer: diwaliOfferApplies({ intervalMonths: checkoutPlan.intervalMonths ?? 1, currency, trial: false }),
+                otherOffer:
+                  diwaliOfferApplies({ intervalMonths: checkoutPlan.intervalMonths ?? 1, currency, trial: false }) ||
+                  newYearOfferApplies({ intervalMonths: checkoutPlan.intervalMonths ?? 1, currency, trial: false }),
               })
                 ? creatorDiscount
                 : null
