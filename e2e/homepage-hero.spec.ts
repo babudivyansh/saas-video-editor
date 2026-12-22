@@ -37,6 +37,8 @@ test.describe("homepage hero carousel", () => {
     await expect(panel.getByRole("button")).toHaveCount(0);
     await expect(panel.locator('video[src$="/cr1-long.mp4"]')).toHaveCount(1);
 
+    // It plays only while on screen, and a sale banner above can push it off.
+    await panel.scrollIntoViewIfNeeded();
     // The next round (and its long video) comes on its own, every 4 s.
     await expect(panel.locator('video[src$="/cr2-long.mp4"]')).toHaveCount(1, { timeout: 8_000 });
 

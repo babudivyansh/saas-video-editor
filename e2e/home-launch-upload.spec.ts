@@ -62,6 +62,18 @@ async function mockRun(page: Page) {
   return calls;
 }
 
+/** Clicks Upload and picks a file. The button is in the server HTML, so a click
+ *  can land before React is listening: click again until the picker opens. */
+async function pickFile(page: Page, file: string) {
+  const upload = page.getByRole("button", { name: "Upload", exact: true });
+  await expect(upload).toBeVisible({ timeout: 90_000 });
+  await expect(async () => {
+    const chooser = page.waitForEvent("filechooser", { timeout: 2_000 });
+    await Promise.all([chooser, upload.click({ timeout: 2_000 })]);
+    await (await chooser).setFiles(file);
+  }).toPass({ timeout: 25_000 });
+}
+
 test("Upload uploads on Home with a progress bar, then one click starts the run", async ({ page, baseURL }) => {
   await setup(page, baseURL);
   const calls = await mockRun(page);
@@ -75,9 +87,7 @@ test("Upload uploads on Home with a progress bar, then one click starts the run"
 
   await page.goto("/dashboard");
   await expect(page.getByRole("button", { name: "Upload", exact: true })).toBeVisible({ timeout: 90_000 });
-  const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Upload", exact: true }).click();
-  await (await chooser).setFiles(FIXTURE_61S);
+  await pickFile(page, FIXTURE_61S);
 
   // The box turns into the OpusClip-style bar: name, progress, edge light.
   await expect(page.getByText("sixty-one-seconds.mp4")).toBeVisible();
@@ -108,9 +118,7 @@ test("a video under a minute is refused before it uploads", async ({ page, baseU
   let uploads = 0;
   await page.route("**/api/upload", (r) => { uploads++; return r.fulfill(json({}, 500)); });
   await page.goto("/dashboard");
-  const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Upload", exact: true }).click({ timeout: 90_000 });
-  await (await chooser).setFiles(DEMO_30S);
+  await pickFile(page, DEMO_30S);
   await expect(page.getByRole("alert").filter({ hasText: /under a minute/ })).toBeVisible();
   expect(uploads).toBe(0);
 });
@@ -119,9 +127,7 @@ test("cancelling an upload puts the link box back", async ({ page, baseURL }) =>
   await setup(page, baseURL);
   await page.route("**/api/upload", () => new Promise(() => { /* never answers */ }));
   await page.goto("/dashboard");
-  const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Upload", exact: true }).click({ timeout: 90_000 });
-  await (await chooser).setFiles(FIXTURE_61S);
+  await pickFile(page, FIXTURE_61S);
   await page.getByRole("button", { name: "Cancel upload" }).click();
   await expect(page.getByRole("textbox", { name: "Video link" })).toBeVisible();
 });

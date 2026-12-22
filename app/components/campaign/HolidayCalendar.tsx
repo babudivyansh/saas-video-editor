@@ -71,7 +71,7 @@ export function HolidayCalendarCard({ season }: { season: HolidaySeason }) {
   return (
     <section aria-label="Gift calendar" className={`flex flex-1 flex-col gap-2 rounded-[20px] p-5 font-sans ${xmas ? `${s.exitRed} text-white` : "bg-[#ff4dc4] text-[#1c0414]"}`}>
       <b className="text-[26px] leading-tight tracking-[-0.03em]">14 days, 14 gifts</b>
-      <span className="text-sm opacity-90">{waiting ? "Today’s door is waiting for you." : `${data.opened.length} of 14 opened. The next one unlocks at midnight.`}</span>
+      <span className="text-sm opacity-90">{waiting ? "Today’s door is waiting for you." : `${data.opened.length} of 14 opened. ${today === DOORS.length - 1 ? "That was the last door." : "The next one unlocks at midnight."}`}</span>
       <button type="button" onClick={() => setOpen(true)} className={`mt-auto h-11 w-fit rounded-xl px-5 font-extrabold ${xmas ? "bg-[#ffd23f] text-[#1a1200]" : "bg-[#071006] text-white"}`}>{waiting ? "Open today’s door" : "See the calendar"}</button>
       {open && <CalendarDialog state={data} season={season} onClose={() => setOpen(false)} />}
     </section>

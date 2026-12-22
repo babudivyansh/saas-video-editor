@@ -194,43 +194,47 @@ const TREE_CLIPS = [
 ] as const;
 const LIGHTS = ["text-[#ff4d4d]", "text-[#ffd23f]", "text-[#c8ff55]", "text-[#4ea8ff]"];
 
+// Browsers shorten long decimals in the server's style="" text, and React then
+// sees a mismatch and rebuilds the page. Two decimals survive the round trip.
+const px = (n: number) => Math.round(n * 100) / 100;
+
 /** A Christmas tree made of AutoClip clip cards, with lights and a star.
  *  Drawn in a box of width 360·scale × height 470·scale. */
 export function ClipTree({ scale = 1, className = "" }: { scale?: number; className?: string }) {
-  const W = 360 * scale;
+  const W = px(360 * scale);
   const step = 82 * scale;
-  const h = 108 * scale;
+  const h = px(108 * scale);
   const w = Math.round((h * 9) / 16);
   let k = 0;
   const cards: { x: number; y: number; rot: number; src: string; score: number }[] = [];
   [1, 2, 3, 4].forEach((n, row) => {
     for (let i = 0; i < n; i++) {
       const [src, score] = TREE_CLIPS[k % TREE_CLIPS.length];
-      cards.push({ x: W / 2 - (n * step) / 2 + i * step + (step - w) / 2, y: (70 + row * 80) * scale, rot: (i - (n - 1) / 2) * 4, src, score });
+      cards.push({ x: px(W / 2 - (n * step) / 2 + i * step + (step - w) / 2), y: px((70 + row * 80) * scale), rot: (i - (n - 1) / 2) * 4, src, score });
       k++;
     }
   });
   const lights = Array.from({ length: 24 }, (_, i) => ({
-    x: W / 2 + Math.sin(i * 1.3) * (14 + i * 6.2) * scale,
-    y: (88 + i * 13.5) * scale,
+    x: px(W / 2 + Math.sin(i * 1.3) * (14 + i * 6.2) * scale),
+    y: px((88 + i * 13.5) * scale),
     c: LIGHTS[i % LIGHTS.length],
-    d: (i % 5) * 0.3,
+    d: px((i % 5) * 0.3),
   }));
   return (
-    <div aria-hidden="true" className={`pointer-events-none ${/\babsolute\b/.test(className) ? "" : "relative"} ${className}`} style={{ width: W, height: 470 * scale }}>
+    <div aria-hidden="true" className={`pointer-events-none ${/\babsolute\b/.test(className) ? "" : "relative"} ${className}`} style={{ width: W, height: px(470 * scale) }}>
       {cards.map((c, i) => (
         <div key={i} className={s.clip} style={{ left: c.x, top: c.y, width: w, height: h, transform: `rotate(${c.rot}deg)` }}>
           <img src={`/hero/demo/${c.src}.webp`} alt="" loading="lazy" />
-          <span className={s.score} style={{ fontSize: 13 * scale }}>{c.score}</span>
+          <span className={s.score} style={{ fontSize: px(13 * scale) }}>{c.score}</span>
         </div>
       ))}
       {lights.map((l, i) => (
-        <span key={i} className={`${s.light} ${l.c}`} style={{ left: l.x, top: l.y, width: 10 * scale, height: 10 * scale, animationDelay: `${l.d}s` }} />
+        <span key={i} className={`${s.light} ${l.c}`} style={{ left: l.x, top: l.y, width: px(10 * scale), height: px(10 * scale), animationDelay: `${l.d}s` }} />
       ))}
-      <svg className={`absolute ${s.star}`} style={{ left: W / 2 - 34 * scale, top: 0 }} width={68 * scale} height={68 * scale} viewBox="0 0 24 24">
+      <svg className={`absolute ${s.star}`} style={{ left: px(W / 2 - 34 * scale), top: 0 }} width={px(68 * scale)} height={px(68 * scale)} viewBox="0 0 24 24">
         <path d="M12 1.5l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 17.6l-6.4 3.5L7 14l-5.3-5 7.2-.9z" fill="#ffd23f" stroke="#fff3c4" strokeWidth="0.6" />
       </svg>
-      <div className="absolute rounded-md bg-[#6b3f1f]" style={{ left: W / 2 - 24 * scale, top: 392 * scale, width: 48 * scale, height: 46 * scale }} />
+      <div className="absolute rounded-md bg-[#6b3f1f]" style={{ left: px(W / 2 - 24 * scale), top: px(392 * scale), width: px(48 * scale), height: px(46 * scale) }} />
     </div>
   );
 }

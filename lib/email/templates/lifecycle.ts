@@ -317,7 +317,7 @@ export function holidayCheckoutReminder(p: { name: string; offer: HolidayCheckou
 
   if (offer.sale === "xmas") {
     const pack = offer.what === "pack";
-    const doubled = offer.minutes * 2;
+    const doubled = (offer.minutes * 2).toLocaleString("en-IN");
     const href = link(pack ? "&intent=pack" : "");
     return {
       subject: pack ? `Your ${doubled} minutes are still in the cart` : "Your doubled first month is still waiting",
@@ -329,7 +329,7 @@ export function holidayCheckoutReminder(p: { name: string; offer: HolidayCheckou
           kind: "paragraph",
           text: pack
             ? html`Hi ${greet(p.name)}, you opened checkout for ${offer.name} and didn't finish. During the Christmas Sale you pay
-                for ${offer.minutes} Clip Minutes and get <strong>${doubled}</strong>.`
+                for ${offer.minutes.toLocaleString("en-IN")} Clip Minutes and get <strong>${doubled}</strong>.`
             : html`Hi ${greet(p.name)}, you opened checkout for ${offer.name} and didn't finish. During the Christmas Sale your first
                 month comes with <strong>${doubled} Clip Minutes</strong> instead of ${offer.minutes}.`,
         },
