@@ -4,6 +4,7 @@ import {
 } from "@/app/components/landing/icons";
 import { FREE_FEATURES, VIDEO_TOOLS, AI_TOOLS, toolPath, type FeatureLink } from "@/app/components/featureLinks";
 import ClipiroLogo from "@/app/components/ClipiroLogo";
+import { HolidayFooterBand } from "@/app/components/campaign/HolidayDecor";
 import { BusinessDetailsLine } from "@/app/components/legal/BusinessDetails";
 // Map the shared feature lists to footer rows. These point at the public
 // /tools/<slug> page, not the in-app href — a crawler or a logged-out visitor
@@ -87,6 +88,9 @@ export default function SiteFooter() {
     // OpusClip-style: the footer card sits in the same centred 1200px content
     // column (CONTENT in marketing/styles.ts) as every section above it; the
     // faint wordmark behind it stays full width.
+    <>
+    {/* Christmas / New Year sale band — renders nothing outside the sales. */}
+    <HolidayFooterBand />
     <footer className="relative overflow-hidden bg-bg font-sans [container-type:inline-size]">
       {/* Faint echo of the wordmark behind the card, peeking out below it.
           Sized to the footer (full viewport width) via cqw. Decorative. */}
@@ -200,5 +204,6 @@ export default function SiteFooter() {
       </div>
       </div>
     </footer>
+    </>
   );
 }

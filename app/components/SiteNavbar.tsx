@@ -6,6 +6,7 @@ import { useAuth } from "@/app/components/AuthContext";
 import { ChevronDownIcon } from "@/app/components/landing/icons";
 import ClipiroLogo from "@/app/components/ClipiroLogo";
 import SiteLaunchTicker, { SITE_TICKER_HEIGHT, useSiteTicker } from "@/app/components/campaign/SiteLaunchTicker";
+import { HolidayGarland } from "@/app/components/campaign/HolidayDecor";
 import {
   FREE_FEATURES, VIDEO_TOOLS, AI_TOOLS, RESOURCES, toNavLink, toolPath,
   type FeatureLink, type NavLink as NavItem, type ToolIcon as ToolIconName,
@@ -377,6 +378,8 @@ export default function SiteNavbar({ solid = false }: { solid?: boolean }) {
           </div>
         </div>
       )}
+      {/* Christmas lights / New Year bunting hung under the nav during the sales. */}
+      <HolidayGarland />
     </header>
   );
 }
