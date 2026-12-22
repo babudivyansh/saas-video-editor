@@ -6,7 +6,7 @@ import Link from "next/link";
 import Reveal from "@/app/components/Reveal";
 import ShowcaseGlow from "@/app/components/marketing/ShowcaseGlow";
 import { CheckIcon, ArrowRightIcon } from "@/app/components/landing/icons";
-import { VOICE_COUNT_LABEL } from "@/app/components/landing/stats";
+import { PILLAR_COPY } from "@/app/components/landing/content";
 import { signupHref } from "@/lib/safe-redirect";
 
 type Pillar = {
@@ -35,10 +35,7 @@ const PILLARS: Pillar[] = [
       />
     ),
     imageAspect: "1200 / 759",
-    title: "AI Clipping & Shorts",
-    description:
-      "Turn podcasts, streams, and long uploads into ready-to-post vertical clips — AI finds the hooks, cuts the moments, and burns in captions.",
-    bullets: ["Viral-moment detection", "Karaoke-style auto captions", "9:16, 1:1 & 16:9 exports"],
+    ...PILLAR_COPY.clipping,
     cta: "Start clipping",
     href: signupHref("/dashboard/create/auto-clip"),
     accent: "from-teal-300 to-emerald-500",
@@ -54,10 +51,7 @@ const PILLARS: Pillar[] = [
       />
     ),
     imageAspect: "1200 / 675",
-    title: "AI Creation Tools",
-    description:
-      "Generate what you're missing: AI images, lifelike voiceovers, face swaps, background removal, and more — all in one place.",
-    bullets: [`${VOICE_COUNT_LABEL} AI voices`, "AI image generation", "Image, audio & video enhancers"],
+    ...PILLAR_COPY.creation,
     cta: "Explore AI tools",
     href: signupHref("/dashboard/tools"),
     accent: "from-cyan-300 to-teal-500",
@@ -73,10 +67,7 @@ const PILLARS: Pillar[] = [
       />
     ),
     imageAspect: "1200 / 675",
-    title: "Free Utilities",
-    description:
-      "Everyday video chores, free and instant: compress videos, convert to MP3, balance audio, and download from YouTube or Instagram.",
-    bullets: ["No credits required", "No watermarks", "Works right in your browser"],
+    ...PILLAR_COPY.utilities,
     cta: "Try free tools",
     href: signupHref("/dashboard/tools/free"),
     accent: "from-emerald-300 to-teal-400",

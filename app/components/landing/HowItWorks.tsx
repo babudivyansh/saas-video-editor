@@ -3,13 +3,13 @@
 import React from "react";
 import Reveal from "@/app/components/Reveal";
 import { UploadIcon, SparklesIcon, CaptionsIcon, DownloadIcon } from "@/app/components/landing/icons";
+import { HOW_IT_WORKS_STEPS } from "@/app/components/landing/content";
 
-const STEPS = [
-  { icon: <UploadIcon className="h-6 w-6" />, title: "Upload your video", desc: "Drop in a YouTube link, podcast, webinar, or any long-form video." },
-  { icon: <SparklesIcon className="h-6 w-6" />, title: "AI finds viral moments", desc: "Clipiro scans for the most engaging, high-retention segments." },
-  { icon: <CaptionsIcon className="h-6 w-6" />, title: "Customize captions", desc: "Fine-tune animated captions, hooks, framing, and brand styles." },
-  { icon: <DownloadIcon className="h-6 w-6" />, title: "Export & publish", desc: "Download platform-ready shorts and post them everywhere." },
-];
+const ICONS = [UploadIcon, SparklesIcon, CaptionsIcon, DownloadIcon];
+const STEPS = HOW_IT_WORKS_STEPS.map((step, i) => {
+  const Icon = ICONS[i];
+  return { ...step, icon: <Icon className="h-6 w-6" /> };
+});
 
 export default function HowItWorks() {
   return (
