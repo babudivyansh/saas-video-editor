@@ -17,6 +17,7 @@ import { diwaliOfferApplies } from "@/lib/campaigns/diwali";
 import { newYearOfferApplies } from "@/lib/campaigns/new-year";
 import { bfPlanBonus } from "@/lib/campaigns/black-friday";
 import { BF_COPY, BfTag, bfPlanEligibleFor, useBlackFridayLive } from "@/app/components/campaign/BlackFriday";
+import { HolidayPlansStrip } from "@/app/components/campaign/HolidayDecor";
 import {
   minorUnits, yearlySavePct, type DisplayPlan,
 } from "@/lib/plans/display";
@@ -288,6 +289,7 @@ function BrowseStep({ plansLoading, subs, packs, minutePacks, term, onTermChange
     // heading, so the page supplies no title of its own.
     <div className="mx-auto w-full max-w-6xl px-4 sm:px-8 pt-6 pb-16">
       {planStrip}
+      <HolidayPlansStrip />
       <div className="flex justify-center items-center gap-3 mb-10 flex-wrap">
         <div className="inline-flex rounded-full border border-line bg-surface-2 p-1" role="group" aria-label="Billing period">
           {TERMS.map(t => (

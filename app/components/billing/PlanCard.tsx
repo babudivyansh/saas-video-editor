@@ -20,6 +20,9 @@ import {
   type DisplayPlan,
 } from "@/lib/plans/display";
 import { BF_COPY, BfTag, useBlackFridayLive } from "@/app/components/campaign/BlackFriday";
+import { useHolidaySeason } from "@/app/components/campaign/HolidayDecor";
+import { NEW_YEAR, newYearDiscountMinor } from "@/lib/campaigns/new-year";
+import holiday from "@/app/components/campaign/holiday.module.css";
 
 
 /** "150 min" -> "2.5 hrs"; under an hour stays in minutes. */
@@ -85,6 +88,13 @@ export function PlanCard({
   const wasPerMonth = monthly ? minorUnits(monthly, currency) : null;
   const compact = size === "compact";
   const price = splitMoney(perMonth, currency);
+  // Christmas / New Year sale dressing (approved playground, 22 Dec 2026):
+  // a red ribbon and bow on the recommended plan while its month-1 bonus
+  // applies; a "40% OFF" stamp on yearly INR plans while the New Year offer
+  // is live, with what the first year actually costs.
+  const season = useHolidaySeason();
+  const xmasBow = season === "xmas" && bf && highlighted;
+  const nyDeal = season === "ny" && !isCurrent && months === 12 && currency === "INR" && (plan.monthlyMinutes ?? 0) > 0;
 
   return (
     <div
@@ -96,6 +106,22 @@ export function PlanCard({
           : "border-line bg-surface-2"
       }`}
     >
+      {xmasBow && (
+        <>
+          <span aria-hidden="true" className={holiday.ribbon} />
+          <svg aria-hidden="true" className={holiday.bow} width="96" height="70" viewBox="0 0 110 80">
+            <path d="M55 37 C 25 0, 0 10, 12 37 C 22 58, 45 48, 55 37 Z M55 37 C 85 0, 110 10, 98 37 C 88 58, 65 48, 55 37 Z" fill="#ff3b30" stroke="#a8221f" strokeWidth="2" />
+            <path d="M50 40 L38 74 M60 40 L72 74" stroke="#e0261b" strokeWidth="9" strokeLinecap="round" />
+            <circle cx="55" cy="37" r="11" fill="#c0392b" />
+          </svg>
+        </>
+      )}
+      {nyDeal && (
+        <span aria-hidden="true" className={holiday.stamp}>
+          <span className="text-[24px]">{NEW_YEAR.totalPct}%</span>
+          <span className="text-[11px] tracking-[0.12em]">OFF</span>
+        </span>
+      )}
       {highlighted && upgrade && (
         <span className="absolute right-5 top-5 whitespace-nowrap rounded-md bg-fg px-2 py-0.5 text-xs font-semibold text-bg">
           Most popular
@@ -142,6 +168,11 @@ export function PlanCard({
             <>
               {formatMoney(total, currency)} billed yearly
               {savePct && <span className="font-semibold text-success"> · save {savePct}%</span>}
+              {nyDeal && (
+                <span className="mt-1 block font-semibold text-success">
+                  {formatMoney(total - newYearDiscountMinor(total), currency)} for your first year with the {NEW_YEAR.label} (UPI)
+                </span>
+              )}
             </>
           ) : (
             "Billed monthly"

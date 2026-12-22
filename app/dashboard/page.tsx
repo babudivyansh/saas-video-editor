@@ -33,6 +33,7 @@ import { HomeEmptyState, RecentProjects, ToolChips, TopClips, WhatsNew } from "@
 import { HomeTopBar } from "@/app/components/dashboard/HomeTopBar";
 import DashboardOfferCard from "@/app/components/campaign/DashboardOfferCard";
 import { HolidayDashboardCard } from "@/app/components/campaign/HolidayDecor";
+import { HolidayYearCards } from "@/app/components/campaign/HolidayWrapped";
 import LaunchDayModal from "@/app/components/campaign/LaunchDayModal";
 import { projectHref as projectLink } from "@/lib/project-links";
 
@@ -379,6 +380,9 @@ function DashboardPageInner() {
           {/* Christmas and New Year sales — nothing outside 23 Dec – 5 Jan. */}
           <div className="mt-8 empty:hidden">
             <HolidayDashboardCard />
+          </div>
+          <div className="mt-4 empty:hidden">
+            <HolidayYearCards />
           </div>
 
           <div className="mt-9">
