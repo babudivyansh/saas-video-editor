@@ -1,0 +1,72 @@
+/* Christmas + New Year decor (HolidayDecor.tsx). Every animation stops under
+   prefers-reduced-motion; the decor is aria-hidden throughout. */
+
+.xmasGround { background: radial-gradient(ellipse 70% 90% at 75% 40%, #0f3a28 0%, #050908 70%); }
+.nyGround { background: radial-gradient(ellipse 70% 90% at 75% 40%, #1a2e0c 0%, #050908 70%); }
+.xmasCard { background: linear-gradient(110deg, #0b1210 40%, #0f3a28 100%); }
+.nyCard { background: linear-gradient(110deg, #0b1210 40%, #1a2e0c 100%); }
+
+.snow {
+  position: absolute;
+  top: -12px;
+  border-radius: 50%;
+  background: #fff;
+  animation: snowfall linear infinite;
+}
+@keyframes snowfall {
+  0% { transform: translate3d(0, -10px, 0); }
+  50% { transform: translate3d(14px, 50%, 0); }
+  100% { transform: translate3d(-6px, var(--fall, 420px), 0); }
+}
+
+.bulb {
+  animation: twinkle 1.6s ease-in-out infinite;
+}
+@keyframes twinkle {
+  0%, 100% { opacity: 1; filter: drop-shadow(0 0 6px currentColor); }
+  50% { opacity: 0.35; filter: none; }
+}
+
+.sway {
+  transform-origin: 50% 0;
+  animation: sway 3.4s ease-in-out infinite;
+}
+@keyframes sway {
+  0%, 100% { transform: rotate(-5deg); }
+  50% { transform: rotate(5deg); }
+}
+
+.burst {
+  transform-origin: center;
+  animation: burst 2.8s ease-out infinite;
+}
+@keyframes burst {
+  0% { transform: scale(0.1); opacity: 0; }
+  12% { opacity: 1; }
+  60% { transform: scale(1); opacity: 0.9; }
+  100% { transform: scale(1.15); opacity: 0; }
+}
+
+.confetti {
+  position: absolute;
+  top: -20px;
+  border-radius: 2px;
+  animation: confetti linear infinite;
+}
+@keyframes confetti {
+  0% { transform: translate3d(0, -10px, 0) rotate(0deg); }
+  100% { transform: translate3d(30px, var(--fall, 420px), 0) rotate(540deg); }
+}
+
+.float {
+  animation: float 4s ease-in-out infinite;
+}
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snow, .bulb, .sway, .burst, .confetti, .float { animation: none; }
+  .burst { opacity: 0.8; transform: none; }
+}

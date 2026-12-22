@@ -3,6 +3,7 @@ import SiteNavbar from "@/app/components/SiteNavbar";
 import SiteFooter from "@/app/components/SiteFooter";
 import Hero from "@/app/components/landing/Hero";
 import LaunchHeroBanner from "@/app/components/campaign/LaunchHeroBanner";
+import { HolidayHeroBanner } from "@/app/components/campaign/HolidayDecor";
 import SocialProof from "@/app/components/landing/SocialProof";
 import AutopilotTeaser from "@/app/components/landing/AutopilotTeaser";
 import Features from "@/app/components/landing/Features";
@@ -99,6 +100,8 @@ export default async function HomePage() {
         <main>
           {/* Diwali 2026 launch banner — renders nothing after 15 Nov. */}
           <LaunchHeroBanner />
+          {/* Christmas (23–26 Dec) and New Year (27 Dec – 5 Jan) sale banner — nothing outside them. */}
+          <HolidayHeroBanner />
           <Hero reviewSummary={reviewSummary} />
           <SocialProof />
           {/* Clipiro Autopilot (Auto Edit): "Coming soon" until launch, then "New". */}
