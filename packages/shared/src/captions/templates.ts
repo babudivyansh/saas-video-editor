@@ -1709,7 +1709,55 @@ export const CAPTION_TEMPLATES: readonly CaptionTemplateSpec[] = [
 
 export const DEFAULT_CAPTION_TEMPLATE_ID = "clean";
 
-const BY_ID = new Map(CAPTION_TEMPLATES.map((t) => [t.id, t]));
+/**
+ * Limited-time styles for the Christmas and New Year sales, free on every
+ * plan. Kept out of CAPTION_TEMPLATES on purpose: the public gallery and every
+ * "150 templates" claim count that list. A clip saved with one keeps it after
+ * the sale, because lookups by id (BY_ID) always know them; only the pickers
+ * stop offering them (liveHolidayCaptionTemplates).
+ */
+export const HOLIDAY_CAPTION_TEMPLATES: readonly CaptionTemplateSpec[] = [
+  {
+    id: "xmas-snowfall", name: "Snowfall", family: "season", tier: "free",
+    hint: "Frosted caps with an icy glow, and snowflakes around every spoken word. Holiday special, until 5 January.",
+    benchmark: "Christmas and first-snow posts",
+    type: { font: "Rubik", weight: 900, case: "upper", size: 1.05 }, words: 3, motion: "pop",
+    placement: { y: "mid", align: "center" },
+    colors: { base: "#D9F1FF", accent: "#FFFFFF", outline: "#06304F", outlineWidth: 4, glow: "#6CC8FF" },
+    container: "none", emoji: "none", symbols: { mode: "sparkle", glyphs: "❄❅❆", colors: ["#FFFFFF", "#BFE9FF", "#E6F7FF"] },
+    sample: "This is how *snow looks on words",
+  },
+  {
+    id: "ny-confetti", name: "Confetti", family: "season", tier: "free",
+    hint: "Heavy white caps, lime on the spoken word, with party confetti around it. Holiday special, until 5 January.",
+    benchmark: "New Year parties and celebrations",
+    type: { font: "Rubik", weight: 900, case: "upper", size: 1.05 }, words: 3, motion: "bounce",
+    placement: { y: "mid", align: "center" },
+    colors: { base: W, accent: "#C8FF55", outline: "#071006", outlineWidth: 4 },
+    container: "none", emoji: "none", symbols: { mode: "sparkle", glyphs: "✦■●", colors: ["#C8FF55", "#FF4DC4", "#4EA8FF", "#FF7A45"] },
+    sample: "Three two one *happy new year",
+  },
+  {
+    id: "ny-gold-2027", name: "Gold 2027", family: "season", tier: "free",
+    hint: "Every word in polished gold with a soft shine around it. Holiday special, until 5 January.",
+    benchmark: "Year-end recaps and thank-you posts",
+    type: { font: "Rubik", weight: 900, case: "upper", size: 1.1 }, words: 2, motion: "rise",
+    placement: { y: "mid", align: "center" },
+    colors: { base: "#FFD23F", accent: "#FFE58A", outline: "#6B4700", outlineWidth: 2, gradient: { from: "#FFFBE6", to: "#E0A800", target: "all" } },
+    container: "none", emoji: "none", symbols: { mode: "sparkle", glyphs: "✦✧", colors: ["#FFE58A", "#FFFFFF"] },
+    sample: "What a *year it was",
+  },
+];
+
+const HOLIDAY_FROM = Date.parse("2026-12-23T00:00:00+05:30");
+const HOLIDAY_TO = Date.parse("2027-01-05T23:59:59+05:30");
+
+/** The holiday styles while they are on offer, otherwise none. */
+export function liveHolidayCaptionTemplates(now: number = Date.now()): readonly CaptionTemplateSpec[] {
+  return now >= HOLIDAY_FROM && now <= HOLIDAY_TO ? HOLIDAY_CAPTION_TEMPLATES : [];
+}
+
+const BY_ID = new Map([...CAPTION_TEMPLATES, ...HOLIDAY_CAPTION_TEMPLATES].map((t) => [t.id, t]));
 
 /**
  * Ids that existed before this library, mapped to their closest replacement.

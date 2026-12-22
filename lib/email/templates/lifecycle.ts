@@ -10,6 +10,8 @@ import type { EmailDocument } from "../layout";
 import { html } from "../html";
 import { formatDateShort, greet, plural } from "../format";
 import { APP_URL, PRODUCT_NAME } from "../tokens";
+import { CHRISTMAS } from "@/lib/campaigns/black-friday";
+import { NEW_YEAR } from "@/lib/campaigns/new-year";
 import { TRIAL_DAYS, TRIAL_MINUTES } from "@/lib/plans/tiers";
 
 const DASHBOARD_URL = `${APP_URL}/dashboard`;
@@ -292,6 +294,66 @@ export function minutesExpiring(p: {
               <a href="${trialUrl("minutes_expiring")}">Start the trial</a>.`,
           }
         : { kind: "paragraph", tone: "fine", text: FREE_LIMITS },
+    ],
+  };
+}
+
+/** What the sale does for the thing this person nearly bought. */
+export type HolidayCheckoutOffer =
+  | { sale: "xmas"; what: "pack" | "plan"; name: string; minutes: number }
+  | { sale: "ny"; yearly: boolean };
+
+/**
+ * Christmas / New Year 2026: checkout opened, not finished. One per account
+ * per sale (lib/holiday-reminder.ts), and only for an offer that account gets.
+ */
+export function holidayCheckoutReminder(p: { name: string; offer: HolidayCheckoutOffer }): EmailDocument {
+  const { offer } = p;
+  const link = (intent = "") => `${APP_URL}/dashboard?billing=1&view=plans${intent}&src=email_holiday-checkout-reminder`;
+  const footer = {
+    kind: "paragraph" as const, tone: "fine" as const,
+    text: "Changed your mind? You can ignore this. It's the only reminder we'll send about this sale.",
+  };
+
+  if (offer.sale === "xmas") {
+    const pack = offer.what === "pack";
+    const doubled = (offer.minutes * 2).toLocaleString("en-IN");
+    const href = link(pack ? "&intent=pack" : "");
+    return {
+      subject: pack ? `Your ${doubled} minutes are still in the cart` : "Your doubled first month is still waiting",
+      preheader: `The Christmas Sale ends ${CHRISTMAS.endLabelLong}.`,
+      blocks: [
+        { kind: "image", src: `${APP_URL}/email/xmas26-hero.jpg`, alt: "Christmas Sale: 2x Clip Minutes. Ends 26 Dec, 11:59 PM IST.", href },
+        { kind: "heading", text: "You were one step from doubling it" },
+        {
+          kind: "paragraph",
+          text: pack
+            ? html`Hi ${greet(p.name)}, you opened checkout for ${offer.name} and didn't finish. During the Christmas Sale you pay
+                for ${offer.minutes.toLocaleString("en-IN")} Clip Minutes and get <strong>${doubled}</strong>.`
+            : html`Hi ${greet(p.name)}, you opened checkout for ${offer.name} and didn't finish. During the Christmas Sale your first
+                month comes with <strong>${doubled} Clip Minutes</strong> instead of ${offer.minutes}.`,
+        },
+        { kind: "button", href, label: pack ? `Finish and get ${doubled} minutes` : "Finish my order" },
+        { kind: "paragraph", text: html`The sale ends on <strong>${CHRISTMAS.endLabelLong}</strong>.` },
+        footer,
+      ],
+    };
+  }
+
+  return {
+    subject: offer.yearly ? `Your ${NEW_YEAR.totalPct}% off is still waiting` : `${NEW_YEAR.totalPct}% less if you pay yearly`,
+    preheader: `The New Year Sale ends ${NEW_YEAR.endLabelLong}.`,
+    blocks: [
+      { kind: "image", src: `${APP_URL}/email/ny26-hero.jpg`, alt: `New Year Sale: ${NEW_YEAR.totalPct}% off yearly plans with UPI. Ends 5 Jan, 11:59 PM IST.`, href: link() },
+      { kind: "heading", text: offer.yearly ? "You were one step from a full year" : "Before you go month by month" },
+      {
+        kind: "paragraph",
+        text: html`Hi ${greet(p.name)}, you opened checkout and didn't finish. During the New Year Sale a yearly plan paid with UPI costs
+          <strong>${NEW_YEAR.totalPct}% less</strong> in its first year than paying every month. The discount is added at checkout, there's no code to type.`,
+      },
+      { kind: "button", href: link(), label: `Finish with ${NEW_YEAR.totalPct}% off` },
+      { kind: "paragraph", text: html`The sale ends on <strong>${NEW_YEAR.endLabelLong}</strong>.` },
+      footer,
     ],
   };
 }

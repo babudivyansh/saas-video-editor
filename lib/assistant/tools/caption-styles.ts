@@ -1,3 +1,4 @@
+import { liveHolidayCaptionTemplates } from "@clipiro/shared/caption-templates";
 import { CAPTION_FAMILIES, CAPTION_TEMPLATES, resolveCaptionTemplate, templateTierAllowed, type CaptionTemplateSpec } from "@/lib/caption-templates";
 import { DEFAULT_TEMPLATE_ID } from "@/lib/captions/legacyStyleIndex";
 import { PLAN_NAME, type TierId } from "@/lib/plans/tiers";
@@ -18,7 +19,7 @@ export function pickCaptions(asked: string, tier: TierId, current?: string | nul
   if (OFF.test(asked.trim())) return { id: null };
 
   const allowed = (t: CaptionTemplateSpec) => t.id === current || templateTierAllowed(t.tier, tier);
-  const named = CAPTION_TEMPLATES.find((t) => squash(t.name) === squash(asked) || t.id === squash(asked));
+  const named = [...liveHolidayCaptionTemplates(), ...CAPTION_TEMPLATES].find((t) => squash(t.name) === squash(asked) || t.id === squash(asked));
   if (named) return allowed(named) ? { id: named.id } : { error: `The ${named.name} caption style needs the ${PLAN_NAME[named.tier as TierId]} plan or higher. Offer another style, or open_page billing-plans.` };
 
   const want = words(asked);

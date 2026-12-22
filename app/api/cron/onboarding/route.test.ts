@@ -46,6 +46,8 @@ const shouldSendCategory = vi.fn(async (..._a: unknown[]) => true);
 vi.mock("@/lib/notifications", () => ({ shouldSendCategory: (...a: unknown[]) => shouldSendCategory(...a) }));
 vi.mock("@/lib/cron-tracking", () => ({ withCronTracking: (_n: string, fn: unknown) => fn }));
 
+vi.mock("@/lib/holiday-reminder", () => ({ sendHolidayCheckoutReminders: vi.fn(async () => 0) }));
+
 const sendFirstRunNudgeEmail = vi.fn(async (..._a: unknown[]) => {});
 const sendOnboardingDay1Email = vi.fn(async (..._a: unknown[]) => {});
 const sendOnboardingDay3Email = vi.fn(async (..._a: unknown[]) => {});

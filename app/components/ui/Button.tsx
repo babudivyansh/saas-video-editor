@@ -75,8 +75,12 @@ const SIZE: Record<ButtonSize, string> = {
 function Spinner() {
   return (
     <svg className="w-4 h-4 animate-spin motion-reduce:animate-none" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity="0.25" strokeWidth="3" />
-      <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+      <g className="holiday-hide">
+        <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity="0.25" strokeWidth="3" />
+        <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+      </g>
+      {/* A snowflake during the Christmas / New Year sales (globals.css). */}
+      <path className="holiday-only" d="M12 1v22M2.5 6.5l19 11M21.5 6.5l-19 11M12 5l-3-2.5M12 5l3-2.5M12 19l-3 2.5M12 19l3 2.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
     </svg>
   );
 }

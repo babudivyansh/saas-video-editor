@@ -86,7 +86,7 @@ export interface FunnelReport {
 /** The onboarding and upgrade emails the funnel cares about. */
 const FUNNEL_TEMPLATES = [
   "welcome", "first-run-nudge", "onboarding-day-1", "onboarding-day-3", "onboarding-day-7",
-  "first-video-success", "low-minutes", "minutes-expiring",
+  "first-video-success", "low-minutes", "minutes-expiring", "holiday-checkout-reminder",
 ];
 
 const DAY = 86_400_000;

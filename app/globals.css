@@ -1047,3 +1047,19 @@ video:-webkit-full-screen { object-fit: contain !important; background: #000; }
   from { opacity: 0; transform: translateY(12px) scale(0.97); }
   to { opacity: 1; transform: none; }
 }
+
+/* ── Holiday sale (data-holiday on <html>, app/components/campaign/holidayTheme.ts)
+   The shared Button spinner turns into a snowflake, and skeletons get a frosty
+   (Christmas) or lime (New Year) sheen. Nothing applies outside the sales. */
+.holiday-only { display: none; }
+html[data-holiday] .holiday-only { display: inline; }
+html[data-holiday] .holiday-hide { display: none; }
+html[data-holiday] .holiday-frost {
+  --frost: rgba(190, 230, 255, 0.22);
+  background-image: linear-gradient(100deg, transparent 30%, var(--frost) 50%, transparent 70%);
+  background-size: 220% 100%;
+  animation: holiday-frost 1.8s linear infinite;
+}
+html[data-holiday="ny"] .holiday-frost { --frost: rgba(200, 255, 85, 0.22); }
+@keyframes holiday-frost { from { background-position: 120% 0; } to { background-position: -60% 0; } }
+@media (prefers-reduced-motion: reduce) { html[data-holiday] .holiday-frost { animation: none; } }

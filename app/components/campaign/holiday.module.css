@@ -117,9 +117,68 @@
 @keyframes tick { from { transform: scale(1.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 .rise { animation: rise 0.5s ease-out both; }
 @keyframes rise { from { transform: translateY(18px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+/* ── Exit offer, jingle switch (HolidayExtras, HolidayEffects) ──────── */
+.drop { animation: drop 0.45s cubic-bezier(0.2, 0.9, 0.25, 1.15); }
+@keyframes drop { from { transform: translateY(-20%) scale(0.92); opacity: 0; } to { transform: none; opacity: 1; } }
+.exitRed { background: linear-gradient(160deg, #c91f16, #7c0a10); }
+.eq { animation: eq ease-in-out infinite; }
+@keyframes eq { 0%, 100% { transform: scaleY(0.25); } 50% { transform: scaleY(1); } }
+
+/* ── Loading, empty and 404 (HolidayMoments, HolidayNotFound) ───────── */
+.dusk { background: linear-gradient(180deg, #0a2036, #14506a); }
+.lostSky { background: linear-gradient(180deg, #0a1c33, #2b5f86); }
+.swing { transform-origin: 65px 0; animation: swing 1.8s ease-in-out infinite; }
+@keyframes swing { 0%, 100% { transform: rotate(-16deg); } 50% { transform: rotate(16deg); } }
+.ballDrop { animation: ballDrop 2.4s cubic-bezier(0.5, 0, 0.6, 1) infinite; }
+@keyframes ballDrop { 0% { transform: translateY(0); } 70%, 100% { transform: translateY(118px); } }
+.yearGlow { animation: yearGlow 2.4s infinite; }
+@keyframes yearGlow { 0%, 60% { opacity: 0; } 75%, 100% { opacity: 1; } }
+.breathe { transform-origin: 120px 250px; animation: breathe 3.4s ease-in-out infinite; }
+@keyframes breathe { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.025); } }
+.zz { animation: zz 2.4s infinite; }
+.zzLate { animation-delay: 0.7s; }
+@keyframes zz { 0% { opacity: 0; transform: translate(0, 8px); } 40% { opacity: 1; } 100% { opacity: 0; transform: translate(16px, -24px); } }
+.float { animation: floaty 3.4s ease-in-out infinite; }
+@keyframes floaty { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
+.snowDigit { color: #fff; text-shadow: 0 10px 0 #a9c8dd, 0 20px 0 #7fa6c0, 0 40px 50px rgba(0, 0, 0, 0.35); }
+.hitShake { animation: hitShake 0.4s; }
+@keyframes hitShake { 0%, 100% { transform: none; } 25% { transform: translateX(-10px) rotate(-4deg); } 60% { transform: translateX(8px) rotate(3deg); } }
+.topple { transform-origin: 80% 100%; animation: topple 0.8s ease-in forwards; }
+@keyframes topple { to { transform: rotate(84deg) translateY(40px); opacity: 0; } }
+.popIt { animation: popIt 0.28s ease-out forwards; }
+@keyframes popIt { 40% { transform: scale(1.18); opacity: 1; } 100% { transform: scale(1.4); opacity: 0; } }
+.snowball { position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #c5dcec); box-shadow: 0 6px 14px rgba(0, 0, 0, 0.3); animation: throwIt 0.42s linear both; }
+@keyframes throwIt { from { transform: translate(var(--sx), var(--sy)) scale(2.4); } to { transform: none; } }
+.bit { position: absolute; animation: bit 0.75s ease-out forwards; }
+@keyframes bit { from { transform: none; opacity: 1; } to { transform: translate(var(--dx), var(--dy)) rotate(var(--rot)); opacity: 0; } }
+/* The 404's second link is shared with the ordinary, dark page. */
+.darkLink > a { display: inline-flex; height: 44px; align-items: center; background: rgba(7, 16, 6, 0.12); border-color: transparent; color: inherit; }
+.darkLink > a:hover { background: rgba(7, 16, 6, 0.2); color: inherit; }
+
+/* ── Gift calendar, recap, badge ────────────────────────────────────── */
+.pine { background: linear-gradient(180deg, #0f7a4d, #07402a); }
+.door { transform-origin: 0 50%; transition: transform 0.75s cubic-bezier(0.3, 0.8, 0.3, 1), opacity 0.3s; backface-visibility: hidden; }
+.doorOpen { transform: rotateY(-110deg); opacity: 0; transition-delay: 0s, 0.4s; }
+.ready { animation: ready 1.4s infinite; }
+@keyframes ready { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 210, 63, 0.7); } 50% { box-shadow: 0 0 0 9px rgba(255, 210, 63, 0); } }
+.nudge { animation: nudge 0.3s; }
+@keyframes nudge { 0%, 100% { transform: none; } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.cutFlash { opacity: 0; animation: cutFlash 0.3s ease-out; }
+@keyframes cutFlash { from { opacity: 0.7; } to { opacity: 0; } }
+.medal { animation: medal 1s cubic-bezier(0.2, 0.8, 0.3, 1); }
+@keyframes medal { 0% { opacity: 0; transform: scale(0.2) rotateY(720deg); } 70% { opacity: 1; transform: scale(1.08) rotateY(20deg); } 100% { transform: none; } }
+.glint { transform-origin: 100px 100px; animation: glint 3.4s infinite; }
+@keyframes glint { 0%, 60% { transform: translateX(-160px) rotate(24deg); } 100% { transform: translateX(200px) rotate(24deg); } }
+
 .wrapped { background: linear-gradient(135deg, #0b2a1e, #071006 55%, #1a2e0c); }
 
 @media (prefers-reduced-motion: reduce) {
-  .light, .star, .balloon, .snow, .confetti, .hat, .pompom, .gift, .urgent, .toast, .pop, .barUp, .bow, .stamp, .happy, .tick, .rise { animation: none; }
+  .light, .star, .balloon, .snow, .confetti, .hat, .pompom, .gift, .urgent, .toast, .pop, .barUp, .bow, .stamp, .happy, .tick, .rise, .drop, .eq,
+  .swing, .ballDrop, .yearGlow, .breathe, .zz, .float, .hitShake, .ready, .nudge, .cutFlash, .medal { animation: none; }
+  .glint { display: none; }
+  .bit { display: none; }
+  .door { transition: none; }
+  .topple, .popIt { animation: none; opacity: 0; }
   .lid { animation: none; transform: translateY(-64px) rotate(-24deg); }
 }

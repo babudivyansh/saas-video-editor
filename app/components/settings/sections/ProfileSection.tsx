@@ -9,6 +9,7 @@ import { Card } from "@/app/components/ui/Card";
 import { Button } from "@/app/components/ui/Button";
 import { AssetField } from "@/app/components/assets/AssetField";
 import { BillingDetailsCard } from "@/app/components/billing/BillingDetailsCard";
+import { ProfileBadges } from "@/app/components/campaign/HolidayBadge";
 import { useSettingsOverlay } from "@/app/components/settings/SettingsOverlayContext";
 import type { PickerAsset } from "@/app/components/assets/assetPickerData";
 
@@ -200,6 +201,7 @@ export default function ProfileSettingsPage() {
           <div className="mt-2">
             <AssetField accept={["image"]} label="Choose from Assets" onSelect={handleAvatarAssetSelected} />
           </div>
+          <ProfileBadges />
         </div>
       </Card>
 

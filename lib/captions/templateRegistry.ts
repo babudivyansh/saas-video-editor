@@ -14,7 +14,7 @@
 import { prisma } from "@/lib/prisma";
 import { redis } from "@/lib/redis";
 import { logger } from "@/lib/logger";
-import { CAPTION_TEMPLATES, type CaptionTemplateSpec } from "@clipiro/shared/caption-templates";
+import { CAPTION_TEMPLATES, liveHolidayCaptionTemplates, type CaptionTemplateSpec } from "@clipiro/shared/caption-templates";
 
 const CONFIG_KEY = "caption_templates";
 const CACHE_KEY = "admin:caption_templates";
@@ -55,7 +55,8 @@ async function readOverrides(): Promise<CaptionTemplateOverrides> {
  */
 export async function getActiveCaptionTemplates(opts: { devanagari: boolean }): Promise<CaptionTemplateSpec[]> {
   const overrides = await readOverrides();
-  return CAPTION_TEMPLATES
+  // The Christmas / New Year styles lead the list while they are on offer.
+  return [...liveHolidayCaptionTemplates(), ...CAPTION_TEMPLATES]
     .filter((t) => !overrides[t.id]?.hidden)
     .filter((t) => opts.devanagari || t.script !== "devanagari")
     .map((t) => {

@@ -9,6 +9,7 @@ import { EmptyState } from "@/app/components/ui/EmptyState";
 import { Skeleton } from "@/app/components/ui/Skeleton";
 import { Tabs } from "@/app/components/ui/Tabs";
 import { ToastProvider } from "@/app/components/ui/Toast";
+import { HolidayEmpty } from "@/app/components/campaign/HolidayMoments";
 import { useProjectActions } from "@/app/components/dashboard/useProjectActions";
 import { CollectionsGrid } from "./components/CollectionsGrid";
 import { useCollectionActions } from "./components/CollectionActions";
@@ -157,13 +158,17 @@ function ProjectsPageInner() {
       )}
 
       {projects && projects.length === 0 && (
-        <div className="mx-auto mt-6 max-w-md">
-          <EmptyState
-            icon={<IcFilm />}
-            title="Start your first project"
-            subtitle="Upload a long video and AutoClip cuts it into short clips ready to post."
-            action={{ label: "Upload a video", href: "/dashboard/create/auto-clip" }}
-          />
+        <div className="mt-6">
+          <HolidayEmpty href="/dashboard/create/auto-clip" label="Upload a video">
+            <div className="mx-auto max-w-md">
+              <EmptyState
+                icon={<IcFilm />}
+                title="Start your first project"
+                subtitle="Upload a long video and AutoClip cuts it into short clips ready to post."
+                action={{ label: "Upload a video", href: "/dashboard/create/auto-clip" }}
+              />
+            </div>
+          </HolidayEmpty>
         </div>
       )}
 

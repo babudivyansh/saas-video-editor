@@ -4,12 +4,21 @@
 // Dashboard Home, under the sale card, during the Christmas / New Year sales:
 //   "2026, wrapped"   the user's own year on Clipiro, real counts from
 //                     /api/holiday/wrapped, counting up in a popup, shareable
+//                     as a story picture (HolidayStory)
+//   "In 60 seconds"   a recap video of the year's best clips (HolidayRecap)
+//   Gift calendar     HolidayCalendar
+//   Badge             HolidayBadge
 //   "Your 2027 goals" a three-item checklist (New Year only), kept in this
 //                     browser; ticking one pops confetti
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { celebrateHoliday } from "./HolidayEffects";
-import { useHolidaySeason } from "./HolidayDecor";
+import { useHolidaySeason, type HolidaySeason } from "./HolidayDecor";
+import { HolidayBadgeCard } from "./HolidayBadge";
+import { HolidayCalendarCard } from "./HolidayCalendar";
+import { HolidayRecap } from "./HolidayRecap";
+import { HolidayStory } from "./HolidayStory";
+import { useOptionalAuthUser } from "@/app/components/AuthContext";
 import s from "./holiday.module.css";
 
 interface Wrapped {
@@ -49,10 +58,11 @@ function Stat({ value, suffix = "", label, sub, delay, run }: { value: number; s
   );
 }
 
-function WrappedModal({ onClose }: { onClose: () => void }) {
+function WrappedModal({ season, onClose }: { season: HolidaySeason; onClose: () => void }) {
+  const user = useOptionalAuthUser();
   const [data, setData] = useState<Wrapped | null>(null);
   const [failed, setFailed] = useState(false);
-  const [shared, setShared] = useState<string | null>(null);
+  const [story, setStory] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -60,23 +70,18 @@ function WrappedModal({ onClose }: { onClose: () => void }) {
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((d: Wrapped) => { if (live) setData(d); })
       .catch(() => { if (live) setFailed(true); });
+    return () => { live = false; };
+  }, []);
+
+  useEffect(() => {
+    if (story) return; // the story has its own Escape handling
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", onKey);
-    return () => { live = false; window.removeEventListener("keydown", onKey); };
-  }, [onClose]);
-
-  const share = useCallback(async () => {
-    if (!data) return;
-    const text = `My 2026 on Clipiro: ${data.clips} clips from ${data.videos} ${data.videos === 1 ? "video" : "videos"}${data.best?.score ? `, best clip scored ${data.best.score}/100` : ""}. Make yours:`;
-    const url = "https://clipiro.com";
-    try {
-      if (navigator.share) { await navigator.share({ title: "My 2026 on Clipiro", text, url }); return; }
-      await navigator.clipboard.writeText(`${text} ${url}`);
-      setShared("Copied. Paste it anywhere.");
-    } catch { /* closed the share sheet */ }
-  }, [data]);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose, story]);
 
   const empty = data && data.clips === 0;
+  if (story && data) return <HolidayStory season={season} data={data} name={user?.name?.trim() || "My channel"} onClose={onClose} />;
 
   return (
     <div className="fixed inset-0 z-[96] flex items-center justify-center bg-black/75 p-4" onClick={onClose}>
@@ -111,10 +116,9 @@ function WrappedModal({ onClose }: { onClose: () => void }) {
           )}
           <div className="mt-1 flex flex-wrap items-center gap-2.5">
             {data && !empty && (
-              <button type="button" onClick={share} className="h-12 rounded-xl bg-[#c8ff55] px-5 font-extrabold text-[#071006]">Share my year</button>
+              <button type="button" onClick={() => setStory(true)} className="h-12 rounded-xl bg-[#c8ff55] px-5 font-extrabold text-[#071006]">Share my year</button>
             )}
             <button type="button" onClick={onClose} className="h-12 rounded-xl px-5 font-bold ring-1 ring-white/25 hover:bg-white/5">Close</button>
-            {shared && <span className="text-sm text-[#c8ff55]">{shared}</span>}
           </div>
         </div>
         {data?.best?.thumbnailUrl && (
@@ -168,19 +172,29 @@ function GoalsCard() {
 
 export function HolidayYearCards() {
   const season = useHolidaySeason();
-  const [open, setOpen] = useState(false);
-  const close = useCallback(() => setOpen(false), []);
+  const [open, setOpen] = useState<"wrapped" | "recap" | null>(null);
+  const close = useCallback(() => setOpen(null), []);
   if (!season) return null;
   return (
-    <div className="mx-auto flex max-w-[1120px] flex-col gap-4 md:flex-row">
+    <div className="mx-auto flex max-w-[1120px] flex-col gap-4">
+    <div className="flex flex-col gap-4 md:flex-row">
       <section aria-label="2026, wrapped" className={`flex flex-1 flex-col gap-2 rounded-[20px] p-5 font-sans text-white ring-1 ring-white/10 ${s.wrapped}`}>
         <span className="text-xs font-extrabold tracking-[0.14em] text-[#c8ff55]">YOUR YEAR ON CLIPIRO</span>
         <b className="text-[26px] leading-tight tracking-[-0.03em]">2026, wrapped</b>
         <span className="text-sm text-[#9aa49f]">Your clips, videos and best moment of the year.</span>
-        <button type="button" onClick={() => setOpen(true)} className="mt-auto h-11 w-fit rounded-xl bg-[#c8ff55] px-5 font-extrabold text-[#071006]">See your 2026</button>
+        <div className="mt-auto flex flex-wrap gap-2.5 pt-1">
+          <button type="button" onClick={() => setOpen("wrapped")} className="h-11 rounded-xl bg-[#c8ff55] px-5 font-extrabold text-[#071006]">See your 2026</button>
+          <button type="button" onClick={() => setOpen("recap")} className="h-11 rounded-xl px-4 font-bold ring-1 ring-white/25 hover:bg-white/5">Your year in 60 seconds</button>
+        </div>
       </section>
+      <HolidayCalendarCard season={season} />
+    </div>
+    <div className="flex flex-col gap-4 empty:hidden md:flex-row">
+      <HolidayBadgeCard season={season} />
       {season === "ny" && <GoalsCard />}
-      {open && <WrappedModal onClose={close} />}
+    </div>
+      {open === "wrapped" && <WrappedModal season={season} onClose={close} />}
+      {open === "recap" && <HolidayRecap season={season} onClose={close} />}
     </div>
   );
 }
