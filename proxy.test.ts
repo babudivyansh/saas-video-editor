@@ -298,3 +298,13 @@ describe("proxy() — signed-in visitor on /register or /login with next", () =>
     expect(new URL(res.headers.get("location")!).pathname).toBe("/dashboard");
   });
 });
+
+describe("proxy() — homepage as Markdown", () => {
+  const get = (path: string, accept: string) => proxy(new NextRequest(`https://clipiro.com${path}`, { headers: { accept } }));
+
+  it("rewrites / to /index.md only when the client prefers Markdown", async () => {
+    expect((await get("/", "text/markdown, text/plain;q=0.5")).headers.get("x-middleware-rewrite")).toBe("https://clipiro.com/index.md");
+    expect((await get("/", "text/html,*/*;q=0.8")).headers.get("x-middleware-rewrite")).toBeNull();
+    expect((await get("/pricing", "text/markdown")).headers.get("x-middleware-rewrite")).toBeNull();
+  });
+});

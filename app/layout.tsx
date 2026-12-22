@@ -10,6 +10,7 @@ import QueryProvider from "@/app/components/QueryProvider";
 import WebVitals from "@/app/components/analytics/WebVitals";
 import MetaPixel from "@/app/components/analytics/MetaPixel";
 import HtmlLang from "@/app/components/HtmlLang";
+import WebMcpTools from "@/app/components/WebMcpTools";
 import MotionProvider from "@/app/components/MotionProvider";
 import HolidayEffects from "@/app/components/campaign/HolidayEffects";
 
@@ -97,6 +98,8 @@ export default function RootLayout({
         {/* Meta Pixel: off unless NEXT_PUBLIC_META_PIXEL_ID is set and Marketing is allowed on /cookies. */}
         <MetaPixel />
         <HtmlLang />
+        {/* Renders nothing; offers the public tools to an AI agent in the browser. */}
+        <WebMcpTools />
         <QueryProvider>
           <MotionProvider>
             <AuthProvider>

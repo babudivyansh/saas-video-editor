@@ -15,6 +15,16 @@ const SITE_URL = "https://clipiro.com";
 export const ORGANIZATION_ID = `${SITE_URL}/#organization`;
 export const FOUNDER_ID = `${SITE_URL}/about#founder`;
 
+/**
+ * The public business number, from BUSINESS_TELEPHONE in E.164 form
+ * ("+911234567890"). Unset or malformed → the node has no telephone, because
+ * agents and search engines hand this number to customers.
+ */
+function telephone(): string | undefined {
+  const raw = process.env.BUSINESS_TELEPHONE?.replace(/[\s()-]/g, "");
+  return raw && /^\+[1-9]\d{7,14}$/.test(raw) ? raw : undefined;
+}
+
 /** The profiles SiteFooter links to — what lets engines tie those accounts to the brand. */
 export const ORGANIZATION_SAME_AS = [
   "https://x.com/ClipiroOfficial",
@@ -53,6 +63,7 @@ export function buildFounderNode() {
 }
 
 export function buildOrganizationNode() {
+  const phone = telephone();
   return {
     "@type": "Organization",
     "@id": ORGANIZATION_ID,
@@ -61,6 +72,7 @@ export function buildOrganizationNode() {
     url: SITE_URL,
     logo: `${SITE_URL}/icon.png`,
     description: "AI-powered tool that turns long videos into viral short-form clips.",
+    ...(phone && { telephone: phone }),
     address: postalAddress(),
     founder: { "@id": FOUNDER_ID },
     sameAs: ORGANIZATION_SAME_AS,
@@ -68,6 +80,7 @@ export function buildOrganizationNode() {
       "@type": "ContactPoint",
       contactType: "customer support",
       email: LEGAL.supportEmail,
+      ...(phone && { telephone: phone }),
     },
   };
 }

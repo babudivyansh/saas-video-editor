@@ -141,6 +141,21 @@ const nextConfig: NextConfig = {
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
         ],
       },
+      // Where an agent finds the machine-readable versions of the site
+      // (RFC 8288).
+      {
+        source: "/",
+        headers: [
+          {
+            key: "Link",
+            value: [
+              '</index.md>; rel="alternate"; type="text/markdown"',
+              '</llms.txt>; rel="describedby"; type="text/plain"',
+              '</.well-known/ai-catalog.json>; rel="ai-catalog"; type="application/ai-catalog+json"',
+            ].join(", "),
+          },
+        ],
+      },
       // The editor's Record tab (Audio → Record) needs the microphone, from
       // this origin only. Later matching rules override earlier ones per key.
       {

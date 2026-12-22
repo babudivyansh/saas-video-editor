@@ -14,6 +14,7 @@ function publicHost(): string {
     return "clipiro.com";
   }
 }
+import { prefersMarkdown } from "@/lib/agent/accept";
 import { rateLimit } from "@/lib/rate-limit";
 import { buildCsp } from "@/lib/csp";
 import { adminOrigin, isAdminApiPath, isAdminHostAuthPage, isAdminPagePath, isStaticFilePath, requestHost } from "@/lib/admin-host";
@@ -235,6 +236,13 @@ export async function proxy(request: NextRequest) {
     // (signupHref): a signed-in visitor goes straight to that path.
     const next = pathname === "/" ? null : getSafeNextPath(request.nextUrl.searchParams.get("next"));
     return withCsp(NextResponse.redirect(new URL(next ?? "/dashboard", request.url)), csp);
+  }
+
+  // The homepage as Markdown for an agent that asks for it (app/index.md).
+  // The HTML version can't carry `Vary: Accept`: Next overwrites Vary on every
+  // page. If the CDN is ever set to cache "/", it must key on Accept.
+  if (pathname === "/" && (request.method === "GET" || request.method === "HEAD") && prefersMarkdown(request.headers.get("accept"))) {
+    return withCsp(NextResponse.rewrite(new URL("/index.md", request.url)), csp);
   }
 
   // Page responses additionally get a nonce threaded through as a request

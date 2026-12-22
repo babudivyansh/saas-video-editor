@@ -127,6 +127,9 @@ const schema = z.object({
   // fingerprints, comma-separated ("AB:CD:…"): Play App Signing's key and the
   // upload/EAS key. /.well-known/assetlinks.json lists them; empty = no links.
   ANDROID_APP_CERT_SHA256: z.string().optional(),
+  // The public business phone number in the Organization structured data
+  // (lib/seo/organization.ts), e.g. "+911234567890". Unset: no telephone.
+  BUSINESS_TELEPHONE: z.string().optional(),
   JAMENDO_CLIENT_ID: z.string().optional(),
   GIPHY_API_KEY: z.string().optional(),
   GOOGLE_CLIENT_ID: z.string().optional(),
