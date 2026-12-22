@@ -30,6 +30,7 @@ import {
 } from "./model";
 import { RunSampleBanner } from "./RunSampleBanner";
 import { DemoCredit } from "./DemoCredit";
+import { celebrateHoliday } from "@/app/components/campaign/HolidayEffects";
 
 // A project's clips (or a collection's), as OpusClip lays them out: a list
 // view of full rows, or a grid of tiles that open a popup; a Filter, a Sort,
@@ -167,6 +168,8 @@ export function ClipsView({ source }: { source: ClipsSource }) {
     if (watchedRun.current && !listNow && readyCount > 0) {
       if (sentToReview.current) return;
       sentToReview.current = true;
+      // Christmas / New Year sales: a shower for the "clips are ready" moment.
+      celebrateHoliday(`Your ${readyCount} ${readyCount === 1 ? "clip is" : "clips are"} ready!`);
       router.replace(`/dashboard/projects/${source.id}/review`);
       return;
     }

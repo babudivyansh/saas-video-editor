@@ -19,6 +19,7 @@
 
 import { useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
+import { useOptionalAuthUser } from "@/app/components/AuthContext";
 import { useBillingOverlay } from "@/app/components/billing/BillingOverlayContext";
 import { CHRISTMAS, currentMinutesSale } from "@/lib/campaigns/black-friday";
 import { NEW_YEAR } from "@/lib/campaigns/new-year";
@@ -34,6 +35,42 @@ export function useHolidaySeason(): HolidaySeason | null {
   if (minutesSaleLive && currentMinutesSale().code === CHRISTMAS.code) return "xmas";
   if (nyLive) return "ny";
   return null;
+}
+
+/** The sale's final day (its last 24 hours, which end 11:59 PM IST): the
+ *  theme turns urgent — red pulsing pill, "ends tonight", seconds ticking.
+ *  ?lastDay=1 previews it (dev, or admins on prod), ?lastDay=0 clears that. */
+export function useHolidayLastDay(season: HolidaySeason | null): boolean {
+  const [now, setNow] = useState<number | null>(null);
+  const [preview, setPreview] = useState(false);
+  const user = useOptionalAuthUser();
+  useEffect(() => {
+    const KEY = "clipiro:holiday:last-day-preview";
+    const flag = new URLSearchParams(window.location.search).get("lastDay");
+    try {
+      if (flag === "1") window.sessionStorage.setItem(KEY, "1");
+      if (flag === "0") window.sessionStorage.removeItem(KEY);
+      setPreview(window.sessionStorage.getItem(KEY) === "1");
+    } catch {
+      setPreview(flag === "1");
+    }
+    const tick = () => setNow(Date.now());
+    const first = setTimeout(tick, 0);
+    const t = setInterval(tick, 60_000);
+    return () => { clearTimeout(first); clearInterval(t); };
+  }, []);
+  if (!season || now === null) return false;
+  const previewAllowed = process.env.NODE_ENV !== "production" || user?.role === "ADMIN";
+  if (preview && previewAllowed) return true;
+  const end = COPY[season].endsAt;
+  return now > end - 86_400_000 && now <= end;
+}
+
+/** When the countdown in last-day mode counts to: the real end, or in a
+ *  preview a believable "tonight" a few hours away. */
+function lastDayTarget(season: HolidaySeason, now: number): number {
+  const end = COPY[season].endsAt;
+  return now > end - 86_400_000 && now <= end ? end : now + (6 * 60 + 42) * 60_000;
 }
 
 const COPY = {
@@ -65,27 +102,32 @@ function seeded(n: number, seed: number): number[] {
 }
 
 /** Days/hours/minutes left. Null until mounted so server and client agree. */
-function useCountdown(endsAt: number): { k: string; v: string }[] | null {
+function useCountdown(season: HolidaySeason, lastDay: boolean): { k: string; v: string }[] | null {
   const [now, setNow] = useState<number | null>(null);
+  const [target, setTarget] = useState<number | null>(null);
   useEffect(() => {
     const tick = () => setNow(Date.now());
     const first = setTimeout(tick, 0);
-    const t = setInterval(tick, 30_000);
+    const t = setInterval(tick, lastDay ? 1_000 : 30_000);
     return () => { clearTimeout(first); clearInterval(t); };
-  }, []);
-  if (now === null) return null;
-  const left = Math.max(0, endsAt - now);
-  return [
-    { k: "days", v: String(Math.floor(left / 86_400_000)) },
-    { k: "hrs", v: String(Math.floor((left % 86_400_000) / 3_600_000)).padStart(2, "0") },
-    { k: "min", v: String(Math.floor((left % 3_600_000) / 60_000)).padStart(2, "0") },
-  ];
+  }, [lastDay]);
+  useEffect(() => {
+    const t = setTimeout(() => setTarget(lastDay ? lastDayTarget(season, Date.now()) : COPY[season].endsAt), 0);
+    return () => clearTimeout(t);
+  }, [season, lastDay]);
+  if (now === null || target === null) return null;
+  const left = Math.max(0, target - now);
+  const hrs = { k: "hrs", v: String(Math.floor((left % 86_400_000) / 3_600_000)).padStart(2, "0") };
+  const min = { k: "min", v: String(Math.floor((left % 3_600_000) / 60_000)).padStart(2, "0") };
+  if (lastDay) return [hrs, min, { k: "sec", v: String(Math.floor((left % 60_000) / 1_000)).padStart(2, "0") }];
+  return [{ k: "days", v: String(Math.floor(left / 86_400_000)) }, hrs, min];
 }
 
-function Countdown({ season, small = false }: { season: HolidaySeason; small?: boolean }) {
-  const units = useCountdown(COPY[season].endsAt) ?? [{ k: "days", v: "–" }, { k: "hrs", v: "––" }, { k: "min", v: "––" }];
-  const box = season === "xmas" ? "bg-white/10 text-white" : "bg-[#071006]/10 text-[#071006]";
-  const num = season === "xmas" ? "text-[#c8ff55]" : "text-[#071006]";
+export function Countdown({ season, small = false }: { season: HolidaySeason; small?: boolean }) {
+  const lastDay = useHolidayLastDay(season);
+  const units = useCountdown(season, lastDay) ?? [{ k: "days", v: "–" }, { k: "hrs", v: "––" }, { k: "min", v: "––" }];
+  const box = lastDay ? "bg-[#ff3b30]/15 text-[#ff3b30]" : season === "xmas" ? "bg-white/10 text-white" : "bg-[#071006]/10 text-[#071006]";
+  const num = lastDay ? "text-[#ff3b30]" : season === "xmas" ? "text-[#c8ff55]" : "text-[#071006]";
   return (
     <div className="flex gap-2" aria-label="Time left in the sale">
       {units.map((u) => (
@@ -218,11 +260,23 @@ export function Balloons2027({ size = 140, className = "" }: { size?: number; cl
 }
 
 function Pill({ season, children }: { season: HolidaySeason; children: React.ReactNode }) {
+  const lastDay = useHolidayLastDay(season);
   return (
-    <span className={`inline-flex w-fit items-center gap-2 rounded-full px-4 py-2 text-xs font-extrabold uppercase tracking-[0.14em] md:text-sm ${season === "xmas" ? "bg-[#c8ff55] text-[#071006]" : "bg-[#071006] text-[#c8ff55]"}`}>
-      {children}
+    <span className={`inline-flex w-fit items-center gap-2 rounded-full px-4 py-2 text-xs font-extrabold uppercase tracking-[0.14em] md:text-sm ${
+      lastDay ? `bg-[#e0261b] text-white ${s.urgent}` : season === "xmas" ? "bg-[#c8ff55] text-[#071006]" : "bg-[#071006] text-[#c8ff55]"
+    }`}>
+      {lastDay ? `Last day · ${season === "xmas" ? "Christmas" : "New Year"} Sale ends tonight` : children}
     </span>
   );
+}
+
+/** "Ends 26 Dec, 11:59 PM IST", or on the last day "Ends tonight, 11:59 PM IST". */
+export function EndsLabel({ season }: { season: HolidaySeason }) {
+  return <>{useHolidayLastDay(season) ? "Ends tonight, 11:59 PM IST" : COPY[season].ends}</>;
+}
+
+export function holidayCopy(season: HolidaySeason) {
+  return COPY[season];
 }
 
 // ── Homepage banner ─────────────────────────────────────────────────────────
@@ -259,7 +313,7 @@ export function HolidayHeroBanner() {
             {c.cta} →
           </Link>
           <div className="flex flex-col gap-1.5">
-            <span className={`text-xs font-bold uppercase tracking-[0.08em] ${xmas ? "text-[#cfe3ec]" : "text-[#1d2a10]"}`}>{c.ends}</span>
+            <span className={`text-xs font-bold uppercase tracking-[0.08em] ${xmas ? "text-[#cfe3ec]" : "text-[#1d2a10]"}`}><EndsLabel season={season} /></span>
             <Countdown season={season} />
           </div>
         </div>
@@ -362,7 +416,7 @@ export function HolidayDashboardCard() {
       <div className="relative z-[1] flex flex-1 flex-col gap-3 p-6 sm:p-7 md:pr-0">
         <div className="flex flex-wrap items-center gap-2.5">
           <Pill season={season}>{c.label}</Pill>
-          <span className={`text-[13px] ${xmas ? "text-[#cfe3ec]" : "text-[#1d2a10]"}`}>{c.ends}</span>
+          <span className={`text-[13px] ${xmas ? "text-[#cfe3ec]" : "text-[#1d2a10]"}`}><EndsLabel season={season} /></span>
         </div>
         <h2 className="m-0 text-2xl font-black leading-tight tracking-[-0.03em] sm:text-[32px]">
           {xmas ? <>Merry Christmas! Your clips, <span className="text-[#ffd23f]">2× the minutes</span></> : <>Happy New Year! {NEW_YEAR.totalPct}% off a full year</>}
@@ -407,7 +461,7 @@ export function HolidayFooterBand() {
             {xmas ? "Merry Christmas from Clipiro 🎄" : "Happy New Year from Clipiro 🎉"}
           </span>
           <span className={`text-[15px] ${xmas ? "text-[#cfe3ec]" : "font-medium text-[#1d2a10]"}`}>
-            {xmas ? `2× Clip Minutes on every pack · ${c.ends}` : `${NEW_YEAR.totalPct}% off a full year · ${c.ends}`}
+            {xmas ? "2× Clip Minutes on every pack · " : `${NEW_YEAR.totalPct}% off a full year · `}<EndsLabel season={season} />
           </span>
         </div>
         <div className="flex items-center gap-6">
@@ -418,6 +472,66 @@ export function HolidayFooterBand() {
             {c.cta} →
           </Link>
         </div>
+      </div>
+    </section>
+  );
+}
+
+// ── Plans popup strip (PlansModal) ──────────────────────────────────────────
+
+export function HolidayPlansStrip() {
+  const season = useHolidaySeason();
+  if (!season) return null;
+  const xmas = season === "xmas";
+  return (
+    <section aria-label={COPY[season].label} className={`relative mb-8 flex flex-wrap items-center gap-4 overflow-hidden rounded-2xl px-5 py-4 font-sans sm:px-6 ${xmas ? `${s.xmasCard} text-white` : s.limeSoft}`}>
+      {xmas ? <Snowfall count={22} fall={160} /> : <Confetti count={20} fall={160} />}
+      <div className="relative flex min-w-0 flex-1 flex-col gap-1.5">
+        <Pill season={season}>{COPY[season].label}</Pill>
+        <b className="text-lg leading-snug sm:text-xl">
+          {xmas ? "Pick a plan: your first month's minutes are doubled" : `Go yearly: ${NEW_YEAR.totalPct}% less than paying monthly`}
+        </b>
+        <span className={`text-[13px] ${xmas ? "text-[#cfe3ec]" : "font-medium text-[#1d2a10]"}`}>
+          {xmas ? "Packs are 2× too. Added at checkout, no code needed." : `Extra ${NEW_YEAR.extraPct}% off the first yearly payment with UPI, in ₹ INR. No code needed.`}
+        </span>
+      </div>
+      <div className="relative">
+        <Countdown season={season} small />
+      </div>
+    </section>
+  );
+}
+
+// ── Running low on minutes (dashboard Home) ─────────────────────────────────
+
+export function HolidayLowMinutes({ minutes, onDismiss }: { minutes: number; onDismiss: () => void }) {
+  const season = useHolidaySeason();
+  const { openBilling } = useBillingOverlay();
+  if (!season) return null;
+  const xmas = season === "xmas";
+  return (
+    <section aria-label="Running low on Clip Minutes" className={`relative mx-auto flex max-w-[1120px] flex-col gap-1.5 overflow-hidden rounded-[20px] px-6 py-5 font-sans ${xmas ? `${s.xmasCard} text-white` : "bg-surface-2 text-fg ring-1 ring-[#c8ff55]/50"}`}>
+      {xmas ? <Snowfall count={16} fall={160} /> : <Confetti count={14} fall={160} />}
+      <span className="relative text-xs font-extrabold tracking-[0.14em] opacity-80">
+        {minutes === 0 ? "OUT OF FREE CLIP MINUTES" : `RUNNING LOW · ${minutes} MIN LEFT`}
+      </span>
+      <b className="relative text-xl tracking-[-0.02em] sm:text-[22px]">
+        {xmas ? "Running low? Packs are 2× until 26 Dec" : `Running low? Go yearly for ${NEW_YEAR.totalPct}% less`}
+      </b>
+      <span className="relative text-sm opacity-85">
+        {xmas ? "Every Clip Minutes pack comes with double the minutes this week, and they never expire." : "Pro yearly works out to ₹1,319/mo with the New Year Sale: 400 minutes every month."}
+      </span>
+      <div className="relative mt-2 flex items-center gap-3">
+        <button
+          type="button"
+          onClick={() => openBilling({ view: "plans" })}
+          className={`h-10 rounded-[10px] px-4 text-sm font-extrabold ${xmas ? "bg-[#ffd23f] text-[#1a1200]" : "bg-[#c8ff55] text-[#071006]"}`}
+        >
+          {xmas ? "Get 2× minutes" : "See yearly plans"}
+        </button>
+        <button type="button" onClick={onDismiss} className="h-10 rounded-[10px] px-3 text-sm font-semibold opacity-75 hover:opacity-100">
+          Not now
+        </button>
       </div>
     </section>
   );

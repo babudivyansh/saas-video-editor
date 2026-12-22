@@ -15,6 +15,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import ClipiroLogo from "@/app/components/ClipiroLogo";
+import { WithHolidayHat } from "@/app/components/campaign/HolidayHat";
 import { NavDropdown, DropdownItem, type NavItem } from "@/app/components/NavDropdown";
 import SidebarAccount from "@/app/components/SidebarAccount";
 import { AskAssistantButton } from "@/app/components/assistant/AskAssistant";
@@ -346,7 +347,9 @@ export default function DashboardHeader() {
       )}
 
       <Link href="/dashboard" className="xl:hidden flex items-center flex-shrink-0" aria-label={t("dashboardHome")}>
-        <ClipiroLogo className="h-6 sm:h-8" />
+        <WithHolidayHat size={30} className="-left-2 -top-4">
+          <ClipiroLogo className="h-6 sm:h-8" />
+        </WithHolidayHat>
       </Link>
       <p className="hidden xl:block text-[15px] font-semibold text-fg truncate min-w-0">{pageTitle}</p>
 

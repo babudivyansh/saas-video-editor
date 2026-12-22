@@ -11,6 +11,7 @@
 import { useState, useSyncExternalStore } from "react";
 import { useAuth } from "@/app/components/AuthContext";
 import { UpgradeOfferCard } from "@/app/components/billing/UpgradeOfferCard";
+import { HolidayLowMinutes, useHolidaySeason } from "@/app/components/campaign/HolidayDecor";
 import { LOW_MINUTES_OFFER_AT } from "@/lib/conversion";
 import { TRIAL_MINUTES } from "@/lib/plans/tiers";
 
@@ -34,6 +35,7 @@ export function LowMinutesOffer({ hasRuns }: { hasRuns: boolean }) {
   // Server snapshot "snoozed": no flash of a banner that then disappears.
   const snoozed = useSyncExternalStore(subscribe, readSnoozed, () => true);
   const [dismissed, setDismissed] = useState(false);
+  const season = useHolidaySeason();
 
   const minutes = user?.minutes ?? 0;
   if (!user || user.tier !== "free" || !hasRuns || minutes > LOW_MINUTES_OFFER_AT || snoozed || dismissed) return null;
@@ -42,6 +44,9 @@ export function LowMinutesOffer({ hasRuns }: { hasRuns: boolean }) {
     setDismissed(true);
     try { localStorage.setItem(SNOOZE_KEY, String(Date.now() + SNOOZE_MS)); } catch { /* private mode */ }
   }
+
+  // During the Christmas / New Year sales the same moment shows the sale.
+  if (season) return <HolidayLowMinutes minutes={minutes} onDismiss={dismiss} />;
 
   return (
     <UpgradeOfferCard

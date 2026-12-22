@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useAuth } from "@/app/components/AuthContext";
 import { ChevronDownIcon } from "@/app/components/landing/icons";
 import ClipiroLogo from "@/app/components/ClipiroLogo";
+import { WithHolidayHat } from "@/app/components/campaign/HolidayHat";
 import SiteLaunchTicker, { SITE_TICKER_HEIGHT, useSiteTicker } from "@/app/components/campaign/SiteLaunchTicker";
 import { HolidayGarland } from "@/app/components/campaign/HolidayDecor";
 import {
@@ -203,7 +204,9 @@ export default function SiteNavbar({ solid = false }: { solid?: boolean }) {
 
           {/* Logo */}
           <Link href="/" className="flex items-center" aria-label="Clipiro home">
-            <ClipiroLogo className="h-13" />
+            <WithHolidayHat size={46} className="-left-3.5 -top-6">
+              <ClipiroLogo className="h-13" />
+            </WithHolidayHat>
           </Link>
 
           {/* Desktop nav */}
