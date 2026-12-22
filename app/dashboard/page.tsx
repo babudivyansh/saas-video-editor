@@ -32,6 +32,7 @@ import { DemoProjects } from "@/app/components/dashboard/DemoProjects";
 import { HomeEmptyState, RecentProjects, ToolChips, TopClips, WhatsNew } from "@/app/components/dashboard/HomeSections";
 import { HomeTopBar } from "@/app/components/dashboard/HomeTopBar";
 import DashboardOfferCard from "@/app/components/campaign/DashboardOfferCard";
+import { HolidayDashboardCard } from "@/app/components/campaign/HolidayDecor";
 import LaunchDayModal from "@/app/components/campaign/LaunchDayModal";
 import { projectHref as projectLink } from "@/lib/project-links";
 
@@ -373,6 +374,11 @@ function DashboardPageInner() {
           {/* Diwali 2026 offer — nothing outside 8–15 Nov. */}
           <div className="mt-8 empty:hidden">
             <DashboardOfferCard />
+          </div>
+
+          {/* Christmas and New Year sales — nothing outside 23 Dec – 5 Jan. */}
+          <div className="mt-8 empty:hidden">
+            <HolidayDashboardCard />
           </div>
 
           <div className="mt-9">

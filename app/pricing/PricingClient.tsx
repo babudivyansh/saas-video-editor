@@ -30,7 +30,7 @@ import { CompareTable } from "./_components/CompareTable";
 import { CheckoutModal } from "./_components/CheckoutModal";
 import { useCreatorDiscount } from "@/app/components/billing/useCreatorDiscount";
 import PricingOfferRibbon from "@/app/components/campaign/PricingOfferRibbon";
-import { NewYearPricingBox } from "@/app/components/campaign/NewYear";
+import { HolidayPricingBanner } from "@/app/components/campaign/HolidayDecor";
 import { BF_COPY, bfPlanEligibleFor, useBlackFridayLive } from "@/app/components/campaign/BlackFriday";
 import { bfPackBonus, bfPlanBonus } from "@/lib/campaigns/black-friday";
 import type { DbPlan, ToolCost } from "./_components/types";
@@ -274,8 +274,8 @@ function PricingPageInner({ initialPlans }: { initialPlans: DbPlan[] }) {
 
       {/* Diwali 2026 offer — nothing outside 8–15 Nov. */}
       <PricingOfferRibbon term={term} onTerm={setTerm} currency={currency} />
-      {/* New Year Sale — 27 Dec to 5 Jan, once its Razorpay offer is set. */}
-      <NewYearPricingBox term={term} onTerm={setTerm} currency={currency} />
+      {/* Christmas (23–26 Dec) and New Year (27 Dec – 5 Jan) sale banner. */}
+      <HolidayPricingBanner term={term} onTerm={setTerm} currency={currency} />
 
       {/* ── Plans ── */}
       <section id="plans" className="mx-auto relative mt-12 w-full scroll-mt-24 max-w-[80rem] px-4 md:px-10 sm:mt-14">

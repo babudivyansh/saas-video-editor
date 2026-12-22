@@ -1,0 +1,54 @@
+/* Christmas ("tree of clips") + New Year ("lime party") sale theme
+   (HolidayDecor.tsx). Every animation stops under prefers-reduced-motion;
+   all decor is aria-hidden. Colours live here, not in inline styles, so the
+   theme ratchet (scripts/check-theme-debt.mjs) stays at budget. */
+
+/* ── Grounds ─────────────────────────────────────────────────────────── */
+.xmasNight { background: linear-gradient(180deg, #071a2b 0%, #0b2f3a 55%, #0f3a2a 100%); }
+.xmasCard { background: linear-gradient(115deg, #071a2b 0%, #0b2f3a 55%, #0f3a2a 100%); }
+.snowGround { background: #eef6ff; border-radius: 60% 40% 0 0 / 80% 70% 0 0; }
+.lime { background: #c8ff55; color: #071006; }
+.limeSoft { background: linear-gradient(115deg, #c8ff55 0%, #b4ef3c 100%); color: #071006; }
+
+/* ── Tree of clips ───────────────────────────────────────────────────── */
+.light {
+  position: absolute;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 12px currentColor, 0 0 3px currentColor;
+  animation: twinkle 1.6s ease-in-out infinite;
+}
+.star { filter: drop-shadow(0 0 18px #ffd23f); animation: starPulse 2.4s ease-in-out infinite; }
+@keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+@keyframes starPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+
+.clip { position: absolute; overflow: hidden; border-radius: 12px; box-shadow: 0 14px 30px rgba(0, 0, 0, 0.45); border: 2px solid rgba(255, 255, 255, 0.14); }
+.clip img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.score { position: absolute; left: 6px; bottom: 6px; border-radius: 7px; padding: 1px 6px; font-weight: 900; background: rgba(4, 10, 7, 0.88); color: #20d68a; }
+
+/* ── Balloons ───────────────────────────────────────────────────────── */
+.balloon { position: absolute; animation: bob 4.2s ease-in-out infinite; transform-origin: 50% 100%; }
+.balloonBody {
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 50% 50% 48% 48%;
+  color: #fff; font-weight: 900; line-height: 1;
+  box-shadow: 0 18px 36px rgba(7, 16, 6, 0.18);
+}
+.bDark { background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.5), #071006 45%); }
+.bPink { background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.55), #ff4dc4 45%); }
+.bBlue { background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.55), #4ea8ff 45%); }
+.bOrange { background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.55), #ff7a45 45%); }
+@keyframes bob { 0%, 100% { transform: translateY(0) rotate(var(--r, 0deg)); } 50% { transform: translateY(-12px) rotate(calc(var(--r, 0deg) * -1)); } }
+
+/* ── Falling things ─────────────────────────────────────────────────── */
+.snow { position: absolute; top: -12px; border-radius: 50%; background: #fff; animation: fall linear infinite; }
+.confetti { position: absolute; top: -20px; border-radius: 2px; animation: fallSpin linear infinite; }
+@keyframes fall { 0% { transform: translate3d(0, -10px, 0); } 50% { transform: translate3d(14px, calc(var(--fall, 420px) / 2), 0); } 100% { transform: translate3d(-6px, var(--fall, 420px), 0); } }
+@keyframes fallSpin { 0% { transform: translate3d(0, -10px, 0) rotate(0deg); } 100% { transform: translate3d(30px, var(--fall, 420px), 0) rotate(540deg); } }
+
+/* ── Garland under the site nav ─────────────────────────────────────── */
+.flag { width: 0; height: 0; border-left: 9px solid transparent; border-right: 9px solid transparent; border-top: 16px solid currentColor; }
+
+@media (prefers-reduced-motion: reduce) {
+  .light, .star, .balloon, .snow, .confetti { animation: none; }
+}
