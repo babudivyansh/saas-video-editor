@@ -1,0 +1,28 @@
+{
+  "name": "New Year Sale 2026",
+  "subject": "{{name}}, a full year of Clipiro for 40% less",
+  "preheader": "Extra 20% off every yearly plan, on top of the 25% yearly saving. 27 Dec to 5 Jan, no code needed.",
+  "audience": { "plan": "all" },
+  "blocks": [
+    { "kind": "image", "src": "https://clipiro.com/email/ny26-hero.jpg", "alt": "New Year Sale: 40% off a full year of Clipiro. 27 Dec to 5 Jan.", "href": "/pricing?billing=yearly" },
+    { "kind": "heading", "text": "Happy New Year, {{name}}" },
+    { "kind": "paragraph", "text": "If 2027 is the year you post more without editing more, this is the week to lock it in.\n\nUntil 5 Jan, every yearly plan is an extra 20% off its first payment, on top of the usual 25% yearly saving. That's a full year of Clipiro for 40% less than paying monthly." },
+    { "kind": "offer", "label": "Creator, yearly", "price": "₹599/mo", "was": "₹999/mo", "caption": "Billed yearly. 200 Clip Minutes + 50 AI credits a month." },
+    { "kind": "offer", "label": "Pro, yearly", "price": "₹1,319/mo", "was": "₹2,199/mo", "caption": "Billed yearly. 400 Clip Minutes + 150 AI credits a month." },
+    { "kind": "offer", "label": "Agency, yearly", "price": "₹2,999/mo", "was": "₹4,999/mo", "caption": "Billed yearly. 1,000 Clip Minutes + 300 AI credits a month." },
+    { "kind": "button", "label": "See yearly plans", "href": "/pricing?billing=yearly" },
+    { "kind": "heading", "text": "How it works" },
+    { "kind": "list", "items": [
+      "Pick any yearly plan on the pricing page",
+      "Check out in INR as usual, no code needed",
+      "The extra 20% comes off your first yearly payment automatically"
+    ] },
+    { "kind": "divider" },
+    { "kind": "heading", "text": "A year of shorts from the videos you already make" },
+    { "kind": "image", "src": "https://clipiro.com/hero/launch-film-poster.jpg", "alt": "Clipiro AutoClip turns long footage into short clips", "href": "/dashboard" },
+    { "kind": "paragraph", "text": "Drop in a podcast, stream or vlog. AutoClip finds the best moments, reframes them for vertical, scores each clip and adds captions in 150 styles." },
+    { "kind": "callout", "tone": "warning", "title": "Ends Tuesday, 5 Jan at 11:59 PM IST", "body": "The extra 20% applies to the first payment of a new yearly plan paid in INR. It isn't available on free trials or monthly plans." },
+    { "kind": "button", "label": "Start 2027 for less", "href": "/pricing?billing=yearly" },
+    { "kind": "paragraph", "text": "Questions? Just reply to this email, a real person reads every one." }
+  ]
+}

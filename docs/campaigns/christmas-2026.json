@@ -1,0 +1,27 @@
+{
+  "name": "Christmas Sale 2026",
+  "subject": "{{name}}, your Christmas gift: 2x Clip Minutes",
+  "preheader": "Double minutes on every pack, and month one doubled on any new plan. Ends 26 Dec, 11:59 PM IST.",
+  "audience": { "plan": "all" },
+  "blocks": [
+    { "kind": "image", "src": "https://clipiro.com/email/xmas26-hero.jpg", "alt": "Christmas Sale: 2x Clip Minutes. Ends 26 Dec, 11:59 PM IST.", "href": "/pricing" },
+    { "kind": "heading", "text": "Merry Christmas, {{name}}" },
+    { "kind": "paragraph", "text": "Our gift to you this week: every Clip Minutes pack comes with double the minutes, at the same price, and they never expire.\n\nStarting a new plan? Your first month of Clip Minutes is doubled too, on Creator, Pro or Agency, monthly or yearly." },
+    { "kind": "offer", "label": "Every Clip Minutes pack", "price": "2x minutes", "caption": "Same price. Bonus minutes never expire." },
+    { "kind": "button", "label": "Unwrap 2x minutes", "href": "/pricing" },
+    { "kind": "heading", "text": "What you get" },
+    { "kind": "list", "items": [
+      "Double minutes on every Clip Minutes pack",
+      "Month one doubled on any new Creator, Pro or Agency plan",
+      "Works in INR and USD, monthly or yearly",
+      "No code needed, the bonus is added at checkout"
+    ] },
+    { "kind": "divider" },
+    { "kind": "heading", "text": "Turn this year's recordings into January's content" },
+    { "kind": "image", "src": "https://clipiro.com/hero/launch-film-poster.jpg", "alt": "Clipiro AutoClip turns long footage into short clips", "href": "/dashboard" },
+    { "kind": "paragraph", "text": "Drop in a podcast, stream or vlog. AutoClip finds the best moments, reframes them for vertical, scores each clip and adds captions. More minutes means more clips." },
+    { "kind": "callout", "tone": "warning", "title": "Ends Saturday, 26 Dec at 11:59 PM IST", "body": "Bonus minutes are only added to orders placed before the sale closes. AI credit packs are not included." },
+    { "kind": "button", "label": "Claim my double minutes", "href": "/pricing" },
+    { "kind": "paragraph", "text": "Questions? Just reply to this email, a real person reads every one." }
+  ]
+}

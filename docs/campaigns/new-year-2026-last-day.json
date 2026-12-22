@@ -1,0 +1,15 @@
+{
+  "name": "New Year Sale 2026 — last day",
+  "subject": "{{name}}, last day for 40% off a year of Clipiro",
+  "preheader": "The extra 20% off yearly plans ends tonight, 5 Jan, 11:59 PM IST.",
+  "audience": { "plan": "all" },
+  "blocks": [
+    { "kind": "image", "src": "https://clipiro.com/email/ny26-hero-lastday.jpg", "alt": "New Year Sale last day: 40% off a full year of Clipiro ends tonight, 11:59 PM IST.", "href": "/pricing?billing=yearly" },
+    { "kind": "heading", "text": "{{name}}, the New Year Sale ends tonight" },
+    { "kind": "paragraph", "text": "Until 11:59 PM IST tonight, every yearly plan is an extra 20% off its first payment, on top of the 25% yearly saving. After that, yearly plans go back to the standard 25%." },
+    { "kind": "offer", "label": "Pro, yearly", "price": "₹1,319/mo", "was": "₹2,199/mo", "caption": "Billed yearly. Creator from ₹599/mo, Agency ₹2,999/mo." },
+    { "kind": "button", "label": "See yearly plans", "href": "/pricing?billing=yearly" },
+    { "kind": "callout", "tone": "warning", "title": "Ends tonight, 5 Jan at 11:59 PM IST", "body": "Applies to the first payment of a new yearly plan paid in INR. No code needed." },
+    { "kind": "paragraph", "text": "Questions? Just reply to this email, a real person reads every one." }
+  ]
+}
