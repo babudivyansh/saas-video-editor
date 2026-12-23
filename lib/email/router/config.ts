@@ -21,7 +21,7 @@ export function quotaThresholds(): { warning: number; critical: number } {
   return { warning: pct(env.EMAIL_QUOTA_WARNING_PERCENT, 70), critical: pct(env.EMAIL_QUOTA_CRITICAL_PERCENT, 90) };
 }
 
-/** Default priority order: env, else brevo → mailjet → resend. Unknown names dropped, missing ones appended. */
+/** Default priority order: env, else brevo → ses → resend. Unknown names dropped, missing ones appended. */
 export function defaultPriority(): ProviderName[] {
   const fromEnv = (env.EMAIL_PROVIDER_PRIORITY ?? "")
     .split(",")
@@ -39,12 +39,13 @@ export function defaultPriority(): ProviderName[] {
  * Admin → Email; the database value wins once a row exists.
  *
  *   Brevo   300/day                 help.brevo.com/hc/en-us/articles/208580669
- *   Mailjet 200/day, 6,000/month    mailjet.com/pricing
+ *   SES     no limit of ours: AWS sets a rolling 24h quota per account, shown
+ *           on Admin → Email as the provider-reported remaining count
  *   Resend  100/day, 3,000/month    resend.com/docs/knowledge-base/account-quotas-and-limits
  */
 export const DEFAULT_LIMITS: Record<ProviderName, { daily: number | null; monthly: number | null }> = {
   brevo: { daily: 300, monthly: null },
-  mailjet: { daily: 200, monthly: 6000 },
+  ses: { daily: null, monthly: null },
   resend: { daily: 100, monthly: 3000 },
 };
 

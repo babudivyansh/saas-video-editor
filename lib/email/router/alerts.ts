@@ -52,7 +52,7 @@ export function alertKey(kind: AlertKind, provider?: ProviderName | null, suffix
 /**
  * The alert's text for Sentry, without per-instance ids: provider error codes
  * are often request UUIDs, and each new one opened a NEW Sentry issue for the
- * same broken Mailjet key (CLIPIRO-WEB-1T, then -27). The full message still
+ * same broken provider key (CLIPIRO-WEB-1T, then -27). The full message still
  * goes to the EmailAlert row and the log meta.
  */
 export function sentryAlertMessage(a: Pick<AlertInput, "kind" | "provider" | "message">): string {

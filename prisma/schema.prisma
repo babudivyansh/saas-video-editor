@@ -2099,7 +2099,7 @@ model EmailSuppression {
 
 // ── Multi-provider email delivery (2026-11-19) ─────────────────────────────
 // Resend's free quota ran out and every email stopped. lib/email/router sends
-// through Brevo → Mailjet → Resend in priority order; these tables are its
+// through Brevo → Amazon SES → Resend in priority order; these tables are its
 // state. EmailLog above stays as the per-send audit trail it always was.
 //
 // What is deliberately NOT stored: the rendered body (it carries OTP codes and
@@ -2182,7 +2182,7 @@ model EmailAttempt {
 // Per-provider runtime state + admin settings. One row per provider, created
 // on first use. Limits are configuration, not facts: free-plan numbers change.
 model EmailProviderStatus {
-  provider            String    @id // brevo | mailjet | resend
+  provider            String    @id // brevo | ses | resend (mailjet = retired, ignored)
   enabled             Boolean   @default(true)
   priority            Int
   dailyLimit          Int?

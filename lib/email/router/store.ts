@@ -87,7 +87,9 @@ export async function ensureProviderRows(): Promise<void> {
 export const prismaRouterStore: RouterStore = {
   async getProviderStates() {
     let rows = await prisma.emailProviderStatus.findMany({ orderBy: { priority: "asc" } });
-    if (rows.length < PROVIDER_NAMES.length) {
+    // Count only providers we still use: a leftover row (mailjet) must not hide a missing one.
+    const known = rows.filter((r) => (PROVIDER_NAMES as readonly string[]).includes(r.provider));
+    if (known.length < PROVIDER_NAMES.length) {
       await ensureProviderRows();
       rows = await prisma.emailProviderStatus.findMany({ orderBy: { priority: "asc" } });
     }

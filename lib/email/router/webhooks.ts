@@ -6,7 +6,7 @@
 //   1. record the event under a provider-specific dedupe key — a redelivery of
 //      an event already APPLIED is acknowledged and skipped; one that was
 //      received but whose processing crashed is applied again;
-//   2. find our message: by our own id (Mailjet CustomID, Brevo tag) first,
+//   2. find our message: by our own id (SES and Brevo tags) first,
 //      then by the provider's message id;
 //   3. move its status FORWARD only (accepted < deferred < delivered <
 //      bounced/failed < complained), so out-of-order events can't regress it;
@@ -73,7 +73,7 @@ function safeEqual(a: string, b: string): boolean {
 /**
  * Shared-secret check for providers that don't sign payloads. Accepts
  * `Authorization: Bearer <secret>` (Brevo's token auth) or Basic auth whose
- * password is the secret (Mailjet's credentials-in-URL, Brevo's basic auth).
+ * password is the secret (Brevo's basic auth).
  * Fails closed when no secret is configured.
  */
 export function verifySharedSecret(authorization: string | null, secret: string | undefined): boolean {
@@ -130,34 +130,50 @@ export function parseBrevoEvent(raw: Record<string, unknown>): DeliveryEvent | n
   };
 }
 
-export function parseMailjetEvent(raw: Record<string, unknown>): DeliveryEvent | null {
-  const event = str(raw.event);
-  if (!event) return null;
-  // Message_GUID = the MessageUUID our adapter stores. MessageID is an integer
-  // above 2^53 that JSON.parse has already rounded, so two different messages
-  // can share it (see providers/mailjet.ts); it is only a last resort.
-  const providerMessageId = str(raw.Message_GUID) ?? str(raw.MessageID);
-  const time = typeof raw.time === "number" ? raw.time : null;
-  const hard = raw.hard_bounce === true;
+/**
+ * Amazon SES event publishing (configuration set → SNS). `snsMessageId` is the
+ * dedupe key: SNS keeps it the same when it re-delivers a message.
+ */
+export function parseSesEvent(snsMessageId: string, raw: unknown): DeliveryEvent | null {
+  if (!raw || typeof raw !== "object") return null;
+  const e = raw as {
+    eventType?: string;
+    mail?: { messageId?: string; timestamp?: string; destination?: string[]; tags?: Record<string, string[]> };
+    [detail: string]: unknown;
+  };
+  if (typeof e.eventType !== "string") return null;
+  const type = e.eventType;
+  type Recipient = { emailAddress?: string; diagnosticCode?: string };
+  const bounce = e.bounce as { bounceType?: string; bounceSubType?: string; timestamp?: string; bouncedRecipients?: Recipient[] } | undefined;
+  const complaint = e.complaint as { timestamp?: string; complainedRecipients?: Recipient[] } | undefined;
+  const hard = bounce?.bounceType === "Permanent";
   const kind: DeliveryKind = ({
-    sent: "delivered", // Mailjet's "sent" = accepted by the recipient's server
-    bounce: hard ? "bounced" : "deferred",
-    blocked: "failed",
-    spam: "complained",
-    open: "opened",
-    click: "clicked",
-  } as Record<string, DeliveryKind>)[event] ?? "ignored";
+    Send: "accepted",
+    Delivery: "delivered",
+    DeliveryDelay: "deferred",
+    // Transient covers full mailboxes and also out-of-office replies to mail
+    // that WAS delivered: "deferred" never overrides a delivered status.
+    Bounce: hard ? "bounced" : "deferred",
+    Complaint: "complained",
+    Reject: "failed",
+    "Rendering Failure": "failed",
+    Open: "opened",
+    Click: "clicked",
+  } as Record<string, DeliveryKind>)[type] ?? "ignored";
+  const detailKey = type === "DeliveryDelay" ? "deliveryDelay" : type.toLowerCase();
+  const at = (e[detailKey] as { timestamp?: string } | undefined)?.timestamp ?? e.mail?.timestamp;
+  const affected = bounce?.bouncedRecipients?.[0] ?? complaint?.complainedRecipients?.[0];
   return {
-    provider: "mailjet",
-    eventKey: `${providerMessageId ?? "?"}:${event}:${time ?? ""}`,
-    eventType: event,
+    provider: "ses",
+    eventKey: snsMessageId,
+    eventType: type,
     kind,
-    providerMessageId,
-    emailMessageId: str(raw.CustomID),
-    recipient: str(raw.email),
-    occurredAt: time ? new Date(time * 1000) : null,
-    permanent: (event === "bounce" && hard) || event === "spam",
-    detail: [str(raw.error_related_to), str(raw.error)].filter(Boolean).join(": ") || undefined,
+    providerMessageId: e.mail?.messageId ?? null,
+    emailMessageId: e.mail?.tags?.msg?.[0] ?? null,
+    recipient: affected?.emailAddress ?? e.mail?.destination?.[0] ?? null,
+    occurredAt: at ? new Date(at) : null,
+    permanent: type === "Complaint" || (type === "Bounce" && hard),
+    detail: [bounce?.bounceType, bounce?.bounceSubType, affected?.diagnosticCode].filter(Boolean).join(": ") || undefined,
   };
 }
 

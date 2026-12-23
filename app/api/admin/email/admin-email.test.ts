@@ -23,7 +23,7 @@ const monthStart = new Date(Date.UTC(NOW.getUTCFullYear(), NOW.getUTCMonth(), 1)
 
 const providerRows = [
   { provider: "brevo", enabled: true, priority: 1, dailyLimit: 300, monthlyLimit: null, healthStatus: "healthy", consecutiveFailures: 0, circuitBreakerUntil: null, lastSuccessAt: null, lastFailureAt: null, lastErrorCode: null, lastErrorMessage: null, lastCheckedAt: null, reportedRemaining: null, reportedAt: null, senderVerified: null },
-  { provider: "mailjet", enabled: true, priority: 2, dailyLimit: 200, monthlyLimit: 6000, healthStatus: "unknown", consecutiveFailures: 0, circuitBreakerUntil: null, lastSuccessAt: null, lastFailureAt: null, lastErrorCode: null, lastErrorMessage: null, lastCheckedAt: null, reportedRemaining: null, reportedAt: null, senderVerified: null },
+  { provider: "ses", enabled: true, priority: 2, dailyLimit: 200, monthlyLimit: 6000, healthStatus: "unknown", consecutiveFailures: 0, circuitBreakerUntil: null, lastSuccessAt: null, lastFailureAt: null, lastErrorCode: null, lastErrorMessage: null, lastCheckedAt: null, reportedRemaining: null, reportedAt: null, senderVerified: null },
   { provider: "resend", enabled: true, priority: 3, dailyLimit: 100, monthlyLimit: 3000, healthStatus: "quota_exhausted", consecutiveFailures: 0, circuitBreakerUntil: null, lastSuccessAt: null, lastFailureAt: null, lastErrorCode: "daily_quota_exceeded", lastErrorMessage: "x", lastCheckedAt: null, reportedRemaining: null, reportedAt: null, senderVerified: null },
 ];
 const update = vi.fn(async ({ where, data }: { where: { provider: string }; data: object }) => ({ ...providerRows.find((r) => r.provider === where.provider)!, ...data }));
@@ -44,7 +44,7 @@ vi.mock("@/lib/prisma", () => ({
       findMany: vi.fn(async () => [
         { provider: "brevo", periodType: "day", periodStart: dayStart, reservedCount: 216, acceptedCount: 210, rejectedCount: 3, exhaustedAt: null },
         { provider: "resend", periodType: "day", periodStart: dayStart, reservedCount: 40, acceptedCount: 40, rejectedCount: 0, exhaustedAt: NOW },
-        { provider: "mailjet", periodType: "month", periodStart: monthStart, reservedCount: 5400, acceptedCount: 5400, rejectedCount: 0, exhaustedAt: null },
+        { provider: "ses", periodType: "month", periodStart: monthStart, reservedCount: 5400, acceptedCount: 5400, rejectedCount: 0, exhaustedAt: null },
       ]),
     },
     emailMessage: { count: vi.fn(async () => 1), findMany: messageFindMany },
@@ -102,15 +102,15 @@ describe("admin email API", () => {
 
   it("caps the page size and applies filters server-side", async () => {
     expect((await messagesRoute.GET(req("/api/admin/email/messages?pageSize=500"))).status).toBe(400);
-    await messagesRoute.GET(req("/api/admin/email/messages?provider=mailjet&priority=critical&page=3&pageSize=10"));
+    await messagesRoute.GET(req("/api/admin/email/messages?provider=ses&priority=critical&page=3&pageSize=10"));
     expect(messageFindMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: expect.objectContaining({ provider: "mailjet", priority: "critical" }), skip: 20, take: 10,
+      where: expect.objectContaining({ provider: "ses", priority: "critical" }), skip: 20, take: 10,
     }));
   });
 
   it("priority reorder must name each provider once", async () => {
     expect((await settingsRoute.PATCH(req("/api/admin/email/settings", { method: "PATCH", body: { priority: ["brevo", "brevo", "resend"] } }))).status).toBe(400);
-    expect((await settingsRoute.PATCH(req("/api/admin/email/settings", { method: "PATCH", body: { priority: ["mailjet", "brevo", "resend"] } }))).status).toBe(200);
+    expect((await settingsRoute.PATCH(req("/api/admin/email/settings", { method: "PATCH", body: { priority: ["ses", "brevo", "resend"] } }))).status).toBe(200);
     expect(auditAdminAction).toHaveBeenCalledWith("admin-1", "email_settings.updated", undefined, expect.anything());
   });
 });
@@ -123,10 +123,10 @@ describe("provider cards", () => {
     expect(brevo.quotaLevel).toBe("warning");
     expect(brevo.configured).toBe(true);
 
-    const mailjet = cards.find((c) => c.provider === "mailjet")!;
-    expect(mailjet.configured).toBe(false); // no MAILJET keys in env
-    expect(mailjet.status).toBe("not_configured");
-    expect(mailjet.monthly).toMatchObject({ used: 5400, limit: 6000, pct: 90 });
+    const ses = cards.find((c) => c.provider === "ses")!;
+    expect(ses.configured).toBe(false); // no SES_REGION in env
+    expect(ses.status).toBe("not_configured");
+    expect(ses.monthly).toMatchObject({ used: 5400, limit: 6000, pct: 90 });
 
     const resend = cards.find((c) => c.provider === "resend")!;
     expect(resend.daily.exhausted).toBe(true); // provider said so, though 40 < 100

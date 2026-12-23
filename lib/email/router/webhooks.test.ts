@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import crypto from "node:crypto";
 import { NextRequest } from "next/server";
 
 // ── A tiny in-memory prisma: just the calls webhooks.ts makes ──────────────
@@ -45,11 +46,12 @@ vi.mock("@/lib/email/suppression", () => ({
   markDelivery: vi.fn(async () => undefined),
   suppress: vi.fn(async (email: string) => { suppressed.push(email); }),
 }));
-vi.mock("@/lib/env", () => ({ env: { BREVO_WEBHOOK_SECRET: "brevo-secret", MAILJET_WEBHOOK_SECRET: "mj-secret" } }));
+vi.mock("@/lib/env", () => ({ env: { BREVO_WEBHOOK_SECRET: "brevo-secret", SES_SNS_TOPIC_ARN: "arn:aws:sns:ap-south-1:1:ses-events" } }));
 
 const W = await import("./webhooks");
 const brevoRoute = await import("@/app/api/webhooks/brevo/route");
-const mailjetRoute = await import("@/app/api/webhooks/mailjet/route");
+const sesRoute = await import("@/app/api/webhooks/ses/route");
+const { snsStringToSign } = await import("./sns");
 
 const MSG_ID = "11111111-2222-3333-4444-555555555555";
 
@@ -74,7 +76,7 @@ const brevoEvent = (event: string, ts: number, extra: Record<string, unknown> = 
 describe("verifySharedSecret", () => {
   it("accepts bearer and basic-auth forms of the secret, and nothing else", () => {
     expect(W.verifySharedSecret("Bearer s3cret", "s3cret")).toBe(true);
-    expect(W.verifySharedSecret(`Basic ${Buffer.from("mailjet:s3cret").toString("base64")}`, "s3cret")).toBe(true);
+    expect(W.verifySharedSecret(`Basic ${Buffer.from("user:s3cret").toString("base64")}`, "s3cret")).toBe(true);
     expect(W.verifySharedSecret("Bearer wrong", "s3cret")).toBe(false);
     expect(W.verifySharedSecret(`Basic ${Buffer.from("s3cret").toString("base64")}`, "s3cret")).toBe(false);
     expect(W.verifySharedSecret(null, "s3cret")).toBe(false);
@@ -163,9 +165,9 @@ describe("opens and clicks", () => {
     expect(m.status).toBe("accepted");
   });
 
-  it("are parsed for Mailjet and Resend too", () => {
-    expect(W.parseMailjetEvent({ event: "open", Message_GUID: "g", time: 1 })?.kind).toBe("opened");
-    expect(W.parseMailjetEvent({ event: "click", Message_GUID: "g", time: 1 })?.kind).toBe("clicked");
+  it("are parsed for SES and Resend too", () => {
+    expect(W.parseSesEvent("s1", { eventType: "Open", mail: { messageId: "g" } })?.kind).toBe("opened");
+    expect(W.parseSesEvent("s2", { eventType: "Click", mail: { messageId: "g" } })?.kind).toBe("clicked");
     expect(W.parseResendDelivery("svix_1", { type: "email.clicked", data: { email_id: "e" } })?.kind).toBe("clicked");
   });
 
@@ -175,33 +177,96 @@ describe("opens and clicks", () => {
   });
 });
 
-describe("Mailjet webhook route", () => {
-  const mjReq = (body: unknown, password = "mj-secret") =>
-    new NextRequest("https://clipiro.com/api/webhooks/mailjet", {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Basic ${Buffer.from(`mailjet:${password}`).toString("base64")}` },
-      body: JSON.stringify(body),
-    });
+describe("SES webhook route (via SNS)", () => {
+  const TOPIC = "arn:aws:sns:ap-south-1:1:ses-events";
+  const { privateKey, publicKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const pem = publicKey.export({ type: "spki", format: "pem" }).toString();
+  let fetched: string[] = [];
+  let certOk = true;
+  let snsId = 0;
 
-  it("matches by CustomID and handles a batched array", async () => {
-    const res = await mailjetRoute.POST(mjReq([
-      { event: "sent", time: 100, MessageID: 42, CustomID: MSG_ID, email: "person@example.com" },
-      { event: "open", time: 101, MessageID: 42, CustomID: MSG_ID, email: "person@example.com" },
-    ]));
-    // The open is applied too (it stamps openedAt) without moving the status.
-    expect(await res.json()).toMatchObject({ applied: 2, ignored: 0 });
-    expect(messages.get(MSG_ID)!.status).toBe("delivered");
-    expect(messages.get(MSG_ID)!.openedAt).toEqual(new Date(101_000));
+  beforeEach(() => {
+    fetched = [];
+    certOk = true;
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      fetched.push(url);
+      if (url.endsWith(".pem")) return new Response(certOk ? pem : "", { status: certOk ? 200 : 503 });
+      return new Response("<ok/>");
+    }));
+  });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  function snsReq(message: unknown, over: Record<string, string> = {}, tamper: Record<string, string> = {}) {
+    snsId += 1;
+    const m = {
+      Type: "Notification", MessageId: `sns-${snsId}`, TopicArn: TOPIC, Message: JSON.stringify(message),
+      Timestamp: "2026-12-23T00:00:00.000Z", SignatureVersion: "2", Signature: "",
+      SigningCertURL: "https://sns.ap-south-1.amazonaws.com/cert.pem", ...over,
+    };
+    m.Signature = crypto.createSign("RSA-SHA256").update(snsStringToSign(m)).sign(privateKey, "base64");
+    return new NextRequest("https://clipiro.com/api/webhooks/ses", {
+      method: "POST", headers: { "content-type": "text/plain; charset=UTF-8" }, body: JSON.stringify({ ...m, ...tamper }),
+    });
+  }
+  const sesEvent = (eventType: string, extra: Record<string, unknown> = {}) => ({
+    eventType,
+    mail: { messageId: "ses-1", timestamp: "2026-12-23T00:00:00.000Z", destination: ["person@example.com"], tags: { msg: [MSG_ID] } },
+    ...extra,
   });
 
-  it("a soft bounce is 'deferred', not a suppression", async () => {
-    await mailjetRoute.POST(mjReq({ event: "bounce", hard_bounce: false, time: 1, MessageID: 42, CustomID: MSG_ID, email: "person@example.com" }));
-    expect(messages.get(MSG_ID)!.status).toBe("deferred");
+  it("matches by the msg tag and marks the message delivered", async () => {
+    const res = await sesRoute.POST(snsReq(sesEvent("Delivery", { delivery: { timestamp: "2026-12-23T00:00:05.000Z" } })));
+    expect(await res.json()).toMatchObject({ applied: 1 });
+    expect(messages.get(MSG_ID)).toMatchObject({ status: "delivered", deliveredAt: new Date("2026-12-23T00:00:05.000Z") });
+  });
+
+  it("suppresses on a permanent bounce and on a complaint", async () => {
+    await sesRoute.POST(snsReq(sesEvent("Bounce", { bounce: { bounceType: "Permanent", bouncedRecipients: [{ emailAddress: "person@example.com" }] } })));
+    expect(messages.get(MSG_ID)!.status).toBe("bounced");
+    await sesRoute.POST(snsReq(sesEvent("Complaint", { complaint: { complainedRecipients: [{ emailAddress: "person@example.com" }] } })));
+    expect(messages.get(MSG_ID)!.status).toBe("complained");
+    expect(suppressed).toEqual(["person@example.com", "person@example.com"]);
+  });
+
+  it("an out-of-office 'bounce' neither suppresses nor undoes a delivery", async () => {
+    await sesRoute.POST(snsReq(sesEvent("Delivery")));
+    await sesRoute.POST(snsReq(sesEvent("Bounce", { bounce: { bounceType: "Transient", bouncedRecipients: [{ emailAddress: "person@example.com" }] } })));
+    expect(messages.get(MSG_ID)!.status).toBe("delivered");
     expect(suppressed).toHaveLength(0);
   });
 
-  it("rejects the wrong password", async () => {
-    expect((await mailjetRoute.POST(mjReq({ event: "sent" }, "wrong"))).status).toBe(401);
+  it("refuses a tampered message", async () => {
+    const res = await sesRoute.POST(snsReq(sesEvent("Delivery"), {}, { Message: JSON.stringify(sesEvent("Complaint")) }));
+    expect(res.status).toBe(401);
+    expect(suppressed).toHaveLength(0);
+  });
+
+  it("refuses another topic, and a certificate not hosted by SNS, without fetching anything", async () => {
+    expect((await sesRoute.POST(snsReq(sesEvent("Delivery"), { TopicArn: "arn:aws:sns:ap-south-1:2:evil" }))).status).toBe(401);
+    for (const SigningCertURL of ["https://evil.com/cert.pem", "https://sns.ap-south-1.amazonaws.com.evil.com/cert.pem", "http://sns.ap-south-1.amazonaws.com/cert.pem"]) {
+      expect((await sesRoute.POST(snsReq(sesEvent("Delivery"), { SigningCertURL }))).status).toBe(401);
+    }
+    expect(fetched).toHaveLength(0);
+  });
+
+  it("confirms the subscription only through an SNS URL", async () => {
+    const SubscribeURL = "https://sns.ap-south-1.amazonaws.com/?Action=ConfirmSubscription&Token=t";
+    const res = await sesRoute.POST(snsReq("x", { Type: "SubscriptionConfirmation", Token: "t", SubscribeURL }));
+    expect(await res.json()).toMatchObject({ subscribed: true });
+    expect(fetched).toContain(SubscribeURL);
+    expect((await sesRoute.POST(snsReq("x", { Type: "SubscriptionConfirmation", Token: "t", SubscribeURL: "https://evil.com/" }))).status).toBe(400);
+    expect(fetched).not.toContain("https://evil.com/");
+  });
+
+  it("asks SNS to retry when the certificate can't be fetched", async () => {
+    certOk = false;
+    const res = await sesRoute.POST(snsReq(sesEvent("Delivery"), { SigningCertURL: "https://sns.ap-south-1.amazonaws.com/other.pem" }));
+    expect(res.status).toBe(500);
+  });
+
+  it("acknowledges SES's plain-text test message", async () => {
+    const res = await sesRoute.POST(snsReq(null, { Message: "Successfully validated SNS topic for Amazon SES event publishing." }));
+    expect(await res.json()).toMatchObject({ ignored: true });
   });
 });
 

@@ -4,7 +4,7 @@
 // classifies its own failures into ErrorClass — the router decides what to do
 // next from the class alone, never from a provider's raw status code.
 
-export const PROVIDER_NAMES = ["brevo", "mailjet", "resend"] as const;
+export const PROVIDER_NAMES = ["brevo", "ses", "resend"] as const;
 export type ProviderName = (typeof PROVIDER_NAMES)[number];
 
 export function isProviderName(v: unknown): v is ProviderName {

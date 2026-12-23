@@ -1,5 +1,5 @@
 // Quota periods, all in UTC. Resend documents its daily quota as resetting
-// at midnight UTC; Brevo and Mailjet don't publish a reset time, so UTC
+// at midnight UTC; Brevo doesn't publish a reset time, so UTC
 // midnight is the assumption for them too, and the dashboard labels their
 // counts "estimated".
 

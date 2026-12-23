@@ -39,7 +39,7 @@ export interface SendResult {
    * duplicate a send with the same idempotencyKey already went out
    */
   status: "sent" | "suppressed" | "skipped-optout" | "dev-logged" | "failed" | "deferred" | "unknown" | "duplicate";
-  channel: "resend" | "brevo" | "mailjet" | "smtp" | "dev-console" | null;
+  channel: "resend" | "brevo" | "ses" | "smtp" | "dev-console" | null;
   messageId: string | null;
   error?: string;
 }
@@ -303,7 +303,7 @@ export async function sendTemplate<P>(
     // eliminate, just one level down.
     let providerError: string | undefined;
 
-    // Multi-provider router (Brevo → Mailjet → Resend). Replaces the direct
+    // Multi-provider router (Brevo → Amazon SES → Resend). Replaces the direct
     // Resend call below while EMAIL_ROUTER_ENABLED=true; with it unset this
     // block is skipped and sending is byte-for-byte the old path — which is
     // the rollback. SMTP below stays the very last resort either way.
