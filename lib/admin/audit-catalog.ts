@@ -170,7 +170,7 @@ const EXACT: Record<string, Row> = {
   "voice.override_updated": ["Changed voiceover voice", "config", "change", "voice", "A voice was shown, hidden or re-ordered in the voice picker."],
   "model.override_updated": ["Changed AI model settings for", "config", "money", "model", "Model availability or credit cost changed."],
   "autoclip_calibration.toggled": ["Toggled AutoClip calibration", "config", "change", "none", "Automatic virality-weight calibration was switched."],
-  "email_provider.updated": ["Changed an email provider's settings", "config", "change", "none", "An email provider (Brevo/Mailjet/Resend) was enabled, disabled, or had its quota limits changed."],
+  "email_provider.updated": ["Changed an email provider's settings", "config", "change", "none", "An email provider (Brevo/Amazon SES/Resend) was enabled, disabled, or had its quota limits changed."],
   "email_provider.tested": ["Ran an email provider connectivity check", "operations", "change", "none", "A read-only credentials/sender check against an email provider. No email is sent."],
   "email_provider.suspension_cleared": ["Cleared an email provider's suspension", "operations", "change", "none", "A provider marked suspended was put back into rotation after the admin resolved it with the provider.", true],
   "email_settings.updated": ["Changed email delivery settings", "config", "change", "none", "Provider priority order or the pause on non-critical email was changed."],

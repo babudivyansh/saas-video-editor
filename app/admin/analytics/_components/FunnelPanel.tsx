@@ -294,8 +294,8 @@ export function FunnelPanel({ token }: { token: string | null }) {
           <h2 className="text-base font-bold text-fg mb-1">Onboarding emails · last {data.days} days</h2>
           {data.deliveryWebhooks === 0 ? (
             <p role="alert" className="text-xs text-warning mb-3">
-              No delivery webhooks arrived in this window, so &quot;delivered&quot; and &quot;opened&quot; can&apos;t be measured. Set the Brevo and
-              Mailjet webhook URLs (docs/EMAIL_PROVIDERS.md) with delivered, opened and click events on.
+              No delivery webhooks arrived in this window, so &quot;delivered&quot; and &quot;opened&quot; can&apos;t be measured. Set up the Brevo and
+              Amazon SES webhooks (docs/EMAIL_PROVIDERS.md) with delivered, opened and click events on.
             </p>
           ) : (
             <p className="text-xs text-fg-subtle mb-3">From the providers&apos; webhooks. Opens are approximate; clicks are reliable.</p>

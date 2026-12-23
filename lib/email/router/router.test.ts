@@ -45,7 +45,7 @@ function setup(o: Partial<Record<ProviderName, SendOutcome[] | ((e: OutboundEmai
 } = {}) {
   const providers = {
     brevo: fakeProvider("brevo", o.brevo ?? [OK], opts.configured?.brevo ?? true),
-    mailjet: fakeProvider("mailjet", o.mailjet ?? [OK], opts.configured?.mailjet ?? true),
+    ses: fakeProvider("ses", o.ses ?? [OK], opts.configured?.ses ?? true),
     resend: fakeProvider("resend", o.resend ?? [OK], opts.configured?.resend ?? true),
   };
   const store = createMemoryStore(opts.states);
@@ -59,16 +59,16 @@ describe("routeEmail", () => {
     const { providers, deps, store } = setup({});
     const r = await routeEmail(email(), "critical", deps);
     expect(r).toMatchObject({ status: "accepted", provider: "brevo", attempts: 1, fallbackUsed: false });
-    expect(providers.mailjet.sent).toHaveLength(0);
+    expect(providers.ses.sent).toHaveLength(0);
     expect(providers.resend.sent).toHaveLength(0);
     expect(store.quotaRow("brevo", dayPeriod(NOW))).toMatchObject({ reserved: 1, accepted: 1 });
     expect(store.states.get("brevo")!.healthStatus).toBe("healthy");
   });
 
-  it("2. Brevo quota exhausted → Mailjet sends, Brevo marked exhausted for the day", async () => {
+  it("2. Brevo quota exhausted → SES sends, Brevo marked exhausted for the day", async () => {
     const { providers, deps, store, alerts } = setup({ brevo: [fail("quota", { quotaPeriod: "day" })] });
     const r = await routeEmail(email(), "critical", deps);
-    expect(r).toMatchObject({ status: "accepted", provider: "mailjet", attempts: 2, fallbackUsed: true });
+    expect(r).toMatchObject({ status: "accepted", provider: "ses", attempts: 2, fallbackUsed: true });
     expect(store.quotaRow("brevo", dayPeriod(NOW))).toMatchObject({ reserved: 0, exhausted: true });
     expect(store.states.get("brevo")!.healthStatus).toBe("quota_exhausted");
     expect(alerts.raised.map((a) => a.kind)).toEqual(expect.arrayContaining(["quota_exhausted", "fallback_active"]));
@@ -76,21 +76,21 @@ describe("routeEmail", () => {
     // The next email skips Brevo without calling it.
     await routeEmail(email(), "critical", deps);
     expect(providers.brevo.sent).toHaveLength(1);
-    expect(providers.mailjet.sent).toHaveLength(2);
+    expect(providers.ses.sent).toHaveLength(2);
   });
 
-  it("3. Brevo and Mailjet unavailable → Resend sends", async () => {
-    const { deps } = setup({ brevo: [fail("transient")], mailjet: [fail("transient")] });
+  it("3. Brevo and SES unavailable → Resend sends", async () => {
+    const { deps } = setup({ brevo: [fail("transient")], ses: [fail("transient")] });
     const r = await routeEmail(email(), "critical", deps);
     expect(r).toMatchObject({ status: "accepted", provider: "resend", attempts: 3, fallbackUsed: true });
   });
 
   it("4. every provider unavailable → failed, quota released, critical alert raised", async () => {
-    const { deps, store, alerts } = setup({ brevo: [fail("transient")], mailjet: [fail("transient")], resend: [fail("transient")] });
+    const { deps, store, alerts } = setup({ brevo: [fail("transient")], ses: [fail("transient")], resend: [fail("transient")] });
     const r = await routeEmail(email(), "critical", deps);
     expect(r.status).toBe("failed");
     expect(r.attempts).toBe(3);
-    for (const p of ["brevo", "mailjet", "resend"] as const) {
+    for (const p of ["brevo", "ses", "resend"] as const) {
       expect(store.quotaRow(p, dayPeriod(NOW)).reserved).toBe(0);
     }
     expect(alerts.raised.at(-1)).toMatchObject({ kind: "all_providers_unavailable", severity: "critical" });
@@ -98,7 +98,7 @@ describe("routeEmail", () => {
 
   it("5. Resend over its configured daily limit is skipped without being called", async () => {
     const { providers, deps } = setup(
-      { brevo: [fail("transient")], mailjet: [fail("transient")] },
+      { brevo: [fail("transient")], ses: [fail("transient")] },
       { states: { resend: { dailyLimit: 0 } } },
     );
     const r = await routeEmail(email(), "critical", deps);
@@ -110,7 +110,7 @@ describe("routeEmail", () => {
   it("5b. Resend's own quota error marks it exhausted for the month when it says monthly", async () => {
     const { deps, store } = setup(
       { resend: [fail("quota", { quotaPeriod: "month" })] },
-      { states: { brevo: { enabled: false }, mailjet: { enabled: false } } },
+      { states: { brevo: { enabled: false }, ses: { enabled: false } } },
     );
     const r = await routeEmail(email(), "critical", deps);
     expect(r.status).toBe("failed");
@@ -120,13 +120,13 @@ describe("routeEmail", () => {
   it("6. a disabled provider is never called", async () => {
     const { providers, deps } = setup({}, { states: { brevo: { enabled: false } } });
     const r = await routeEmail(email(), "critical", deps);
-    expect(r.provider).toBe("mailjet");
+    expect(r.provider).toBe("ses");
     expect(providers.brevo.sent).toHaveLength(0);
     expect(r.fallbackUsed).toBe(false); // disabled is configuration, not a fallback
   });
 
   it("7. a provider with missing credentials is skipped", async () => {
-    const { providers, deps } = setup({}, { configured: { brevo: false, mailjet: false } });
+    const { providers, deps } = setup({}, { configured: { brevo: false, ses: false } });
     const r = await routeEmail(email(), "critical", deps);
     expect(r.provider).toBe("resend");
     expect(providers.brevo.sent).toHaveLength(0);
@@ -136,7 +136,7 @@ describe("routeEmail", () => {
   it("8. rate-limited provider → next provider, and a cooldown honoring Retry-After", async () => {
     const { deps, store } = setup({ brevo: [fail("rate_limit", { retryAfterSec: 30 })] });
     const r = await routeEmail(email(), "critical", deps);
-    expect(r.provider).toBe("mailjet");
+    expect(r.provider).toBe("ses");
     expect(store.states.get("brevo")!.circuitBreakerUntil).toEqual(new Date(NOW.getTime() + 30_000));
     expect(store.states.get("brevo")!.healthStatus).toBe("rate_limited");
   });
@@ -145,7 +145,7 @@ describe("routeEmail", () => {
     const { providers, deps, store } = setup({ brevo: [fail("unknown_outcome")] });
     const r = await routeEmail(email(), "critical", deps);
     expect(r).toMatchObject({ status: "unknown", provider: "brevo" });
-    expect(providers.mailjet.sent).toHaveLength(0);
+    expect(providers.ses.sent).toHaveLength(0);
     expect(providers.resend.sent).toHaveLength(0);
     // The provider may have counted it, so the slot stays taken.
     expect(store.quotaRow("brevo", dayPeriod(NOW)).reserved).toBe(1);
@@ -154,7 +154,7 @@ describe("routeEmail", () => {
   it("9b. Resend's unknown outcome is retried once on Resend itself, with the same idempotency id", async () => {
     const { providers, deps } = setup(
       { resend: [fail("unknown_outcome"), OK] },
-      { states: { brevo: { enabled: false }, mailjet: { enabled: false } } },
+      { states: { brevo: { enabled: false }, ses: { enabled: false } } },
     );
     const r = await routeEmail(email(), "critical", deps);
     expect(r).toMatchObject({ status: "accepted", provider: "resend", attempts: 2 });
@@ -167,16 +167,16 @@ describe("routeEmail", () => {
     expect(results.every((r) => r.status === "accepted")).toBe(true);
     expect(providers.brevo.sent).toHaveLength(5);
     expect(store.quotaRow("brevo", dayPeriod(NOW)).reserved).toBe(5);
-    expect(providers.mailjet.sent).toHaveLength(15);
+    expect(providers.ses.sent).toHaveLength(15);
     // One email, one provider: no message id reached two providers.
-    const ids = [...providers.brevo.sent, ...providers.mailjet.sent].map((e) => e.messageId);
+    const ids = [...providers.brevo.sent, ...providers.ses.sent].map((e) => e.messageId);
     expect(new Set(ids).size).toBe(20);
   });
 
   it("keeps the last daily slots for critical mail", async () => {
     // Limit 20 → 2 kept back (10%). Normal mail stops at 18.
     const { deps, providers } = setup({}, {
-      states: { brevo: { dailyLimit: 20 }, mailjet: { enabled: false }, resend: { enabled: false } },
+      states: { brevo: { dailyLimit: 20 }, ses: { enabled: false }, resend: { enabled: false } },
     });
     const normal = await Promise.all(Array.from({ length: 20 }, () => routeEmail(email("welcome"), "normal", deps)));
     expect(normal.filter((r) => r.status === "accepted")).toHaveLength(18);
@@ -189,7 +189,7 @@ describe("routeEmail", () => {
     const { providers, deps, store } = setup({ brevo: [fail("recipient")] });
     const r = await routeEmail(email(), "critical", deps);
     expect(r).toMatchObject({ status: "failed", permanent: true });
-    expect(providers.mailjet.sent).toHaveLength(0);
+    expect(providers.ses.sent).toHaveLength(0);
     expect(store.states.get("brevo")!.consecutiveFailures).toBe(0);
   });
 
@@ -225,7 +225,7 @@ describe("routeEmail", () => {
   it("an auth error marks the provider misconfigured and falls back", async () => {
     const { deps, store } = setup({ brevo: [fail("auth")] });
     const r = await routeEmail(email(), "critical", deps);
-    expect(r.provider).toBe("mailjet");
+    expect(r.provider).toBe("ses");
     expect(store.states.get("brevo")!.healthStatus).toBe("misconfigured");
     expect(store.states.get("brevo")!.circuitBreakerUntil!.getTime()).toBeGreaterThan(NOW.getTime());
   });
@@ -234,16 +234,16 @@ describe("routeEmail", () => {
     const { providers, deps } = setup({ brevo: [fail("transient")] }, { fallbackEnabled: false });
     const r = await routeEmail(email(), "critical", deps);
     expect(r.status).toBe("failed");
-    expect(providers.mailjet.sent).toHaveLength(0);
+    expect(providers.ses.sent).toHaveLength(0);
   });
 
   it("records every provider call as an attempt with its error class", async () => {
-    const { deps, store } = setup({ brevo: [fail("quota")], mailjet: [fail("transient")] });
+    const { deps, store } = setup({ brevo: [fail("quota")], ses: [fail("transient")] });
     const e = email();
     await routeEmail(e, "critical", deps);
     expect(store.attempts.map((a) => [a.provider, a.status, a.errorClass ?? null])).toEqual([
       ["brevo", "rejected", "quota"],
-      ["mailjet", "failed", "transient"],
+      ["ses", "failed", "transient"],
       ["resend", "accepted", null],
     ]);
     expect(store.attempts.every((a) => a.emailMessageId === e.messageId)).toBe(true);

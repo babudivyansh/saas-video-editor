@@ -1,6 +1,6 @@
 "use client";
 
-// Admin → Email: multi-provider delivery (Brevo → Mailjet → Resend).
+// Admin → Email: multi-provider delivery (Brevo → Amazon SES → Resend).
 // One snapshot (GET /api/admin/email/overview) for Overview / Providers /
 // Alerts; Activity pages through /api/admin/email/messages on its own.
 // ?tab= deep-links a tab (the alert notifications link to ?tab=alerts).

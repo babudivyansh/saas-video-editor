@@ -23,15 +23,15 @@ import { dbAlertSink } from "./alerts";
 import { routeEmail, type RouteResult, type RouterDeps } from "./router";
 import { prismaRouterStore } from "./store";
 import { brevoProvider } from "./providers/brevo";
-import { mailjetProvider } from "./providers/mailjet";
 import { resendProvider } from "./providers/resend";
+import { sesProvider } from "./providers/ses";
 import type { EmailPriority, OutboundAttachment, OutboundEmail, ProviderName } from "./types";
 
 export const MAX_RETRIES = 6;
 const BASE_DELAY_MS = 5 * 60_000;
 const MAX_DELAY_MS = 4 * 60 * 60_000;
 
-export const PROVIDERS = { brevo: brevoProvider, mailjet: mailjetProvider, resend: resendProvider } as const;
+export const PROVIDERS = { brevo: brevoProvider, ses: sesProvider, resend: resendProvider } as const;
 
 /**
  * The router's own database was unusable BEFORE any provider was called — so

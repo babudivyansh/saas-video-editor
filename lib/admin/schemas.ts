@@ -703,7 +703,7 @@ export const signupAlertsSchema = z
   .strict();
 
 // -- Admin -> Email (lib/email/router) ----------------------------------------
-const emailProviderName = z.enum(["brevo", "mailjet", "resend"]);
+const emailProviderName = z.enum(["brevo", "ses", "resend"]);
 const optionalLimit = z.number().int().min(0).max(10_000_000).nullable();
 
 export const emailProviderPatchSchema = z

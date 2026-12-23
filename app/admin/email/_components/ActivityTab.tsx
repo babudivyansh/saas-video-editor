@@ -151,7 +151,7 @@ export function ActivityTab({ headers, range }: { headers: Headers; range: { ran
                 </td>
                 <td className="px-3 py-2 text-fg-muted">{r.recipient}</td>
                 <td className="px-3 py-2"><code className="text-xs">{r.templateId}</code></td>
-                <td className="px-3 py-2">{r.provider ? PROVIDER_LABEL[r.provider] : "—"}{r.fallbackUsed && <span className="text-xs text-warning"> · fallback</span>}</td>
+                <td className="px-3 py-2">{r.provider ? PROVIDER_LABEL[r.provider] ?? r.provider : "—"}{r.fallbackUsed && <span className="text-xs text-warning"> · fallback</span>}</td>
                 <td className="px-3 py-2"><StatusBadge tone={statusTone(r.status)}>{r.status}</StatusBadge></td>
                 <td className="px-3 py-2 text-right tabular-nums">{r.attempts}{r.retries > 0 && <span className="text-fg-subtle"> ({r.retries} retries)</span>}</td>
                 <td className="px-3 py-2 text-right tabular-nums">{r.deliveredMs != null ? ms(r.deliveredMs) : r.acceptedMs != null ? <span className="text-fg-subtle">accepted in {ms(r.acceptedMs)}</span> : "—"}</td>

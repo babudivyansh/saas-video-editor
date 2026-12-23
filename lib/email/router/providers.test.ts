@@ -4,14 +4,17 @@ vi.mock("@/lib/env", () => ({
   env: {
     EMAIL_FROM: "noreply@clipiro.com",
     BREVO_API_KEY: "xkeysib-test",
-    MAILJET_API_KEY: "mjpub",
-    MAILJET_SECRET_KEY: "mjsec",
+    AWS_ACCESS_KEY_ID: "AKIATEST",
+    AWS_SECRET_ACCESS_KEY: "secret",
+    SES_REGION: "ap-south-1",
+    SES_CONFIGURATION_SET: "clipiro",
     RESEND_API_KEY: "re_test",
   },
 }));
 
 const { brevoProvider, classifyBrevo } = await import("./providers/brevo");
-const { mailjetProvider, classifyMailjet } = await import("./providers/mailjet");
+const { SESv2Client } = await import("@aws-sdk/client-sesv2");
+const { sesProvider, classifySes } = await import("./providers/ses");
 const { resendProvider, classifyResend } = await import("./providers/resend");
 const { classifyNetworkError, sanitizeError } = await import("./http");
 import type { OutboundEmail } from "./types";
@@ -75,43 +78,70 @@ describe("Brevo adapter", () => {
   });
 });
 
-describe("Mailjet adapter", () => {
-  it("posts v3.1 with CustomID = our message id, filtering custom headers", async () => {
-    respond(200, { Messages: [{ Status: "success", To: [{ Email: "person@example.com", MessageUUID: "u", MessageID: 576460 }] }] });
-    const r = await mailjetProvider.send(EMAIL);
-    expect(r).toMatchObject({ ok: true, providerMessageId: "u" });
-    expect(calls[0].url).toBe("https://api.mailjet.com/v3.1/send");
-    expect((calls[0].init.headers as Record<string, string>).Authorization).toBe(`Basic ${Buffer.from("mjpub:mjsec").toString("base64")}`);
-    const m = JSON.parse(calls[0].init.body as string).Messages[0];
-    expect(m).toMatchObject({ CustomID: EMAIL.messageId, To: [{ Email: "person@example.com" }], ReplyTo: { Email: "support@clipiro.com" } });
-    expect(m.Headers).toEqual({ "List-Unsubscribe": "<https://x>" });
-  });
+describe("Amazon SES adapter", () => {
+  const awsError = (status: number, name: string, message = "") => Object.assign(new Error(message), { name, $metadata: { httpStatusCode: status } });
+  type Cmd = { constructor: { name: string }; input: Record<string, unknown> };
+  const stub = (fn: (cmd: Cmd) => unknown) =>
+    vi.spyOn(SESv2Client.prototype, "send").mockImplementation((async (cmd: Cmd) => fn(cmd)) as never);
+  afterEach(() => { vi.restoreAllMocks(); });
 
-  // CLIPIRO-WEB-1W: two Mailjet MessageIDs a few apart parse to one double.
-  it("keys the message on MessageUUID, never the precision-losing MessageID", async () => {
-    const a = JSON.parse('{"id":1152921536419791137}').id;
-    const b = JSON.parse('{"id":1152921536419791141}').id;
-    expect(a).toBe(b);
-    respond(200, { Messages: [{ Status: "success", To: [{ Email: "a@b.c", MessageUUID: "uuid-2", MessageID: b }] }] });
-    const r = await mailjetProvider.send(EMAIL);
-    expect(r).toMatchObject({ ok: true, providerMessageId: "uuid-2" });
-  });
-
-  it("treats a 200 with Status error as a failure", async () => {
-    respond(400, { Messages: [{ Status: "error", Errors: [{ ErrorCode: "mj-0013", StatusCode: 400, ErrorMessage: "\"x\" is an invalid email address.", ErrorRelatedTo: ["To[0].Email"] }] }] });
-    const r = await mailjetProvider.send(EMAIL);
-    expect(r).toMatchObject({ ok: false, errorClass: "recipient", code: "mj-0013" });
+  it("sends our message id as the msg tag, filters headers and attaches files", async () => {
+    let input: Record<string, unknown> = {};
+    stub((cmd) => { input = cmd.input; return { MessageId: "ses-1" }; });
+    const content = Buffer.from("pdf");
+    const r = await sesProvider.send({ ...EMAIL, attachments: [{ filename: "a.pdf", content, contentType: "application/pdf" }] });
+    expect(r).toMatchObject({ ok: true, providerMessageId: "ses-1" });
+    expect(input).toMatchObject({
+      FromEmailAddress: "Clipiro <noreply@clipiro.com>",
+      Destination: { ToAddresses: ["person@example.com"] },
+      ReplyToAddresses: ["support@clipiro.com"],
+      ConfigurationSetName: "clipiro",
+    });
+    expect(input.EmailTags).toContainEqual({ Name: "msg", Value: EMAIL.messageId });
+    const simple = (input.Content as { Simple: Record<string, unknown> }).Simple;
+    expect(simple.Headers).toEqual([{ Name: "List-Unsubscribe", Value: "<https://x>" }]);
+    expect(simple.Attachments).toEqual([{ FileName: "a.pdf", RawContent: content, ContentType: "application/pdf" }]);
   });
 
   it.each([
-    [401, { ErrorMessage: "API key authentication/authorization failure" }, "auth"],
-    [429, {}, "rate_limit"],
-    [400, { Messages: [{ Status: "error", Errors: [{ ErrorCode: "send-0003", ErrorMessage: "Sender is not validated", ErrorRelatedTo: ["From.Email"] }] }] }, "sender_config"],
-    [403, { ErrorMessage: "Your account has been suspended" }, "suspended"],
-    [503, {}, "transient"],
-    [502, {}, "unknown_outcome"],
-  ] as const)("classifies %i as %s", (status, body, cls) => {
-    expect(classifyMailjet(status, body).errorClass).toBe(cls);
+    [403, "AccessDeniedException", "not authorized to perform ses:SendEmail", "auth"],
+    [403, "SignatureDoesNotMatch", "", "auth"],
+    [400, "AccountSuspendedException", "", "suspended"],
+    [400, "SendingPausedException", "", "suspended"],
+    [429, "TooManyRequestsException", "Maximum sending rate exceeded.", "rate_limit"],
+    [429, "TooManyRequestsException", "Daily message quota exceeded.", "quota"],
+    [400, "MessageRejected", "Email address is not verified. The following identities failed the check in region AP-SOUTH-1: person@example.com", "sender_config"],
+    [400, "MailFromDomainNotVerifiedException", "", "sender_config"],
+    [404, "NotFoundException", "Configuration set <clipiro> does not exist.", "sender_config"],
+    [400, "BadRequestException", "Missing final '@domain'", "recipient"],
+    [500, "InternalServiceErrorException", "", "transient"],
+    [504, "GatewayTimeout", "", "unknown_outcome"],
+  ] as const)("classifies %i %s %s as %s", (status, name, message, cls) => {
+    expect(classifySes(awsError(status, name, message)).errorClass).toBe(cls);
+  });
+
+  it("a timeout is an unknown outcome; a refused connection is safe to fall back from", async () => {
+    stub(() => { throw Object.assign(new Error("aborted"), { name: "AbortError" }); });
+    expect(await sesProvider.send(EMAIL)).toMatchObject({ ok: false, errorClass: "unknown_outcome", code: "timeout" });
+    stub(() => { throw Object.assign(new Error("connect"), { code: "ECONNREFUSED" }); });
+    expect(await sesProvider.send(EMAIL)).toMatchObject({ ok: false, errorClass: "transient" });
+  });
+
+  it("an account still in the sandbox fails its health check", async () => {
+    stub(() => ({ SendingEnabled: true, ProductionAccessEnabled: false, SendQuota: { Max24HourSend: 200, SentLast24Hours: 5 } }));
+    expect(await sesProvider.healthCheck()).toMatchObject({ ok: false, errorClass: "sender_config", code: "sandbox", reportedRemaining: 195 });
+  });
+
+  it("a production account with a verified domain passes, reporting what is left", async () => {
+    stub((cmd) => cmd.constructor.name === "GetAccountCommand"
+      ? { SendingEnabled: true, ProductionAccessEnabled: true, SendQuota: { Max24HourSend: 50000, SentLast24Hours: 100 } }
+      : { VerifiedForSendingStatus: true });
+    expect(await sesProvider.healthCheck()).toEqual({ ok: true, reportedRemaining: 49900, senderVerified: true });
+  });
+
+  it("an account AWS has paused reads as suspended", async () => {
+    stub(() => ({ SendingEnabled: false, ProductionAccessEnabled: true }));
+    expect(await sesProvider.healthCheck()).toMatchObject({ ok: false, errorClass: "suspended" });
   });
 });
 

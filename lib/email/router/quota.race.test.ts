@@ -44,8 +44,8 @@ describe.skipIf(!hasDb)("email quota reservation (Postgres)", () => {
   });
 
   it("an exhausted period refuses every reservation, even under the cap", async () => {
-    await store.markExhausted("mailjet", month);
-    expect(await store.reserveQuota("mailjet", month, null, null)).toBe(false);
+    await store.markExhausted("ses", month);
+    expect(await store.reserveQuota("ses", month, null, null)).toBe(false);
   });
 
   it("no cap = unlimited, still counted", async () => {

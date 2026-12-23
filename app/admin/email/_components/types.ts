@@ -1,6 +1,6 @@
 // Shapes of the Admin → Email API responses (app/api/admin/email/*).
 
-export type ProviderName = "brevo" | "mailjet" | "resend";
+export type ProviderName = "brevo" | "ses" | "resend";
 export type Headers = () => Record<string, string>;
 
 export interface QuotaUsage {
@@ -118,7 +118,7 @@ export interface MessageDetail {
   events: { provider: string; type: string; occurredAt: string | null; receivedAt: string }[];
 }
 
-export const PROVIDER_LABEL: Record<ProviderName, string> = { brevo: "Brevo", mailjet: "Mailjet", resend: "Resend" };
+export const PROVIDER_LABEL: Record<ProviderName, string> = { brevo: "Brevo", ses: "Amazon SES", resend: "Resend" };
 
 export type Tone = "success" | "warning" | "error" | "info" | "primary" | "neutral";
 

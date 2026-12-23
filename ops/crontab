@@ -151,7 +151,7 @@
 # POST /api/admin/ops/run-stale-clip-sweep (admin-authenticated).
 */15 * * * * curl -s -H "Authorization: Bearer $CRON_SECRET" https://clipiro.com/api/cron/stale-clip-sweep
 
-# Multi-provider email upkeep: retries deferred mail, re-probes Brevo/Mailjet/
+# Multi-provider email upkeep: retries deferred mail, re-probes Brevo/SES/
 # Resend, quota + traffic alerts, prunes email logs. No-op while
 # EMAIL_ROUTER_ENABLED is off.
 */5 * * * * curl -s -H "Authorization: Bearer $CRON_SECRET" https://clipiro.com/api/cron/email-maintenance

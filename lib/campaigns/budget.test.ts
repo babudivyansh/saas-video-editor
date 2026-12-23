@@ -32,6 +32,20 @@ describe("quotaHeadroom", () => {
     expect(h).toEqual({ spare: 80, reserve: 40 });
   });
 
+  // 2026-12-23: a blocked account passed its health check for a month, and its
+  // phantom 200/day covered the reserve while a campaign spent the real quota.
+  it("ignores a provider that keeps failing and hasn't accepted anything for a day", () => {
+    const now = new Date("2026-12-23T06:00:00Z");
+    const blocked = { ...card({ limit: 200, remaining: 200 }), lastSuccessAt: "2026-11-25T23:05:07Z", lastFailureAt: "2026-12-23T05:46:16Z" };
+    const blip = { ...card({ limit: 100, remaining: 80 }), lastSuccessAt: "2026-12-23T04:00:00Z", lastFailureAt: "2026-12-23T05:00:00Z" };
+    expect(quotaHeadroom([blocked, blip], now)).toEqual({ spare: 80, reserve: 40 });
+  });
+
+  it("counts a healthy provider that has only failed so far (SES the day it leaves the sandbox)", () => {
+    const fresh = { ...card({ limit: null, remaining: null }), lastSuccessAt: null, lastFailureAt: "2026-12-23T05:00:00Z" };
+    expect(quotaHeadroom([fresh]).spare).toBeNull();
+  });
+
   it("has nothing to spend with no usable provider", () => {
     expect(quotaHeadroom([card({ configured: false })])).toEqual({ spare: 0, reserve: 0 });
   });

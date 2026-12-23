@@ -41,9 +41,9 @@ vi.mock("@/lib/notifications", () => ({ shouldSendCategory: vi.fn(async () => tr
 
 // Fake providers, swapped into the deliver module's default deps.
 import type { OutboundEmail, SendOutcome } from "./types";
-const outcomes: Record<string, SendOutcome[]> = { brevo: [], mailjet: [], resend: [] };
-const sent: Record<string, OutboundEmail[]> = { brevo: [], mailjet: [], resend: [] };
-const fake = (name: "brevo" | "mailjet" | "resend") => ({
+const outcomes: Record<string, SendOutcome[]> = { brevo: [], ses: [], resend: [] };
+const sent: Record<string, OutboundEmail[]> = { brevo: [], ses: [], resend: [] };
+const fake = (name: "brevo" | "ses" | "resend") => ({
   name,
   isConfigured: () => true,
   async send(e: OutboundEmail): Promise<SendOutcome> {
@@ -53,7 +53,7 @@ const fake = (name: "brevo" | "mailjet" | "resend") => ({
   async healthCheck() { return { ok: true }; },
 });
 vi.mock("./providers/brevo", () => ({ brevoProvider: fake("brevo") }));
-vi.mock("./providers/mailjet", () => ({ mailjetProvider: fake("mailjet") }));
+vi.mock("./providers/ses", () => ({ sesProvider: fake("ses") }));
 vi.mock("./providers/resend", () => ({ resendProvider: fake("resend") }));
 
 const { createMemoryStore } = await import("./memory-store");
@@ -88,22 +88,22 @@ describe("sendTemplate through the router", () => {
     expect(sent.brevo).toHaveLength(1);
     expect(sent.brevo[0].subject).toBe("Your Clipiro verification code");
     expect(sent.brevo[0].text).toContain("482913");
-    expect(sent.mailjet.length + sent.resend.length).toBe(0);
+    expect(sent.ses.length + sent.resend.length).toBe(0);
   });
 
-  it("falls back to Mailjet during signup when Brevo is out of quota — still exactly one email", async () => {
+  it("falls back to SES during signup when Brevo is out of quota — still exactly one email", async () => {
     outcomes.brevo.push(fail("quota"));
     const r = await sendTemplate("otp", "new@user.com", { otp: "482913", purpose: "signup" });
-    expect(r).toMatchObject({ status: "sent", channel: "mailjet" });
-    expect(sent.brevo.length + sent.mailjet.length + sent.resend.length).toBe(2); // 1 refused + 1 sent
-    expect(sent.mailjet).toHaveLength(1);
+    expect(r).toMatchObject({ status: "sent", channel: "ses" });
+    expect(sent.brevo.length + sent.ses.length + sent.resend.length).toBe(2); // 1 refused + 1 sent
+    expect(sent.ses).toHaveLength(1);
   });
 
   it("an unknown outcome on a code is reported as sent-maybe, and is NOT sent again elsewhere", async () => {
     outcomes.brevo.push(fail("unknown_outcome"));
     const r = await sendTemplate("otp", "new@user.com", { otp: "482913", purpose: "signup" });
     expect(r.status).toBe("unknown");
-    expect(sent.mailjet.length + sent.resend.length).toBe(0);
+    expect(sent.ses.length + sent.resend.length).toBe(0);
   });
 
   it("never writes the code to the database or the logs", async () => {
@@ -119,11 +119,11 @@ describe("sendTemplate through the router", () => {
     const r = await sendTemplate("otp", "new@user.com", { otp: "482913", purpose: "signup" });
     // No Resend key / SMTP in this env, so the legacy path ends at the dev console.
     expect(r.status).toBe("dev-logged");
-    expect(sent.brevo.length + sent.mailjet.length + sent.resend.length).toBe(0);
+    expect(sent.brevo.length + sent.ses.length + sent.resend.length).toBe(0);
   });
 
   it("a code that no provider can send fails fast — it is never held for a retry", async () => {
-    outcomes.brevo.push(fail("transient")); outcomes.mailjet.push(fail("transient")); outcomes.resend.push(fail("transient"));
+    outcomes.brevo.push(fail("transient")); outcomes.ses.push(fail("transient")); outcomes.resend.push(fail("transient"));
     const r = await sendTemplate("otp", "new@user.com", { otp: "111222", purpose: "login" });
     expect(r.status).toBe("failed");
     const row = [...rows.values()][0];
@@ -144,7 +144,7 @@ describe("deliver", () => {
   });
 
   it("non-critical mail with no provider available is deferred with an encrypted payload, then retried", async () => {
-    outcomes.brevo.push(fail("transient")); outcomes.mailjet.push(fail("transient")); outcomes.resend.push(fail("transient"));
+    outcomes.brevo.push(fail("transient")); outcomes.ses.push(fail("transient")); outcomes.resend.push(fail("transient"));
     const r = await deliver(base);
     expect(r.status).toBe("deferred");
     const row = rows.get(r.emailMessageId)!;

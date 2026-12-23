@@ -1,6 +1,8 @@
-# Multi-provider transactional email (Brevo → Mailjet → Resend)
+# Multi-provider transactional email (Brevo → Amazon SES → Resend)
 
 Added 2026-11-19 after Resend's free quota ran out and every email stopped.
+Amazon SES replaced Mailjet on 2026-12-23: Mailjet had blocked the account since
+27 November, so its 200/day never existed.
 Code: `lib/email/router/`. Admin: **/admin/email**.
 
 ## How it fits
@@ -43,8 +45,8 @@ them). **high** = security alerts + billing. **normal** = everything else.
 | recipient | invalid address | stops, message failed, provider health untouched |
 
 An unknown outcome is settled later by the provider's own webhook (Brevo
-`request`, Resend `email.sent`, Mailjet `sent`), matched by our message id
-(Brevo tag `msg:<id>`, Mailjet `CustomID`, Resend tag).
+`request`, Resend `email.sent`, SES `Send`), matched by our message id
+(Brevo tag `msg:<id>`, SES tag `msg`, Resend tag).
 
 ## Quotas
 
@@ -55,16 +57,14 @@ against your own account:
 | Provider | Daily | Monthly | Source |
 |---|---|---|---|
 | Brevo | 300 | — | help.brevo.com/hc/en-us/articles/208580669 |
-| Mailjet | 200 | 6,000 | mailjet.com/pricing |
+| Amazon SES | none of ours | — | AWS sets a rolling 24 h quota per account; shown as the reported remaining count |
 | Resend | 100 | 3,000 | resend.com/docs/knowledge-base/account-quotas-and-limits |
 
 Reservation is one conditional `INSERT … ON CONFLICT DO UPDATE … WHERE
 reservedCount < cap` per period, so concurrent sends cannot share the last slot
 (`lib/email/router/quota.race.test.ts` proves it on Postgres). Periods are UTC;
-Resend documents a UTC-midnight reset, Brevo/Mailjet don't publish one, so
-their counts are labelled **estimated**. Mailjet's free plan *queues* over-quota
-mail until the next day instead of refusing it — the reservation stops at the
-configured limit so a code is never queued there.
+Resend documents a UTC-midnight reset, Brevo doesn't publish one, so
+its counts are labelled **estimated**.
 
 ### Marketing campaigns (Admin → Campaigns)
 
@@ -73,7 +73,9 @@ HTML campaigns (`lib/campaigns/`) go through this same router as template
 unsubscribe). They are sent by `/api/cron/email-campaigns` every 2 minutes in
 batches of at most 60, and a batch only spends quota that is **spare**: what
 usable providers have left today minus 40% of their combined daily allowance,
-which stays reserved for codes, receipts and alerts. On top of that an
+which stays reserved for codes, receipts and alerts. A provider that keeps
+failing and has accepted nothing for 24 h is not counted. With SES working there
+is no quota ceiling, only the daily cap below. On top of that an
 admin-set daily cap applies (default 100, Config key
 `email_campaign_daily_cap`; with the router off the cap is the only limit, so
 keep it at or under Resend's 100/day). A large audience simply carries over to
@@ -87,9 +89,10 @@ Never prefix any of these with `NEXT_PUBLIC_`. After changing them, redeploy.
 
 ```
 EMAIL_ROUTER_ENABLED=true
-EMAIL_PROVIDER_PRIORITY=brevo,mailjet,resend
+EMAIL_PROVIDER_PRIORITY=brevo,ses,resend
 BREVO_API_KEY=...            BREVO_WEBHOOK_SECRET=<random 32+ chars>
-MAILJET_API_KEY=...          MAILJET_SECRET_KEY=...    MAILJET_WEBHOOK_SECRET=<random 32+ chars>
+SES_REGION=ap-south-1        SES_CONFIGURATION_SET=clipiro   SES_SNS_TOPIC_ARN=arn:aws:sns:...
+SES_ACCESS_KEY_ID=...        SES_SECRET_ACCESS_KEY=...       (optional; else the AWS_* keys are used)
 RESEND_API_KEY=(existing)    RESEND_WEBHOOK_SECRET=(existing)
 EMAIL_FROM=noreply@clipiro.com   (existing — used by all three unless *_SENDER_EMAIL is set)
 SOCIAL_TOKEN_KEY=(existing)  — also encrypts deferred email payloads
@@ -104,24 +107,45 @@ Each provider gives you the exact records; add them at the DNS host for clipiro.
 1. **Brevo** → Senders, Domains & Dedicated IPs → Domains → Add `clipiro.com` → it shows a
    `brevo-code` TXT, a DKIM record (CNAME or TXT) and a DMARC suggestion. Add them, click Verify.
    Then add `noreply@clipiro.com` as a sender if Brevo asks.
-2. **Mailjet** → Account → Sender domains & addresses → Add domain → it shows an ownership TXT,
-   an SPF include (`include:spf.mailjet.com`) and a DKIM TXT (`mailjet._domainkey`). Add, then "Check now".
+2. **Amazon SES** → see "Amazon SES setup" below: three DKIM CNAMEs. No SPF include needed.
 3. **Resend** — already verified (existing).
 4. **SPF — one record only.** Merge every provider's include into the single `v=spf1` TXT on the
-   domain you send from, e.g. `v=spf1 include:spf.brevo.com include:spf.mailjet.com ~all`
+   domain you send from, e.g. `v=spf1 include:_spf.mail.hostinger.com include:spf.brevo.com ~all` (delete the old
+   `include:spf.mailjet.com`)
    (use the exact includes each dashboard shows; Resend's SPF lives on its `send.` subdomain, so it
    usually doesn't need to be in the root record). Keep total DNS lookups ≤ 10.
 5. **DMARC** — one `_dmarc.clipiro.com` TXT, e.g. `v=DMARC1; p=none; rua=mailto:dmarc@clipiro.com`.
    Start at `p=none`, move to `quarantine` once reports show all three providers aligned.
 6. Confirm on Admin → Email → Providers → **Test connection**: it should say "credentials OK,
-   sender verified" (Mailjet/Brevo check the sender; Resend can only check with a full-access key).
+   sender verified" (SES/Brevo check the sender; Resend can only check with a full-access key).
+
+## Amazon SES setup
+
+Pick one region (`ap-south-1`, Mumbai, unless there is a reason not to) and stay in it:
+identities, configuration sets, topics and production access are all per region.
+
+1. **Domain:** SES → Identities → Create identity → Domain → `clipiro.com`, Easy DKIM. Add the
+   three CNAMEs it shows at the DNS host. Wait for "Verified".
+2. **Production access:** SES → Account dashboard → Request production access. Mail type
+   *Transactional*, website `https://clipiro.com`. Until it is granted SES only mails verified
+   addresses; the app sees that ("sandbox"), marks SES misconfigured and uses the others. It
+   re-checks every few minutes and starts using SES by itself once access is granted.
+3. **Permissions:** the IAM user whose keys the app uses needs `ses:SendEmail`, `ses:GetAccount`
+   and `ses:GetEmailIdentity`. Prefer a separate user (`SES_ACCESS_KEY_ID` / `SES_SECRET_ACCESS_KEY`).
+4. **Events:** SNS → create a *Standard* topic `ses-events`. SES → Configuration sets → create
+   `clipiro` → Event destinations → add that topic with the events in the table below.
+5. **Env vars:** set `SES_REGION`, `SES_CONFIGURATION_SET`, `SES_SNS_TOPIC_ARN` (and the keys) and redeploy.
+   `SES_REGION` is the on switch.
+6. **Subscribe, after that deploy:** SNS topic → Create subscription → HTTPS →
+   `https://clipiro.com/api/webhooks/ses`, raw message delivery **off**. The app confirms it by itself.
+7. Admin → Email → Providers → Amazon SES → **Test connection**.
 
 ## Webhooks
 
 | Provider | URL | Auth | Events |
 |---|---|---|---|
 | Brevo | `https://clipiro.com/api/webhooks/brevo` | Token auth = `BREVO_WEBHOOK_SECRET` (sent as `Authorization: Bearer`) or Basic auth with that password | request, delivered, soft_bounce, hard_bounce, blocked, spam, invalid_email, deferred, error, **opened, click** |
-| Mailjet | `https://mailjet:<MAILJET_WEBHOOK_SECRET>@clipiro.com/api/webhooks/mailjet` | Basic auth in URL (Mailjet's only option) | sent, bounce, blocked, spam, **open, click** |
+| Amazon SES | `https://clipiro.com/api/webhooks/ses` (as an SNS subscription) | SNS signature + topic must equal `SES_SNS_TOPIC_ARN` | Send, Delivery, Bounce, Complaint, Reject, DeliveryDelay, Rendering Failure, **Open, Click** |
 | Resend | `https://clipiro.com/api/webhooks/resend` (existing) | Svix signature, `RESEND_WEBHOOK_SECRET` | add email.sent, email.delivery_delayed, email.failed, **email.opened, email.clicked** to the existing three |
 
 All three fail closed without their secret, dedupe redeliveries, apply status
@@ -141,7 +165,7 @@ until the first event arrives.
    additive) was applied to prod by this PR's preview build on 2026-11-19;
    `20261125090000_email_rls` adds row-level security to them. The old code
    ignores the tables.
-2. Set Brevo + Mailjet keys and secrets; leave `EMAIL_ROUTER_ENABLED` unset. Deploy.
+2. Set Brevo + SES keys and secrets; leave `EMAIL_ROUTER_ENABLED` unset. Deploy.
 3. Verify domains (above). Admin → Email → Providers → Test connection on each.
 4. Set `EMAIL_ROUTER_ENABLED=true`, redeploy. Sign up with a test address; watch
    Admin → Email → Activity show `accepted` → `delivered`.
