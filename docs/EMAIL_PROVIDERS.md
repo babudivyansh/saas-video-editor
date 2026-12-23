@@ -127,7 +127,7 @@ identities, configuration sets, topics and production access are all per region.
 1. **Domain:** SES → Identities → Create identity → Domain → `clipiro.com`, Easy DKIM. Add the
    three CNAMEs it shows at the DNS host. Wait for "Verified".
 2. **Production access:** SES → Account dashboard → Request production access. Mail type
-   *Transactional*, website `https://clipiro.com`. Until it is granted SES only mails verified
+   *Marketing* (most of our volume is campaigns and nudges), website `https://clipiro.com`. Until it is granted SES only mails verified
    addresses; the app sees that ("sandbox"), marks SES misconfigured and uses the others. It
    re-checks every few minutes and starts using SES by itself once access is granted.
 3. **Permissions:** the IAM user whose keys the app uses needs `ses:SendEmail`, `ses:GetAccount`
