@@ -18,6 +18,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { BillingOverlay } from "./BillingOverlay";
 import { placementFromSource, type UpgradePlacement } from "@/lib/conversion";
+import { parseCurrency, type Currency } from "@/lib/currency-shared";
 
 export type BillingTab = "overview" | "usage" | "topup" | "history";
 export type BillingView = "billing" | "manage" | "plans";
@@ -33,10 +34,13 @@ export interface OpenBillingOptions {
    *  charged, so the banner must not say "Payment successful". */
   trialStarted?: boolean;
   /** Open the plans view straight onto one offer: the Pro trial's ₹0 checkout,
-   *  or a pack's Razorpay checkout (packSlug). Falls back to the plain plans
+   *  a plan's checkout, or a pack's Razorpay checkout (packSlug names either;
+   *  "plan" and "pack" need it). Falls back to the plain plans
    *  list when the account can't take it (trial used, pack already bought). */
-  intent?: "trial" | "pack";
+  intent?: "trial" | "pack" | "plan";
   packSlug?: string;
+  /** Currency the visitor was looking at when they chose (from /pricing). */
+  currency?: Currency;
   /** Which upgrade offer opened this, for the paywall funnel. */
   placement?: UpgradePlacement;
 }
@@ -63,6 +67,18 @@ export function useBillingOverlay(): BillingOverlayApi {
 
 /** Where an "Upgrade" link points when it can't open the overlay in place. */
 export const PLANS_HREF = "/dashboard?billing=1&view=plans";
+
+/**
+ * Where a signed-out visitor who picked something on /pricing lands after
+ * signing up: that exact plan, trial or pack, in the currency they were shown,
+ * rather than a list to find it in again.
+ */
+export function chosenOfferHref(offer: { intent: "trial" | "plan" | "pack"; slug: string; currency: Currency }): string {
+  const q = new URLSearchParams({
+    billing: "1", view: "plans", intent: offer.intent, pack: offer.slug, currency: offer.currency, src: "pricing_page",
+  });
+  return `/dashboard?${q.toString()}`;
+}
 
 /**
  * Open the plans page in one click, from anywhere. Inside the dashboard it
@@ -129,8 +145,9 @@ export function BillingOverlayProvider({ children }: { children: React.ReactNode
       autotopupSlug: params.get("autotopup"),
       success: params.get("success") === "1" || params.get("success") === "trial",
       trialStarted: params.get("success") === "trial",
-      intent: (["trial", "pack"] as const).find(i => i === params.get("intent")),
+      intent: (["trial", "pack", "plan"] as const).find(i => i === params.get("intent")),
       packSlug: params.get("pack") ?? undefined,
+      currency: parseCurrency(params.get("currency")) ?? undefined,
       placement: placementFromSource(params.get("src")),
     });
   }, []);

@@ -40,10 +40,22 @@ export function formatMoneyTotals(totals: Partial<Record<Currency, number>>): st
   return parts.length ? parts.join(" + ") : formatMoney(0, "INR");
 }
 
-/** Best-effort currency inference from a browser locale string (e.g.
- * navigator.language). No IP geolocation — a UI nicety only; checkout always
- * re-resolves currency server-side. */
-export function inferCurrencyFromLocale(locale: string | undefined | null): Currency {
+/** Best-effort currency guess for a browser. India's time zone decides first:
+ *  most phones in India run in English (US) or (UK), so going by language alone
+ *  showed them dollars. A locale with the India region (en-IN, hi-IN) also means
+ *  rupees, wherever the device is. No IP lookup; every surface lets the visitor
+ *  switch. */
+export function inferCurrency(locale: string | undefined | null, timeZone?: string | null): Currency {
+  if (timeZone === "Asia/Kolkata" || timeZone === "Asia/Calcutta") return "INR";
   if (!locale) return "INR";
-  return locale.toLowerCase().includes("in") ? "INR" : "USD";
+  return /[-_]in\b/i.test(locale) ? "INR" : "USD";
+}
+
+/** inferCurrency for this browser. Client-side only: call it from an effect or
+ *  an event handler, so server and client markup agree. */
+export function browserCurrency(): Currency {
+  if (typeof navigator === "undefined") return "INR";
+  let timeZone: string | null = null;
+  try { timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { /* very old browser */ }
+  return inferCurrency(navigator.language, timeZone);
 }

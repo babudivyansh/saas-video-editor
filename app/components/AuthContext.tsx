@@ -15,6 +15,9 @@ interface AuthModalState {
   isFree?: boolean;
   /** Where to send the user after a successful login/register — the page they were actually trying to reach. */
   next?: string;
+  /** `next` was picked by the opener (a plan or pack to buy), so it wins over
+   *  AuthModal's default destination for paid features. */
+  nextIsChosen?: boolean;
 }
 
 /** Current path+query, validated as a safe same-origin redirect target. Call only client-side. */
@@ -28,7 +31,7 @@ interface AuthContextType {
   token: string | null;
   isLoading: boolean;
   authModal: AuthModalState;
-  openAuthModal: (mode?: "login" | "register", feature?: string, isFree?: boolean) => void;
+  openAuthModal: (mode?: "login" | "register", feature?: string, isFree?: boolean, next?: string) => void;
   closeAuthModal: () => void;
   signOut: () => Promise<void>;
   refreshUser: () => Promise<void>;
@@ -129,8 +132,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [pathname, user, isLoading, router]);
 
-  const openAuthModal = (mode: "login" | "register" = "login", feature?: string, isFree?: boolean) => {
-    setAuthModal({ isOpen: true, mode, feature, isFree, next: currentSafeNext() });
+  const openAuthModal = (mode: "login" | "register" = "login", feature?: string, isFree?: boolean, next?: string) => {
+    const chosen = getSafeNextPath(next);
+    setAuthModal({ isOpen: true, mode, feature, isFree, next: chosen ?? currentSafeNext(), nextIsChosen: !!chosen });
   };
 
   const closeAuthModal = () => {

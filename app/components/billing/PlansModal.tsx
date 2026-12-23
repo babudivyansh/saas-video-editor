@@ -7,7 +7,7 @@ import { useRazorpayCheckout } from "@/app/components/useRazorpayCheckout";
 import { PURCHASABLE_TIER_ORDER, TIER_LABEL, TRIAL_CREDITS, TRIAL_DAYS, TRIAL_MINUTES, isTrialPlan } from "@/lib/plans/tiers";
 import { CheckoutModal } from "@/app/pricing/_components/CheckoutModal";
 import { planCta } from "@/lib/plans/plan-cta";
-import { formatMoney, inferCurrencyFromLocale, type Currency } from "@/lib/currency-shared";
+import { formatMoney, browserCurrency, type Currency } from "@/lib/currency-shared";
 import { formatDate } from "@/lib/format";
 import { trialStatus } from "@/lib/billing/trial-status";
 import { PlanCard } from "@/app/components/billing/PlanCard";
@@ -42,8 +42,10 @@ interface PlansModalProps {
   /** Opens Manage subscription (cancel, resume, receipts) from the plan strip. */
   onManage?: () => void;
   /** Go straight to one offer (BillingOverlayContext OpenBillingOptions). */
-  intent?: "trial" | "pack";
+  intent?: "trial" | "pack" | "plan";
   packSlug?: string;
+  /** The currency chosen on /pricing before signing up. */
+  initialCurrency?: Currency;
   /** Which upgrade offer opened the plans, for the paywall funnel. */
   placement?: UpgradePlacement;
 }
@@ -58,7 +60,7 @@ interface PlansModalProps {
 // add-on packs and take a coupon at plan checkout, but a subscription is billed
 // at its synced Razorpay plan amount, so neither was ever charged or applied.
 // Packs now have their own Buy buttons (2026-09-25).
-export function PlansModal({ onPurchaseSuccess, resumeFromPeriodEnd = false, onManage, intent, packSlug, placement = "other" }: PlansModalProps) {
+export function PlansModal({ onPurchaseSuccess, resumeFromPeriodEnd = false, onManage, intent, packSlug, initialCurrency, placement = "other" }: PlansModalProps) {
   const { user } = useAuth();
   const { startCheckout, activeId } = useRazorpayCheckout();
 
@@ -70,8 +72,8 @@ export function PlansModal({ onPurchaseSuccess, resumeFromPeriodEnd = false, onM
   // else gets the browser-locale guess /pricing uses.
   const subscriptionCurrency = user?.subscriptionCurrency ?? null;
   useEffect(() => {
-    setCurrency(subscriptionCurrency ?? inferCurrencyFromLocale(typeof navigator !== "undefined" ? navigator.language : null));
-  }, [subscriptionCurrency]);
+    setCurrency(subscriptionCurrency ?? initialCurrency ?? browserCurrency());
+  }, [subscriptionCurrency, initialCurrency]);
 
   const [checkoutPlan, setCheckoutPlan] = useState<DbPlan | null>(null);
   // Whether the open checkout is the Pro trial (then it uses /pricing's
@@ -122,11 +124,20 @@ export function PlansModal({ onPurchaseSuccess, resumeFromPeriodEnd = false, onM
   // named pack) lands on it, once, as soon as the plans have loaded.
   const intentHandled = useRef(false);
   useEffect(() => {
-    if (intentHandled.current || plansLoading || !intent) return;
+    // Right after sign-up the plans can arrive before the account does; acting
+    // then failed with "Please sign in" and dropped the offer for good.
+    if (intentHandled.current || plansLoading || !intent || !user) return;
     intentHandled.current = true;
     if (intent === "trial") {
       const trialPlan = plans.find(p => isTrialPlan(p));
       if (trialPlan && trialEligible) openCheckout(trialPlan, true);
+    } else if (intent === "plan" && packSlug) {
+      const plan = subs.find(p => p.slug === packSlug);
+      // Someone who signs in to an account already on this plan sees the list.
+      if (plan && !(hasActivePlan && plan.slug === user?.plan?.slug)) {
+        setTerm(plan.intervalMonths ?? 1);
+        openCheckout(plan);
+      }
     } else if (intent === "pack" && packSlug) {
       const pack = plans.find(p => p.slug === packSlug && (p.kind === "pack" || p.kind === "minute_pack"));
       if (pack) handleBuyPack(pack);
@@ -134,7 +145,7 @@ export function PlansModal({ onPurchaseSuccess, resumeFromPeriodEnd = false, onM
     // openCheckout / handleBuyPack are plain functions recreated each render;
     // this runs once, after the plans arrive.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plansLoading, intent, packSlug, plans, trialEligible]);
+  }, [plansLoading, intent, packSlug, plans, trialEligible, user]);
 
   function openCheckout(plan: DbPlan, trial = false) {
     setCheckoutPlan(plan);

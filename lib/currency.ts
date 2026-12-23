@@ -9,7 +9,7 @@
 // showing INR always — this is for the public pricing/billing UI only.
 
 import { prisma } from "@/lib/prisma";
-export { formatMoney, inferCurrencyFromLocale, type Currency } from "@/lib/currency-shared";
+export { formatMoney, inferCurrency, type Currency } from "@/lib/currency-shared";
 import type { Currency } from "@/lib/currency-shared";
 
 export interface FxConfig {
