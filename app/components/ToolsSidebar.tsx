@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import ClipiroLogo from "@/app/components/ClipiroLogo";
-import { WithHolidayHat } from "@/app/components/campaign/HolidayHat";
+import { SaleLogo } from "@/app/components/sale/SaleLogo";
+import { useSaleSeason } from "@/app/components/sale/useSaleSeason";
 import { useBillingOverlay } from "@/app/components/billing/BillingOverlayContext";
 import { useSettingsOverlay } from "@/app/components/settings/SettingsOverlayContext";
 import { usePlanSummary } from "@/app/components/usePlanSummary";
@@ -252,6 +253,7 @@ function useCollapsed(): [boolean, () => void, boolean] {
 }
 
 export default function ToolsSidebar({ active = "home" }: { active?: string }) {
+  const saleSeason = useSaleSeason();
   const t = useTranslations("Nav");
   const { groups, bottomNav } = useDashboardNavItems();
   const [collapsed, toggle, animate] = useCollapsed();
@@ -282,9 +284,7 @@ export default function ToolsSidebar({ active = "home" }: { active?: string }) {
       <div className={`h-16 flex items-center flex-shrink-0 ${collapsed ? "justify-center" : "justify-between pl-5 pr-3"}`}>
         {!collapsed && (
           <Link href="/dashboard" aria-label={t("dashboardHome")} className="flex items-center">
-            <WithHolidayHat size={34} className="-left-2.5 -top-[18px]">
-              <ClipiroLogo className="h-8" />
-            </WithHolidayHat>
+            {saleSeason ? <SaleLogo season={saleSeason} height={32} /> : <ClipiroLogo className="h-8" />}
           </Link>
         )}
         <button

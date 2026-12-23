@@ -36,6 +36,8 @@ const VersionHistory = dynamic(() => import("./components/VersionHistory"), { ss
 import { ExportSplitButton, TitleMenu } from "./components/header/HeaderMenus";
 import SaveConflictBanner from "./components/SaveConflictBanner";
 import { clientAuthToken } from "@/lib/client-session";
+import { SaleAvatarFrame } from "@/app/components/sale/SaleAvatarFrame";
+import { useSaleSeason } from "@/app/components/sale/useSaleSeason";
 import { AskAiEditor } from "./components/AskAiEditor";
 
 const SAVE_LABEL: Record<string, { text: string; dot: string }> = {
@@ -320,6 +322,7 @@ function ProjectTitle() {
  *  ref, always-mounted panel that fades/scales), retheme'd with editor
  *  tokens rather than inventing a new dropdown mechanism. */
 function ProfileChip() {
+  const saleSeason = useSaleSeason();
   const { user, signOut } = useAuth();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -346,20 +349,30 @@ function ProfileChip() {
   if (!user) return null;
   const initial = (user.name?.[0] ?? user.email?.[0] ?? "?").toUpperCase();
 
+  const avatarButton = (
+    <button
+      type="button"
+      onClick={() => setOpen((p) => !p)}
+      title="Account"
+      aria-label="Account menu"
+      aria-haspopup="menu"
+      aria-expanded={open}
+      className={`relative flex ${saleSeason ? "h-full w-full focus-visible:-outline-offset-2" : "h-8 w-8"} flex-shrink-0 items-center justify-center overflow-hidden rounded-full text-xs font-bold text-white select-none transition-opacity hover:opacity-90 cursor-pointer`}
+      style={{ backgroundImage: "linear-gradient(135deg, var(--editor-accent), var(--editor-accent-hover))" }}
+    >
+      {user.avatarUrl ? <Image src={user.avatarUrl} alt="" fill sizes="32px" className="object-cover" /> : initial}
+    </button>
+  );
+
   return (
-    <div ref={ref} className="relative max-md:hidden">
-      <button
-        type="button"
-        onClick={() => setOpen((p) => !p)}
-        title="Account"
-        aria-label="Account menu"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        className="relative flex h-8 w-8 flex-shrink-0 items-center justify-center overflow-hidden rounded-full text-xs font-bold text-white select-none transition-opacity hover:opacity-90 cursor-pointer"
-        style={{ backgroundImage: "linear-gradient(135deg, var(--editor-accent), var(--editor-accent-hover))" }}
-      >
-        {user.avatarUrl ? <Image src={user.avatarUrl} alt="" fill sizes="32px" className="object-cover" /> : initial}
-      </button>
+    // `flex` stops the inline-block frame adding a text line's height; the
+    // padding keeps the ornament's string clear of the window's top edge.
+    <div ref={ref} className={`relative max-md:hidden ${saleSeason ? "flex" : ""} ${saleSeason === "christmas" ? "pt-1" : ""}`}>
+      {saleSeason ? (
+        <SaleAvatarFrame season={saleSeason} size={32} initials={user.avatarUrl ? undefined : initial} initialsColor="#fff">
+          {avatarButton}
+        </SaleAvatarFrame>
+      ) : avatarButton}
 
       <div
         className={`absolute top-full right-0 z-30 mt-2 w-56 origin-top-right overflow-hidden rounded-editor-lg border border-editor-border bg-editor-elevated shadow-editor-lg transition-all duration-150 ease-out ${

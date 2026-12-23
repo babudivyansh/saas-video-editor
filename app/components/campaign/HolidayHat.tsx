@@ -1,16 +1,12 @@
 "use client";
 
-// Sale hats worn by the Clipiro logo and the user's avatar while a holiday
-// sale is live: a plush Santa hat for Christmas, a foil party hat for New
-// Year. Drawn in SVG with real shading (fold shadow, fur trim, foil fringe,
-// tinsel pom-pom) — the approved playground design, 22 Dec 2026.
-//
-//   <WithHolidayHat size={44} className="-left-3 -top-6">…logo…</WithHolidayHat>
-//
-// Outside both sales the wrapper renders its children only.
+// Sale hats: a plush Santa hat for Christmas, a foil party hat for New Year.
+// Drawn in SVG with real shading (fold shadow, fur trim, foil fringe, tinsel
+// pom-pom) — the approved playground design, 22 Dec 2026. The logo and avatar
+// have their own sale artwork (app/components/sale).
 
 import { useId } from "react";
-import { useHolidaySeason, type HolidaySeason } from "./HolidayDecor";
+import type { HolidaySeason } from "./HolidayDecor";
 import s from "./holiday.module.css";
 
 export function HolidayHat({ kind, size }: { kind: HolidaySeason; size: number }) {
@@ -75,21 +71,5 @@ export function HolidayHat({ kind, size }: { kind: HolidaySeason; size: number }
         <circle cx="60" cy="13" r="5" fill="#ffd23f" />
       </g>
     </svg>
-  );
-}
-
-/** Puts the season's hat on whatever it wraps. `className` positions the
- *  hat (absolute offsets such as "-left-3 -top-6"); the hat never takes
- *  clicks, so the logo link or avatar button under it still works. */
-export function WithHolidayHat({ size, className = "", children }: { size: number; className?: string; children: React.ReactNode }) {
-  const season = useHolidaySeason();
-  if (!season) return <>{children}</>;
-  return (
-    <span className="relative inline-flex">
-      {children}
-      <span aria-hidden="true" className={`pointer-events-none absolute z-[2] ${s.hat} ${season === "ny" ? s.hatParty : s.hatSanta} ${className}`}>
-        <HolidayHat kind={season} size={size} />
-      </span>
-    </span>
   );
 }

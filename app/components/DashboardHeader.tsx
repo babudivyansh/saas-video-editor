@@ -15,7 +15,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import ClipiroLogo from "@/app/components/ClipiroLogo";
-import { WithHolidayHat } from "@/app/components/campaign/HolidayHat";
+import { SaleLogo } from "@/app/components/sale/SaleLogo";
+import { useSaleSeason } from "@/app/components/sale/useSaleSeason";
 import { NavDropdown, DropdownItem, type NavItem } from "@/app/components/NavDropdown";
 import SidebarAccount from "@/app/components/SidebarAccount";
 import { AskAssistantButton } from "@/app/components/assistant/AskAssistant";
@@ -285,6 +286,7 @@ function usePageTitle(groups: ToolsSidebarNavGroup[]): string {
 // ── Header ─────────────────────────────────────────────────────────────────
 
 export default function DashboardHeader() {
+  const saleSeason = useSaleSeason();
   const { user, isLoading, openAuthModal } = useAuth();
   const { openBilling } = useBillingOverlay();
   const t = useTranslations("Nav");
@@ -347,9 +349,14 @@ export default function DashboardHeader() {
       )}
 
       <Link href="/dashboard" className="xl:hidden flex items-center flex-shrink-0" aria-label={t("dashboardHome")}>
-        <WithHolidayHat size={30} className="-left-2 -top-4">
+        {saleSeason ? (
+          <>
+            <span className="sm:hidden"><SaleLogo season={saleSeason} height={24} /></span>
+            <span className="hidden sm:block"><SaleLogo season={saleSeason} height={32} /></span>
+          </>
+        ) : (
           <ClipiroLogo className="h-6 sm:h-8" />
-        </WithHolidayHat>
+        )}
       </Link>
       <p className="hidden xl:block text-[15px] font-semibold text-fg truncate min-w-0">{pageTitle}</p>
 
