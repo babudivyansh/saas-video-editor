@@ -23,7 +23,7 @@ import { usePathname } from "next/navigation";
 import { useOptionalAuthUser } from "@/app/components/AuthContext";
 import { PLANS_HREF } from "@/app/components/billing/BillingOverlayContext";
 import { NEW_YEAR } from "@/lib/campaigns/new-year";
-import { holidayCopy, useHolidayLastDay, useHolidaySeason, type HolidaySeason } from "./HolidayDecor";
+import { SIGN_IN_PAGES, holidayCopy, useHolidayLastDay, useHolidaySeason, type HolidaySeason } from "./HolidayDecor";
 import { playJingle, setHolidaySound, useHolidaySound } from "./holidaySound";
 import s from "./holiday.module.css";
 
@@ -36,7 +36,7 @@ export function celebrateHoliday(title: string) {
   window.dispatchEvent(new CustomEvent(CELEBRATE_EVENT, { detail: { title } }));
 }
 
-const QUIET = [/^\/admin/, /^\/dashboard\/editor/, /^\/embed/];
+const QUIET = [/^\/admin/, /^\/dashboard\/editor/, /^\/embed/, SIGN_IN_PAGES];
 const NO_OFFERS = [/^\/pricing/, /^\/checkout/, /billing/];
 
 const CONFETTI_BG = ["bg-[#c8ff55]", "bg-[#ff4dc4]", "bg-[#4ea8ff]", "bg-[#ff7a45]", "bg-[#ffd23f]", "bg-white/95"];

@@ -28,6 +28,10 @@ import { useNewYearLive } from "./NewYear";
 import { SettledSnow } from "./SettledSnow";
 import s from "./holiday.module.css";
 
+/** Pages whose one job is getting someone into their account: no sale effect may
+ *  sit over the form. */
+export const SIGN_IN_PAGES = /^\/(login|register|reset-password|reset-password-request|verify-email|change-email-confirm|delete-account)(\/|$)/;
+
 export type HolidaySeason = "xmas" | "ny";
 
 export function useHolidaySeason(): HolidaySeason | null {
@@ -82,7 +86,7 @@ const COPY = {
     ends: `Ends ${CHRISTMAS.endLabel}, 11:59 PM IST`,
     endsAt: CHRISTMAS.endsAt,
     cta: "Get 2× minutes",
-    href: "/pricing#plans",
+    href: "/pricing#packs",
   },
   ny: {
     label: "New Year Sale",
@@ -388,7 +392,7 @@ export function HolidayPricingBanner({ term, onTerm, currency }: { term: number;
           </p>
           <div className="mt-1 flex flex-wrap items-center gap-4">
             {xmas ? (
-              <a href="#plans" className="inline-flex h-12 items-center rounded-xl bg-[#ffd23f] px-6 font-extrabold text-[#1a1200] no-underline">See packs and plans ↓</a>
+              <a href="#packs" className="inline-flex h-12 items-center rounded-xl bg-[#ffd23f] px-6 font-extrabold text-[#1a1200] no-underline">See the packs ↓</a>
             ) : (
               <button
                 type="button"

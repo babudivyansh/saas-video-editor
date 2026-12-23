@@ -22,9 +22,9 @@ import { usePathname } from "next/navigation";
 import { useOptionalAuthUser } from "@/app/components/AuthContext";
 import { CHRISTMAS } from "@/lib/campaigns/black-friday";
 import { NEW_YEAR } from "@/lib/campaigns/new-year";
-import { inferCurrencyFromLocale } from "@/lib/currency-shared";
+import { browserCurrency } from "@/lib/currency-shared";
 import { bfPlanEligibleFor } from "./BlackFriday";
-import { Confetti, Countdown, Snowfall, holidayCopy, useHolidaySeason, type HolidaySeason } from "./HolidayDecor";
+import { Confetti, Countdown, SIGN_IN_PAGES, Snowfall, holidayCopy, useHolidaySeason, type HolidaySeason } from "./HolidayDecor";
 import { HolidayHat } from "./HolidayHat";
 import { useApplyHolidayTheme } from "./holidayTheme";
 import s from "./holiday.module.css";
@@ -32,7 +32,7 @@ import s from "./holiday.module.css";
 // Only signed-in people in the dashboard can win a badge.
 const BadgeUnlock = dynamic(() => import("./HolidayBadge").then((m) => m.BadgeUnlock), { ssr: false });
 
-const QUIET = [/^\/admin/, /^\/dashboard\/editor/, /^\/embed/];
+const QUIET = [/^\/admin/, /^\/dashboard\/editor/, /^\/embed/, SIGN_IN_PAGES];
 
 // ── Exit offer ──────────────────────────────────────────────────────────────
 
@@ -50,7 +50,7 @@ function ExitOffer({ season }: { season: HolidaySeason }) {
 
   useEffect(() => {
     if (paid || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
-    if (!xmas && inferCurrencyFromLocale(navigator.language) !== "INR") return;
+    if (!xmas && browserCurrency() !== "INR") return;
     const KEY = `clipiro:holiday:${season}:exit-offer`;
     const armedAt = performance.now() + EXIT_ARM_MS;
     const onOut = (e: MouseEvent) => {

@@ -8,7 +8,7 @@ import { Modal } from "./ui/Modal";
 
 export default function AuthModal() {
   const { authModal, closeAuthModal, refreshUser } = useAuth();
-  const { feature, isFree, next } = authModal;
+  const { feature, isFree, next, nextIsChosen } = authModal;
   // The form toggles sign-in ↔ sign-up internally; mirror it so the art follows.
   const [artMode, setArtMode] = useState<"login" | "register">(authModal.mode);
   useEffect(() => {
@@ -23,7 +23,7 @@ export default function AuthModal() {
     // "open the pricing modal" flow below. Full page load, so it cannot open
     // the overlay directly — the ?billing=1 param is what BillingOverlayProvider
     // reads on mount.
-    const dest = feature && !isFree ? "/dashboard?billing=1&view=plans" : (next ?? "/dashboard");
+    const dest = nextIsChosen && next ? next : feature && !isFree ? "/dashboard?billing=1&view=plans" : (next ?? "/dashboard");
     window.location.href = dest;
   };
 

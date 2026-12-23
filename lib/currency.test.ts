@@ -16,7 +16,7 @@ vi.mock("@/lib/prisma", () => ({
 
 const { getPlanPriceMinor, getFxConfig, setFxConfig, setUsdPriceBook, FX_DEFAULTS, USD_PRICE_BOOK_DEFAULTS } =
   await import("./currency");
-const { formatMoney, inferCurrencyFromLocale } = await import("./currency-shared");
+const { formatMoney, inferCurrency } = await import("./currency-shared");
 
 beforeEach(() => {
   configRows = {};
@@ -102,12 +102,21 @@ describe("formatMoney", () => {
   });
 });
 
-describe("inferCurrencyFromLocale", () => {
+describe("inferCurrency", () => {
   it("infers INR for an en-IN locale", () => {
-    expect(inferCurrencyFromLocale("en-IN")).toBe("INR");
+    expect(inferCurrency("en-IN")).toBe("INR");
+    expect(inferCurrency("hi-IN", "Europe/London")).toBe("INR");
+  });
+  it("infers INR in India whatever language the phone is in", () => {
+    expect(inferCurrency("en-US", "Asia/Kolkata")).toBe("INR");
+    expect(inferCurrency("en-GB", "Asia/Calcutta")).toBe("INR");
   });
   it("defaults to USD for anything else", () => {
-    expect(inferCurrencyFromLocale("en-US")).toBe("USD");
-    expect(inferCurrencyFromLocale(null)).toBe("INR");
+    expect(inferCurrency("en-US", "America/New_York")).toBe("USD");
+    expect(inferCurrency("en-US")).toBe("USD");
+    // "in" must be the region, not any two letters.
+    expect(inferCurrency("fi-FI")).toBe("USD");
+    expect(inferCurrency("in-ID", "Asia/Jakarta")).toBe("USD");
+    expect(inferCurrency(null)).toBe("INR");
   });
 });

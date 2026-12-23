@@ -16,7 +16,7 @@ import {
 } from "@/lib/plans/tiers";
 import { IMAGE_MODELS } from "@/lib/models/imageModels";
 import { AUDIO_RATE_LABEL } from "@/lib/audio-pricing";
-import { formatMoney, inferCurrencyFromLocale, type Currency } from "@/lib/currency-shared";
+import { formatMoney, browserCurrency, type Currency } from "@/lib/currency-shared";
 import { PlanCard } from "@/app/components/billing/PlanCard";
 // Price maths and tier copy are shared with the billing PlansModal so the two
 // surfaces can't drift — the modal a signed-in customer buys through had been
@@ -30,7 +30,8 @@ import { CompareTable } from "./_components/CompareTable";
 import { CheckoutModal } from "./_components/CheckoutModal";
 import { useCreatorDiscount } from "@/app/components/billing/useCreatorDiscount";
 import PricingOfferRibbon from "@/app/components/campaign/PricingOfferRibbon";
-import { HolidayPricingBanner } from "@/app/components/campaign/HolidayDecor";
+import { HolidayPricingBanner, useHolidaySeason } from "@/app/components/campaign/HolidayDecor";
+import { chosenOfferHref } from "@/app/components/billing/BillingOverlayContext";
 import { BF_COPY, bfPlanEligibleFor, useBlackFridayLive } from "@/app/components/campaign/BlackFriday";
 import { bfPackBonus, bfPlanBonus } from "@/lib/campaigns/black-friday";
 import type { DbPlan, ToolCost } from "./_components/types";
@@ -119,7 +120,7 @@ function PricingPageInner({ initialPlans }: { initialPlans: DbPlan[] }) {
   // effect rather than during render so server and client markup agree.
   const [currency, setCurrency] = useState<Currency>("INR");
   useEffect(() => {
-    setCurrency(inferCurrencyFromLocale(typeof navigator !== "undefined" ? navigator.language : null));
+    setCurrency(browserCurrency());
   }, []);
   const [toolCosts, setToolCosts] = useState<ToolCost[]>([]);
 
@@ -202,7 +203,8 @@ function PricingPageInner({ initialPlans }: { initialPlans: DbPlan[] }) {
   const selectPlan = (plan: DbPlan, trial = false) => {
     if (authLoading) return;
     if (user) openCheckout(plan, trial);
-    else openAuthModal("register", plan.tier ? TIER_LABEL[plan.tier] : plan.name);
+    else openAuthModal("register", plan.tier ? TIER_LABEL[plan.tier] : plan.name, false,
+      chosenOfferHref({ intent: trial ? "trial" : "plan", slug: plan.slug, currency }));
   };
 
   const handlePay = () => {
@@ -232,7 +234,10 @@ function PricingPageInner({ initialPlans }: { initialPlans: DbPlan[] }) {
     if (authLoading) return;
     // Packs are open to everyone now (no bundle-with-a-plan toggle), including
     // signed-out visitors — send them to register rather than erroring.
-    if (!user) { openAuthModal("register", pack.name); return; }
+    if (!user) {
+      openAuthModal("register", pack.name, false, chosenOfferHref({ intent: "pack", slug: pack.slug, currency }));
+      return;
+    }
     setCheckoutError("");
     startCheckout({
       placement: "pricing_page",
@@ -253,6 +258,20 @@ function PricingPageInner({ initialPlans }: { initialPlans: DbPlan[] }) {
   const stickyPerMonth = stickyPlan
     ? formatMoney(Math.round(minorUnits(stickyPlan, currency) / (stickyPlan.intervalMonths ?? 1)), currency)
     : "";
+
+  // Christmas sells the Clip Minutes packs (2× on every one), so they sit right
+  // under its banner; the rest of the year the plans come first.
+  const packsFirst = useHolidaySeason() === "xmas";
+  const minuteStrip = !plansLoading && (
+    <div id="packs" className={`scroll-mt-24 ${packsFirst ? "mt-6" : ""}`}>
+      <AddonStrip packs={minutePacks} unit="minutes" currency={currency} buyingPack={buyingPack} onBuy={handleBuyPack} />
+    </div>
+  );
+  // The strip appears after the page has loaded, too late for the browser to
+  // follow a /pricing#packs link itself.
+  useEffect(() => {
+    if (packsFirst && window.location.hash === "#packs") document.getElementById("packs")?.scrollIntoView();
+  }, [packsFirst]);
 
   const cards = PURCHASABLE_TIER_ORDER
     .map(tier => subs.find(p => p.tier === tier && p.intervalMonths === term))
@@ -276,6 +295,8 @@ function PricingPageInner({ initialPlans }: { initialPlans: DbPlan[] }) {
       <PricingOfferRibbon term={term} onTerm={setTerm} currency={currency} />
       {/* Christmas (23–26 Dec) and New Year (27 Dec – 5 Jan) sale banner. */}
       <HolidayPricingBanner term={term} onTerm={setTerm} currency={currency} />
+
+      {packsFirst && minuteStrip}
 
       {/* ── Plans ── */}
       <section id="plans" className="mx-auto relative mt-12 w-full scroll-mt-24 max-w-[80rem] px-4 md:px-10 sm:mt-14">
@@ -370,15 +391,7 @@ function PricingPageInner({ initialPlans }: { initialPlans: DbPlan[] }) {
         />
       )}
 
-      {!plansLoading && (
-        <AddonStrip
-          packs={minutePacks}
-          unit="minutes"
-          currency={currency}
-          buyingPack={buyingPack}
-          onBuy={handleBuyPack}
-        />
-      )}
+      {!packsFirst && minuteStrip}
 
       {!plansLoading && (
         <AddonStrip

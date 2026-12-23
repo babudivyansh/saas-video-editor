@@ -22,7 +22,7 @@ import { CreditRing } from "@/app/components/ui/CreditRing";
 import { StatTile } from "@/app/components/ui/StatTile";
 import { UsageBarChart } from "@/app/components/ui/UsageBarChart";
 import { formatDate, formatINR } from "@/lib/format";
-import { formatMoney, inferCurrencyFromLocale, type Currency } from "@/lib/currency-shared";
+import { formatMoney, browserCurrency, type Currency } from "@/lib/currency-shared";
 import { trialStatus, trialDaysLeftLabel, type TrialStatus } from "@/lib/billing/trial-status";
 import { TRIAL_CREDITS, TRIAL_DAYS, TRIAL_MINUTES } from "@/lib/plans/tiers";
 import { BF_COPY, BfTag, useBlackFridayLive } from "@/app/components/campaign/BlackFriday";
@@ -177,7 +177,7 @@ export function BillingPanel({
   // /pricing and PlansModal use. Set in an effect so SSR and client agree.
   const [currency, setCurrency] = useState<Currency>("INR");
   useEffect(() => {
-    setCurrency(inferCurrencyFromLocale(typeof navigator !== "undefined" ? navigator.language : null));
+    setCurrency(browserCurrency());
   }, []);
   const fireReviewPrompt = useReviewPromptTrigger();
   const reviewPromptFiredRef = useRef(false);
