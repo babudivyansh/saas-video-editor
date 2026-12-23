@@ -49,12 +49,8 @@
 /* ── Garland under the site nav ─────────────────────────────────────── */
 .flag { width: 0; height: 0; border-left: 9px solid transparent; border-right: 9px solid transparent; border-top: 16px solid currentColor; }
 
-/* ── Hats on the logo and avatar (HolidayHat.tsx) ───────────────────── */
-.hat { transform-origin: 40% 90%; animation: hatSway 3.6s ease-in-out infinite; }
-.hatSanta { rotate: -6deg; }
-.hatParty { rotate: -16deg; }
+/* ── Hats (HolidayHat.tsx) ──────────────────────────────────────────── */
 .pompom { animation: tinsel 2.4s ease-in-out infinite; }
-@keyframes hatSway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(4deg); } }
 @keyframes tinsel { 0%, 100% { transform: scale(1) rotate(0deg); } 50% { transform: scale(1.08) rotate(12deg); } }
 
 /* ── Click bursts (HolidayEffects.tsx) ──────────────────────────────── */
@@ -174,7 +170,7 @@
 .wrapped { background: linear-gradient(135deg, #0b2a1e, #071006 55%, #1a2e0c); }
 
 @media (prefers-reduced-motion: reduce) {
-  .light, .star, .balloon, .snow, .confetti, .hat, .pompom, .gift, .urgent, .toast, .pop, .barUp, .bow, .stamp, .happy, .tick, .rise, .drop, .eq,
+  .light, .star, .balloon, .snow, .confetti, .pompom, .gift, .urgent, .toast, .pop, .barUp, .bow, .stamp, .happy, .tick, .rise, .drop, .eq,
   .swing, .ballDrop, .yearGlow, .breathe, .zz, .float, .hitShake, .ready, .nudge, .cutFlash, .medal { animation: none; }
   .glint { display: none; }
   .bit { display: none; }

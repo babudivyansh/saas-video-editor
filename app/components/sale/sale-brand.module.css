@@ -1,0 +1,27 @@
+.svg { display: block; overflow: visible; flex: none; }
+.swing { animation: swing 3s ease-in-out infinite; }
+.fall { animation: fall var(--d) linear var(--delay) infinite; }
+.globe { animation: globe var(--d) linear var(--delay) infinite; }
+
+.frame { position: relative; display: inline-block; flex: none; }
+.frameSwing { transform-origin: 50% -31%; animation: swing 3s ease-in-out infinite; }
+.content { width: 100%; height: 100%; border-radius: 50%; overflow: hidden; }
+.overlay { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+
+@keyframes swing {
+  0%, 100% { transform: rotate(5deg); }
+  50% { transform: rotate(-5deg); }
+}
+@keyframes fall {
+  0% { transform: translate(0, -70px); opacity: 0; }
+  12%, 85% { opacity: 1; }
+  100% { transform: translate(var(--dx), 310px) rotate(var(--r)); opacity: 0; }
+}
+@keyframes globe {
+  0% { transform: translate(0, -20px); }
+  100% { transform: translate(var(--dx), 220px) rotate(var(--r)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .swing, .frameSwing { animation: none; }
+  .fall, .globe { animation: none; display: none; }
+}

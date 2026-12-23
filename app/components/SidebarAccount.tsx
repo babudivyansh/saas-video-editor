@@ -16,7 +16,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { useAuth } from "@/app/components/AuthContext";
-import { WithHolidayHat } from "@/app/components/campaign/HolidayHat";
+import { SaleAvatarFrame } from "@/app/components/sale/SaleAvatarFrame";
+import { useSaleSeason } from "@/app/components/sale/useSaleSeason";
 
 function IcUserLine() { return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>; }
 function IcLogout() { return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg>; }
@@ -37,6 +38,7 @@ export default function SidebarAccount({ placement = "header" }: {
   placement?: "header" | "rail";
 } = {}) {
   const { user, signOut } = useAuth();
+  const saleSeason = useSaleSeason();
   const t = useTranslations("Account");
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -69,24 +71,30 @@ export default function SidebarAccount({ placement = "header" }: {
 
   const initial = (user.name?.[0] ?? user.email?.[0] ?? "?").toUpperCase();
 
+  const avatarButton = (
+    <button
+      onClick={() => setOpen((p) => !p)}
+      title={t("avatarButton")}
+      className={`relative ${saleSeason ? "w-full h-full focus-visible:-outline-offset-2" : "w-10 h-10"} rounded-full overflow-hidden flex items-center justify-center grad-brand text-on-primary text-sm font-bold select-none hover:opacity-90 transition-opacity flex-shrink-0`}
+    >
+      {user.avatarUrl ? (
+        <Image src={user.avatarUrl} alt="" fill sizes="40px" className="object-cover" />
+      ) : initial}
+    </button>
+  );
+
   return (
     <div
-      className="relative"
+      className={saleSeason ? "relative flex" : "relative"}
       ref={ref}
       onMouseEnter={() => { cancelClose(); setOpen(true); }}
       onMouseLeave={scheduleClose}
     >
-      <WithHolidayHat size={34} className="-left-3 -top-[22px]">
-      <button
-        onClick={() => setOpen((p) => !p)}
-        title={t("avatarButton")}
-        className="relative w-10 h-10 rounded-full overflow-hidden flex items-center justify-center grad-brand text-on-primary text-sm font-bold select-none hover:opacity-90 transition-opacity flex-shrink-0"
-      >
-        {user.avatarUrl ? (
-          <Image src={user.avatarUrl} alt="" fill sizes="40px" className="object-cover" />
-        ) : initial}
-      </button>
-      </WithHolidayHat>
+      {saleSeason ? (
+        <SaleAvatarFrame season={saleSeason} size={40} initials={user.avatarUrl ? undefined : initial} initialsColor="var(--on-primary)">
+          {avatarButton}
+        </SaleAvatarFrame>
+      ) : avatarButton}
 
       {/* Always mounted so both open and close animate, instead of the
           previous instant conditional-render mount/unmount. */}
