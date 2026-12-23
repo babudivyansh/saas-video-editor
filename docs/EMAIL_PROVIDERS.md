@@ -134,6 +134,10 @@ identities, configuration sets, topics and production access are all per region.
    and `ses:GetEmailIdentity`. Prefer a separate user (`SES_ACCESS_KEY_ID` / `SES_SECRET_ACCESS_KEY`).
 4. **Events:** SNS → create a *Standard* topic `ses-events`. SES → Configuration sets → create
    `clipiro` → Event destinations → add that topic with the events in the table below.
+   Set the topic's `SignatureVersion` attribute to `2` (SHA-256). The default, SHA-1, is blocked by
+   OpenSSL on Hostinger, so every message fails with `[webhook:ses] rejected (bad signature)` and the
+   subscription stays pending. The SNS console has no field for it; use an admin's credentials:
+   `aws sns set-topic-attributes --topic-arn <arn> --attribute-name SignatureVersion --attribute-value 2`.
 5. **Env vars:** set `SES_REGION`, `SES_CONFIGURATION_SET`, `SES_SNS_TOPIC_ARN` (and the keys) and redeploy.
    `SES_REGION` is the on switch.
 6. **Subscribe, after that deploy:** SNS topic → Create subscription → HTTPS →
