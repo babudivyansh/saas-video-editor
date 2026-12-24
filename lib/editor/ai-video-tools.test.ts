@@ -72,7 +72,7 @@ describe("export: a moving focus becomes a time-varying crop", () => {
   it("lands in the clip's chain after the re-timing", () => {
     const assets = new Map<string, ClipInput>([["a1", { filePath: "/tmp/a1.mp4", hasAudio: false }]]);
     const { filterComplex } = buildFilterGraph({ doc: doc([clip({ focusKeyframes: path3 })]), assets, textFiles: new Map(), outputPath: "/tmp/o.mp4" });
-    expect(filterComplex).toMatch(/setpts=PTS-STARTPTS,fps=30,scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920:x='/);
+    expect(filterComplex).toMatch(/setpts=PTS-STARTPTS,fps=30,trim=duration=4,scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920:x='/);
   });
   it("decodes an alpha WebM with libvpx", () => {
     const assets = new Map<string, ClipInput>([["a1", { filePath: "/tmp/a1.webm", hasAudio: false, vp9Alpha: true }]]);

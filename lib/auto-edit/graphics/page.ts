@@ -88,6 +88,7 @@ function counterBody(g: Extract<Graphic, { kind: "counter" }>): string {
   // One column per digit; each rolls past a full turn more than the one before.
   let turn = 0;
   const cells = [...g.text.trim()].map((c) => {
+    if (c === " ") return `<span class="s">&nbsp;</span>`;
     if (!/\d/.test(c)) return `<span class="s">${esc(c)}</span>`;
     const stop = Math.min(3, turn++) * 10 + Number(c);
     const strip = Array.from({ length: stop + 1 }, (_, i) => `<em>${i % 10}</em>`).join("");

@@ -75,17 +75,30 @@ export const CORRECTION_STRENGTH = 0.6;
 /** Changes smaller than this are left out: a well-shot take stays as it was. */
 const MIN_CHANGE = { brightness: 0.02, contrast: 0.03, saturation: 0.05, warmth: 0.1 };
 
+/**
+ * The furthest an automatic correction may push. Averages hide the bright parts:
+ * a dark-ish take with a glowing sky was stretched until the clouds were solid
+ * white and the captions unreadable. A take shot in bad light gets more room.
+ */
+const CORRECTION_LIMITS = { normal: { contrast: 1.12, brightness: 0.08 }, badLight: { contrast: 1.25, brightness: 0.18 } };
+
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 /** The automatic correction for a clip from its measured colour, or null when it needs none. */
 export function correctionAdjust(src: ColorStats | null | undefined, strength = CORRECTION_STRENGTH): VideoAdjust | null {
   if (!src) return null;
-  const full = matchAdjust(src, correctionTarget(src));
+  const target = correctionTarget(src);
+  const full = matchAdjust(src, target);
   const k = clamp(strength, 0, 1);
+  const limit = k > CORRECTION_STRENGTH ? CORRECTION_LIMITS.badLight : CORRECTION_LIMITS.normal;
+  const contrast = clamp(1 + (full.contrast - 1) * k, 0.5, limit.contrast);
+  // Contrast pivots on mid grey, so brightness is worked out for the contrast actually used.
+  const y = src.y + (target.y - src.y) * k;
+  const brightness = clamp((y - 128 - (src.y - 128) * contrast) / 255, -limit.brightness, limit.brightness);
   const out: VideoAdjust = {
-    brightness: r2(full.brightness * k),
-    contrast: r2(1 + (full.contrast - 1) * k),
+    brightness: r2(brightness),
+    contrast: r2(contrast),
     saturation: r2(1 + (full.saturation - 1) * k),
     // White balance is the riskiest guess (warm rooms, sunsets): a bit less again.
     warmth: r2(full.warmth * k * 0.75),

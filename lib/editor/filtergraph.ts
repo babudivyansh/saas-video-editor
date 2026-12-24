@@ -319,6 +319,10 @@ export function buildFilterGraph(input: FiltergraphInput): FiltergraphResult {
             ...(clip.reverse ? ["reverse", "setpts=PTS-STARTPTS"] : []),
             ...(speed !== 1 ? [`setpts=PTS/${num(speed)}`] : []),
             `fps=${F}`,
+            // Production's pinned ffmpeg 6.0 passes `fps` an end time that setpts
+            // didn't shift, so it repeats the last frame past the cut and concat
+            // pushes every later clip back. Hold each clip to its own length.
+            `trim=duration=${num(clip.duration)}`,
           ];
       const look = [`setsar=1`, ...(preset.ffmpeg ? [preset.ffmpeg] : []), ...adjustFilters(clip.adjust)];
       // "fit" needs a split (sharp copy over a blurred one), so it becomes its
@@ -454,6 +458,7 @@ export function buildFilterGraph(input: FiltergraphInput): FiltergraphResult {
         `setpts=PTS-STARTPTS`,
         ...(speed !== 1 ? [`setpts=PTS/${num(speed)}`] : []),
         `fps=${F}`,
+        `trim=duration=${num(o.duration)}`,
         ...(o.crop ? [cropFilter(o.crop)] : []),
         ...place.size,
         `setsar=1`,
@@ -550,7 +555,7 @@ export function buildFilterGraph(input: FiltergraphInput): FiltergraphResult {
       `y=${q(`(h*${Y})-(text_h/2)`)}`,
       `enable='between(t,${num(t.timelineStart)},${num(t.timelineStart + t.duration)})'`,
     ];
-    if (t.bgColor) baseParts.push(`box=1`, `boxcolor=${hex(t.bgColor)}@0.75`, `boxborderw=14`);
+    if (t.bgColor) baseParts.push(`box=1`, `boxcolor=${hex(t.bgColor)}@0.75`, `boxborderw=${Math.max(1, Math.round(14 * scale))}`);
     if (t.strokeColor) {
       const strokeW = Math.max(1, Math.round((t.strokeWidthPct ?? 0.01) * H));
       baseParts.push(`borderw=${strokeW}`, `bordercolor=${hex(t.strokeColor)}`);

@@ -4,6 +4,8 @@
 // "90%", "₹2,50,000" all count; anything that isn't a single number (or is
 // below 2, where there's nothing to count) stays an ordinary keyword pop.
 
+import { readNumberWords, spokenTokens } from "./numbers";
+
 export interface ParsedNumber {
   prefix: string;
   value: number;
@@ -13,8 +15,31 @@ export interface ParsedNumber {
   grouping: "none" | "intl" | "indian";
 }
 
-// Prefix: up to 3 symbols ($, ₹, ~), never letters; suffix: up to 3 non-space marks (K, X, %, M+).
-const NUMBER = /^([^\d\p{L}\s.\-]{0,3})(\d{1,3}(?:,\d{2,3})+|\d+(?:\.\d+)?)([^\d\s]{0,3})$/u;
+// Prefix: up to 3 symbols ($, ₹, ~), never letters; suffix: up to 3 non-space marks (K, X, %, M+)
+// or a measurement unit, with or without a space ("15 KM/S").
+const UNIT = "km\\/[sh]|m\\/s|kmph|mph|km|kg|cm|mm|m|ft|lbs?|gb|tb|mb|fps|°[cf]";
+const NUMBER = new RegExp(`^([^\\d\\p{L}\\s.\\-]{0,3})(\\d{1,3}(?:,\\d{2,3})+|\\d+(?:\\.\\d+)?)([^\\d\\s]{0,3}| ?(?:${UNIT}))$`, "iu");
+
+/** What a spoken unit looks like on screen. */
+const SPOKEN_UNITS: Record<string, string> = {
+  "": "", percent: "%", "per cent": "%", times: "X",
+  kilometer: " KM", kilometers: " KM", kilometre: " KM", kilometres: " KM", km: " KM",
+  "kilometers a second": " KM/S", "kilometers per second": " KM/S", "kilometres a second": " KM/S", "kilometres per second": " KM/S", "km s": " KM/S",
+  "kilometers an hour": " KM/H", "kilometers per hour": " KM/H", "kilometres an hour": " KM/H", "kilometres per hour": " KM/H", "km h": " KM/H",
+  "miles an hour": " MPH", "miles per hour": " MPH", mph: " MPH",
+  kilograms: " KG", kilos: " KG", kg: " KG",
+};
+
+/** "FIFTEEN KM/S" → "15 KM/S", "ninety percent" → "90%"; anything that isn't one spelled-out number comes back unchanged. */
+export function digitsForCounter(text: string): string {
+  const tokens = spokenTokens(text);
+  const n = readNumberWords(tokens);
+  if (!n) return text;
+  const unit = tokens.slice(n.used).join(" ");
+  if (!Object.hasOwn(SPOKEN_UNITS, unit)) return text;
+  const out = `${n.value >= 10_000 ? n.value.toLocaleString("en-US") : n.value}${SPOKEN_UNITS[unit]}`;
+  return parseCounterNumber(out) ? out : text;
+}
 
 export function parseCounterNumber(text: string): ParsedNumber | null {
   const m = text.trim().match(NUMBER);
