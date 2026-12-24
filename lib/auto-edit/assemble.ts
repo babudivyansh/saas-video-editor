@@ -32,7 +32,7 @@ import type { ColorStats } from "@/lib/editor/color-match";
 import { isNeutral } from "@/lib/editor/video-look";
 import { combineAdjust, correctionAdjust, correctionStrength, voicePlan, type TakeAnalysis } from "./analyze";
 import { mainFaceX, shotAt, type TakeVision } from "./vision";
-import { COUNTER_STEP_SEC, counterFrames } from "./counter";
+import { COUNTER_STEP_SEC, counterFrames, digitsForCounter } from "./counter";
 import { wordsWithFixes, type LineFix } from "./line-fix-core";
 import { wordsToCaptionCues } from "@/lib/editor/caption-generation";
 import { NON_WORD_FILLERS, type AutoEditPlan } from "./plan";
@@ -372,7 +372,13 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
       type: "video", id: "seg", assetId: input.assetId, srcIn: seg.srcStart, timelineStart: seg.tlStart,
       duration: seg.srcEnd - seg.srcStart, volume: 1, muted: false,
     };
-    cues.push(...wordsToCaptionCues(words, pseudo, { templateId: t.captionTemplateId }).map((c) => ({ ...c, id: input.newId() })));
+    // A word belongs to the piece its middle plays in: one that only touches a
+    // cut's edge was cut, and must not flash up as a caption.
+    const heard = words.filter((w) => {
+      const mid = (w.start + w.end) / 2000;
+      return mid >= seg.srcStart && mid < seg.srcEnd;
+    });
+    cues.push(...wordsToCaptionCues(heard, pseudo, { templateId: t.captionTemplateId }).map((c) => ({ ...c, id: input.newId() })));
   }
   cues.sort((a, b) => a.timelineStart - b.timelineStart);
   for (let i = 0; i < cues.length; i++) {
@@ -727,7 +733,7 @@ function addGraphics(doc: TimelineDoc, input: AssembleInput, segs: Segment[], to
     if (upper.some((u) => overlaps(u, win))) continue;
     upper.push(win);
     // A single number counts up instead of just appearing.
-    const frames = counterFrames(kw.text.toUpperCase());
+    const frames = counterFrames(digitsForCounter(kw.text).toUpperCase());
     if (frames) {
       const { fontSizePct } = fitTitle(frames[frames.length - 1]!, g.fontFamily, 0.07 * k, frame);
       const y = GRAPHIC_Y.keyword;

@@ -287,7 +287,7 @@ describe("framing: fill focus and fit", () => {
 
   it("fit splits into a blurred cover copy and a contained copy, then overlays them", () => {
     const { filterComplex } = build(doc([videoClip({ id: "c1", fit: "fit", focusX: 0.9 })]));
-    expect(filterComplex).toContain("fps=30,split[v0s1][v0s2]");
+    expect(filterComplex).toContain("fps=30,trim=duration=4,split[v0s1][v0s2]");
     expect(filterComplex).toContain("[v0s1]scale=136:240:force_original_aspect_ratio=increase,crop=136:240,boxblur=6:2,scale=1080:1920,setsar=1[v0bg]");
     expect(filterComplex).toContain("[v0s2]scale=1080:1920:force_original_aspect_ratio=decrease,setsar=1[v0fg]");
     expect(filterComplex).toContain("[v0bg][v0fg]overlay=(W-w)/2:(H-h)/2[v0fit]");
