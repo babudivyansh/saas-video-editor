@@ -7,8 +7,8 @@
 //   failed     → Retry · Remove
 //   posted     → View
 //
-// Instagram and Facebook can't be posted to automatically (that needs Meta
-// App Review), so their posts become "your turn" when due. Until now the web
+// Until META_PUBLISH_ENABLED is on (it needs Meta App Review), Instagram and
+// Facebook posts become "your turn" when due. Before this list the web
 // had no way to see them at all — the schedule lived only in the mobile app.
 
 import { useState } from "react";

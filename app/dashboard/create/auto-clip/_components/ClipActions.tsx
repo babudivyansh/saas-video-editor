@@ -92,7 +92,8 @@ export function DubPanel({ projectId, clip, embedded }: { projectId: string; cli
   );
 }
 
-export interface PublishAccount { id: string; provider: string; username: string | null; displayName: string | null }
+/** autoPost: Clipiro posts it itself (missing from older answers = YouTube only). */
+export interface PublishAccount { id: string; provider: string; username: string | null; displayName: string | null; autoPost?: boolean }
 export interface PublishItem { id: string; permalink: string | null; status: string; socialAccount: { provider: string; username: string | null } }
 
 // Posting goes through the one composer (/dashboard/social-tracker/new), which
@@ -108,6 +109,7 @@ export function PublishPanel({ projectId, clip, embedded }: { projectId: string;
   });
   const accounts = publishQuery.data?.accounts ?? NO_ACCOUNTS;
   const publishes = publishQuery.data?.publishes ?? NO_PUBLISHES;
+  const metaAuto = accounts.some((a) => a.provider !== "youtube" && a.autoPost);
 
   if (!open) {
     return <button onClick={() => setOpen(true)} className="w-full text-left text-[13px] font-medium py-2 px-3 rounded-lg text-ink-soft hover:bg-tint-blue hover:text-ink transition-colors">Publish or schedule</button>;
@@ -126,7 +128,11 @@ export function PublishPanel({ projectId, clip, embedded }: { projectId: string;
           >
             Post or schedule this clip
           </a>
-          <p className="text-[10px] text-ink-soft/70">YouTube uploads for you. Instagram and Facebook land in your Posts with the video and caption ready to share.</p>
+          <p className="text-[10px] text-ink-soft/70">
+            {metaAuto
+              ? "Clipiro posts to YouTube, Instagram and Facebook for you."
+              : "YouTube uploads for you. Instagram and Facebook land in your Posts with the video and caption ready to share."}
+          </p>
         </div>
       )}
       {publishes.length > 0 && (

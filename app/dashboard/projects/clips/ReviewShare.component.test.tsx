@@ -11,7 +11,7 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ToastProvider } from "@/app/components/ui/Toast";
 import { ReviewDeck, shareHref } from "./ReviewDeck";
-import { pickShareClips } from "./SharePanel";
+import { pickShareClips, SharePanel } from "./SharePanel";
 import type { ViewClip } from "./model";
 
 vi.mock("next/navigation", () => ({
@@ -107,6 +107,32 @@ describe("ReviewDeck", () => {
     await userEvent.keyboard("{ArrowRight}");
     await waitFor(() => expect(patches).toHaveLength(1));
     expect(patches[0].body).toEqual({ isFavorite: true });
+  });
+});
+
+describe("SharePanel", () => {
+  const show = (autoPost?: boolean) => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) =>
+      url.endsWith("/publish")
+        ? json({ accounts: [{ id: "ig", provider: "instagram", username: "me", displayName: null, autoPost }], publishes: [] })
+        : json({ project, clips: [clip({ id: "a" })] })));
+    client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <ToastProvider><SharePanel projectId="p1" /></ToastProvider>
+      </QueryClientProvider>,
+    );
+  };
+
+  it.each([[false], [undefined]])("says you post to Instagram yourself when autoPost is %s", async (autoPost) => {
+    show(autoPost);
+    expect(await screen.findByText(/you post it yourself when it’s due/)).toBeInTheDocument();
+  });
+
+  it("drops that note once Clipiro posts to Instagram", async () => {
+    show(true);
+    expect(await screen.findByRole("button", { name: "Schedule 1 clip" })).toBeInTheDocument();
+    expect(screen.queryByText(/you post it yourself/)).not.toBeInTheDocument();
   });
 });
 

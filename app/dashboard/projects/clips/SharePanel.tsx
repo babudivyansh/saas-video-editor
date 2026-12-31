@@ -2,8 +2,9 @@
 // Post or download (design C6): what to do with the clips the user kept.
 //
 // "Post them for me" schedules one clip a day from a time the user picks,
-// through the same per-clip publish route the Publish panel uses — YouTube is
-// uploaded by the scheduler; other networks become "your turn" posts. There is
+// through the same per-clip publish route the Publish panel uses — accounts the
+// server marks `autoPost` (YouTube; Instagram and Facebook once Meta posting is
+// on) are posted by the scheduler; the rest become "your turn" posts. There is
 // no "best time" data, so the user picks the time. "Download" streams a zip of
 // exactly these clips (download-all?ids=).
 
@@ -23,9 +24,6 @@ import s from "./review.module.css";
 
 const PROVIDER_LABEL: Record<string, string> = { youtube: "YouTube", instagram: "Instagram", facebook: "Facebook" };
 const DAY_MS = 24 * 60 * 60 * 1000;
-// Mirrors AUTO_PUBLISH_PROVIDERS in lib/social/publish.ts. Not imported: that
-// module pulls Prisma, Redis and nodemailer into the browser bundle.
-const AUTO_PUBLISH_PROVIDERS = new Set(["youtube"]);
 
 /** "YYYY-MM-DDTHH:mm" in local time, for <input type="datetime-local">. */
 function toLocalInput(d: Date) {
@@ -82,7 +80,8 @@ export function SharePanel({ projectId }: { projectId: string }) {
   const zipHref = `/api/projects/${projectId}/clips/download-all${n ? `?ids=${clips.map((c) => encodeURIComponent(c.id)).join(",")}` : ""}`;
   const reviewHref = `/dashboard/projects/${projectId}/review`;
   const projectHref = `/dashboard/projects/${projectId}`;
-  const autoProvider = account ? AUTO_PUBLISH_PROVIDERS.has(account.provider) : false;
+  // The server says which accounts Clipiro posts to itself (AUTO_PUBLISH_PROVIDERS).
+  const autoProvider = account ? (account.autoPost ?? account.provider === "youtube") : false;
 
   async function schedule() {
     if (!account || busy) return;
