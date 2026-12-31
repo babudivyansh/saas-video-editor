@@ -11,6 +11,7 @@
 // and a model that fails returns null: the run still ships the deterministic
 // cuts + captions + music (never a failed edit for a planning error).
 
+import { isNumberToken, spokenTokens } from "./numbers";
 import { z } from "zod";
 import type { WordTiming } from "@/utils/elevenlabs";
 import { geminiJson } from "@/lib/autoclip-ai/gemini";
@@ -169,6 +170,43 @@ export function fillerCuts(words: WordTiming[]): TimeRange[] {
   return words.filter((w) => NON_WORD_FILLERS.has(clean(w.word))).map((w) => ({ start: w.start / 1000, end: w.end / 1000 }));
 }
 
+/**
+ * Is this model cut really a slip? A retake is said again right beside it; a
+ * countdown or a list of figures only looks repetitive, and cutting it removes
+ * the story (first live test: "sixty, fifty-nine, fifty-eight…" went).
+ */
+export function isSafeModelCut(words: WordTiming[], from: number, to: number, reason: "retake" | "false_start" | "tangent"): boolean {
+  const said = (a: number, b: number) => spokenTokens(words.slice(Math.max(0, a), Math.max(0, b)).map((w) => w.word).join(" "));
+  const cut = said(from, to + 1);
+  if (cut.length === 0) return true;
+  const share = (near: string[]) => {
+    const set = new Set(near);
+    return cut.filter((t) => set.has(t)).length / cut.length;
+  };
+  const len = to - from + 1;
+  const numbers = cut.filter(isNumberToken).length;
+  if (numbers >= 2 && numbers / cut.length >= 0.4) return share(said(to + 1, to + 1 + len + 2)) >= 0.8;
+  // A few words can be a stumble with nothing to compare; a longer "retake" must be heard again.
+  if (reason === "tangent" || len <= 4) return true;
+  return Math.max(share(said(to + 1, to + 1 + len * 2 + 4)), share(said(from - len * 2 - 4, from))) >= 0.3;
+}
+
+/** Joins cuts with no word between them: the scrap of silence left over would only flash by. */
+export function joinWordlessGaps(cuts: TimeRange[], words: WordTiming[]): TimeRange[] {
+  const out: TimeRange[] = [];
+  for (const c of cuts) {
+    const prev = out[out.length - 1];
+    const gap = prev ? c.start - prev.end : Infinity;
+    const heard = prev && words.some((w) => {
+      const mid = (w.start + w.end) / 2000;
+      return mid >= prev.end && mid < c.start;
+    });
+    if (prev && gap < 0.4 && !heard) prev.end = Math.max(prev.end, c.end);
+    else out.push({ ...c });
+  }
+  return out;
+}
+
 const inside = (t: number, ranges: TimeRange[]) => ranges.some((r) => t >= r.start && t < r.end);
 
 /**
@@ -215,11 +253,12 @@ export function resolveAutoEditPlan(
       if (to - from + 1 > n * 0.4) continue;
       const r = { start: wStart(from), end: wEnd(to) };
       if (r.end - r.start > L.retakeMaxSec) continue;
+      if (!isSafeModelCut(words, from, to, a.reason)) continue;
       cutsRaw.push(r);
       retakes++;
     }
   }
-  const cuts = normalizeRanges(cutsRaw.map((r) => ({ start: Math.max(0, r.start), end: Math.min(durationSec, r.end) })));
+  const cuts = joinWordlessGaps(normalizeRanges(cutsRaw.map((r) => ({ start: Math.max(0, r.start), end: Math.min(durationSec, r.end) }))), words);
 
   // Hook: the first valid hook action wins.
   let hookTitle: string | null = null;
@@ -527,7 +566,7 @@ Edit style: "${t.label}". ${t.plannerStyle}
 Below is the transcript. Each word has its index in parentheses.
 
 Return JSON: {"actions":[...]} using ONLY these action types:
-- {"type":"cut","fromWord":<i>,"toWord":<i>,"reason":"retake"|"false_start"|"tangent"} — remove a flubbed line the speaker then says again (cut the FIRST attempt), a false start, or an off-topic tangent. Do not cut pauses or "um"/"uh" — those are handled already.${t.cut.removeRetakes ? "" : " (This style keeps the take as spoken: return no cut actions.)"}
+- {"type":"cut","fromWord":<i>,"toWord":<i>,"reason":"retake"|"false_start"|"tangent"} — remove a flubbed line the speaker then says again (cut the FIRST attempt), a false start, or an off-topic tangent. Do not cut pauses or "um"/"uh" — those are handled already. A countdown, a list, or figures that change are NOT retakes, however alike they sound: keep them whole. Most takes need no cut.${t.cut.removeRetakes ? "" : " (This style keeps the take as spoken: return no cut actions.)"}
 - {"type":"hook","title":"<on-screen hook, max 8 words>","fromWord":<i>,"toWord":<i>} — exactly one. The title is a punchy on-screen headline for the first seconds. fromWord/toWord mark the single strongest line (1.5-8 seconds) to open the video with${t.cut.moveHook ? "" : " (this style keeps the original order; the line range is optional)"}.
 - {"type":"punch_in","fromWord":<i>,"toWord":<i>} — a jump-cut zoom on a key claim, number, punchline or emotional peak. ${zoomCount > 0 ? `At most ${zoomCount}, spaced out.` : "This edit has zooms switched off: return none."}
 - {"type":"broll","fromWord":<i>,"toWord":<i>,"prompt":"<image prompt>"} — cut away to a generated vertical image illustrating that phrase. The prompt describes ONE concrete photographic shot ("close-up of a hand dropping coins into a glass jar, warm light"), never text, logos or real people. ${t.broll.max > 0 ? `At most ${t.broll.max}; never in the first few seconds.` : "This edit has B-roll switched off: return none."}
@@ -569,7 +608,7 @@ function graphicsPrompt(t: AutoEditTemplate, durationSec: number): string {
   const g = t.graphics;
   const kw = g.keywordsPerMinute <= 0 ? 0 : Math.max(1, Math.round((g.keywordsPerMinute * durationSec) / 60));
   const lines: string[] = [];
-  if (kw > 0) lines.push(`- {"type":"keyword","word":<i>,"text":"<1-3 words>"} — a big on-screen pop for a number, result or punchline as it is said ("$10K", "3X FASTER", "NEVER"). At most ${kw}, spaced out, never in the first few seconds.`);
+  if (kw > 0) lines.push(`- {"type":"keyword","word":<i>,"text":"<1-3 words>"} — a big on-screen pop for a number, result or punchline as it is said ("$10K", "3X FASTER", "NEVER"). Write numbers as digits with a short unit ("15 KM/S", not "FIFTEEN"). At most ${kw}, spaced out, never in the first few seconds.`);
   if (g.points) lines.push(`- {"type":"point","fromWord":<i>,"number":<n>,"label":"<2-5 words>"} — when the speaker starts list item n, a numbered card naming it. Only for a real list, numbered in order.`);
   if (g.topic) lines.push(`- {"type":"topic","text":"<2-4 words>"} — at most one: a short tag naming what the video is about ("Pricing lessons").`);
   if (g.chapters) lines.push(`- {"type":"chapter","word":<i>,"title":"<2-5 words>"} — where the video moves to a new section, a chapter card naming it (YouTube-style). 2 to ${PLAN_LIMITS.maxChapters}, at least ${PLAN_LIMITS.chapterMinSpacingSec}s apart, never in the first few seconds.`);
