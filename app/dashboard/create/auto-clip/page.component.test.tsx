@@ -107,6 +107,16 @@ describe("PublishPanel", () => {
     expect(await screen.findByText(/Connect a social account/)).toBeInTheDocument();
   });
 
+  it.each([
+    [false, /Instagram and Facebook land in your Posts/],
+    [true, /Clipiro posts to YouTube, Instagram and Facebook for you/],
+  ])("says who posts to Instagram (autoPost: %s)", async (autoPost, text) => {
+    fetchMock.mockResolvedValue(jsonResponse({ accounts: [{ ...ACCOUNT, provider: "instagram", autoPost }], publishes: [] }));
+    renderWithClient(<PublishPanel projectId="proj-1" clip={CLIP} embedded />);
+
+    expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+
   it("lists where the clip has already gone, with a link to the live post", async () => {
     fetchMock.mockResolvedValue(
       jsonResponse({

@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { resignMediaUrl } from "@/lib/signed-media";
 import { getAssetReadUrl } from "@/utils/s3-upload";
 import { getToolConfig } from "@/lib/tool-config";
-import { POSTABLE_PROVIDERS } from "@/lib/social/publish";
+import { AUTO_PUBLISH_PROVIDERS, POSTABLE_PROVIDERS } from "@/lib/social/publish";
 import { bestSlots, type BestSlot } from "@/lib/social/posts-web";
 import { accountLabel, first, loadViewContext, type SearchParams } from "../shared";
 import { Composer, type ComposerVideo } from "../components/Composer";
@@ -99,6 +99,7 @@ export default async function NewPostPage({ searchParams }: { searchParams: Prom
         provider: a.provider,
         label: accountLabel(a),
         active: a.status === "active",
+        autoPost: AUTO_PUBLISH_PROVIDERS.has(a.provider),
       }))}
       initialAccountIds={
         preselectedAccount && postable.some((a) => a.id === preselectedAccount)

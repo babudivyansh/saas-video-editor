@@ -3,8 +3,9 @@
 // The composer: video → where → caption → when, on one full-screen page.
 //
 // YouTube is uploaded by Clipiro (now through the publish queue, or at the
-// chosen time by the scheduler). Instagram and Facebook have no publishing
-// API access without Meta App Review, so their posts become "your turn" when
+// chosen time by the scheduler). So are Instagram and Facebook once
+// META_PUBLISH_ENABLED is on (it needs Meta App Review); the server says so
+// per account with `autoPost`. Until then their posts become "your turn" when
 // due: the Posts tab hands over the video and caption and takes the link back.
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
@@ -33,10 +34,15 @@ interface ComposerAccount {
   label: string;
   /** False when the connection needs reconnecting. */
   active: boolean;
+  /** Clipiro posts it (YouTube; Instagram/Facebook once Meta posting is on). Missing = YouTube only. */
+  autoPost?: boolean;
 }
 
 const PROVIDER: Record<string, string> = { youtube: "YouTube", instagram: "Instagram", facebook: "Facebook" };
-const AUTO = new Set(["youtube"]); // Mirrors AUTO_PUBLISH_PROVIDERS; that module pulls Prisma.
+const isAuto = (a: ComposerAccount) => a.autoPost ?? a.provider === "youtube";
+/** "Instagram and Facebook": each platform once, however many accounts are picked. */
+const platforms = (list: ComposerAccount[]) =>
+  new Intl.ListFormat("en").format(new Set(list.map((a) => PROVIDER[a.provider] ?? a.provider)));
 const META_CAPTION_MAX = 2200;
 const YOUTUBE_CAPTION_MAX = 5000;
 const TRACKER = "/dashboard/social-tracker";
@@ -117,9 +123,10 @@ export function Composer({
   const [error, setError] = useState<string | null>(null);
 
   const chosen = accounts.filter((a) => accountIds.includes(a.id));
-  const hasYouTube = chosen.some((a) => AUTO.has(a.provider));
-  const manual = chosen.filter((a) => !AUTO.has(a.provider));
-  const captionMax = manual.length > 0 ? META_CAPTION_MAX : YOUTUBE_CAPTION_MAX;
+  const hasYouTube = chosen.some((a) => a.provider === "youtube");
+  const hasAuto = chosen.some(isAuto);
+  const manual = chosen.filter((a) => !isAuto(a));
+  const captionMax = chosen.some((a) => a.provider !== "youtube") ? META_CAPTION_MAX : YOUTUBE_CAPTION_MAX;
 
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -193,13 +200,13 @@ export function Composer({
       if (data.warnings.includes("not_short")) notes.push("YouTube will post it as a regular video, not a Short.");
       if (data.warnings.includes("uploads_busy")) notes.push("Today's YouTube uploads are used up, so it goes out when they free up.");
       showToast(
-        [at ? `Scheduled for ${fmtTime(at)}.` : manual.length && !hasYouTube ? "Added to Posts. It's your turn to post it." : "Posting now.", ...notes].join(" "),
+        [at ? `Scheduled for ${fmtTime(at)}.` : manual.length && !hasAuto ? "Added to Posts. It's your turn to post it." : "Posting now.", ...notes].join(" "),
         "success",
       );
       // replace, not push: Back from the list shouldn't reopen a sent composer.
       // No refresh() after it — that raced the navigation and landed on the
       // default view; the destination is force-dynamic and loads fresh anyway.
-      router.replace(`${TRACKER}/posts?filter=${!at && manual.length && !hasYouTube ? "needs-you" : "scheduled"}`);
+      router.replace(`${TRACKER}/posts?filter=${!at && manual.length && !hasAuto ? "needs-you" : "scheduled"}`);
     } catch (e) {
       setError(e instanceof SocialApiError ? e.message : "Couldn't save this post. Try again.");
       setSubmitting(false);
@@ -207,7 +214,7 @@ export function Composer({
   }
 
   const ready = video !== null && chosen.length > 0 && caption.length <= captionMax && (when !== "custom" || Boolean(custom));
-  const label = submitting ? "Saving…" : at ? "Schedule" : hasYouTube ? "Post now" : "Add to Posts";
+  const label = submitting ? "Saving…" : at ? "Schedule" : hasAuto ? "Post now" : "Add to Posts";
 
   if (!client) {
     return <div className="mx-auto h-[60vh] max-w-3xl animate-pulse rounded-[var(--radius-card)] bg-surface-3" aria-label="Opening the composer" />;
@@ -328,7 +335,7 @@ export function Composer({
               </div>
               {manual.length > 0 && (
                 <p className="text-xs text-fg-muted">
-                  {manual.map((a) => PROVIDER[a.provider]).join(" and ")}: you post it yourself. When it&apos;s due it
+                  {platforms(manual)}: you post it yourself. When it&apos;s due it
                   shows under Posts with the video and caption ready to copy.
                 </p>
               )}
@@ -489,8 +496,8 @@ export function Composer({
                 ? "Pick where to post it."
                 : at
                   ? `Goes out ${fmtTime(at)}`
-                  : hasYouTube
-                    ? "Uploads to YouTube now."
+                  : hasAuto
+                    ? `Posts to ${platforms(chosen.filter(isAuto))} now.`
                     : "Added to Posts for you to post."}
           </p>
           <div className="flex gap-2">
