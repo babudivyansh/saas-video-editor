@@ -4,7 +4,7 @@ import type { AssistantActionItem } from "@clipiro/shared";
 import { getUserTier } from "@/lib/auth";
 import { AUTOCLIP_ASPECTS } from "@/lib/autoclip-create-input";
 import { billableSourceMinutes } from "@/lib/autoclip-pricing";
-import { sourceDurationError } from "@/lib/autoclip-source";
+import { makesOneClip, sourceDurationError } from "@/lib/autoclip-source";
 import { prisma } from "@/lib/prisma";
 import { layoutTemplateFor, SPEAKER_MODES, type SpeakerMode } from "@/lib/speaker-modes";
 import { int, str } from "./args";
@@ -86,6 +86,9 @@ const makeClips: ActTool = {
       focus: str(args.focus, MAX_INSTRUCTIONS_CHARS),
     };
 
+    // The card promises what the run will make: one clip from under a minute.
+    const choicesFor = (sec: number) => ({ ...choices, ...(makesOneClip(sec) ? { count: 1 } : {}) });
+
     const link = str(args.link, 2000);
     if (link) {
       const { isAllowedSourceUrl, probeSourceUrl, UNSUPPORTED_LINK_MESSAGE } = await import("@/lib/url-import");
@@ -95,7 +98,7 @@ const makeClips: ActTool = {
       if (video.isLive) return { error: "That stream is still live. It can be used once the broadcast has ended." };
       if (!video.durationSec) return { error: "That site doesn't say how long the video is, so the price can't be shown here. Call open_page auto-clip so they can paste the link there." };
       const problem = sourceDurationError(video.durationSec, tier);
-      return problem ? { error: problem } : { payload: { ids: [LINK], link, title: video.title, seconds: video.durationSec, choices: { ...choices } } };
+      return problem ? { error: problem } : { payload: { ids: [LINK], link, title: video.title, seconds: video.durationSec, choices: choicesFor(video.durationSec) } };
     }
 
     const id = str(args.assetId, 64);
@@ -114,7 +117,7 @@ const makeClips: ActTool = {
     const problem = sourceDurationError(video.duration, tier);
     return problem
       ? { error: problem }
-      : { payload: { ids: [video.id], choices: { ...choices } }, ...(id || query ? {} : { note: "This is their newest video. If they named or described a different one, call make_clips again with its name in query." }) };
+      : { payload: { ids: [video.id], choices: choicesFor(video.duration) }, ...(id || query ? {} : { note: "This is their newest video. If they named or described a different one, call make_clips again with its name in query." }) };
   },
 
   describe: async (ctx, p) => {

@@ -111,5 +111,14 @@ describe("startAutoClipRun", () => {
     expect(payload.clipCount).toBe(3);
     expect(payload.templateId).toBe("slam");
     expect(opts).toEqual({ priority: 3, rejectOnFailure: true });
+    expect(payload).not.toHaveProperty("exact");
+  });
+
+  it("marks a public API run to keep its settings exactly, and never from the body", async () => {
+    await startAutoClipRun("u1", { projectId: "p1" }, { exact: true });
+    await run({ exact: true });
+    const payloads = (enqueue.mock.calls as unknown as [string, object][]).map((c) => c[1]);
+    expect(payloads[0]).toMatchObject({ exact: true });
+    expect(payloads[1]).not.toHaveProperty("exact");
   });
 });

@@ -21,7 +21,7 @@ import { useOpenPlans } from "@/app/components/billing/BillingOverlayContext";
 import { UpgradeOfferCard, useUpgradeOfferState } from "@/app/components/billing/UpgradeOfferCard";
 import { useAuth } from "@/app/components/AuthContext";
 import { DEFAULT_TEMPLATE_ID, indexForTemplateId } from "@/lib/captions/legacyStyleIndex";
-import { ACCEPTED_VIDEO_TYPES } from "@/lib/autoclip-source";
+import { ACCEPTED_VIDEO_TYPES, TOO_SHORT_HREF } from "@/lib/autoclip-source";
 import { useOnboarding } from "@/app/hooks/useOnboarding";
 import { demoHref, useDemoProjects } from "./DemoProjects";
 import { useLaunchSource, type LaunchSourceView } from "./useLaunchSource";
@@ -421,6 +421,12 @@ export function AutoClipLaunchBox({ offerDemo = false }: {
         </div>
         </div>
         {message && <p id="launch-error" role="alert" className="mt-2 pl-4 text-xs text-error">{message}</p>}
+        {launch.pickShort && (
+          <Link href={TOO_SHORT_HREF} className="ml-4 inline-flex min-h-11 items-center text-sm font-semibold text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-primary/70 rounded-lg">
+            {t("home.openCaptionStudio")}
+          </Link>
+        )}
+        {launch.oneClip && view && view.state !== "error" && <p className="mt-2 pl-4 text-xs text-fg-muted">{t("home.oneClip")}</p>}
         {limitCard && (
           <div className="mt-3">
             <UpgradeOfferCard

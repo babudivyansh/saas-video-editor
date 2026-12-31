@@ -76,7 +76,7 @@ describe("getUserTimeline", () => {
       "AutoClip finished: 6 clips",
       "Started AutoClip: Stream",
       "Uploaded video: stream.mp4",
-      "Video refused: under a minute",
+      "Video refused: too short",
       "Logged in",
       "Signed up with Google",
     ]);

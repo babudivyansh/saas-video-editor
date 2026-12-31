@@ -60,7 +60,7 @@ export function UrlImportField({ onImported, disabled, initialUrl }: UrlImportFi
       if (!res.ok) throw new Error(data.error ?? "Couldn't read that link");
       if (data.isLive) throw new Error("That stream is still live. Import it once the broadcast has ended and the VOD is up.");
       // Same length rules as an upload, checked before the download rather
-      // than after it: a Twitch clip is always under AutoClip's 1-minute
+      // than after it: a clip of a few seconds is under AutoClip's
       // minimum, and an over-plan stream would only fail once imported.
       const lengthError = sourceDurationError(data.durationSec || null, tier);
       if (lengthError) {

@@ -8,7 +8,7 @@ import { useInsufficientCredits } from "@/app/components/billing/CreditModalCont
 import { useAuth } from "@/app/components/AuthContext";
 import { getStoredToken, useVideoGenerate, type RunSettings } from "@/app/hooks/useVideoGenerate";
 import { discardDraftProject } from "@/lib/discard-draft-project";
-import { overPlanLimit, readVideoDuration, sourceDurationError, sourceFileError, sourceRefusal } from "@/lib/autoclip-source";
+import { makesOneClip, overPlanLimit, readVideoDuration, sourceDurationError, sourceFileError, sourceRefusal } from "@/lib/autoclip-source";
 import { trackRefusal } from "@/app/components/billing/trackFunnel";
 import { projectHref } from "@/lib/project-links";
 
@@ -30,7 +30,7 @@ export interface LaunchSourceView {
 }
 
 type Source =
-  | { kind: "upload"; itemId: string; localUrl: string }
+  | { kind: "upload"; itemId: string; localUrl: string; sec: number | null }
   | { kind: "asset"; asset: PickerAsset };
 
 export function useLaunchSource() {
@@ -45,6 +45,8 @@ export function useLaunchSource() {
   // The pick was refused by the plan's size or length limit — the box shows
   // the upgrade offer instead of a plain error (conversion plan 2026-11-26).
   const [pickLimit, setPickLimit] = useState<"size" | "length" | null>(null);
+  // Refused as too short: the box points at Caption Studio, which takes it.
+  const [pickShort, setPickShort] = useState(false);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
 
@@ -59,6 +61,7 @@ export function useLaunchSource() {
   const resetMessages = useCallback(() => {
     setPickError(null);
     setPickLimit(null);
+    setPickShort(false);
     setStartError(null);
     clearPaymentBlock();
   }, [clearPaymentBlock]);
@@ -87,17 +90,17 @@ export function useLaunchSource() {
     const sec = await readVideoDuration(file);
     const durationError = sourceDurationError(sec, tier);
     setChecking(false);
-    if (durationError) { trackRefusal("home", sourceRefusal(null, sec, tier), sec); setPickError(durationError); setPickLimit(overPlanLimit(null, sec, tier) ? "length" : null); return; }
+    if (durationError) { trackRefusal("home", sourceRefusal(null, sec, tier), sec); setPickError(durationError); setPickLimit(overPlanLimit(null, sec, tier) ? "length" : null); setPickShort(sourceRefusal(null, sec, tier) === "short"); return; }
     dropUpload(source);
     const [itemId] = await queue.addFiles([file]);
-    setSource({ kind: "upload", itemId, localUrl: URL.createObjectURL(file) });
+    setSource({ kind: "upload", itemId, localUrl: URL.createObjectURL(file), sec });
   }, [queue, source, dropUpload, resetMessages, tier]);
 
   const chooseAsset = useCallback((asset: PickerAsset) => {
     resetMessages();
     if (asset.kind !== "video") { setPickError("Pick a video. AutoClip cuts clips from video."); return; }
     const durationError = sourceDurationError(asset.duration, tier);
-    if (durationError) { trackRefusal("home", sourceRefusal(null, asset.duration, tier), asset.duration); setPickError(durationError); setPickLimit(overPlanLimit(null, asset.duration, tier) ? "length" : null); return; }
+    if (durationError) { trackRefusal("home", sourceRefusal(null, asset.duration, tier), asset.duration); setPickError(durationError); setPickLimit(overPlanLimit(null, asset.duration, tier) ? "length" : null); setPickShort(sourceRefusal(null, asset.duration, tier) === "short"); return; }
     dropUpload(source);
     setSource({ kind: "asset", asset });
   }, [source, dropUpload, resetMessages, tier]);
@@ -164,8 +167,10 @@ export function useLaunchSource() {
   // minutes shortfall can be paid in credits there).
   const assetId = source?.kind === "asset" ? source.asset.id : source?.kind === "upload" ? queue.items.find((i) => i.id === source.itemId)?.asset?.id ?? null : null;
 
+  const oneClip = makesOneClip(source?.kind === "asset" ? source.asset.duration : source?.sec);
+
   return {
-    view, ready, checking, starting, pickError, pickLimit, startError, paymentBlock, assetId,
+    view, ready, oneClip, checking, starting, pickError, pickLimit, pickShort, startError, paymentBlock, assetId,
     chooseFile, chooseAsset, clear, retryUpload, start,
   };
 }

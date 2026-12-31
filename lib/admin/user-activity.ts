@@ -36,7 +36,7 @@ export interface ActivityItem {
 const REFUSAL_LABELS: Record<string, string> = {
   type: "Video refused: not a supported file",
   size: "Video refused: too big for the plan",
-  short: "Video refused: under a minute",
+  short: "Video refused: too short",
   long: "Video refused: too long for the plan",
 };
 

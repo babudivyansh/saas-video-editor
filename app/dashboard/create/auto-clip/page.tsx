@@ -1,5 +1,6 @@
 "use client";
 import { Suspense, useRef, useState, useEffect, useCallback, useMemo } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import CaptionStyleGrid from "@/app/components/auto-clip/CaptionStyleGrid";
@@ -22,7 +23,7 @@ import { OVERFLOW_MINUTES_PER_CREDIT, overflowCreditsFor } from "@/lib/plans/tie
 import { MAX_INSTRUCTIONS_CHARS } from "@/lib/autoclip-create-input";
 import { IcFilm, IcCloud, IcFile, IcX, IcSparkle, apiFetch, importUrlAndWait, ASPECTS } from "./_components/shared";
 import { clipEditorHref, projectHref } from "@/lib/project-links";
-import { overPlanLimit, sourceDurationError, sourceFileError, sourceLimitsHint, sourceRefusal } from "@/lib/autoclip-source";
+import { TOO_SHORT_HREF, makesOneClip, overPlanLimit, sourceDurationError, sourceFileError, sourceLimitsHint, sourceRefusal } from "@/lib/autoclip-source";
 import { trackRefusal } from "@/app/components/billing/trackFunnel";
 import { UpgradeOfferCard, useUpgradeOfferState } from "@/app/components/billing/UpgradeOfferCard";
 import { FlowHeader, PresetCards, QuestionHeading, StepFooter, flowStyles as fs, videoKindFor, type FlowStep, type Preset, type PresetId } from "./_components/FlowParts";
@@ -60,6 +61,7 @@ function AutoClipFlow() {
   const [videoPreviewUrl, setVideoPreviewUrl] = useState<string | null>(null);
   const [importedUrl, setImportedUrl] = useState<string | null>(null);
   const [importedTitle, setImportedTitle] = useState<string | null>(null);
+  const [importedSec, setImportedSec] = useState<number | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   // The error that was a plan size limit (an upgrade moment). Compared with
   // importError, so a later, different error shows as a plain error.
@@ -388,7 +390,11 @@ function AutoClipFlow() {
   // downloaded until the run starts, so it has none (the corner presets work).
   const sourcePreviewUrl = file && videoPreviewUrl ? videoPreviewUrl : pickedAsset?.url ?? null;
   const lengthLabel = LENGTH_PRESETS.find((p) => p.id === lengthPreset)?.label ?? "15–60s";
-  const choiceSummary = `${clipCount} clip${clipCount === 1 ? "" : "s"} · ${lengthLabel} · ${aspectRatio} · ${captionsOn ? "captions on" : "no captions"}`;
+  // Under a minute there is one clip to make; the server decides the same way
+  // from the real length (fitRunToSource). A link's length came with its probe.
+  const oneClip = makesOneClip(file || pickedAsset ? sourceDurationSec : importedUrl ? importedSec : null);
+  const shownCount = oneClip ? 1 : clipCount;
+  const choiceSummary = `${shownCount} clip${shownCount === 1 ? "" : "s"} · ${lengthLabel} · ${aspectRatio} · ${captionsOn ? "captions on" : "no captions"}`;
 
   const sourceBlock = file && videoPreviewUrl ? (
     <div className="launch-sweep relative flex items-center gap-4 rounded-[20px] border border-line bg-surface-1 p-4">
@@ -424,7 +430,12 @@ function AutoClipFlow() {
       {durationError && (durationOverLimit ? (
         <UpgradeOfferCard placement="file_limit" title="This video is longer than your plan allows" body={durationError} />
       ) : (
-        <p role="alert" className="rounded-xl border border-error/40 bg-error/10 px-3 py-2 text-xs font-medium text-error">{durationError}</p>
+        <p role="alert" className="rounded-xl border border-error/40 bg-error/10 px-3 py-2 text-xs font-medium text-error">
+          {durationError}
+          {sourceRefusal(null, sourceDurationSec, tier) === "short" && (
+            <>{" "}<Link href={TOO_SHORT_HREF} className="font-semibold text-primary underline-offset-2 hover:underline">Open Caption Studio</Link></>
+          )}
+        </p>
       ))}
       {importError && (importError === fileLimitError ? (
         <UpgradeOfferCard
@@ -479,7 +490,7 @@ function AutoClipFlow() {
                       <span className="text-xs font-semibold uppercase tracking-widest text-fg-subtle">or</span>
                       <div className="h-px flex-1 bg-line" />
                     </div>
-                    <UrlImportField initialUrl={launchUrl ?? undefined} onImported={(info) => { setImportedUrl(info.url); setImportedTitle(info.title); }} />
+                    <UrlImportField initialUrl={launchUrl ?? undefined} onImported={(info) => { setImportedUrl(info.url); setImportedTitle(info.title); setImportedSec(info.durationSec); }} />
                   </>
                 )}
                 {alerts}
@@ -506,11 +517,15 @@ function AutoClipFlow() {
                   </div>
                   <div>
                     <p id="ac-count-label" className="mb-2 block text-[13px] font-semibold text-fg">How many clips</p>
+                    {oneClip ? (
+                      <p className="rounded-[10px] border border-line px-3 py-3 text-[13px] text-fg-muted">One finished clip, because this video is under a minute.</p>
+                    ) : (
                     <div className="flex items-center gap-3 rounded-[10px] border border-line px-3 py-1.5">
                       <button onClick={() => setClipCount((c) => Math.max(1, c - 1))} aria-label="Fewer clips" className="h-8 w-8 rounded-lg border border-line text-fg transition-colors hover:bg-surface-2">−</button>
                       <span className="flex-1 text-center text-sm font-bold text-fg tabular-nums" aria-live="polite" aria-labelledby="ac-count-label">{clipCount}</span>
                       <button onClick={() => setClipCount((c) => Math.min(20, c + 1))} aria-label="More clips" className="h-8 w-8 rounded-lg border border-line text-fg transition-colors hover:bg-surface-2">+</button>
                     </div>
+                    )}
                   </div>
                 </div>
 

@@ -44,6 +44,10 @@ vi.mock("@/utils/ffmpeg-render", async (orig) => ({
   probeMediaDuration: () => probeMediaDuration(),
 }));
 
+type Stage = (stage: string, fn: () => Promise<unknown>, opts?: { meta?: Record<string, unknown> }) => Promise<unknown>;
+const timeStage = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/pipeline-metrics", async (orig) => ({ ...(await orig<object>()), timeStage: timeStage as Stage }));
+
 const userTier = vi.fn(async () => "pro");
 vi.mock("@/lib/auth", () => ({ getUserTier: () => userTier() }));
 
@@ -141,9 +145,39 @@ beforeEach(() => {
   heldMinutes.set(RUN, 30); // what pickJob charged for a 30-minute source
   project = { id: "p1", userId: "u1", uploadedVideoUrl: "https://s3/src.mp4", status: "analyzing", failureReason: null };
   clips = [];
+  timeStage.mockImplementation(async (_stage: string, fn: () => Promise<unknown>) => fn());
   downloadFile.mockResolvedValue(undefined);
   probeMediaDuration.mockResolvedValue({ durationSec: 600, reason: "", fileBytes: 1, stderrTail: "" });
   userTier.mockResolvedValue("pro");
+});
+
+// Phone videos of 30-50 s were refused until 2027-01-01. The run is stopped at
+// clip selection: what it asks for there is the whole question.
+describe("pickJob — a source under a minute", () => {
+  const asked = async (payload: object, durationSec: number) => {
+    probeMediaDuration.mockResolvedValueOnce({ durationSec, reason: "", fileBytes: 1, stderrTail: "" });
+    let clipCount: number | undefined;
+    timeStage.mockImplementation(async (stage, fn, opts) => {
+      if (stage !== "select") return stage === "transcribe" ? [] : fn();
+      clipCount = opts?.meta?.clipCount as number;
+      throw new Error("stop here");
+    });
+    const error = await pickJob({ ...pickPayload, ...payload }, NOT_FINAL).then(() => null, (e: Error) => e.message);
+    return { clipCount, error };
+  };
+
+  it("asks for one clip, even when the chosen length is longer than the video", async () => {
+    expect(await asked({}, 42)).toEqual({ clipCount: 1, error: "stop here" });
+    expect(await asked({ minDuration: 60, maxDuration: 120 }, 42)).toEqual({ clipCount: 1, error: "stop here" });
+  });
+  it("allows for a phone's 15-second video probing a few frames short", async () => {
+    expect((await asked({}, 14.8)).clipCount).toBe(1);
+  });
+  it("keeps the count from a minute up, and for the public API", async () => {
+    expect((await asked({}, 60)).clipCount).toBe(5);
+    expect((await asked({ exact: true }, 42)).clipCount).toBe(5);
+    expect((await asked({ exact: true, minDuration: 60, maxDuration: 120 }, 42)).error).toMatch(/too short/);
+  });
 });
 
 describe("pickJob — a failed analysis", () => {
