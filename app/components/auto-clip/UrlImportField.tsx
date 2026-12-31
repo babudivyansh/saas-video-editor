@@ -4,7 +4,8 @@ import { Button } from "@/app/components/ui/Button";
 import { clientAuthToken } from "@/lib/client-session";
 import { SOURCE_HOSTS_LABEL } from "@clipiro/shared/sources";
 import { useAuth } from "@/app/components/AuthContext";
-import { sourceDurationError } from "@/lib/autoclip-source";
+import { sourceDurationError, sourceRefusal } from "@/lib/autoclip-source";
+import { trackRefusal } from "@/app/components/billing/trackFunnel";
 
 // Paste-a-link import, as an alternative to uploading.
 //
@@ -62,7 +63,10 @@ export function UrlImportField({ onImported, disabled, initialUrl }: UrlImportFi
       // than after it: a Twitch clip is always under AutoClip's 1-minute
       // minimum, and an over-plan stream would only fail once imported.
       const lengthError = sourceDurationError(data.durationSec || null, tier);
-      if (lengthError) throw new Error(lengthError);
+      if (lengthError) {
+        trackRefusal("link", sourceRefusal(null, data.durationSec, tier), data.durationSec);
+        throw new Error(lengthError);
+      }
       setProbe(data);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't read that link");

@@ -18,6 +18,7 @@ const rows = {
   events: [
     { id: "e1", createdAt: t("2026-11-10T10:00:00Z"), type: "signup", meta: { method: "google", referralCode: "AARAV20" } },
     { id: "e2", createdAt: t("2026-11-11T09:30:00Z"), type: "download", meta: { name: "clip-1.mp4", area: "clips" } },
+    { id: "e3", createdAt: t("2026-11-10T10:05:00Z"), type: "source_refused", meta: { reason: "short", where: "home", sec: 30 } },
   ],
 };
 
@@ -75,11 +76,13 @@ describe("getUserTimeline", () => {
       "AutoClip finished: 6 clips",
       "Started AutoClip: Stream",
       "Uploaded video: stream.mp4",
+      "Video refused: under a minute",
       "Logged in",
       "Signed up with Google",
     ]);
     expect(items.at(-1)?.detail).toBe("Makes: gaming · Referral AARAV20");
     expect(items.find((i) => i.kind === "autoclip_failed")?.tone).toBe("error");
+    expect(items.find((i) => i.kind === "upload_refused")?.detail).toBe("home · 30 s");
     expect(nextBefore).toBeNull();
   });
 
@@ -92,7 +95,7 @@ describe("getUserTimeline", () => {
     const third = await getUserTimeline("u1", { limit: 4, before: new Date(second.nextBefore!) });
     const all = [...first.items, ...second.items, ...third.items].map((i) => i.id);
     expect(new Set(all).size).toBe(all.length);
-    expect(all).toHaveLength(10);
+    expect(all).toHaveLength(11);
   });
 });
 

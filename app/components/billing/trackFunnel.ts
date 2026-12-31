@@ -7,11 +7,14 @@
 import { useEffect, useRef } from "react";
 import { clientAuthToken } from "@/lib/client-session";
 import type { UpgradePlacement } from "@/lib/conversion";
+import type { SourceRefusal } from "@/lib/autoclip-source";
+import type { SourceRefusedMeta } from "@/lib/user-events";
 
 export type FunnelEvent =
   | { type: "upgrade_prompt"; placement: UpgradePlacement; action: "shown" | "clicked"; offer?: "trial" | "pack" | "plans" }
   | { type: "plans_viewed"; placement: UpgradePlacement }
-  | { type: "checkout"; stage: "dismissed" | "failed"; plan: string; placement: UpgradePlacement; trial?: boolean; reason?: string };
+  | { type: "checkout"; stage: "dismissed" | "failed"; plan: string; placement: UpgradePlacement; trial?: boolean; reason?: string }
+  | { type: "source_refused"; reason: SourceRefusal; where: SourceRefusedMeta["where"]; sec?: number };
 
 export function trackFunnel(event: FunnelEvent): void {
   if (typeof window === "undefined") return;
@@ -27,6 +30,12 @@ export function trackFunnel(event: FunnelEvent): void {
   } catch {
     /* analytics must never throw into the UI */
   }
+}
+
+/** Reports a video turned away before upload. No-op when it wasn't refused. */
+export function trackRefusal(where: SourceRefusedMeta["where"], reason: SourceRefusal | null, sec?: number | null): void {
+  if (!reason) return;
+  trackFunnel({ type: "source_refused", reason, where, ...(sec != null && Number.isFinite(sec) ? { sec: Math.round(sec) } : {}) });
 }
 
 /** Reports an upgrade prompt as shown once, the first time it renders visible. */

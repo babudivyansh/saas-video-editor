@@ -13,6 +13,7 @@ import { logger } from "@/lib/logger";
 import { type UpgradePlacement } from "@/lib/conversion";
 import { ATTRIBUTION_COOKIE, parseAttributionCookie, type UtmTuple } from "@/lib/marketing-attribution";
 import { currentClient } from "@/lib/request-client";
+import { type SourceRefusal } from "@/lib/autoclip-source";
 
 /**
  * signup / download: what the user did. upgrade_prompt, plans_viewed and
@@ -25,7 +26,22 @@ export type UserEventType = "signup" | "download" | "upgrade_prompt" | "plans_vi
   /** Christmas / New Year 2026: a gift-calendar door opened, a badge earned. */
   | "holiday_gift" | "holiday_badge"
   /** The one "you didn't finish checkout" email of a holiday sale. */
-  | "holiday_reminder";
+  | "holiday_reminder"
+  /** A video the browser turned away before uploading (too short, too big…).
+   *  Until 2026-12-31 this left no trace, so someone who tried a 30-second Reel
+   *  and gave up looked the same as someone who never tried. */
+  | "source_refused";
+
+/** Where the refused video was picked. */
+export const REFUSAL_PLACES = ["home", "autoclip", "link", "assistant"] as const;
+
+/** Why and where, never the file's name. */
+export interface SourceRefusedMeta {
+  reason: SourceRefusal;
+  where: (typeof REFUSAL_PLACES)[number];
+  /** Length in seconds, when the browser could read it. */
+  sec?: number;
+}
 
 export interface UpgradePromptMeta {
   placement: UpgradePlacement;
@@ -80,6 +96,7 @@ type MetaFor<T extends UserEventType> =
   : T extends "holiday_gift" ? { door: string; minutes: number }
   : T extends "holiday_badge" ? { badge: string }
   : T extends "holiday_reminder" ? { sale: "xmas" | "ny"; plan: string }
+  : T extends "source_refused" ? SourceRefusedMeta
   : CheckoutEventMeta;
 
 export async function recordUserEvent<T extends UserEventType>(

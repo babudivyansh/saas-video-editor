@@ -14,6 +14,8 @@ const EVENTS: OnboardingEvent[] = [
   "hint_dismissed",
   "quest_completed",
   "onboarding_restarted",
+  "launch_upload_tapped",
+  "launch_demo_tapped",
   "asset_selected",
   "asset_picker_opened",
 ];

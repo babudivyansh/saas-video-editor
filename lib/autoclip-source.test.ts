@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sourceDurationError, sourceFileError, sourceLimitsHint } from "./autoclip-source";
+import { sourceDurationError, sourceFileError, sourceLimitsHint, sourceRefusal } from "./autoclip-source";
 import { MAX_UPLOAD_BYTES_BY_TIER, TIER_MAX_AUTOCLIP_SOURCE_SECONDS, type TierId } from "@/lib/plans/tiers";
 
 const TIERS: TierId[] = ["free", "creator", "pro", "studio"];
@@ -67,5 +67,19 @@ describe("sourceLimitsHint", () => {
     expect(sourceLimitsHint("free")).toBe("MP4, MOV or WebM · up to 1 GB · 1 min to 30 min");
     expect(sourceLimitsHint("pro")).toBe("MP4, MOV or WebM · up to 2 GB · 1 min to 4 h");
     expect(sourceLimitsHint("studio")).toBe("MP4, MOV or WebM · up to 5 GB · 1 min to 6 h");
+  });
+});
+
+describe("sourceRefusal", () => {
+  it("names the reason a video was turned away", () => {
+    expect(sourceRefusal({ type: "application/pdf", name: "notes.pdf", size: 10 }, null, "free")).toBe("type");
+    expect(sourceRefusal(mp4(3 * 1024 ** 3), null, "free")).toBe("size");
+    expect(sourceRefusal(null, 30, "free")).toBe("short");
+    expect(sourceRefusal(null, 31 * 60, "free")).toBe("long");
+  });
+
+  it("is null for a video AutoClip takes, or one whose length is unknown", () => {
+    expect(sourceRefusal(mp4(10), 90, "free")).toBeNull();
+    expect(sourceRefusal(null, null, "free")).toBeNull();
   });
 });

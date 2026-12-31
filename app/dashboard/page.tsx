@@ -361,7 +361,7 @@ function DashboardPageInner() {
           <HomeTopBar quests={questMode === "pill" && questData ? { data: questData, onDiscordQuest: handleDiscordQuest } : null} />
 
           <div className="mt-8 xl:mt-14">
-            <AutoClipLaunchBox />
+            <AutoClipLaunchBox offerDemo={summary !== null && !summary.hasAnyProjects} />
           </div>
 
           <div className="mx-auto mt-5 w-full max-w-[800px] empty:hidden">

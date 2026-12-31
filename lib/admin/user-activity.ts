@@ -12,6 +12,7 @@ export type ActivityKind =
   | "signup"
   | "login"
   | "upload"
+  | "upload_refused"
   | "autoclip_started"
   | "autoclip_ready"
   | "autoclip_failed"
@@ -31,6 +32,13 @@ export interface ActivityItem {
   /** Admin-relative link, when there is somewhere useful to go. */
   href?: string;
 }
+
+const REFUSAL_LABELS: Record<string, string> = {
+  type: "Video refused: not a supported file",
+  size: "Video refused: too big for the plan",
+  short: "Video refused: under a minute",
+  long: "Video refused: too long for the plan",
+};
 
 const SUB_LABELS: Record<string, { title: string; tone: ActivityItem["tone"] }> = {
   trial_started: { title: "Started a free trial", tone: "success" },
@@ -192,6 +200,15 @@ export async function getUserTimeline(userId: string, opts: { limit?: number; be
     items.push({ id: `sub:${s.id}`, at: s.createdAt.toISOString(), kind: "subscription", title: label.title, detail: s.reason ?? undefined, tone: label.tone });
   }
   for (const e of events) {
+    if (e.type === "source_refused") {
+      const m = e.meta as { reason?: string; where?: string; sec?: number } | null;
+      items.push({
+        id: `ev:${e.id}`, at: e.createdAt.toISOString(), kind: "upload_refused",
+        title: REFUSAL_LABELS[m?.reason ?? ""] ?? "Video refused",
+        detail: join(m?.where, minutes(m?.sec ?? null)) || undefined, tone: "warning",
+      });
+      continue;
+    }
     if (e.type !== "download") continue;
     const meta = e.meta as { name?: string; area?: string } | null;
     items.push({ id: `ev:${e.id}`, at: e.createdAt.toISOString(), kind: "download", title: `Downloaded ${meta?.name ?? "a file"}`, detail: meta?.area, tone: "neutral" });
