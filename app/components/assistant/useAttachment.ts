@@ -7,7 +7,8 @@
 import { useCallback, useState } from "react";
 import { useUploadQueue } from "@/app/dashboard/assets/hooks/useUploadQueue";
 import { useAuth } from "@/app/components/AuthContext";
-import { overPlanLimit, readVideoDuration, sourceDurationError, sourceFileError } from "@/lib/autoclip-source";
+import { overPlanLimit, readVideoDuration, sourceDurationError, sourceFileError, sourceRefusal } from "@/lib/autoclip-source";
+import { trackRefusal } from "@/app/components/billing/trackFunnel";
 
 export interface Attachment {
   name: string;
@@ -47,12 +48,18 @@ export function useAttachment(): AttachmentApi {
     async (file: File) => {
       drop(picked);
       const fileError = sourceFileError(file, tier);
-      if (fileError) return setPicked({ name: file.name, error: fileError, overPlan: overPlanLimit(file, null, tier) });
+      if (fileError) {
+        trackRefusal("assistant", sourceRefusal(file, null, tier));
+        return setPicked({ name: file.name, error: fileError, overPlan: overPlanLimit(file, null, tier) });
+      }
       setPicked({ name: file.name });
       // Before a byte goes up: an hour's upload that AutoClip then refuses is the worst way to find out.
       const sec = await readVideoDuration(file);
       const durationError = sourceDurationError(sec, tier);
-      if (durationError) return setPicked({ name: file.name, error: durationError, overPlan: overPlanLimit(null, sec, tier) });
+      if (durationError) {
+        trackRefusal("assistant", sourceRefusal(null, sec, tier), sec);
+        return setPicked({ name: file.name, error: durationError, overPlan: overPlanLimit(null, sec, tier) });
+      }
       const [itemId] = await addFiles([file]);
       setPicked({ name: file.name, itemId });
     },

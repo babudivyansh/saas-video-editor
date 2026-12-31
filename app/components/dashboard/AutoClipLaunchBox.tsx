@@ -7,6 +7,10 @@
 //   • Upload: the file uploads right here, OpusClip-style, into the Assets
 //     library (useLaunchSource), then "Get clips in 1 click" starts the run;
 //   • Assets: pick a video already in the library, same one-click start.
+// Phones lead with one big Upload button (and a demo for someone with no
+// projects yet) and put the link second: the video is on the phone, a long
+// video's link usually isn't. None of the six New Year ad signups, all on
+// Android, got past the link-first box (2026-12-31).
 
 import { useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -18,6 +22,8 @@ import { UpgradeOfferCard, useUpgradeOfferState } from "@/app/components/billing
 import { useAuth } from "@/app/components/AuthContext";
 import { DEFAULT_TEMPLATE_ID, indexForTemplateId } from "@/lib/captions/legacyStyleIndex";
 import { ACCEPTED_VIDEO_TYPES } from "@/lib/autoclip-source";
+import { useOnboarding } from "@/app/hooks/useOnboarding";
+import { demoHref, useDemoProjects } from "./DemoProjects";
 import { useLaunchSource, type LaunchSourceView } from "./useLaunchSource";
 import { AUTO_EDIT_POLISH, PolishIcon, WandIcon } from "./autoEditPolish";
 import { AUTO_EDIT_LIVE } from "@/lib/auto-edit/launch";
@@ -39,8 +45,16 @@ const IcFolder = () => <svg viewBox="0 0 24 24" fill="currentColor" className="w
 const IcLibrary = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg>;
 const IcX = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" className="w-3 h-3" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>;
 
-/** The link box's id, so the welcome flow can hand focus straight to it. */
-export const LAUNCH_URL_INPUT_ID = "home-launch-url";
+const LAUNCH_URL_INPUT_ID = "home-launch-url";
+const LAUNCH_UPLOAD_ID = "home-launch-upload";
+
+/** Hands focus to the way in this screen leads with: the big Upload button on
+ *  a phone (focusing the link would open the keyboard over it), else the link. */
+export function focusLaunchBox(): void {
+  const upload = document.getElementById(LAUNCH_UPLOAD_ID);
+  const shown = !!upload && window.getComputedStyle(upload.parentElement!).display !== "none";
+  (shown ? upload : document.getElementById(LAUNCH_URL_INPUT_ID))?.focus();
+}
 
 // English only (like HeroTitle): the box's hint, in the words of what the user
 // said they make on the welcome screen (User.intendedUse). Other locales keep
@@ -236,7 +250,10 @@ function HeroTitle() {
   );
 }
 
-export function AutoClipLaunchBox() {
+export function AutoClipLaunchBox({ offerDemo = false }: {
+  /** Someone with no projects yet: offer a finished demo next to Upload (phones). */
+  offerDemo?: boolean;
+}) {
   const t = useTranslations("Dashboard");
   const openPlans = useOpenPlans("minutes_short");
   const offer = useUpgradeOfferState();
@@ -252,6 +269,8 @@ export function AutoClipLaunchBox() {
   const fileRef = useRef<HTMLInputElement>(null);
   const launch = useLaunchSource();
   const view = launch.view;
+  const demo = useDemoProjects()[0];
+  const { trackEvent } = useOnboarding();
   const { user } = useAuth();
   const locale = useLocale();
   const placeholder =
@@ -262,6 +281,11 @@ export function AutoClipLaunchBox() {
     const q = new URLSearchParams({ length, ratio });
     if (!captions) q.set("captions", "0");
     return q;
+  }
+
+  function openFilePicker() {
+    trackEvent("launch_upload_tapped");
+    fileRef.current?.click();
   }
 
   function submit(e: React.FormEvent) {
@@ -329,6 +353,36 @@ export function AutoClipLaunchBox() {
         onSubmit={submit}
         noValidate
       >
+        {!view && (
+          <div className="flex flex-col gap-2.5 px-1.5 pb-3 pt-1.5 sm:hidden">
+            <button
+              id={LAUNCH_UPLOAD_ID}
+              type="button"
+              onClick={openFilePicker}
+              disabled={launch.checking || launch.starting}
+              className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-primary px-2 text-[15px] min-[400px]:text-base font-semibold text-on-primary outline-none transition-colors hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-primary/70 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-2 disabled:opacity-60"
+            >
+              <IcFolder />
+              {launch.checking ? t("home.checking") : t("home.uploadFromPhone")}
+            </button>
+            <p className="text-center text-xs text-fg-muted">{t("home.uploadHint")}</p>
+            {offerDemo && demo && (
+              <Link
+                href={demoHref(demo.slug)}
+                onClick={() => trackEvent("launch_demo_tapped")}
+                className="flex min-h-12 w-full items-center justify-center rounded-2xl border border-line-strong px-4 text-[15px] font-semibold text-fg outline-none transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary/70"
+              >
+                {t("home.tryDemoFirst")}
+              </Link>
+            )}
+            <div className="mt-1 flex items-center gap-3 text-xs text-fg-subtle">
+              <span className="h-px flex-1 bg-line" aria-hidden />
+              {t("home.orPasteLink")}
+              <span className="h-px flex-1 bg-line" aria-hidden />
+            </div>
+          </div>
+        )}
+
         {/* A light circles the box (home-ring-spin); the 1.5px padding is the
             ring, the inner box keeps its own focus border. */}
         <div className="home-rise relative overflow-hidden rounded-[23.5px] p-[1.5px]" style={{ "--d": "0.16s" } as React.CSSProperties}>
@@ -358,7 +412,8 @@ export function AutoClipLaunchBox() {
           <button
             type="submit"
             disabled={!!view && (!launch.ready || launch.starting)}
-            className="relative overflow-hidden h-12 sm:h-[52px] flex-shrink-0 rounded-2xl bg-fg px-7 text-base font-semibold text-bg hover:bg-fg/90 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/70 disabled:cursor-not-allowed disabled:bg-fg/30 disabled:text-bg/70 disabled:hover:bg-fg/30"
+            // Phones: Upload is the button until there is something to clip.
+            className={`${!view && !url.trim() ? "max-sm:hidden " : ""}relative overflow-hidden h-12 sm:h-[52px] flex-shrink-0 rounded-2xl bg-fg px-7 text-base font-semibold text-bg hover:bg-fg/90 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/70 disabled:cursor-not-allowed disabled:bg-fg/30 disabled:text-bg/70 disabled:hover:bg-fg/30`}
           >
             {!view && <span className="home-shine" aria-hidden />}
             <span className="relative">{launch.starting ? t("home.starting") : t("home.getClips")}</span>
@@ -430,9 +485,9 @@ export function AutoClipLaunchBox() {
             />
             <button
               type="button"
-              onClick={() => fileRef.current?.click()}
+              onClick={openFilePicker}
               disabled={launch.checking || launch.starting}
-              className="inline-flex h-9 items-center gap-2 text-sm font-semibold text-fg hover:text-primary transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/70 rounded-lg disabled:opacity-50"
+              className="max-sm:hidden inline-flex h-9 items-center gap-2 text-sm font-semibold text-fg hover:text-primary transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/70 rounded-lg disabled:opacity-50"
             >
               <span className="text-success"><IcFolder /></span>
               {t("home.upload")}

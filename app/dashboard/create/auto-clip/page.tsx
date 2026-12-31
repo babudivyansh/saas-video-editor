@@ -22,7 +22,8 @@ import { OVERFLOW_MINUTES_PER_CREDIT, overflowCreditsFor } from "@/lib/plans/tie
 import { MAX_INSTRUCTIONS_CHARS } from "@/lib/autoclip-create-input";
 import { IcFilm, IcCloud, IcFile, IcX, IcSparkle, apiFetch, importUrlAndWait, ASPECTS } from "./_components/shared";
 import { clipEditorHref, projectHref } from "@/lib/project-links";
-import { overPlanLimit, sourceDurationError, sourceFileError, sourceLimitsHint } from "@/lib/autoclip-source";
+import { overPlanLimit, sourceDurationError, sourceFileError, sourceLimitsHint, sourceRefusal } from "@/lib/autoclip-source";
+import { trackRefusal } from "@/app/components/billing/trackFunnel";
 import { UpgradeOfferCard, useUpgradeOfferState } from "@/app/components/billing/UpgradeOfferCard";
 import { FlowHeader, PresetCards, QuestionHeading, StepFooter, flowStyles as fs, videoKindFor, type FlowStep, type Preset, type PresetId } from "./_components/FlowParts";
 import { usesFacecam, type FacecamBox, type SpeakerMode } from "@/lib/speaker-modes";
@@ -209,7 +210,7 @@ function AutoClipFlow() {
     // Checked here because a drop bypasses the input's `accept`, and the
     // server only said no after the whole upload had finished.
     const fileError = sourceFileError(f, tier);
-    if (fileError) { setImportError(fileError); setFileLimitError(overPlanLimit(f, null, tier) ? fileError : null); return; }
+    if (fileError) { trackRefusal("autoclip", sourceRefusal(f, null, tier)); setImportError(fileError); setFileLimitError(overPlanLimit(f, null, tier) ? fileError : null); return; }
     setImportError(null);
     if (videoPreviewUrl) URL.revokeObjectURL(videoPreviewUrl);
     setFile(f);
@@ -229,11 +230,13 @@ function AutoClipFlow() {
     el.preload = "metadata";
     let live = true;
     el.onloadedmetadata = () => {
-      if (live && Number.isFinite(el.duration)) setFileDuration({ url: videoPreviewUrl, sec: el.duration });
+      if (!live || !Number.isFinite(el.duration)) return;
+      setFileDuration({ url: videoPreviewUrl, sec: el.duration });
+      trackRefusal("autoclip", sourceRefusal(null, el.duration, tier), el.duration);
     };
     el.src = videoPreviewUrl;
     return () => { live = false; el.removeAttribute("src"); };
-  }, [file, videoPreviewUrl]);
+  }, [file, videoPreviewUrl, tier]);
 
   // Length is only known once the file's metadata loads (effect above).
   const durationError = sourceDurationError(sourceDurationSec, tier);

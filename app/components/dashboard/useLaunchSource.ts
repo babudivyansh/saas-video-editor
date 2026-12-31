@@ -8,7 +8,8 @@ import { useInsufficientCredits } from "@/app/components/billing/CreditModalCont
 import { useAuth } from "@/app/components/AuthContext";
 import { getStoredToken, useVideoGenerate, type RunSettings } from "@/app/hooks/useVideoGenerate";
 import { discardDraftProject } from "@/lib/discard-draft-project";
-import { overPlanLimit, readVideoDuration, sourceDurationError, sourceFileError } from "@/lib/autoclip-source";
+import { overPlanLimit, readVideoDuration, sourceDurationError, sourceFileError, sourceRefusal } from "@/lib/autoclip-source";
+import { trackRefusal } from "@/app/components/billing/trackFunnel";
 import { projectHref } from "@/lib/project-links";
 
 // The video behind Home's launch box: a file from the computer, uploaded right
@@ -79,14 +80,14 @@ export function useLaunchSource() {
   const chooseFile = useCallback(async (file: File) => {
     resetMessages();
     const fileError = sourceFileError(file, tier);
-    if (fileError) { setPickError(fileError); setPickLimit(overPlanLimit(file, null, tier) ? "size" : null); return; }
+    if (fileError) { trackRefusal("home", sourceRefusal(file, null, tier)); setPickError(fileError); setPickLimit(overPlanLimit(file, null, tier) ? "size" : null); return; }
     // Length is checked before a byte goes up: an hour-long upload that
     // AutoClip then refuses is the worst way to find out.
     setChecking(true);
     const sec = await readVideoDuration(file);
     const durationError = sourceDurationError(sec, tier);
     setChecking(false);
-    if (durationError) { setPickError(durationError); setPickLimit(overPlanLimit(null, sec, tier) ? "length" : null); return; }
+    if (durationError) { trackRefusal("home", sourceRefusal(null, sec, tier), sec); setPickError(durationError); setPickLimit(overPlanLimit(null, sec, tier) ? "length" : null); return; }
     dropUpload(source);
     const [itemId] = await queue.addFiles([file]);
     setSource({ kind: "upload", itemId, localUrl: URL.createObjectURL(file) });
@@ -96,7 +97,7 @@ export function useLaunchSource() {
     resetMessages();
     if (asset.kind !== "video") { setPickError("Pick a video. AutoClip cuts clips from video."); return; }
     const durationError = sourceDurationError(asset.duration, tier);
-    if (durationError) { setPickError(durationError); setPickLimit(overPlanLimit(null, asset.duration, tier) ? "length" : null); return; }
+    if (durationError) { trackRefusal("home", sourceRefusal(null, asset.duration, tier), asset.duration); setPickError(durationError); setPickLimit(overPlanLimit(null, asset.duration, tier) ? "length" : null); return; }
     dropUpload(source);
     setSource({ kind: "asset", asset });
   }, [source, dropUpload, resetMessages, tier]);

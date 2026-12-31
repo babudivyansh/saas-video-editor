@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { useOnboarding, type IntendedUseId } from "@/app/hooks/useOnboarding";
 import { INTENDED_USE_OPTIONS, PRIMARY_GOALS, type PrimaryGoalId } from "@/lib/onboarding-config";
 import { projectHref } from "@/lib/project-links";
-import { LAUNCH_URL_INPUT_ID } from "@/app/components/dashboard/AutoClipLaunchBox";
+import { focusLaunchBox } from "@/app/components/dashboard/AutoClipLaunchBox";
 
 interface InProgressProject {
   id: string;
@@ -40,7 +40,7 @@ const STEP_COPY: Record<Step, { title: string; body: string }> = {
   goal: { title: "", body: "" }, // uses the personalized-greeting branch below instead
   preferences: {
     title: "What do you make?",
-    body: "One tap, then paste a link to your first video. Clips come back in a few minutes.",
+    body: "One tap, then upload a video or paste a link. Clips come back in a few minutes.",
   },
   "tour-offer": {
     title: "Nice choice!",
@@ -123,7 +123,7 @@ export function WelcomeScreen({ firstName, resumeProject, onStartTour, onClose }
       void skipOnboarding();
     }
     onClose();
-    requestAnimationFrame(() => document.getElementById(LAUNCH_URL_INPUT_ID)?.focus());
+    requestAnimationFrame(() => focusLaunchBox());
   }
 
   function handleTakeTour() {

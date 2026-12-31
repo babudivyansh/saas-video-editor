@@ -16,6 +16,9 @@ export type OnboardingEvent =
   | "hint_dismissed"
   | "quest_completed"
   | "onboarding_restarted"
+  // Home's launch box: which way in a user took (2026-12-31)
+  | "launch_upload_tapped"
+  | "launch_demo_tapped"
   // Global Asset Library
   | "asset_uploaded"
   | "asset_upload_failed"

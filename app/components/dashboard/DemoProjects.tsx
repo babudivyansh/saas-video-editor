@@ -6,7 +6,7 @@
 // read-only (/dashboard/demo/<slug>), where "Run AutoClip on this video" does
 // it for real. Only demos this environment has are shown (lib/demo-projects.ts).
 
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useAuth } from "@/app/components/AuthContext";
@@ -17,25 +17,27 @@ import { RowHeader } from "./HomeSections";
 
 export const demoHref = (slug: string) => `/dashboard/demo/${encodeURIComponent(slug)}`;
 
+/** The demos this environment has, the one matching what the user said they
+ *  make first. Shared by the row below and the launch box's "Try a demo". */
+export function useDemoProjects(): DemoCard[] {
+  const { user } = useAuth();
+  const { data } = useQuery({
+    queryKey: ["demo-projects"],
+    queryFn: async (): Promise<DemoCard[]> => {
+      const res = await fetch("/api/demo-projects", { headers: { Authorization: `Bearer ${getStoredToken()}` } });
+      if (!res.ok) return [];
+      return ((await res.json()) as { demos?: DemoCard[] }).demos ?? [];
+    },
+    enabled: !!user,
+    staleTime: 5 * 60_000,
+  });
+  const order = samplesFor(user?.intendedUse).map((s) => s.id);
+  return (data ?? []).slice().sort((a, b) => order.indexOf(a.slug) - order.indexOf(b.slug));
+}
+
 export function DemoProjects() {
   const t = useTranslations("Dashboard");
-  const { user } = useAuth();
-  const [demos, setDemos] = useState<DemoCard[] | null>(null);
-
-  useEffect(() => {
-    const token = getStoredToken();
-    if (!token) return;
-    let live = true;
-    fetch("/api/demo-projects", { headers: { Authorization: `Bearer ${token}` } })
-      .then((r) => (r.ok ? r.json() : { demos: [] }))
-      .then((b: { demos?: DemoCard[] }) => { if (live) setDemos(b.demos ?? []); })
-      .catch(() => { if (live) setDemos([]); });
-    return () => { live = false; };
-  }, []);
-
-  // The demo matching what the user said they make goes first.
-  const order = samplesFor(user?.intendedUse).map((s) => s.id);
-  const cards = (demos ?? []).slice().sort((a, b) => order.indexOf(a.slug) - order.indexOf(b.slug));
+  const cards = useDemoProjects();
   if (cards.length === 0) return null;
 
   return (

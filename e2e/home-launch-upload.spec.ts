@@ -156,3 +156,36 @@ test("Assets picks a library video and starts from it", async ({ page, baseURL }
   await expect(page).toHaveURL(/\/dashboard\/projects\/p-new$/, { timeout: 30_000 });
   expect(calls.projects[0]).toMatchObject({ title: "Podcast episode 12.mp4", uploadedVideoUrl: "/demo-video.mp4" });
 });
+
+test("on a phone, Upload leads, the link is second, and a refused video is reported", async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 412, height: 740 });
+  await setup(page, baseURL);
+  await page.route("**/api/demo-projects", (r) => r.fulfill(json({ demos: [{ slug: "podcast", title: "A podcast", label: "Podcast", clipCount: 5 }] })));
+  const events: unknown[] = [];
+  await page.route("**/api/events/funnel", (r) => { events.push(r.request().postDataJSON()); return r.fulfill({ status: 204 }); });
+  await page.goto("/dashboard");
+
+  const upload = page.getByRole("button", { name: "Upload a video from your phone" });
+  await expect(upload).toBeInViewport({ timeout: 90_000 });
+  await expect(page.getByRole("link", { name: "Try a demo first" })).toBeInViewport();
+  await expect(page.getByRole("button", { name: "Upload", exact: true })).toBeHidden();
+  const getClips = page.getByRole("button", { name: "Get clips in 1 click" });
+  await expect(getClips).toBeHidden();
+  const link = page.getByRole("textbox", { name: "Video link" });
+  await expect(async () => { await link.fill("https://youtu.be/x"); await expect(getClips).toBeVisible({ timeout: 1_000 }); }).toPass({ timeout: 25_000 });
+  await link.fill("");
+
+  const chooser = page.waitForEvent("filechooser");
+  await upload.click();
+  await (await chooser).setFiles(DEMO_30S);
+  await expect(page.getByRole("alert").filter({ hasText: /under a minute/ })).toBeVisible();
+  await expect.poll(() => events).toContainEqual({ type: "source_refused", reason: "short", where: "home", sec: expect.any(Number) });
+});
+
+test("on a desktop, the phone buttons stay hidden", async ({ page, baseURL }) => {
+  await setup(page, baseURL);
+  await page.goto("/dashboard");
+  await expect(page.getByRole("button", { name: "Upload", exact: true })).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByRole("button", { name: "Upload a video from your phone" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Get clips in 1 click" })).toBeVisible();
+});

@@ -2,13 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getAuthUser } from "@/lib/auth";
 import { withRateLimit } from "@/lib/with-rate-limit";
-import { recordFunnelEvent } from "@/lib/user-events";
+import { recordFunnelEvent, recordUserEvent, REFUSAL_PLACES } from "@/lib/user-events";
+import { SOURCE_REFUSALS } from "@/lib/autoclip-source";
 import { UPGRADE_PLACEMENTS } from "@/lib/conversion";
 
 // POST /api/events/funnel — the browser's half of the paywall funnel: an
 // upgrade offer shown or clicked, the plans view opened, and a Razorpay
 // checkout closed or failed (checkout STARTS are recorded server-side by
-// /api/billing/checkout). Signed-in only; always 204 so analytics can never
+// /api/billing/checkout). Also a video refused before upload, which the server
+// otherwise never hears about. Signed-in only; always 204 so analytics can never
 // break the button that fired it.
 
 const placement = z.enum(UPGRADE_PLACEMENTS);
@@ -29,6 +31,12 @@ const Body = z.discriminatedUnion("type", [
     trial: z.boolean().optional(),
     reason: z.string().max(200).optional(),
   }),
+  z.object({
+    type: z.literal("source_refused"),
+    reason: z.enum(SOURCE_REFUSALS),
+    where: z.enum(REFUSAL_PLACES),
+    sec: z.number().int().min(0).max(1_000_000).optional(),
+  }),
 ]);
 
 async function handlePOST(req: NextRequest) {
@@ -42,6 +50,8 @@ async function handlePOST(req: NextRequest) {
     await recordFunnelEvent(auth.userId, { type: "upgrade_prompt", meta: { placement: e.placement, action: e.action, offer: e.offer } });
   } else if (e.type === "plans_viewed") {
     await recordFunnelEvent(auth.userId, { type: "plans_viewed", meta: { placement: e.placement } });
+  } else if (e.type === "source_refused") {
+    await recordUserEvent(auth.userId, "source_refused", { reason: e.reason, where: e.where, sec: e.sec });
   } else {
     await recordFunnelEvent(auth.userId, {
       type: "checkout",

@@ -37,10 +37,12 @@ export function sourceLimitsHint(tier: TierId | null | undefined): string {
   return `MP4, MOV or WebM · up to ${formatBytes(maxUploadBytesForTier(plan))} · 1 min to ${formatLength(TIER_MAX_AUTOCLIP_SOURCE_SECONDS[plan])}`;
 }
 
+const isVideoFile = (f: { type: string; name: string }) =>
+  ACCEPTED_VIDEO_TYPES.includes(f.type) || ACCEPTED_VIDEO_EXTENSIONS.some((ext) => f.name.toLowerCase().endsWith(ext));
+
 /** Type and size, which are known the moment a file is chosen. */
 export function sourceFileError(f: { type: string; name: string; size: number }, tier: TierId | null | undefined): string | null {
-  const typeOk = ACCEPTED_VIDEO_TYPES.includes(f.type) || ACCEPTED_VIDEO_EXTENSIONS.some((ext) => f.name.toLowerCase().endsWith(ext));
-  if (!typeOk) return "That file isn't a supported video. Use MP4, MOV or WebM.";
+  if (!isVideoFile(f)) return "That file isn't a supported video. Use MP4, MOV or WebM.";
   const plan = tier ?? UNKNOWN_PLAN;
   const maxBytes = maxUploadBytesForTier(plan);
   if (f.size > maxBytes) {
@@ -62,6 +64,21 @@ export function overPlanLimit(
   if (!tier) return false; // plan still loading: the checks above defer too
   if (f && f.size > maxUploadBytesForTier(tier)) return true;
   return sec != null && Number.isFinite(sec) && sec > TIER_MAX_AUTOCLIP_SOURCE_SECONDS[tier];
+}
+
+/** Why a video was turned away, for the refusal log (UserEvent "source_refused"). */
+export const SOURCE_REFUSALS = ["type", "size", "short", "long"] as const;
+export type SourceRefusal = (typeof SOURCE_REFUSALS)[number];
+
+/** The reason behind sourceFileError / sourceDurationError, or null when the video is fine. */
+export function sourceRefusal(
+  f: { type: string; name: string; size: number } | null,
+  sec: number | null | undefined,
+  tier: TierId | null | undefined,
+): SourceRefusal | null {
+  if (f && sourceFileError(f, tier)) return isVideoFile(f) ? "size" : "type";
+  if (sourceDurationError(sec, tier)) return sec! < MIN_SOURCE_SEC ? "short" : "long";
+  return null;
 }
 
 /** Length, once the file's metadata (or a library asset's record) has it. */
