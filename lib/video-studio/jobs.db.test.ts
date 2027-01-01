@@ -274,3 +274,82 @@ describe("the provider's balance", () => {
     expect(alertStaff).toHaveBeenCalledWith(expect.stringContaining("balance"), expect.anything());
   });
 });
+
+describe("scenes of a long video", () => {
+  const settings = { idea: "A bakery", way: "joined", modelId: "grok-imagine-1.5-lite", quality: "720p", aspect: "9:16", sound: true, chain: true };
+  const setup = async (n = 2) => {
+    const project = await prisma.videoStudioProject.create({ data: { userId, title: "Bakery", targetSeconds: 30, settings, scenes: Array.from({ length: n }, (_, i) => ({ id: `s${i}`, seconds: 5, prompt: "x", assetId: null })) } });
+    const drafts = Array.from({ length: n }, (_, i) => ({ ...draft(), projectId: project.id, sceneId: `s${i}`, waitFor: i ? { position: i - 1 } : undefined }));
+    const r = await jobs.createClips(userId, randomUUID(), drafts);
+    if (!r.ok) throw new Error(r.reason);
+    return { project, drafts, made: r.jobs };
+  };
+  const finishOne = async (id: string) => {
+    check = { state: "done", result: { video: { url: "https://v3.fal.media/files/x.mp4" } } };
+    await jobs.advance(await row(id));
+    await finishVideoJob({ projectId: id, jobId: id, attempt: 1 });
+    check = { state: "running" };
+  };
+  const flush = () => new Promise((r) => setTimeout(r, 150));
+
+  db("makes matched scenes in order, each from the last picture of the one before", async () => {
+    const { made: [a, b] } = await setup();
+    await jobs.startQueued(userId);
+    expect([(await row(a.id)).status, (await row(b.id)).status]).toEqual(["submitted", "queued"]);
+    await finishOne(a.id);
+    expect((await row(b.id)).status).toBe("submitted");
+    expect(falSubmit.mock.calls.at(-1)![1]).toMatchObject({ image_url: "https://fal/x.jpg" });
+  });
+  db("tries a failed scene once more for free, then refunds only that one", async () => {
+    const { made: [a, b] } = await setup();
+    await jobs.startQueued(userId);
+    check = { state: "failed", error: "boom" };
+    await jobs.advance(await row(a.id));
+    await flush();
+    expect(await row(a.id)).toMatchObject({ status: "submitted", retriedAt: expect.any(Date), estimatedCostUsd: 0.3 });
+    expect(await balance()).toBe(START - 12);
+    await jobs.advance(await row(a.id));
+    check = { state: "running" };
+    await flush();
+    expect((await row(a.id)).status).toBe("failed");
+    expect(await balance()).toBe(START - 6);
+    // The next one still goes ahead, from its words alone.
+    await jobs.startQueued(userId);
+    expect((await row(b.id)).status).toBe("submitted");
+    expect(falSubmit.mock.calls.at(-1)![1]).not.toHaveProperty("image_url");
+  });
+  db("doesn't repeat what the provider refused", async () => {
+    const { made: [a] } = await setup(1);
+    await jobs.startQueued(userId);
+    check = { state: "failed", error: "policy", status: 422 };
+    await jobs.advance(await row(a.id));
+    expect((await row(a.id)).status).toBe("failed");
+  });
+  db("won't make the same scene twice at once", async () => {
+    const { drafts } = await setup(1);
+    expect(await jobs.createClips(userId, randomUUID(), drafts)).toEqual({ ok: false, reason: "scene_busy" });
+    expect(await balance()).toBe(START - 6);
+  });
+  db("is joined once, recovers a lost join, and says when a scene has changed", async () => {
+    const { startJoin, sweepJoins, projectView } = await import("./projects");
+    const { project, made } = await setup();
+    await jobs.startQueued(userId);
+    for (const j of made) await finishOne(j.id);
+    const read = () => prisma.videoStudioProject.findUniqueOrThrow({ where: { id: project.id } });
+    await prisma.videoJob.updateMany({ where: { projectId: project.id }, data: { inLibrary: false } });
+    expect((await projectView(await read())).stage).toBe("ready");
+    expect((await Promise.all([startJoin(project), startJoin(project)])).filter(Boolean)).toHaveLength(1);
+    await prisma.videoStudioProject.update({ where: { id: project.id }, data: { joinClaimedAt: new Date(Date.now() - 20 * 60_000) } });
+    await sweepJoins();
+    expect(await read()).toMatchObject({ status: "joining", joinAttempts: 2 });
+    await prisma.videoStudioProject.update({ where: { id: project.id }, data: { joinAttempts: 3, joinClaimedAt: new Date(Date.now() - 20 * 60_000) } });
+    await sweepJoins();
+    expect((await projectView(await read())).stage).toBe("failed");
+    const { joinKeyOf, projectJobs, scenesOf } = await import("./projects");
+    const joinKey = joinKeyOf(scenesOf(project), await projectJobs(project.id));
+    await prisma.videoStudioProject.update({ where: { id: project.id }, data: { status: "done", resultUrl: "https://b.s3.amazonaws.com/j.mp4", joinKey } });
+    expect(await projectView(await read())).toMatchObject({ stage: "done", outdated: false });
+    await prisma.videoStudioProject.update({ where: { id: project.id }, data: { scenes: [...scenesOf(project)].reverse() as never } });
+    expect(await projectView(await read())).toMatchObject({ stage: "ready", outdated: true });
+  });
+});

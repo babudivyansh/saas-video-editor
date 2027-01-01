@@ -100,3 +100,52 @@ test("a finished clip: captions, a 1080p finish with its own price, and a report
   await expect(dialog).toBeHidden();
   expect(report).toHaveProperty("reason");
 });
+
+// ── Long videos ──
+const project = (o: Record<string, unknown> = {}) => ({
+  id: "p1", type: "long", title: "A day at a small bakery", targetSeconds: 30, stage: "draft", outdated: false, result: null, message: null, createdAt: new Date().toISOString(), news: null,
+  settings: { idea: "A day at a small bakery", way: "joined", modelId: "grok-imagine-1.5-lite", quality: "720p", aspect: "9:16", sound: true, chain: false },
+  scenes: ["Dough at dawn", "Bread in the oven"].map((prompt, i) => ({ id: `scene-${i}`, seconds: 15, prompt, assetId: null, clip: null, active: null, problem: null, asset: null })), ...o,
+});
+
+test("a long video: write, edit, make, join", async ({ page, baseURL }) => {
+  await open(page, baseURL);
+  const started = (p: ReturnType<typeof project>) => ({ ...p, stage: "making", scenes: p.scenes.map((s, i) => ({ ...s, active: clip(`j${i}`, { stage: i ? "waiting" : "creating", seconds: 15 }) })) });
+  const made = (p: ReturnType<typeof project>) => ({ ...p, scenes: p.scenes.map((s, i) => ({ ...s, active: null, clip: clip(`j${i}`, { stage: "done", seconds: 15, url: "/fake.mp4", assetId: `a${i}` }) })) });
+  let now: Record<string, unknown> = project();
+  const posts: Record<string, unknown>[] = [];
+  await page.route("**/api/tools/video-studio/projects", (r) => r.fulfill(json(r.request().method() === "GET" ? { projects: [] } : { project: now }, 200)));
+  await page.route("**/api/tools/video-studio/projects/p1", (r) => {
+    if (r.request().method() === "PATCH") now = project({ scenes: (r.request().postDataJSON().scenes as object[]).map((s) => ({ clip: null, active: null, problem: null, asset: null, ...s })) });
+    else if (now.stage === "making") now = { ...made(now as never), stage: "ready" };
+    return r.fulfill(json({ project: now }));
+  });
+  await page.route("**/api/tools/video-studio/projects/p1/make", (r) => { posts.push(r.request().postDataJSON()); now = started(now as never); return r.fulfill(json({ project: now }, 202)); });
+  await page.route("**/api/tools/video-studio/projects/p1/join", (r) => { now = { ...now, stage: "done", result: { url: "/fake.mp4", assetId: "v1" } }; return r.fulfill(json({ project: now }, 202)); });
+
+  await page.getByText("Long video", { exact: true }).click();
+  await page.getByLabel("Your idea").fill("A day at a small bakery");
+  await page.getByRole("button", { name: "Write the scenes" }).click();
+  const scenes = page.getByRole("list", { name: "Scenes" }).getByRole("listitem");
+  await expect(scenes).toHaveCount(2);
+  await page.getByRole("button", { name: "Move scene 2 up" }).click();
+  await page.getByLabel("What happens in scene 1").fill("Golden bread in the oven");
+  await page.getByRole("button", { name: /^Make 2 scenes · \d+ credits$/ }).click();
+  await expect(page.getByText(/2 scenes being made/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Back to your long videos" })).toBeEnabled();
+  expect(posts).toHaveLength(1);
+  await page.getByRole("button", { name: "Join the scenes · Free" }).click({ timeout: 15_000 });
+  await expect(page.getByRole("region", { name: "Finished video" })).toBeVisible();
+});
+
+test("long video on a phone: nothing overflows", async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await open(page, baseURL);
+  await page.route("**/api/tools/video-studio/projects", (r) => r.fulfill(json(r.request().method() === "GET" ? { projects: [] } : { project: project() })));
+  await page.getByText("Long video", { exact: true }).click();
+  await page.getByLabel("Your idea").fill("A bakery");
+  await page.getByRole("button", { name: "Write the scenes" }).click();
+  await expect(page.getByRole("list", { name: "Scenes" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  await expect(page.getByRole("button", { name: /^Make 2 scenes/ })).toBeInViewport();
+});

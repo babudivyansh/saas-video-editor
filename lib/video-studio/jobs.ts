@@ -1,4 +1,5 @@
 import { Prisma, type VideoJob } from "@prisma/client";
+import { randomUUID } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { chargeCredits, refundCredits, markGenerationStatus } from "@/lib/credits";
@@ -58,12 +59,17 @@ export interface ClipDraft {
   draftId?: string;
   /** When the user confirmed they may use the people in the images. */
   consentAt?: Date;
+  /** For a scene of a long video. */
+  projectId?: string;
+  sceneId?: string;
+  /** Start from this clip's last picture, once it is finished: one in the same batch, or an earlier one. */
+  waitFor?: { position: number } | { jobId?: string };
 }
 
 export type CreateResult =
   | { ok: true; jobs: VideoJob[]; replay: boolean }
   | { ok: false; reason: "insufficient_credits"; needed: number; balance: number }
-  | { ok: false; reason: "daily_limit" | "tool_disabled" | "conflict" };
+  | { ok: false; reason: "daily_limit" | "tool_disabled" | "conflict" | "scene_busy" };
 
 const LOCK_BUDGET = 7_204_501;
 
@@ -91,19 +97,25 @@ export async function createClips(userId: string, batchId: string, drafts: ClipD
 
   const { dailyCapUsd } = await getVideoStudioConfig();
   const batchCost = drafts.reduce((n, d) => n + d.costUsd, 0);
-  let jobs: VideoJob[] | null;
+  let jobs: VideoJob[] | null | "scene_busy";
+  const ids = drafts.map(() => randomUUID());
   let spent = 0;
   try {
     jobs = await prisma.$transaction(async (tx) => {
       // One budget check at a time, or two requests could both take the last of it.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(${LOCK_BUDGET})`;
+      // The same lock stops two requests from making the same scene twice.
+      const sceneIds = drafts.flatMap((d) => (d.sceneId ? [d.sceneId] : []));
+      if (sceneIds.length && (await tx.videoJob.count({ where: { userId, sceneId: { in: sceneIds }, status: { in: ACTIVE_STATUSES }, batchId: { not: batchId } } }))) return "scene_busy" as const;
       spent = await spentTodayUsd(tx);
       if (spent + batchCost > dailyCapUsd) return null;
       return Promise.all(drafts.map((d, position) => tx.videoJob.create({
         data: {
-          userId, batchId, position, kind: d.kind, modelId: d.settings.modelId, seconds: d.seconds,
+          id: ids[position], userId, batchId, position, kind: d.kind, modelId: d.settings.modelId, seconds: d.seconds,
           settings: d.settings as unknown as Prisma.InputJsonValue,
           creditsCost: d.credits, estimatedCostUsd: d.costUsd, draftId: d.draftId ?? null, consentAt: d.consentAt ?? null,
+          projectId: d.projectId ?? null, sceneId: d.sceneId ?? null,
+          waitForJobId: !d.waitFor ? null : "position" in d.waitFor ? ids[d.waitFor.position] : (d.waitFor.jobId ?? null),
         },
       })));
     });
@@ -112,10 +124,12 @@ export async function createClips(userId: string, batchId: string, drafts: ClipD
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") return { ok: true, jobs: await find(), replay: true };
     throw e;
   }
+  if (jobs === "scene_busy") return { ok: false, reason: "scene_busy" };
   void watchBudget(jobs ? spent + batchCost : spent, dailyCapUsd, !jobs);
   if (!jobs) return { ok: false, reason: "daily_limit" };
 
-  const undo = (code: string) => Promise.all(jobs!.map((j) => settle(j.id, ["reserved", "queued"], "failed", code, FAILED_MESSAGE)));
+  const made = jobs;
+  const undo = (code: string) => Promise.all(made.map((j) => settle(j.id, ["reserved", "queued"], "failed", code, FAILED_MESSAGE)));
   for (const job of jobs) {
     let charge: Awaited<ReturnType<typeof chargeCredits>>;
     try {
@@ -187,9 +201,11 @@ export async function startQueued(userId: string): Promise<void> {
       // One starter per user at a time, so two can't both take the last slot.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`video-studio:${userId}`}))`;
       const running = await tx.videoJob.count({ where: { userId, status: { in: ON_PROVIDER } } });
-      const next = await tx.videoJob.findMany({
-        where: { userId, status: "queued" }, orderBy: [{ createdAt: "asc" }, { position: "asc" }], take: Math.max(0, limit - running),
-      });
+      const queued = await tx.videoJob.findMany({ where: { userId, status: "queued" }, orderBy: [{ createdAt: "asc" }, { position: "asc" }], take: 50 });
+      // A scene that starts from another's last picture waits for that one to end.
+      const waits = queued.flatMap((j) => (j.waitForJobId ? [j.waitForJobId] : []));
+      const unfinished = new Set(waits.length ? (await tx.videoJob.findMany({ where: { id: { in: waits }, status: { in: ACTIVE_STATUSES } }, select: { id: true } })).map((j) => j.id) : []);
+      const next = queued.filter((j) => !j.waitForJobId || !unfinished.has(j.waitForJobId)).slice(0, Math.max(0, limit - running));
       if (next.length) await tx.videoJob.updateMany({ where: { id: { in: next.map((j) => j.id) } }, data: { status: "submitting", claimedAt: new Date() } });
       return next;
     });
@@ -200,8 +216,27 @@ export async function startQueued(userId: string): Promise<void> {
 }
 
 /** Fail and refund a clip its maker may no longer be watching. */
-async function failAndTell(job: VideoJob, from: string[], code: string, message: string, where: Prisma.VideoJobWhereInput = {}): Promise<void> {
-  if (await settle(job.id, from, "failed", code, message, {}, where)) await notifyBatchEnd(job);
+async function failAndTell(job: VideoJob, from: string[], code: string, message: string, { where = {}, again = true }: { where?: Prisma.VideoJobWhereInput; again?: boolean } = {}): Promise<void> {
+  if (again && (await retryScene(job, from, code, where))) return;
+  if (!(await settle(job.id, from, "failed", code, message, {}, where))) return;
+  await notifyBatchEnd(job);
+  void startQueued(job.userId);
+}
+
+/** One more try for a scene of a long video, on us: its charge stays as it is. */
+async function retryScene(job: VideoJob, from: string[], code: string, where: Prisma.VideoJobWhereInput): Promise<boolean> {
+  if (!job.projectId || job.retriedAt) return false;
+  const { count } = await prisma.videoJob.updateMany({
+    where: { ...where, id: job.id, status: { in: from }, retriedAt: null },
+    data: {
+      status: "queued", retriedAt: new Date(), claimedAt: null, attempts: 0, resultUrl: null, errorCode: code.slice(0, 200),
+      falEndpoint: null, falRequestId: null, falUrls: Prisma.DbNull,
+      // The provider may bill both tries.
+      ...(from.includes("submitting") ? {} : { estimatedCostUsd: { increment: job.estimatedCostUsd } }),
+    },
+  });
+  if (count) void startQueued(job.userId);
+  return count > 0;
 }
 
 async function imageUrl(userId: string, assetId: string | null): Promise<string | undefined> {
@@ -212,6 +247,13 @@ async function imageUrl(userId: string, assetId: string | null): Promise<string 
   return falUpload(image.buffer, image.mimeType, { expiresInSec: PROVIDER_FILES_SEC });
 }
 
+/** The last picture of the scene before. Without one, this scene starts from its words alone. */
+async function previousFrame(job: VideoJob): Promise<string | undefined> {
+  if (!job.waitForJobId) return undefined;
+  const before = await prisma.videoJob.findFirst({ where: { id: job.waitForJobId, userId: job.userId }, select: { lastFrameKey: true } });
+  return before?.lastFrameKey ? falUpload(await downloadS3ObjectToBuffer(before.lastFrameKey), "image/jpeg", { expiresInSec: PROVIDER_FILES_SEC }) : undefined;
+}
+
 async function submit(job: VideoJob): Promise<void> {
   const settings = job.settings as unknown as ClipSettings;
   let request: FalRequest;
@@ -220,8 +262,9 @@ async function submit(job: VideoJob): Promise<void> {
     request = await falSubmit(endpoint, input, { maxAttempts: 1, expiresInSec: PROVIDER_FILES_SEC });
   } catch (e) {
     (e instanceof UserFacingError ? logger.warn : logger.error)("video-studio", `submitting job ${job.id} failed`, e as Error);
-    if (isBalanceOut(e)) await pauseForBalance();
-    await failAndTell(job, ["submitting"], rawErrorText(e), userMessage(e, FAILED_MESSAGE));
+    const broke = isBalanceOut(e);
+    if (broke) await pauseForBalance();
+    await failAndTell(job, ["submitting"], rawErrorText(e), userMessage(e, FAILED_MESSAGE), { again: !broke && !(e instanceof UserFacingError) });
     return;
   }
   const { statusUrl, responseUrl, cancelUrl } = request;
@@ -240,7 +283,7 @@ async function providerRequest(job: VideoJob, settings: ClipSettings) {
     if (!finish || !job.draftId) throw new Error(`job ${job.id} has no draft to finish`);
     return { endpoint: finish.endpoint, input: { draft_id: job.draftId } };
   }
-  const [startUrl, endUrl] = await Promise.all([imageUrl(job.userId, settings.startAssetId), imageUrl(job.userId, settings.endAssetId)]);
+  const [startUrl, endUrl] = await Promise.all([settings.startAssetId ? imageUrl(job.userId, settings.startAssetId) : previousFrame(job), imageUrl(job.userId, settings.endAssetId)]);
   return buildProviderRequest(settings, { startUrl, endUrl });
 }
 
@@ -256,7 +299,7 @@ export async function advance(job: VideoJob, now = Date.now()): Promise<void> {
     else if (job.status === "saving" && job.claimedAt && now - job.claimedAt.getTime() > SAVE_LEASE_MS) await retrySave(job);
     else if ((job.status === "submitting" && job.claimedAt && now - job.claimedAt.getTime() > STUCK_MS)
       || (job.status === "reserved" && now - job.createdAt.getTime() > STUCK_MS)) {
-      await failAndTell(job, [job.status], `stuck_${job.status}`, FAILED_MESSAGE);
+      await failAndTell(job, [job.status], `stuck_${job.status}`, FAILED_MESSAGE, { again: false });
     }
   } catch (e) {
     logger.error("video-studio", `advancing job ${job.id} failed`, e);
@@ -287,7 +330,7 @@ async function checkProvider(job: VideoJob, now: number): Promise<void> {
   }
   if (check.state === "failed") {
     logger.warn("video-studio", `provider failed job ${job.id}`, { error: check.error, status: "status" in check ? check.status : undefined });
-    await failAndTell(job, ["submitted"], check.error, "status" in check && check.status === 422 ? REFUSED_MESSAGE : FAILED_MESSAGE);
+    await failAndTell(job, ["submitted"], check.error, "status" in check && check.status === 422 ? REFUSED_MESSAGE : FAILED_MESSAGE, { again: !("status" in check && check.status === 422) });
     return;
   }
   if (age > PROVIDER_TIMEOUT_MS) {
@@ -304,7 +347,7 @@ async function enqueueSave(job: VideoJob, attempt: number): Promise<void> {
 
 async function retrySave(job: VideoJob): Promise<void> {
   if (job.attempts >= MAX_SAVES) {
-    await failAndTell(job, ["saving"], "save_failed", FAILED_MESSAGE, { attempts: job.attempts });
+    await failAndTell(job, ["saving"], "save_failed", FAILED_MESSAGE, { where: { attempts: job.attempts } });
     return;
   }
   const attempt = job.attempts + 1;

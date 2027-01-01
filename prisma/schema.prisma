@@ -209,6 +209,7 @@ model User {
   socialReportLinks   SocialReportLink[]
   generations         Generation[]
   videoJobs           VideoJob[]
+  videoStudioProjects VideoStudioProject[]
   loginEvents         LoginEvent[]
   userEvents          UserEvent[]
   apiKeys             ApiKey[]
@@ -1127,6 +1128,7 @@ model Asset {
   clipsUsingAsSource    Clip[]    @relation("ClipSourceAsset")
   generationResults     Generation[] @relation("GenerationResult")
   videoJobs             VideoJob[]   @relation("VideoJobOutput")
+  videoStudioProjects   VideoStudioProject[]
   socialPosts           ClipPublish[]
 
   @@unique([userId, checksum])
@@ -1656,14 +1658,52 @@ model VideoJob {
   consentAt             DateTime?
   /// Dismissed from the page by its maker.
   hiddenAt              DateTime?
+  /// For a scene of a long video: the video, its scene, and the clip whose
+  /// last picture this one starts from.
+  projectId             String?
+  project               VideoStudioProject? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  sceneId               String?
+  waitForJobId          String?
+  /// When a scene used its one free second try.
+  retriedAt             DateTime?
   createdAt             DateTime  @default(now())
   submittedAt           DateTime?
   finishedAt            DateTime?
 
   @@unique([userId, batchId, position])
+  @@index([projectId, createdAt])
   @@index([userId, createdAt])
   @@index([status, createdAt])
   @@index([createdAt])
+}
+
+// A 30 or 45-second video made in Video Studio (lib/video-studio/projects.ts).
+// What was made for each scene is read from its VideoJobs, not stored here.
+model VideoStudioProject {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type          String    @default("long")
+  title         String
+  targetSeconds Int
+  settings      Json // LongSettings (lib/video-studio/project.ts)
+  scenes        Json // Scene[]
+  status        String    @default("draft") // "draft" | "joining" | "done" | "failed"
+  /// What the finished video was joined from; differs once a scene changes.
+  joinKey       String?
+  joinAttempts  Int       @default(0)
+  joinClaimedAt DateTime?
+  resultAssetId String?
+  resultAsset   Asset?    @relation(fields: [resultAssetId], references: [id], onDelete: SetNull)
+  resultUrl     String?
+  errorMessage  String?
+  hiddenAt      DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  jobs          VideoJob[]
+
+  @@index([userId, createdAt])
+  @@index([status, joinClaimedAt])
 }
 
 // API keys for the public API (/api/v1/**). The plaintext key is only ever

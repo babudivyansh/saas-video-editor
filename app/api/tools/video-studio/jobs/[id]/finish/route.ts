@@ -36,7 +36,7 @@ async function handlePOST(req: NextRequest, { params }: { params: Promise<{ id: 
   // once an earlier try has failed and been refunded.
   const failures = await prisma.videoJob.count({ where: { userId: user.userId, kind: "finish", draftId: draft.draftId, status: { in: ["failed", "cancelled", "withheld"] } } });
   const settings = { ...(draft.settings as unknown as ClipSettings), quality: "1080p" as const };
-  const created = await createClips(user.userId, `finish-${draft.id}-${failures}`, [{ kind: "finish", settings, seconds: draft.seconds, credits: price.credits, costUsd: price.costUsd, draftId: draft.draftId }]);
+  const created = await createClips(user.userId, `finish-${draft.id}-${failures}`, [{ kind: "finish", settings, seconds: draft.seconds, credits: price.credits, costUsd: price.costUsd, draftId: draft.draftId, projectId: draft.projectId ?? undefined, sceneId: draft.sceneId ?? undefined }]);
   if (!created.ok) return createFailure(created);
   void startQueued(user.userId);
   return NextResponse.json({ clips: await Promise.all(created.jobs.map((j) => clipView(j))) }, { status: created.replay ? 200 : 202 });

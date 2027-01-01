@@ -17,7 +17,8 @@ async function handleGET(req: NextRequest) {
   const own = cursor ? await prisma.videoJob.findFirst({ where: { id: cursor, userId: user.userId }, select: { id: true } }) : null;
   const rows = await prisma.videoJob.findMany({
     where: {
-      userId: user.userId, hiddenAt: null,
+      // A long video's scenes are shown with it.
+      userId: user.userId, hiddenAt: null, projectId: null,
       OR: [
         { status: { in: ACTIVE_STATUSES } },
         // A clip that failed while the page was closed still says so, for a day.

@@ -21,6 +21,7 @@ export async function studioUser(req: NextRequest): Promise<{ userId: string; ti
 export function createFailure(r: Extract<CreateResult, { ok: false }>): NextResponse {
   if (r.reason === "insufficient_credits") return fail(`You need ${r.needed} credits and have ${r.balance}.`, 402, { code: "insufficient_credits", needed: r.needed, balance: r.balance });
   if (r.reason === "daily_limit") return fail("Video Studio is busy today. Please try again tomorrow.", 503, { code: "daily_limit" });
+  if (r.reason === "scene_busy") return fail("That scene is already being made.", 409);
   if (r.reason === "tool_disabled") return fail("Video Studio is temporarily unavailable.", 503);
   return fail("This request was already used.", 409);
 }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { env } from "@/lib/env";
 import { cronSecretMatches } from "@/lib/cron-auth";
 import { sweepVideoJobs } from "@/lib/video-studio/jobs";
+import { sweepJoins } from "@/lib/video-studio/projects";
 import { withCronTracking } from "@/lib/cron-tracking";
 
 // Moves every running Video Studio clip along: lib/video-studio/jobs.ts.
@@ -15,7 +16,7 @@ async function handleGET(req: NextRequest) {
   }
 
   const result = await sweepVideoJobs();
-  return NextResponse.json(result);
+  return NextResponse.json({ ...result, joins: await sweepJoins() });
 }
 
 // Records when the run finished and whether it succeeded (lib/cron-tracking.ts).
