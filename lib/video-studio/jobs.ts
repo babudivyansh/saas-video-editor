@@ -11,6 +11,9 @@ import { VIDEO_RESULT_PATH } from "@/lib/models/videoModels";
 import { buildProviderRequest, type ClipSettings } from "@/lib/video-studio/settings";
 import { RUNNING_CLIPS_BY_TIER } from "@/lib/video-studio/pricing";
 import { getVideoStudioConfig } from "@/lib/video-studio/rollout";
+import { ACTIVE_STATUSES } from "@/lib/video-studio/status";
+import { isBalanceOut, pauseForBalance, watchBudget } from "@/lib/video-studio/guard";
+import { notifyBatchEnd } from "@/lib/video-studio/notify";
 
 // The life of a Video Studio clip. Every clip is a VideoJob row from before it
 // is paid for, and every step is a compare-and-set on its status, so a poll, the
@@ -24,7 +27,7 @@ import { getVideoStudioConfig } from "@/lib/video-studio/rollout";
 //   saving      ready; a worker is copying it to our storage (lib/video-studio/finish.ts)
 //   done | failed | cancelled | withheld
 
-export const ACTIVE_STATUSES = ["reserved", "queued", "submitting", "submitted", "saving"];
+export { ACTIVE_STATUSES };
 const ON_PROVIDER = ["submitting", "submitted"];
 const REFUNDABLE = ["failed", "cancelled", "withheld"];
 
@@ -36,6 +39,8 @@ export const PROVIDER_TIMEOUT_MS = 30 * MINUTE;
 /** A save that takes longer than this is handed to another worker. */
 const SAVE_LEASE_MS = 10 * MINUTE;
 const MAX_SAVES = 3;
+/** fal deletes its copies after this: its links are public. Longer than every timeout and retry above together. */
+const PROVIDER_FILES_SEC = 6 * 3600;
 /** Clips already running that one user may cancel for a refund each day: fal may still bill them. */
 export const STARTED_CANCELS_PER_DAY = 5;
 
@@ -51,6 +56,8 @@ export interface ClipDraft {
   costUsd: number;
   /** For a Kling finish: the draft to convert. */
   draftId?: string;
+  /** When the user confirmed they may use the people in the images. */
+  consentAt?: Date;
 }
 
 export type CreateResult =
@@ -85,16 +92,18 @@ export async function createClips(userId: string, batchId: string, drafts: ClipD
   const { dailyCapUsd } = await getVideoStudioConfig();
   const batchCost = drafts.reduce((n, d) => n + d.costUsd, 0);
   let jobs: VideoJob[] | null;
+  let spent = 0;
   try {
     jobs = await prisma.$transaction(async (tx) => {
       // One budget check at a time, or two requests could both take the last of it.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(${LOCK_BUDGET})`;
-      if ((await spentTodayUsd(tx)) + batchCost > dailyCapUsd) return null;
+      spent = await spentTodayUsd(tx);
+      if (spent + batchCost > dailyCapUsd) return null;
       return Promise.all(drafts.map((d, position) => tx.videoJob.create({
         data: {
           userId, batchId, position, kind: d.kind, modelId: d.settings.modelId, seconds: d.seconds,
           settings: d.settings as unknown as Prisma.InputJsonValue,
-          creditsCost: d.credits, estimatedCostUsd: d.costUsd, draftId: d.draftId ?? null,
+          creditsCost: d.credits, estimatedCostUsd: d.costUsd, draftId: d.draftId ?? null, consentAt: d.consentAt ?? null,
         },
       })));
     });
@@ -103,6 +112,7 @@ export async function createClips(userId: string, batchId: string, drafts: ClipD
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") return { ok: true, jobs: await find(), replay: true };
     throw e;
   }
+  void watchBudget(jobs ? spent + batchCost : spent, dailyCapUsd, !jobs);
   if (!jobs) return { ok: false, reason: "daily_limit" };
 
   const undo = (code: string) => Promise.all(jobs!.map((j) => settle(j.id, ["reserved", "queued"], "failed", code, FAILED_MESSAGE)));
@@ -139,7 +149,7 @@ const chargeKey = (jobId: string) => `video-studio:${jobId}`;
  */
 export async function settle(
   jobId: string, from: string[], to: "failed" | "cancelled" | "withheld", errorCode: string, errorMessage: string,
-  extra: Prisma.VideoJobUpdateManyMutationInput = {}, where: Prisma.VideoJobWhereInput = {},
+  extra: Prisma.VideoJobUncheckedUpdateManyInput = {}, where: Prisma.VideoJobWhereInput = {},
 ): Promise<boolean> {
   const { count } = await prisma.videoJob.updateMany({
     where: { ...where, id: jobId, status: { in: from } },
@@ -189,12 +199,17 @@ export async function startQueued(userId: string): Promise<void> {
   }
 }
 
+/** Fail and refund a clip its maker may no longer be watching. */
+async function failAndTell(job: VideoJob, from: string[], code: string, message: string, where: Prisma.VideoJobWhereInput = {}): Promise<void> {
+  if (await settle(job.id, from, "failed", code, message, {}, where)) await notifyBatchEnd(job);
+}
+
 async function imageUrl(userId: string, assetId: string | null): Promise<string | undefined> {
   if (!assetId) return undefined;
   const asset = await prisma.asset.findFirst({ where: { id: assetId, userId, kind: "image" }, select: { s3Key: true } });
   if (!asset) throw new UserFacingError("An image for this clip is no longer in your Assets. Your credits are back.");
   const image = await prepareImage(await downloadS3ObjectToBuffer(asset.s3Key));
-  return falUpload(image.buffer, image.mimeType);
+  return falUpload(image.buffer, image.mimeType, { expiresInSec: PROVIDER_FILES_SEC });
 }
 
 async function submit(job: VideoJob): Promise<void> {
@@ -202,10 +217,11 @@ async function submit(job: VideoJob): Promise<void> {
   let request: FalRequest;
   try {
     const { endpoint, input } = await providerRequest(job, settings);
-    request = await falSubmit(endpoint, input, { maxAttempts: 1 });
+    request = await falSubmit(endpoint, input, { maxAttempts: 1, expiresInSec: PROVIDER_FILES_SEC });
   } catch (e) {
     (e instanceof UserFacingError ? logger.warn : logger.error)("video-studio", `submitting job ${job.id} failed`, e as Error);
-    await settle(job.id, ["submitting"], "failed", rawErrorText(e), userMessage(e, FAILED_MESSAGE));
+    if (isBalanceOut(e)) await pauseForBalance();
+    await failAndTell(job, ["submitting"], rawErrorText(e), userMessage(e, FAILED_MESSAGE));
     return;
   }
   const { statusUrl, responseUrl, cancelUrl } = request;
@@ -240,7 +256,7 @@ export async function advance(job: VideoJob, now = Date.now()): Promise<void> {
     else if (job.status === "saving" && job.claimedAt && now - job.claimedAt.getTime() > SAVE_LEASE_MS) await retrySave(job);
     else if ((job.status === "submitting" && job.claimedAt && now - job.claimedAt.getTime() > STUCK_MS)
       || (job.status === "reserved" && now - job.createdAt.getTime() > STUCK_MS)) {
-      await settle(job.id, [job.status], "failed", `stuck_${job.status}`, FAILED_MESSAGE);
+      await failAndTell(job, [job.status], `stuck_${job.status}`, FAILED_MESSAGE);
     }
   } catch (e) {
     logger.error("video-studio", `advancing job ${job.id} failed`, e);
@@ -255,7 +271,7 @@ async function checkProvider(job: VideoJob, now: number): Promise<void> {
   if (check.state === "done") {
     let url: string;
     try { url = extractResultUrl(check.result, VIDEO_RESULT_PATH); } catch (e) {
-      await settle(job.id, ["submitted"], "failed", rawErrorText(e), FAILED_MESSAGE);
+      await failAndTell(job, ["submitted"], rawErrorText(e), FAILED_MESSAGE);
       return;
     }
     const { draft_id, draft_expires_at } = check.result as { draft_id?: unknown; draft_expires_at?: unknown };
@@ -271,12 +287,12 @@ async function checkProvider(job: VideoJob, now: number): Promise<void> {
   }
   if (check.state === "failed") {
     logger.warn("video-studio", `provider failed job ${job.id}`, { error: check.error, status: "status" in check ? check.status : undefined });
-    await settle(job.id, ["submitted"], "failed", check.error, "status" in check && check.status === 422 ? REFUSED_MESSAGE : FAILED_MESSAGE);
+    await failAndTell(job, ["submitted"], check.error, "status" in check && check.status === 422 ? REFUSED_MESSAGE : FAILED_MESSAGE);
     return;
   }
   if (age > PROVIDER_TIMEOUT_MS) {
     if (request) await falCancel(request);
-    await settle(job.id, ["submitted"], "failed", "provider_timeout", TIMEOUT_MESSAGE);
+    await failAndTell(job, ["submitted"], "provider_timeout", TIMEOUT_MESSAGE);
   }
 }
 
@@ -288,7 +304,7 @@ async function enqueueSave(job: VideoJob, attempt: number): Promise<void> {
 
 async function retrySave(job: VideoJob): Promise<void> {
   if (job.attempts >= MAX_SAVES) {
-    await settle(job.id, ["saving"], "failed", "save_failed", FAILED_MESSAGE, {}, { attempts: job.attempts });
+    await failAndTell(job, ["saving"], "save_failed", FAILED_MESSAGE, { attempts: job.attempts });
     return;
   }
   const attempt = job.attempts + 1;

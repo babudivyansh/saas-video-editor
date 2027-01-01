@@ -1,4 +1,5 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useAuth } from "./AuthContext";
 import { useModKey } from "./useModKey";
@@ -11,13 +12,16 @@ import { AssetPicker } from "@/app/components/assets/AssetPicker";
 import { ImageSlot } from "@/app/components/image-studio/ImageSlot";
 import { ListboxSelect } from "@/app/components/image-studio/ListboxSelect";
 import { ClipCard, cardButton } from "@/app/components/video-studio/ClipCard";
+import { ReportClipDialog } from "@/app/components/video-studio/ReportClipDialog";
+import { Checkbox } from "@/app/components/ui/Checkbox";
+import { useToast } from "@/app/components/ui/Toast";
 import { ModelPicker } from "@/app/components/video-studio/ModelPicker";
 import { isActive, useVideoClips } from "@/app/components/video-studio/useVideoClips";
 import { downloadFile } from "@/lib/download-file";
 import { PLAN_NAME, type TierId } from "@/lib/plans/tiers";
 import { getVideoModel, type VideoAspect } from "@/lib/models/videoModels";
 import { MAX_PROMPT_CHARS, maxSecondsFor } from "@/lib/video-studio/settings";
-import { MAX_CLIPS_PER_REQUEST } from "@/lib/video-studio/pricing";
+import { MAX_CLIPS_PER_REQUEST, priceFinish } from "@/lib/video-studio/pricing";
 import { CLIP_LENGTHS, DEFAULT_FORM, canUseQuality, changesText, cheaperOption, fitForm, formPrice, type Prices, type StudioForm } from "@/lib/video-studio/form";
 import { CAMERA_MOVES, VIDEO_IDEAS, toggleMove, type VideoIdea } from "@/lib/video-studio/prompts";
 import type { ClipView } from "@/lib/video-studio/view";
@@ -26,7 +30,7 @@ import type { ClipView } from "@/lib/video-studio/view";
 // button comes from the same calculation the server charges with, and the
 // server refuses if the two ever differ.
 
-interface StudioInfo { tier: TierId; runningLimit: number; unavailable: string[]; headlineCredits: Prices }
+interface StudioInfo { tier: TierId; runningLimit: number; unavailable: string[]; headlineCredits: Prices; paused?: boolean }
 
 /** Settings survive signing in, which can reload the page. */
 const DRAFT_KEY = "video-studio:form";
@@ -72,6 +76,8 @@ const STEPS = [["Describe it", "Write what happens in the shot, or add a photo t
 export default function VideoStudioTool() {
   const { user, token, isLoading, openAuthModal, refreshUser } = useAuth();
   const openPlans = useOpenPlans();
+  const router = useRouter();
+  const { showToast } = useToast();
   const modKey = useModKey();
   const ids = useId();
   const promptRef = useRef<HTMLTextAreaElement>(null);
@@ -87,6 +93,11 @@ export default function VideoStudioTool() {
   const [submitting, setSubmitting] = useState(false);
   const [busyClip, setBusyClip] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<ClipView | null>(null);
+  const [finishing, setFinishing] = useState<ClipView | null>(null);
+  const [reporting, setReporting] = useState<ClipView | null>(null);
+  // Asked again for every new picture, and never remembered.
+  const [consent, setConsent] = useState(false);
+  const consentRef = useRef<HTMLDivElement>(null);
   const [announce, setAnnounce] = useState("");
   // One key per attempt: kept after a dropped connection so pressing again
   // can't charge twice, replaced once the server has answered.
@@ -136,6 +147,7 @@ export default function VideoStudioTool() {
   const running = studio.clips.filter(isActive);
 
   function change(patch: Partial<StudioForm>) {
+    if (patch.start || patch.end) setConsent(false);
     const r = fitForm({ ...form, ...patch }, tier);
     setForm(r.form);
     setNotice(changesText(r.changes));
@@ -162,11 +174,12 @@ export default function VideoStudioTool() {
   }
 
   async function generate() {
-    if (submitting || modelOff) return;
+    if (submitting || modelOff || info?.paused) return;
     if (!form.prompt.trim()) { setError({ text: "Describe your video first." }); promptRef.current?.focus(); return; }
     if (!user) { signIn(); return; }
+    if (form.start && !consent) { setError({ text: "Tick the box under your picture first." }); consentRef.current?.scrollIntoView({ block: "center" }); return; }
     if (short) { setError({ text: `You need ${total} credits and have ${balance}.`, short: true }); return; }
-    const settings = JSON.stringify({ modelId: form.modelId, prompt: form.prompt.trim(), seconds: form.seconds, quality: form.quality, aspect: shapeFromImage ? undefined : form.aspect, sound: form.sound, count: form.count, startAssetId: form.start?.id, endAssetId: form.end?.id, expectedCredits: total });
+    const settings = JSON.stringify({ modelId: form.modelId, prompt: form.prompt.trim(), seconds: form.seconds, quality: form.quality, aspect: shapeFromImage ? undefined : form.aspect, sound: form.sound, count: form.count, startAssetId: form.start?.id, endAssetId: form.end?.id, imageConsent: form.start ? true : undefined, expectedCredits: total });
     if (attempt.current?.body !== settings) attempt.current = { key: newKey(), body: settings };
     setSubmitting(true);
     setError(null);
@@ -204,6 +217,66 @@ export default function VideoStudioTool() {
       if (fresh.ok) studio.add(fresh.data.clips as ClipView[]);
       void refreshUser();
     } catch { setError({ text: "The clip wasn't cancelled. Check your connection." }); } finally { setBusyClip(null); }
+  }
+
+  /** An ended clip's POST action: one at a time, with the server's words if it fails. */
+  async function act(clip: ClipView, path: string, failed: string, body?: object): Promise<Record<string, unknown> | null> {
+    setBusyClip(clip.id);
+    setError(null);
+    try {
+      const r = await api(`/jobs/${clip.id}/${path}`, { method: "POST", ...(body ? { body: JSON.stringify(body) } : {}) });
+      if (r.ok) return r.data;
+      if (r.data.code === "plan_required") openPlans();
+      if (r.data.code === "price_changed") void loadInfo();
+      setError({ text: (r.data.error as string) || failed, short: r.data.code === "insufficient_credits" });
+    } catch { setError({ text: `${failed} Check your connection.` }); } finally { setBusyClip(null); }
+    return null;
+  }
+
+  async function dismiss(clip: ClipView) {
+    if (await act(clip, "hide", "The clip wasn't removed.")) studio.remove(clip.id);
+  }
+
+  async function openEditor(clip: ClipView) {
+    const r = await act(clip, "to-editor", "The editor didn't open.");
+    if (r) router.push(`/dashboard/editor?projectId=${r.editorProjectId as string}`);
+  }
+
+  async function addCaptions(clip: ClipView) {
+    setBusyClip(clip.id);
+    setError(null);
+    try {
+      const create = (aspect: string) => fetch("/api/captions/projects", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ assetId: clip.assetId, aspect, durationSec: clip.seconds }) });
+      const res = await create("original");
+      const data = await res.json().catch(() => ({})) as { projectId?: string; error?: string };
+      if (!res.ok || !data.projectId) throw new Error(data.error);
+      router.push(`/dashboard/captions/${data.projectId}?step=edit`);
+    } catch (e) { setError({ text: (e instanceof Error && e.message) || "Captions didn't open. Try again." }); } finally { setBusyClip(null); }
+  }
+
+  async function startFromLastFrame(clip: ClipView) {
+    const r = await act(clip, "last-frame", "The last frame wasn't added.");
+    if (!r) return;
+    change({ start: r.image as StudioForm["start"], end: null });
+    setNotice("The clip's last frame is now your start image.");
+    promptRef.current?.focus();
+  }
+
+  const finishPrice = (clip: ClipView) => (clip.draft ? priceFinish(clip.settings.modelId, clip.seconds, prices[clip.settings.modelId])?.credits ?? null : null);
+
+  async function finish(clip: ClipView) {
+    const r = await act(clip, "finish", "The 1080p version wasn't started.", { expectedCredits: finishPrice(clip) });
+    setFinishing(null);
+    if (!r) return;
+    studio.add(r.clips as ClipView[]);
+    setAnnounce("1080p version started.");
+    void refreshUser();
+  }
+
+  async function report(body: object): Promise<boolean> {
+    const r = await api(`/jobs/${reporting!.id}/report`, { method: "POST", body: JSON.stringify(body) }).catch(() => null);
+    if (r?.ok) showToast("Thanks. Our team will look at it.", "success");
+    return !!r?.ok;
   }
 
   async function remove(clip: ClipView) {
@@ -275,6 +348,11 @@ export default function VideoStudioTool() {
           ))}
           {!form.start && <p className="self-center text-[12.5px] text-fg-muted">Your video begins from this picture.</p>}
         </div>
+        {form.start && (
+          <div ref={consentRef}>
+            <Checkbox checked={consent} onChange={(v) => { setConsent(v); setError(null); }} showLabel label="I may use this picture, and anyone in it has agreed to be in an AI video" />
+          </div>
+        )}
       </ToolField>
 
       <div className="flex flex-col gap-2">
@@ -351,6 +429,7 @@ export default function VideoStudioTool() {
 
   const footer = (
     <>
+      {info?.paused && <p role="status" className="text-[13px] text-warning">Video Studio is temporarily unavailable. Please try again later.</p>}
       {notice && <p role="status" className="text-[12.5px] text-fg-muted">{notice}</p>}
       {error && <p role="alert" className="text-[13px] text-error">{error.text}</p>}
       {(error?.short || short) && (
@@ -360,7 +439,7 @@ export default function VideoStudioTool() {
           {cheaper && <button type="button" className={cardButton} onClick={() => change({ modelId: cheaper.modelId, quality: cheaper.quality })}>Use {cheaper.label} · {cheaper.credits}</button>}
         </div>
       )}
-      <Button onClick={() => void generate()} loading={submitting} disabled={submitting || modelOff || !info} className="w-full">
+      <Button onClick={() => void generate()} loading={submitting} disabled={submitting || modelOff || !info || info.paused} className="w-full">
         Generate · {plural(total, "credit")}
       </Button>
       <p className="text-center text-[11.5px] text-fg-subtle">
@@ -376,7 +455,9 @@ export default function VideoStudioTool() {
         {studio.clips.map((c) => (
           <ClipCard key={c.id} clip={c} busy={busyClip === c.id} onCancel={() => void cancel(c)} onRunAgain={() => void runAgain(c)}
                     onDownload={() => downloadFile(c.url!, `clipiro-${c.id.slice(-6)}.mp4`)}
-                    onDelete={() => (c.assetId ? setDeleting(c) : studio.remove(c.id))} />
+                    onDelete={() => (c.stage === "done" ? setDeleting(c) : void dismiss(c))}
+                    onCaptions={() => void addCaptions(c)} onEditor={() => void openEditor(c)} onLastFrame={() => void startFromLastFrame(c)}
+                    onFinish={() => setFinishing(c)} onReport={() => setReporting(c)} finishCredits={finishPrice(c)} />
         ))}
       </ul>
       {studio.hasMore && <Button variant="secondary" onClick={studio.loadMore} loading={studio.loading} className="self-center">Show older clips</Button>}
@@ -410,7 +491,9 @@ export default function VideoStudioTool() {
       <Modal open={picker === "ideas"} onClose={() => setPicker(null)} title="Start from an idea" variant="fullscreen"><div className="mx-auto w-full max-w-4xl px-4 pb-16 pt-8 sm:px-8"><Ideas onPick={pickIdea} /></div></Modal>
       <AssetPicker open={picker === "start" || picker === "end"} onClose={() => setPicker(null)} accept={["image"]} title={picker === "end" ? "Choose an end image" : "Choose a start image"}
                    onSelect={(a) => { const image = { id: a.id, url: a.url, name: a.name }; change(picker === "end" ? { end: image } : { start: image }); setPicker(null); }} />
-      <ConfirmDialog open={!!deleting} title="Delete this clip?" message="It moves to the archive in your Assets, where you can restore it for a while." confirmLabel="Delete" danger onConfirm={() => remove(deleting!)} onClose={() => setDeleting(null)} />
+      <ConfirmDialog open={!!finishing} title="Finish this draft in 1080p?" message={finishing ? `This costs ${finishPrice(finishing)} credits and makes a new 1080p clip from the same draft.` : ""} confirmLabel={finishing ? `Finish · ${finishPrice(finishing)} credits` : "Finish"} onConfirm={() => finish(finishing!)} onClose={() => setFinishing(null)} />
+      <ReportClipDialog open={!!reporting} onClose={() => setReporting(null)} onSend={report} />
+      <ConfirmDialog open={!!deleting} title="Delete this clip?" message={deleting?.assetId ? "It moves to the archive in your Assets, where you can restore it for a while." : "This clip isn't in your Assets, so it can't be restored. Download it first if you want to keep it."} confirmLabel="Delete" danger onConfirm={() => (deleting!.assetId ? remove(deleting!) : dismiss(deleting!).then(() => setDeleting(null)))} onClose={() => setDeleting(null)} />
     </>
   );
 }

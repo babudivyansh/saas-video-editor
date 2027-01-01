@@ -169,6 +169,7 @@ const EXACT: Record<string, Row> = {
   "assistant_switch.updated": ["Changed who can use Clipiro AI:", "config", "change", "flag", "The assistant, its web chat or its actions were opened or closed to users."],
   "tool.updated": ["Changed tool settings for", "config", "change", "tool", "Tool availability or cost changed."],
   "voice.override_updated": ["Changed voiceover voice", "config", "change", "voice", "A voice was shown, hidden or re-ordered in the voice picker."],
+  "video_studio.config_updated": ["Changed Video Studio settings", "config", "money", "none", "Who can use Video Studio, its daily provider spending limit, or an early end to a pause."],
   "model.override_updated": ["Changed AI model settings for", "config", "money", "model", "Model availability or credit cost changed."],
   "autoclip_calibration.toggled": ["Toggled AutoClip calibration", "config", "change", "none", "Automatic virality-weight calibration was switched."],
   "email_provider.updated": ["Changed an email provider's settings", "config", "change", "none", "An email provider (Brevo/Amazon SES/Resend) was enabled, disabled, or had its quota limits changed."],

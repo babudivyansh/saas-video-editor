@@ -307,9 +307,9 @@ export async function adoptUploadedBytes(
  * file it needs; only its Assets-library visibility is best-effort).
  */
 export async function adoptExistingS3Object(
-  opts: AdoptCommonOpts & { s3Key: string; size?: number; skipModeration?: boolean; thumbnailS3Key?: string },
+  opts: AdoptCommonOpts & { s3Key: string; size?: number; skipModeration?: boolean; thumbnailS3Key?: string; /** From a scan the caller already ran. */ verdict?: { flagged: boolean; labels: { name: string; confidence: number }[] } },
 ): Promise<AdoptResult> {
-  const { userId, s3Key, mimeType, name, sourceFeature, sourceProjectId, sourceClipId, sourceJobId, duration, width, height, skipModeration, thumbnailS3Key } = opts;
+  const { verdict, userId, s3Key, mimeType, name, sourceFeature, sourceProjectId, sourceClipId, sourceJobId, duration, width, height, skipModeration, thumbnailS3Key } = opts;
   assertAllowedMime(mimeType);
 
   // One physical object should back at most one Asset per user — if this key
@@ -349,7 +349,7 @@ export async function adoptExistingS3Object(
         sourceClipId: sourceClipId ?? undefined,
         sourceJobId: sourceJobId ?? undefined,
         thumbnailS3Key: thumbnailS3Key ?? undefined,
-        ...(skipModeration ? { moderationStatus: "skipped" } : {}),
+        ...(verdict ? { moderationStatus: verdict.flagged ? "flagged" : "clean", moderationLabels: { labels: verdict.labels } } : skipModeration ? { moderationStatus: "skipped" } : {}),
       },
     });
   } catch (e) {
@@ -359,7 +359,7 @@ export async function adoptExistingS3Object(
   }
 
   await auditAssetAction(userId, "upload", asset.id, { name: asset.name, size: toByteCount(asset.size), kind, sourceFeature });
-  if (!skipModeration) {
+  if (!skipModeration && !verdict) {
     enqueueAssetModeration({ assetId: asset.id, userId, s3Key, mimeType, kind });
   }
   trackOnboardingEvent(userId, "asset_uploaded", { sourceFeature, kind });

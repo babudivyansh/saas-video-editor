@@ -29,6 +29,8 @@ export interface ToolResultInput {
   /** File name in the library ("neon city.png"). */
   name: string;
   durationMs?: number;
+  /** A content scan the tool already ran. Flagged: kept for Content review, hidden from the user. */
+  verdict?: { flagged: boolean; labels: { name: string; confidence: number }[] };
   /** Extra details kept on the result (model, voice, characters…). */
   meta?: Record<string, unknown>;
 }
@@ -69,6 +71,7 @@ export async function saveToolResult(o: ToolResultInput): Promise<ToolResult> {
           sourceFeature: o.toolSlug,
           sourceJobId: o.generationId ?? undefined,
           duration: o.durationMs != null ? o.durationMs / 1000 : null,
+          verdict: o.verdict,
         });
         assetId = adopted.asset.id;
       } catch (e) {
@@ -77,7 +80,7 @@ export async function saveToolResult(o: ToolResultInput): Promise<ToolResult> {
       }
     }
 
-    if (o.generationId) {
+    if (o.generationId && !o.verdict?.flagged) {
       await prisma.generation.update({
         where: { id: o.generationId },
         data: { result: { url, mimeType: o.mimeType, name: o.name, ...(o.durationMs != null ? { durationMs: o.durationMs } : {}), ...(o.meta ?? {}) }, resultAssetId: assetId },

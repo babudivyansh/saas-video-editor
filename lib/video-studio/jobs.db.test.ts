@@ -8,7 +8,16 @@ import { randomUUID } from "crypto";
 import type { FalCheck } from "@/lib/fal";
 
 const cache = new Map<string, string>();
-vi.mock("@/lib/redis", () => ({ redis: { get: async (k: string) => cache.get(k) ?? null, set: async (k: string, v: string) => { cache.set(k, v); }, del: async (k: string) => { cache.delete(k); } } }));
+vi.mock("@/lib/redis", () => ({ redis: { get: async (k: string) => cache.get(k) ?? null, set: async (k: string, v: string) => { cache.set(k, v); }, del: async (k: string) => { cache.delete(k); }, setNx: async (k: string, v: string) => { if (cache.has(k)) return false; cache.set(k, v); return true; } } }));
+const alertStaff = vi.fn(async () => true);
+vi.mock("@/lib/admin/staff-alerts", () => ({ alertStaff }));
+const notify = vi.fn(async () => {});
+vi.mock("@/lib/notify", () => ({ notify }));
+const scan = { flagged: false, labels: [] as object[], down: false };
+vi.mock("@/lib/video-studio/scan", () => ({ scanVideo: async () => { if (scan.down) throw new Error("scanner down"); return scan; } }));
+const labelVideo = vi.fn(async () => {});
+vi.mock("@/lib/video-studio/label", () => ({ labelVideo, lastFrame: async () => {} }));
+vi.mock("@/lib/asset-thumbnail", () => ({ generateVideoThumbnail: async () => null }));
 vi.mock("@/lib/credit-events", () => ({ firePostCreditSpendEmails: vi.fn(async () => {}), fireZeroCreditsEmail: vi.fn(async () => {}) }));
 let tier = "pro";
 vi.mock("@/lib/auth", () => ({ getUserTier: async () => tier }));
@@ -19,10 +28,10 @@ vi.mock("@/lib/fal", async (orig) => ({ ...(await orig<typeof import("@/lib/fal"
 const enqueue = vi.fn(async () => {});
 vi.mock("@/lib/render-queue", () => ({ createRenderQueue: () => ({ enqueue, driver: "in-process" }) }));
 vi.mock("@/lib/editor/ai-jobs", () => ({ downloadFalResult: vi.fn(async () => {}) }));
-vi.mock("@/utils/ffmpeg-render", () => ({ getMediaDurationSec: async () => 5 }));
+vi.mock("@/utils/ffmpeg-render", () => ({ getMediaDurationSec: async () => 5, getMediaDimensions: async () => ({ w: 720, h: 1280 }) }));
 const saveToolResult = vi.fn(async () => ({ url: "https://b.s3.amazonaws.com/tool-results/u/a.mp4" as string | null, assetId: null }));
-vi.mock("@/lib/tool-results", () => ({ saveToolResult: () => saveToolResult() }));
-vi.mock("@/utils/s3-upload", () => ({ downloadS3ObjectToBuffer: async () => Buffer.alloc(1) }));
+vi.mock("@/lib/tool-results", () => ({ saveToolResult: (...a: unknown[]) => (saveToolResult as (...x: unknown[]) => unknown)(...a) }));
+vi.mock("@/utils/s3-upload", () => ({ downloadS3ObjectToBuffer: async () => Buffer.alloc(1), uploadFileToS3: async () => "" }));
 
 const { prisma } = await import("@/lib/prisma");
 const jobs = await import("./jobs");
@@ -47,7 +56,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   if (!dbUp) return;
-  vi.clearAllMocks(); cache.clear(); tier = "pro"; check = { state: "running" };
+  vi.clearAllMocks(); cache.clear(); Object.assign(scan, { flagged: false, labels: [], down: false }); tier = "pro"; check = { state: "running" };
   falSubmit.mockImplementation(async (endpoint: string) => ({ endpoint, requestId: randomUUID(), statusUrl: "s", responseUrl: "r", cancelUrl: "c" }));
   saveToolResult.mockResolvedValue({ url: "https://b.s3.amazonaws.com/tool-results/u/a.mp4", assetId: null });
   await prisma.videoJob.deleteMany({ where: { userId } });
@@ -205,5 +214,63 @@ describe("cancelling", () => {
     await jobs.startQueued(userId);
     check = { state: "done", result: {} };
     expect(await jobs.cancelClip(userId, j.id)).toEqual({ ok: false, reason: "too_late" });
+  });
+});
+
+describe("checks on a finished clip", () => {
+  const finished = async () => {
+    const [job] = await make();
+    await jobs.startQueued(userId);
+    check = { state: "done", result: { video: { url: "https://v3.fal.media/files/x.mp4" } } };
+    await jobs.advance(await row(job.id));
+    return row(job.id);
+  };
+  const save = (j: { id: string; attempts: number }) => finishVideoJob({ projectId: j.id, jobId: j.id, attempt: j.attempts });
+
+  db("labels it, and tells someone who has left the page", async () => {
+    const job = await finished();
+    await save(job);
+    expect(labelVideo).toHaveBeenCalledTimes(1);
+    expect(await row(job.id)).toMatchObject({ status: "done", lastFrameKey: expect.stringContaining(job.id), resultUrl: null });
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ type: "video_studio_ready" }));
+  });
+  db("says nothing to someone watching", async () => {
+    const { markWatching } = await import("./notify");
+    const job = await finished();
+    await markWatching(userId);
+    await save(job);
+    expect(notify).not.toHaveBeenCalled();
+  });
+  db("withholds and refunds a flagged clip, and never shows it", async () => {
+    scan.flagged = true;
+    const job = await finished();
+    await save(job);
+    const ended = await row(job.id);
+    expect(ended).toMatchObject({ status: "withheld", outputUrl: null, resultUrl: null });
+    expect(await balance()).toBe(START);
+    expect(saveToolResult).toHaveBeenCalledWith(expect.objectContaining({ verdict: expect.objectContaining({ flagged: true }) }));
+    const { clipView } = await import("./view");
+    expect(await clipView(ended)).toMatchObject({ stage: "withheld", url: null, assetId: null });
+    await prisma.auditLog.deleteMany({ where: { adminId: userId } });
+  });
+  db("shows nothing unchecked while the scanner is down", async () => {
+    scan.down = true;
+    const job = await finished();
+    await expect(save(job)).rejects.toThrow("scanner down");
+    expect(saveToolResult).not.toHaveBeenCalled();
+    expect((await row(job.id)).status).toBe("saving");
+  });
+});
+
+describe("the provider's balance", () => {
+  db("pauses new clips, refunds this one and tells staff when it's empty", async () => {
+    falSubmit.mockRejectedValue(new Error('fal.ai submit error 403: {"detail":"User is locked. Reason: Exhausted balance."}'));
+    const [job] = await make();
+    await jobs.startQueued(userId);
+    expect((await row(job.id)).status).toBe("failed");
+    expect(await balance()).toBe(START);
+    const { getVideoStudioConfig, isPaused } = await import("./rollout");
+    expect(isPaused(await getVideoStudioConfig())).toBe(true);
+    expect(alertStaff).toHaveBeenCalledWith(expect.stringContaining("balance"), expect.anything());
   });
 });

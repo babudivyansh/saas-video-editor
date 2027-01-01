@@ -1650,6 +1650,12 @@ model VideoJob {
   outputAsset           Asset?    @relation("VideoJobOutput", fields: [outputAssetId], references: [id], onDelete: SetNull)
   errorCode             String?
   errorMessage          String? // written for the user
+  /// S3 key of the clip's last picture, to start the next clip from.
+  lastFrameKey          String?
+  /// When the user confirmed they may use the people in the start image.
+  consentAt             DateTime?
+  /// Dismissed from the page by its maker.
+  hiddenAt              DateTime?
   createdAt             DateTime  @default(now())
   submittedAt           DateTime?
   finishedAt            DateTime?

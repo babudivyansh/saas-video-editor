@@ -24,6 +24,8 @@ export interface ClipView {
   storageFull: boolean;
   message: string | null;
   draft: { expiresAt: string | null } | null;
+  /** Its last picture can start another clip. */
+  hasLastFrame: boolean;
 }
 
 const STAGE: Record<string, ClipStage> = { reserved: "waiting", queued: "waiting", submitting: "creating", submitted: "creating", saving: "saving", done: "done", failed: "failed", cancelled: "cancelled", withheld: "withheld" };
@@ -44,5 +46,6 @@ export async function clipView(job: VideoJobWithAsset, now = new Date()): Promis
     storageFull: done && !job.inLibrary,
     message: job.errorMessage,
     draft: canFinish ? { expiresAt: job.draftExpiresAt?.toISOString() ?? null } : null,
+    hasLastFrame: done && !!job.lastFrameKey,
   };
 }

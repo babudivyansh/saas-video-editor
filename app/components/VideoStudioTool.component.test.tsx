@@ -9,18 +9,22 @@ vi.mock("@/app/components/AuthContext", () => ({ useAuth: () => auth }));
 const openPlans = vi.fn();
 vi.mock("./billing/BillingOverlayContext", () => ({ useOpenPlans: () => openPlans }));
 vi.mock("@/app/components/assets/AssetPicker", () => ({ AssetPicker: ({ open, onSelect }: { open: boolean; onSelect: (a: object) => void }) => (open ? <button onClick={() => onSelect({ id: "img1", url: "https://x/i.png", name: "photo.png" })}>pick photo</button> : null) }));
+const push = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+vi.mock("@/app/components/ui/Toast", () => ({ useToast: () => ({ showToast: vi.fn() }) }));
 vi.mock("next-intl", () => ({ useTranslations: () => (k: string) => k }));
 
 const { default: VideoStudioTool } = await import("./VideoStudioTool");
 
 const clip = (o: Partial<ClipView> = {}): ClipView => ({
-  id: "c1", batchId: "b", stage: "creating", kind: "text", seconds: 5, credits: 6, createdAt: "2027-01-01T00:00:00.000Z", url: null, thumbnailUrl: null, assetId: null, storageFull: false, message: null, draft: null,
+  id: "c1", batchId: "b", stage: "creating", kind: "text", seconds: 5, credits: 6, createdAt: "2027-01-01T00:00:00.000Z", url: null, thumbnailUrl: null, assetId: null, storageFull: false, message: null, draft: null, hasLastFrame: false,
   settings: { modelId: "grok-imagine-1.5-lite", prompt: "A cat surfing", seconds: 5, quality: "720p", aspect: "9:16", sound: true, startAssetId: null, endAssetId: null }, ...o,
 });
 type Reply = { status?: number; body: object };
 let replies: Record<string, (init?: RequestInit) => Reply>;
 const posts: Record<string, unknown>[] = [];
 beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn();
   vi.clearAllMocks(); posts.length = 0; sessionStorage.clear();
   auth.user = { id: "u1", credits: 100 };
   replies = {
@@ -30,7 +34,7 @@ beforeEach(() => {
   };
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? "GET";
-    if (method === "POST") posts.push(JSON.parse(String(init!.body)));
+    if (method === "POST") posts.push(JSON.parse(String(init?.body ?? "{}")));
     const r = replies[`${method} ${String(url).split("?")[0]}`]?.(init) ?? { status: 404, body: {} };
     return new Response(JSON.stringify(r.body), { status: r.status ?? 200 });
   }));
@@ -59,9 +63,10 @@ describe("Video Studio page", () => {
     expect(screen.getByText(/follows the shape of your start image/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Add an end image" })).toBeNull();
     write();
+    fireEvent.click(screen.getByRole("checkbox", { name: /I may use this picture/ }));
     press("Generate · 7 credits");
     await waitFor(() => expect(posts).toHaveLength(1));
-    expect(posts[0]).toMatchObject({ startAssetId: "img1" });
+    expect(posts[0]).toMatchObject({ startAssetId: "img1", imageConsent: true });
     expect(posts[0]).not.toHaveProperty("aspect");
   });
   it("opens plans for a locked model instead of choosing it", async () => {
@@ -130,5 +135,43 @@ describe("Video Studio page", () => {
     replies["GET /api/tools/video-studio"] = () => ({ status: 404, body: {} });
     render(<VideoStudioTool />);
     await waitFor(() => expect(screen.getByText("Video Studio isn't available yet")).toBeTruthy());
+  });
+});
+
+describe("after a clip is made", () => {
+  const done = (o: Partial<ClipView> = {}) => clip({ stage: "done", url: "https://x/v.mp4", assetId: "as1", ...o });
+  const show = async (c: ClipView) => { replies["GET /api/tools/video-studio/history"] = () => ({ body: { clips: [c], nextCursor: null } }); await open(); await screen.findByRole("button", { name: "Report" }); };
+
+  it("opens captions and the editor", async () => {
+    replies["POST /api/captions/projects"] = () => ({ body: { projectId: "p1" } });
+    replies["POST /api/tools/video-studio/jobs/c1/to-editor"] = () => ({ body: { editorProjectId: "p2" } });
+    await show(done());
+    press("Add captions");
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/dashboard/captions/p1?step=edit"));
+    await waitFor(() => expect((screen.getByRole("button", { name: "Open in editor" }) as HTMLButtonElement).disabled).toBe(false));
+    press("Open in editor");
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/dashboard/editor?projectId=p2"));
+  });
+  it("confirms the second charge before finishing a draft", async () => {
+    replies["POST /api/tools/video-studio/jobs/c1/finish"] = () => ({ status: 202, body: { clips: [clip({ id: "c2", kind: "finish" })] } });
+    await show(done({ draft: { expiresAt: null }, settings: { ...clip().settings, modelId: "kling-4.5-preview", quality: "draft" as never } }));
+    press(/^Finish in 1080p/);
+    const dialog = await screen.findByRole("dialog");
+    expect(posts).toHaveLength(0);
+    fireEvent.click(within(dialog).getByRole("button", { name: /^Finish/ }));
+    await waitFor(() => expect(posts[0].expectedCredits).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getByText("Creating your clip")).toBeTruthy());
+  });
+  it("starts the next clip from the last frame, asking for permission again", async () => {
+    replies["POST /api/tools/video-studio/jobs/c1/last-frame"] = () => ({ body: { image: { id: "img9", name: "Last frame.jpg", url: "https://x/l.jpg" } } });
+    await show(done({ hasLastFrame: true }));
+    press("Use last frame");
+    const box = await screen.findByRole("checkbox", { name: /I may use this picture/ });
+    write();
+    press(/^Generate/);
+    expect(screen.getByRole("alert").textContent).toMatch(/Tick the box/);
+    fireEvent.click(box);
+    press(/^Generate/);
+    await waitFor(() => expect(posts.at(-1)).toMatchObject({ startAssetId: "img9", imageConsent: true }));
   });
 });

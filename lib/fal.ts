@@ -62,11 +62,14 @@ export function falRequestUrls(
 }
 
 /** Upload bytes to fal's storage and return a URL a fal model can read. */
-export async function falUpload(buffer: Buffer, mimeType: string): Promise<string> {
+/** Ask fal to delete a file it holds after this long. */
+const expiryHeader = (seconds: number) => ({ "X-Fal-Object-Lifecycle-Preference": JSON.stringify({ expiration_duration_seconds: seconds }) });
+
+export async function falUpload(buffer: Buffer, mimeType: string, opts?: { expiresInSec?: number }): Promise<string> {
   fal.config({ credentials: env.FAL_KEY });
   const blob = new Blob([new Uint8Array(buffer)], { type: mimeType });
   try {
-    return await uploadWithRetry(blob);
+    return await uploadWithRetry(blob, opts?.expiresInSec);
   } catch (e) {
     // The client's ApiError says only "Forbidden"; the reason ("User is
     // locked. Reason: Exhausted balance.") is in its body. Keep it, so the
@@ -80,12 +83,12 @@ export async function falUpload(buffer: Buffer, mimeType: string): Promise<strin
   }
 }
 
-function uploadWithRetry(blob: Blob): Promise<string> {
+function uploadWithRetry(blob: Blob, expiresInSec?: number): Promise<string> {
   return withRetry(
     // The client takes no AbortSignal, so the timeout races it instead.
     (signal) => new Promise<string>((resolve, reject) => {
       signal.addEventListener("abort", () => reject(signal.reason), { once: true });
-      fal.storage.upload(blob).then(resolve, reject);
+      (expiresInSec ? fal.storage.upload(blob, { lifecycle: { expiresIn: expiresInSec } }) : fal.storage.upload(blob)).then(resolve, reject);
     }),
     {
       timeoutMs: 60_000,
@@ -98,11 +101,11 @@ function uploadWithRetry(blob: Blob): Promise<string> {
   );
 }
 
-export async function falSubmit(endpoint: string, input: Record<string, unknown>, opts?: { maxAttempts?: number }): Promise<FalRequest> {
+export async function falSubmit(endpoint: string, input: Record<string, unknown>, opts?: { maxAttempts?: number; expiresInSec?: number }): Promise<FalRequest> {
   const res = await withRetry(
     (signal) => fetch(`https://queue.fal.run/${endpoint}`, {
       method: "POST",
-      headers: { ...falAuth(), "Content-Type": "application/json" },
+      headers: { ...falAuth(), "Content-Type": "application/json", ...(opts?.expiresInSec ? expiryHeader(opts.expiresInSec) : {}) },
       body: JSON.stringify(input),
       signal,
     }),

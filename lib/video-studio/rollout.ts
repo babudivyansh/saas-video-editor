@@ -1,3 +1,4 @@
+import { ROLLOUT_STAGES, type RolloutStage } from "@/lib/video-studio/stages";
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { tierAtLeast, type TierId } from "@/lib/plans/tiers";
@@ -6,11 +7,15 @@ import { tierAtLeast, type TierId } from "@/lib/plans/tiers";
 // Admin-editable (Config row), so launch and rollback need no deploy. Starts at
 // "admins": nothing reaches customers until someone moves the stage.
 
-export const ROLLOUT_STAGES = ["off", "admins", "pro", "all"] as const;
-export type RolloutStage = (typeof ROLLOUT_STAGES)[number];
+export { ROLLOUT_STAGES, type RolloutStage };
 
-export interface VideoStudioConfig { stage: RolloutStage; dailyCapUsd: number }
-export const VIDEO_STUDIO_DEFAULTS: VideoStudioConfig = { stage: "admins", dailyCapUsd: 25 };
+export interface VideoStudioConfig {
+  stage: RolloutStage;
+  dailyCapUsd: number;
+  /** No new clips until then: the provider's balance ran out (lib/video-studio/guard.ts). */
+  pausedUntil: string | null;
+}
+export const VIDEO_STUDIO_DEFAULTS: VideoStudioConfig = { stage: "admins", dailyCapUsd: 25, pausedUntil: null };
 export const VIDEO_STUDIO_CONFIG_KEY = "video_studio";
 
 export function parseVideoStudioConfig(value: string | null | undefined): VideoStudioConfig {
@@ -19,11 +24,14 @@ export function parseVideoStudioConfig(value: string | null | undefined): VideoS
     return {
       stage: ROLLOUT_STAGES.includes(raw.stage as RolloutStage) ? (raw.stage as RolloutStage) : VIDEO_STUDIO_DEFAULTS.stage,
       dailyCapUsd: typeof raw.dailyCapUsd === "number" && raw.dailyCapUsd >= 0 ? raw.dailyCapUsd : VIDEO_STUDIO_DEFAULTS.dailyCapUsd,
+      pausedUntil: typeof raw.pausedUntil === "string" && !Number.isNaN(Date.parse(raw.pausedUntil)) ? raw.pausedUntil : null,
     };
   } catch {
     return VIDEO_STUDIO_DEFAULTS;
   }
 }
+
+export const isPaused = (c: VideoStudioConfig, now = Date.now()) => !!c.pausedUntil && Date.parse(c.pausedUntil) > now;
 
 /** Read from Postgres every time: switching off must take effect at once. */
 export async function getVideoStudioConfig(): Promise<VideoStudioConfig> {

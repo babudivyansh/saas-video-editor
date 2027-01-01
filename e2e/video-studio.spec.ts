@@ -11,7 +11,7 @@ const USER = {
 };
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
 const clip = (id: string, o: object = {}) => ({
-  id, batchId: "b", stage: "creating", kind: "text", seconds: 5, credits: 6, createdAt: new Date().toISOString(), url: null, thumbnailUrl: null, assetId: null, storageFull: false, message: null, draft: null,
+  id, batchId: "b", stage: "creating", kind: "text", seconds: 5, credits: 6, createdAt: new Date().toISOString(), url: null, thumbnailUrl: null, assetId: null, storageFull: false, message: null, draft: null, hasLastFrame: false,
   settings: { modelId: "grok-imagine-1.5-lite", prompt: "A cup of chai being poured at a street stall", seconds: 5, quality: "720p", aspect: "9:16", sound: true, startAssetId: null, endAssetId: null }, ...o,
 });
 
@@ -74,4 +74,29 @@ test("on a phone nothing overflows and Generate stays in reach", async ({ page, 
   await page.getByLabel("Describe your video").fill("A cat surfing");
   await page.getByRole("button", { name: /^Generate/ }).click();
   await expect(page.getByText("Creating your clip")).toBeInViewport();
+});
+
+test("a finished clip: captions, a 1080p finish with its own price, and a report", async ({ page, baseURL }) => {
+  const done = { stage: "done", url: "/fake-clip.mp4", assetId: "a1", hasLastFrame: true };
+  await open(page, baseURL, [
+    clip("c1", done),
+    clip("c2", { ...done, hasLastFrame: false, draft: { expiresAt: new Date(Date.now() + 5 * 86_400_000).toISOString() }, credits: 13, settings: { ...clip("x").settings, modelId: "kling-4.5-preview", quality: "480p" } }),
+  ]);
+  const cards = page.getByRole("list", { name: "Your clips" }).getByRole("listitem");
+  await expect(cards).toHaveCount(2);
+  await expect(cards.first().getByRole("button", { name: "Add captions" })).toBeVisible();
+
+  await page.getByRole("button", { name: /^Finish in 1080p · \d+ credits$/ }).click();
+  await expect(page.getByRole("dialog")).toContainText(/costs \d+ credits/);
+  await page.keyboard.press("Escape");
+
+  let report: unknown;
+  await page.route("**/api/tools/video-studio/jobs/*/report", (r) => { report = r.request().postDataJSON(); return r.fulfill(json({ ok: true })); });
+  await cards.first().getByRole("button", { name: "Report" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("button", { name: "Send report" })).toBeDisabled();
+  await dialog.getByRole("radio").first().check();
+  await dialog.getByRole("button", { name: "Send report" }).click();
+  await expect(dialog).toBeHidden();
+  expect(report).toHaveProperty("reason");
 });

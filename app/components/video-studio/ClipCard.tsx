@@ -16,12 +16,19 @@ function elapsed(from: string, now: number) {
 
 export const cardButton = "inline-flex items-center justify-center gap-1.5 rounded-lg border border-line bg-panel px-2.5 py-1.5 text-[12px] font-semibold text-fg-muted transition-colors hover:bg-surface-3 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:cursor-not-allowed disabled:opacity-50";
 
-export function ClipCard({ clip, onCancel, onDownload, onRunAgain, onDelete, busy }: {
+export function ClipCard({ clip, onCancel, onDownload, onRunAgain, onDelete, onCaptions, onEditor, onLastFrame, onFinish, onReport, finishCredits, busy }: {
   clip: ClipView;
   onCancel: () => void;
   onDownload: () => void;
   onRunAgain: () => void;
   onDelete: () => void;
+  onCaptions: () => void;
+  onEditor: () => void;
+  onLastFrame: () => void;
+  onFinish: () => void;
+  onReport: () => void;
+  /** What turning this draft into 1080p costs; null when it can't be. */
+  finishCredits: number | null;
   busy?: boolean;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -87,15 +94,21 @@ export function ClipCard({ clip, onCancel, onDownload, onRunAgain, onDelete, bus
         <p className="line-clamp-2 text-[12.5px] text-fg" title={settings.prompt}>{settings.prompt}</p>
         <p className="mt-0.5 truncate text-[11.5px] text-fg-subtle">{modelName(settings.modelId)} · {clip.seconds} s · {settings.quality} · {clip.credits} credits{clip.stage === "failed" || clip.stage === "cancelled" || clip.stage === "withheld" ? " refunded" : ""}</p>
       </div>
+      {clip.draft?.expiresAt && <p className="text-[12px] text-fg-subtle">Draft. Finish it in 1080p before {new Date(clip.draft.expiresAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}.</p>}
       {clip.storageFull && <p className="text-[12px] text-warning">Your storage is full, so this clip isn&apos;t in Assets. Free some space, or download it here.</p>}
       <div className="mt-auto flex flex-wrap gap-1.5">
         {active ? (
           <button type="button" className={cardButton} onClick={onCancel} disabled={busy || clip.stage === "saving"}>{busy ? "Cancelling…" : "Cancel"}</button>
         ) : (
           <>
+            {clip.url && finishCredits !== null && <button type="button" className={`${cardButton} w-full border-primary/60 text-fg`} onClick={onFinish} disabled={busy}>Finish in 1080p · {finishCredits} credits</button>}
+            {clip.url && clip.assetId && <button type="button" className={cardButton} onClick={onCaptions} disabled={busy}>Add captions</button>}
+            {clip.url && clip.assetId && <button type="button" className={cardButton} onClick={onEditor} disabled={busy}>Open in editor</button>}
             {clip.url && <button type="button" className={cardButton} onClick={onDownload}>Download</button>}
             <button type="button" className={cardButton} onClick={onRunAgain}>{clip.stage === "done" ? "Run again" : "Try again"}</button>
             <button type="button" className={cardButton} onClick={onDelete} disabled={busy}>{clip.stage === "done" ? "Delete" : "Dismiss"}</button>
+            {clip.hasLastFrame && <button type="button" className={cardButton} onClick={onLastFrame} disabled={busy}>Use last frame</button>}
+            {clip.assetId && <button type="button" className={cardButton} onClick={onReport}>Report</button>}
           </>
         )}
       </div>
