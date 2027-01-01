@@ -37,6 +37,11 @@ export async function finishVideoJob({ jobId, attempt }: FinishPayload): Promise
     const durationSec = await getMediaDurationSec(file);
     if (!(durationSec > 0)) throw new Error("the provider's file isn't a playable video");
 
+    // Renew the claim right before saving, so a worker that was overtaken while
+    // downloading doesn't add a second copy to the library.
+    const still = await prisma.videoJob.updateMany({ where: claim, data: { claimedAt: new Date() } });
+    if (still.count === 0) return;
+
     const saved = await saveToolResult({
       userId: job.userId, generationId: job.generationId, toolSlug: "video-studio",
       source: { filePath: file }, mimeType: "video/mp4", name: clipName(settings.prompt), durationMs: Math.round(durationSec * 1000),
