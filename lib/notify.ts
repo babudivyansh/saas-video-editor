@@ -56,7 +56,11 @@ export type NotificationType =
   | "minutes_low"
   | "subscription_renewing"
   | "subscription_expired"
-  | "upload_complete";
+  | "upload_complete"
+  // Video Studio (lib/video-studio/notify.ts): bell only, for someone who left
+  // the page while their clips were being made.
+  | "video_studio_ready"
+  | "video_studio_failed";
 
 export interface NotifyInput {
   userId: string;

@@ -260,9 +260,11 @@ interface ToolWorkspaceProps {
    * Generate button sat above the box you type into.
    */
   stageFirstOnMobile?: boolean;
+  /** Keep the footer (price and run button) in view while a long panel scrolls. */
+  stickyFooter?: boolean;
 }
 
-export function ToolWorkspace({ title, icon, badges, description, controls, footer, stageTitle = "Result", stageActions, stage, below, stageFirstOnMobile }: ToolWorkspaceProps) {
+export function ToolWorkspace({ title, icon, badges, description, controls, footer, stageTitle = "Result", stageActions, stage, below, stageFirstOnMobile, stickyFooter }: ToolWorkspaceProps) {
   return (
     <div className="w-full px-(--page-gutter) pb-10">
       <div className="flex flex-wrap items-stretch gap-5" style={{ minHeight: "calc(100vh - 132px)" }}>
@@ -278,9 +280,9 @@ export function ToolWorkspace({ title, icon, badges, description, controls, foot
             </div>
           </div>
           <div className="flex flex-col gap-5">{controls}</div>
-          {footer != null && <div className="mt-auto flex flex-col gap-3 pt-1">{footer}</div>}
+          {footer != null && <div className={stickyFooter ? "sticky bottom-0 z-10 -mx-5 -mb-5 mt-auto flex flex-col gap-2.5 rounded-b-2xl border-t border-line bg-panel px-5 py-4" : "mt-auto flex flex-col gap-3 pt-1"}>{footer}</div>}
         </aside>
-        <section aria-label={stageTitle} className={`flex min-w-0 flex-[999_1_560px] flex-col gap-4 rounded-2xl border border-line bg-panel p-5 ${stageFirstOnMobile ? "max-[960px]:order-first" : ""}`}>
+        <section aria-label={stageTitle} className={`flex min-w-0 flex-[999_1_480px] flex-col gap-4 rounded-2xl border border-line bg-panel p-5 ${stageFirstOnMobile ? "max-[960px]:order-first" : ""}`}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-[15px] font-semibold text-fg">{stageTitle}</h2>
             {stageActions}
