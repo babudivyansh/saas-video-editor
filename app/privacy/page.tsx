@@ -237,6 +237,18 @@ const doc: LegalDoc = {
             your Assets on AWS S3 until you delete them.
           </p>
 
+          <h3>Video Studio (fal.ai, Google Gemini, ElevenLabs and AWS)</h3>
+          <p>
+            When you make a video in Video Studio, your words and any start or end picture are sent to fal.ai, which runs
+            the video model you chose (from xAI, MiniMax, Kuaishou, Google, Meta or Alibaba). Your words are also sent to
+            Google Gemini to check them against our content rules, to split a long video into scenes, and to write a news
+            script from the facts you enter. A news script is sent to ElevenLabs to be read aloud. Pictures you add and
+            finished clips are checked for unsafe content by Amazon Rekognition. We ask fal.ai to delete its copies after
+            we have saved your clip. Finished videos are stored in your Assets until you delete them, and carry a note in
+            the file that says they were made with AI. If a request is refused, we keep the words and the reason so we can
+            act on repeated misuse.
+          </p>
+
           <h3>Amazon Web Services (AWS)</h3>
           <p>
             Videos, audio files, and assets are stored on AWS S3. AWS operates under its own security and privacy

@@ -17,7 +17,8 @@ export const LEGAL_DOCS: LegalDocMeta[] = [
     effective: "2026-06-14",
     // 2026-09-27: Clip Minutes (Auto Clips) alongside credits.
     // 2026-11-10: AI photo editing listed among the services.
-    updated: "2026-11-10",
+    // 2027-01-01: Video Studio (AI video), its label and its refunds.
+    updated: "2027-01-01",
   },
   {
     slug: "/privacy",
@@ -28,7 +29,8 @@ export const LEGAL_DOCS: LegalDocMeta[] = [
     // data, voice cloning at ElevenLabs, and a link to account deletion.
     // 2026-11-10: AI Photo Editor — what is sent to Gemini and fal.ai.
     // 2026-12-19: Meta Pixel + Conversions API for ad measurement.
-    updated: "2026-12-19",
+    // 2027-01-01: Video Studio: what is sent to fal.ai, Gemini, ElevenLabs and AWS.
+    updated: "2027-01-01",
   },
   {
     // A public page Google Play requires: how to delete an account without

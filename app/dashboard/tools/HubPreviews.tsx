@@ -186,6 +186,17 @@ export function ToolStage({ tool }: { tool: FeatureLink }) {
           </div>
         </>
       );
+    case "ai-video-generator":
+      return (
+        <div className={`${s.enter} absolute inset-0 flex items-center justify-center gap-4 p-8`}>
+          {[1, 3, 4].map((n, i) => (
+            <div key={n} className="relative h-full max-w-[30%] overflow-hidden rounded-2xl shadow-[0_30px_80px_rgb(0_0_0/.6)]" style={{ aspectRatio: "9 / 16", marginTop: i === 1 ? -24 : 24 }}>
+              <img className="h-full w-full object-cover" src={`${IMG}/gen-${n}.webp`} alt="" />
+              <span className="absolute inset-0 m-auto flex h-11 w-11 items-center justify-center rounded-full bg-black/60 text-white" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" className="h-5 w-5"><path d="M8 5v14l11-7z" /></svg></span>
+            </div>
+          ))}
+        </div>
+      );
     case "ai-speech-enhancer":
     case "ai-voice-changer":
     case "ai-voiceover":
@@ -277,6 +288,8 @@ export function ToolThumb({ tool, offset = 0 }: { tool: FeatureLink; offset?: 0 
           before={<img className={s.layer} style={{ objectPosition: "50% 25%" }} src={`${IMG}/bg-before.webp`} alt="" />}
           after={<div className={`${s.layer} ${s.after} ${s.checker}`}><img className={s.layer} style={{ objectPosition: "50% 25%" }} src={`${IMG}/bg-after.webp`} alt="" /></div>} />
       );
+    case "ai-video-generator":
+      return <div className={`${box} relative`}><img className="h-full w-full object-cover" src={`${IMG}/gen-3.webp`} alt="" /><span className="absolute inset-0 m-auto flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-white" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" className="h-3 w-3"><path d="M8 5v14l11-7z" /></svg></span></div>;
     case "ai-image-generator":
       return (
         <div className={`${s.genGrid} ${box} gap-0.5 bg-surface-3 p-0.5 [&>img]:rounded`}>

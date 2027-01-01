@@ -23,6 +23,7 @@ export const CRON_ROUTES: Record<CronName, () => Promise<{ GET: CronRouteHandler
   "asset-cleanup": () => import("@/app/api/cron/asset-cleanup/route"),
   "stale-clip-sweep": () => import("@/app/api/cron/stale-clip-sweep/route"),
   "dub-sweep": () => import("@/app/api/cron/dub-sweep/route"),
+  "video-studio-sweep": () => import("@/app/api/cron/video-studio-sweep/route"),
   "commission-payout": () => import("@/app/api/cron/commission-payout/route"),
   "account-purge": () => import("@/app/api/cron/account-purge/route"),
   "admin-digest": () => import("@/app/api/cron/admin-digest/route"),

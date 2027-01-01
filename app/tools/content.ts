@@ -14,6 +14,8 @@ import { VOICE_SEED } from "@/lib/voices/catalog";
 import { FREE_TOOL_DAILY_CAPS } from "@/lib/free-tools";
 import { LIBRARY_VOICES } from "@/lib/voices/library";
 import { AUTO_EDIT_LIVE } from "@/lib/auto-edit/launch";
+import { VIDEO_MODELS } from "@/lib/models/videoModels";
+import { priceClip } from "@/lib/video-studio/pricing";
 
 /** Counted, not typed: the caption library grows in weekly drops. */
 const CAPTION_TEMPLATE_COUNT = CAPTION_TEMPLATES.length;
@@ -24,6 +26,10 @@ const CAPTION_TEMPLATE_COUNT = CAPTION_TEMPLATES.length;
 const ALL_VOICES = [...VOICE_SEED, ...LIBRARY_VOICES];
 const VOICE_COUNT_FLOOR = Math.floor(ALL_VOICES.length / 50) * 50;
 const VOICE_LANGUAGE_COUNT = new Set(ALL_VOICES.flatMap((v) => v.languages ?? [])).size;
+
+/** The cheapest 5-second clip any plan can make in Video Studio. */
+const VIDEO_CREDITS_FROM = Math.min(...VIDEO_MODELS.flatMap((m) => m.qualities.map((q) => priceClip({ modelId: m.id, quality: q.id, seconds: 5 })!.credits)));
+const VIDEO_MODEL_NAMES = VIDEO_MODELS.map((m) => m.displayName).join(", ");
 
 /** "30 minutes" / "1 hour" / "6 hours" — AutoClip's per-tier source-length cap. */
 function sourceCap(tier: TierId): string {
@@ -254,6 +260,36 @@ export const TOOL_CONTENT: Record<string, ToolContent> = {
   },
 
   // ------------------------------------------------------------------- ai --
+  "ai-video-generator": {
+    h1: "Make a video from words, a photo or the facts",
+    updatedAt: "2027-01-01",
+    metaTitle: "AI Video Generator: Clips, Long Videos, News",
+    metaDescription:
+      "Type an idea or add a photo and get an AI video clip. Join scenes into 30 or 45-second videos, or turn your facts into a Hindi or English news video.",
+    definition:
+      "Clipiro's Video Studio is an AI video generator that turns a prompt, a photo or your own facts into short clips, 30 and 45-second videos and news videos.",
+    lede: "Describe a shot, choose a model and see the price before you press Generate. Add captions or open the result in the editor without downloading anything.",
+    steps: [
+      { title: "Describe it", body: "Write what happens in the shot, or start from a photo. Improve prompt can rewrite it for you." },
+      { title: "Check the price", body: "Pick the model, length, shape and quality. The button shows the exact credits before you press it." },
+      { title: "Use it", body: "Finished clips are saved to your Assets. Add captions, open them in the editor, or download." },
+    ],
+    benefits: [
+      { title: `${VIDEO_MODELS.length} models in one place`, body: `${VIDEO_MODEL_NAMES}. Each shows what it is good at and what it costs, so you can try cheaply and finish in 1080p.` },
+      { title: "30 and 45-second videos", body: "Write one idea and get a scene list. Edit any scene, use your own photos and clips for free, and remake one scene without paying for the rest again." },
+      { title: "News videos from your facts", body: "Paste the facts and name the source. The script uses only what you wrote, you approve it first, and a Hindi or English voice reads it with captions." },
+      { title: "You only pay for what works", body: "A clip that fails returns its credits on its own." },
+    ],
+    faqs: [
+      { question: "How much does an AI video cost?", answer: `A 5-second clip starts at ${VIDEO_CREDITS_FROM} credits. The price depends on the model, quality and length, and is always on the button before you press it.` },
+      { question: "Can I use it on the free plan?", answer: "Yes. Free accounts can make short clips with the lower-cost models, paid for with the free credits they already get. Long videos and news videos need the Creator plan, and one continuous long shot needs Pro." },
+      { question: "Are the videos marked as AI?", answer: "Yes. Every clip carries a small \"AI-generated\" label in the corner and a note in the file, on every plan. Platforms like YouTube and Instagram also ask you to say when realistic video is AI-made." },
+      { question: "What won't it make?", answer: "Sexual content, graphic violence, fake footage of real people or events, and videos that copy a real news channel. A refused request costs nothing." },
+      { question: "Where do the facts in a news video come from?", answer: "Only from you. Clipiro doesn't look anything up. Sensitive subjects such as elections, disasters, deaths and crime can't use AI pictures, so you add your own or use plain cards." },
+      CREDITS_FAQ,
+    ],
+  },
+
   "ai-image-generator": {
     h1: "Generate images and thumbnails without nine subscriptions",
     updatedAt: "2026-12-11",

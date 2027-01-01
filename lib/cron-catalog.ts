@@ -149,6 +149,11 @@ export const CRON_CATALOG: Record<string, CronJobInfo> = {
     description: "Finishes ElevenLabs dubbing jobs (the main completion path until webhooks are live).",
     tier: "safe",
   },
+  "/api/cron/video-studio-sweep": {
+    label: "Video Studio sweep",
+    description: "Checks running AI video clips, saves finished ones, and refunds any that failed or got lost.",
+    tier: "safe",
+  },
   "/api/cron/clip-publish": {
     label: "Scheduled clip publishing",
     description: "Publishes clips whose scheduled time has arrived.",

@@ -15,6 +15,7 @@ import {
   OVERFLOW_MINUTES_PER_CREDIT,
   SUBSCRIPTION_ROLLOVER_CAP_MULTIPLIER,
 } from "@/lib/plans/tiers";
+import { VIDEO_STUDIO_LIVE } from "@/lib/video-studio/launch";
 import { FREE_TOOL_DAILY_CAPS } from "@/lib/free-tools";
 import { ASSISTANT_DAILY, ASSISTANT_KEEP_DAYS, ASSISTANT_MONTHLY_PAID, MONEY_BACK_DAYS } from "@clipiro/shared";
 
@@ -38,6 +39,28 @@ export const HELP_CATEGORIES = [
   "Tools & editor",
   "Account & security",
 ] as const;
+
+/** Listed once lib/video-studio/launch.ts is flipped. */
+export const VIDEO_STUDIO_ARTICLE: HelpArticle = {
+  slug: "video-studio",
+  category: "Tools & editor",
+  title: "Making AI videos in Video Studio",
+  summary: "Short clips, 30 and 45-second videos, and news videos from your own facts.",
+  metaDescription: "How to make AI clips, 30 or 45-second videos and news videos in Clipiro: what each costs, what happens when a clip fails, and what it won't make.",
+  updatedAt: "2027-01-01",
+  paragraphs: [
+    { text: "Open AI Tools and choose Video Studio. It has three modes: Clip, Long video and News. Every button shows the credits before you press it." },
+    { lead: "Clip.", text: "Describe one shot, or add a start image, then choose the model, length, shape and quality. You can make up to four versions at once. Finished clips are saved to your Assets." },
+    { lead: "Long video.", text: "Write one idea and pick 30 or 45 seconds. We split it into scenes for free. Edit, reorder or remove scenes, and use your own photos and clips at no cost. Then make the scenes and join them. Remaking one scene charges only for that scene." },
+    { lead: "News.", text: "Paste the facts and name the source. The script uses only what you wrote. Check it, tick the box to approve it, and choose a voice. If you change the script afterwards you approve it again, and the voice is made and charged again." },
+    { lead: "Sensitive news.", text: "Elections, riots, disasters, deaths and crime can't use AI pictures. Use your own photos or clips, or plain cards." },
+    { lead: "Cheaper first tries.", text: "Kling 4.5 Preview can make a low-cost draft. If you like it, press Finish in 1080p before the date shown on the clip; that is a second charge." },
+    { lead: "If a clip fails.", text: "Its credits come back on their own. A scene of a long video is tried once more for free first. A clip that worked but isn't what you wanted isn't refunded." },
+    { lead: "The AI label.", text: "Every video has a small \"AI-generated\" mark and a note in the file, on all plans. YouTube, Instagram and other platforms may also ask you to mark realistic AI video when you post." },
+    { lead: "What it won't make.", text: "Sexual content, graphic violence, fake footage of real people or events, or videos that copy a real news channel. A refused request isn't charged, but several in a day pause Video Studio on your account for up to 24 hours." },
+    { lead: "Report a problem.", text: "Every finished video has a Report button. It goes to our team." },
+  ],
+};
 
 export const HELP_ARTICLES: HelpArticle[] = [
   {
@@ -135,6 +158,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       { text: "If a tool is temporarily disabled you'll see a notice instead of a charge — this happens during upstream provider incidents and resolves without action from you." },
     ],
   },
+  ...(VIDEO_STUDIO_LIVE ? [VIDEO_STUDIO_ARTICLE] : []),
   {
     slug: "clipiro-ai-assistant",
     category: "Tools & editor",

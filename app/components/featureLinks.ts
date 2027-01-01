@@ -12,6 +12,8 @@
 // proxy.ts, and /dashboard/ is disallowed in robots.ts, so those links were
 // both a dead end and invisible to search.
 
+import { VIDEO_STUDIO_LIVE } from "@/lib/video-studio/launch";
+
 export interface FeatureLink {
   title: string;
   desc: string;
@@ -74,7 +76,11 @@ export const VIDEO_TOOLS: FeatureLink[] = [
 ];
 
 // AI tools (single-purpose generators / enhancers).
+/** In every list once lib/video-studio/launch.ts is flipped. */
+export const VIDEO_STUDIO_TOOL: FeatureLink = { title: "Video Studio", desc: "AI video clips, long videos and news from your words", href: "/dashboard/tools/video-studio", slug: "ai-video-generator", icon: "editor", appGroup: "video", costKey: "video-studio", homeRank: 0, category: "ai" };
+
 export const AI_TOOLS: FeatureLink[] = [
+  ...(VIDEO_STUDIO_LIVE ? [VIDEO_STUDIO_TOOL] : []),
   { title: "AI Image Generator", desc: "High-quality AI images in seconds", href: "/dashboard/tools/image-generator", slug: "ai-image-generator", icon: "image", appGroup: "image", homeRank: 5, category: "ai" },
   { title: "AI Voiceover", desc: "Lifelike voiceovers · 200+ voices", href: "/dashboard/tools/voiceover", slug: "ai-voiceover", icon: "mic", appGroup: "audio", costKey: "voiceover", homeRank: 4, category: "ai" },
   { title: "AI Face Swap", desc: "Swap faces in photos", href: "/dashboard/tools/face-swap", slug: "ai-face-swap", icon: "face", appGroup: "video", costKey: "face-swap", category: "ai" },

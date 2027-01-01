@@ -14,6 +14,7 @@ import { type UpgradePlacement } from "@/lib/conversion";
 import { ATTRIBUTION_COOKIE, parseAttributionCookie, type UtmTuple } from "@/lib/marketing-attribution";
 import { currentClient } from "@/lib/request-client";
 import { type SourceRefusal } from "@/lib/autoclip-source";
+import type { VideoStudioEventMeta } from "@/lib/video-studio/events";
 
 /**
  * signup / download: what the user did. upgrade_prompt, plans_viewed and
@@ -30,7 +31,9 @@ export type UserEventType = "signup" | "download" | "upgrade_prompt" | "plans_vi
   /** A video the browser turned away before uploading (too short, too big…).
    *  Until 2026-12-31 this left no trace, so someone who tried a 30-second Reel
    *  and gave up looked the same as someone who never tried. */
-  | "source_refused";
+  | "source_refused"
+  /** Video Studio opened, a finished video used, or a start blocked (lib/video-studio/events.ts). */
+  | "video_studio";
 
 /** Where the refused video was picked. */
 export const REFUSAL_PLACES = ["home", "autoclip", "link", "assistant"] as const;
@@ -97,6 +100,7 @@ type MetaFor<T extends UserEventType> =
   : T extends "holiday_badge" ? { badge: string }
   : T extends "holiday_reminder" ? { sale: "xmas" | "ny"; plan: string }
   : T extends "source_refused" ? SourceRefusedMeta
+  : T extends "video_studio" ? VideoStudioEventMeta
   : CheckoutEventMeta;
 
 export async function recordUserEvent<T extends UserEventType>(

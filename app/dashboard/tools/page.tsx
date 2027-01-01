@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { APP_TOOL_GROUPS, HUB_TOOLS, type AppToolGroup, type FeatureLink } from "@/app/components/featureLinks";
+import { APP_TOOL_GROUPS, HUB_TOOLS, VIDEO_STUDIO_TOOL, type AppToolGroup, type FeatureLink } from "@/app/components/featureLinks";
 import { ToolIcon } from "@/app/components/toolIcons";
 import { EmptyState } from "@/app/components/ui/EmptyState";
 import { useAuth } from "@/app/components/AuthContext";
@@ -16,6 +16,7 @@ import { ToolStage, ToolThumb, STAGE_GROUPS } from "./HubPreviews";
 import s from "./hub.module.css";
 import { AUTO_EDIT_POLISH, PolishIcon, WandIcon } from "@/app/components/dashboard/autoEditPolish";
 import { AUTO_EDIT_LIVE } from "@/lib/auto-edit/launch";
+import { useVideoStudioAccess } from "@/app/hooks/useVideoStudioAccess";
 
 // The cheapest a run can actually cost, where that differs from creditCost.
 // The duration-priced tools store their per-MINUTE rate there, so the badge
@@ -231,15 +232,17 @@ export default function ToolsPage() {
   const { user } = useAuth();
   // Same helper the server gates entitlements with.
   const tier = effectivePlan(user).tier;
+  const earlyStudio = useVideoStudioAccess(!!user);
+  const hubTools = useMemo(() => (earlyStudio ? [VIDEO_STUDIO_TOOL, ...HUB_TOOLS] : HUB_TOOLS), [earlyStudio]);
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
   // Read after mount: localStorage isn't there during SSR, and reading it in
   // render would mismatch the server HTML.
   const [recent, setRecent] = useState<FeatureLink[]>([]);
   useEffect(() => {
-    const bySlug = new Map(HUB_TOOLS.map((tool) => [tool.slug, tool]));
+    const bySlug = new Map(hubTools.map((tool) => [tool.slug, tool]));
     setRecent(readRecentTools().map((slug) => bySlug.get(slug)).filter((tool): tool is FeatureLink => !!tool));
-  }, []);
+  }, [hubTools]);
 
   const q = query.trim().toLowerCase();
   const sections = useMemo(
@@ -247,12 +250,12 @@ export default function ToolsPage() {
       APP_TOOL_GROUPS.filter((group) => filter === "all" || filter === group)
         .map((group) => ({
           group,
-          tools: HUB_TOOLS.filter(
+          tools: hubTools.filter(
             (tool) => tool.appGroup === group && (!q || `${tool.title} ${tool.desc}`.toLowerCase().includes(q)),
           ),
         }))
         .filter((section) => section.tools.length > 0),
-    [filter, q],
+    [filter, q, hubTools],
   );
   // Stage sections run in STAGE_GROUPS order (Video, Image, Audio), not the
   // registry's, so they number 01 · Video, 02 · Image, 03 · Audio.
@@ -265,7 +268,7 @@ export default function ToolsPage() {
 
   return (
     <div className="w-full px-(--page-gutter) pb-24 pt-10">
-      <Hero toolCount={HUB_TOOLS.length} />
+      <Hero toolCount={hubTools.length} />
 
       {/* ── Filters + search ── */}
       <div className="mt-8 flex flex-col items-center gap-4">
