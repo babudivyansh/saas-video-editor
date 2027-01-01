@@ -6,7 +6,7 @@
 // Launch = set AUTO_EDIT_LIVE to true (the Coming-soon surfaces then turn into
 // the real entry points). Pure and client-safe: no server imports here.
 
-export const AUTO_EDIT_LIVE = false;
+export const AUTO_EDIT_LIVE = true;
 
 /** Whether this user may use Auto Edit right now. */
 export function autoEditOpenTo(role: string | null | undefined): boolean {
