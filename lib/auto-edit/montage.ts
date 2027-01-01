@@ -12,7 +12,7 @@
 
 import { DEFAULT_DOC, type AudioClip, type TextClip, type TimelineDoc, type VideoClip } from "@/lib/editor/types";
 import type { SfxKind } from "./sfx";
-import { fitTitle, FRAME_ASPECT, popKeyframes, slideKeyframes, TRANSITION_LABEL, TRANSITION_RECIPE, type TrendMoment } from "./assemble";
+import { fitTitle, FRAME_ASPECT, popKeyframes, slideKeyframes, titleLineGap, TRANSITION_LABEL, TRANSITION_RECIPE, type TrendMoment } from "./assemble";
 import { montageClipLabel, MONTAGE_LABEL_MAX, MONTAGE_MAX_SEC, MONTAGE_TITLE_MAX, type MontageFormat } from "./montage-formats";
 
 export * from "./montage-formats";
@@ -118,7 +118,7 @@ export function assembleMontageDoc(input: MontageInput): { doc: TimelineDoc; dur
   const first = v[0];
   if (first && title) {
     const { lines, fontSizePct } = fitTitle(title, f.font, 0.052, frame);
-    const gap = fontSizePct * 1.18;
+    const gap = fontSizePct * titleLineGap(title);
     const groupId = lines.length > 1 ? input.newId() : undefined;
     lines.forEach((line, i) => {
       const y = r3(0.42 + (i - (lines.length - 1) / 2) * gap);

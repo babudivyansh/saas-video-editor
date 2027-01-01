@@ -40,7 +40,9 @@ function hexWithAlpha(hex: string, alpha: number): string {
 
 export function buildTextCss(clip: TypographyLike, stageH: number, stageW: number): CSSProperties {
   const style: CSSProperties = {
-    fontFamily: clip.fontFamily,
+    // Mukta is what the export draws Hindi in when the font has no Devanagari
+    // glyphs (lib/editor/text-ass.ts); without it the browser picks a system font.
+    fontFamily: `"${clip.fontFamily}", Mukta`,
     fontWeight: clip.bold ? 700 : 400,
     fontSize: `${clip.fontSizePct * stageH}px`,
     color: clip.color,

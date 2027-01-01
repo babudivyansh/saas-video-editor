@@ -207,11 +207,11 @@ export async function renderDocFromFiles({ doc: rawDoc, assets, tag, outPath, te
   const doc = exportView(rawDoc);
   const tmp = os.tmpdir();
   // ── Build + run ffmpeg ──
-  const textFiles = writeTextFiles(doc, tmp, tag);
-  for (const p of textFiles.values()) tempFiles.push(p);
-
   // The frame this render draws at: half size for a draft, else the quality's.
   const renderScale = draft ? 0.5 : qualityScale(quality);
+  const textFiles = writeTextFiles(doc, tmp, tag, renderScale);
+  for (const p of new Set(textFiles.values())) tempFiles.push(p);
+
   const base = docDimensions(doc);
   const renderFrame = draft ? { w: base.w * renderScale, h: base.h * renderScale } : exportFrame(base, quality);
 
