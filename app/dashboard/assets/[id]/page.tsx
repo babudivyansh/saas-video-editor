@@ -51,6 +51,7 @@ const SOURCE_LABELS: Record<string, string> = {
   "subtitle-remover": "Subtitle Remover",
   "cut-and-crop": "Cut & Crop",
   "photo-edit": "AI Photo Editor",
+  "video-studio": "Video Studio",
   "video-upscale": "Editor · Upscale",
   "video-bg-remover": "Editor · Remove background",
   "editor-broll": "Editor · AI B-roll",

@@ -61,6 +61,7 @@ const SOURCE_LABEL: Record<Asset["source"], string> = {
   "subtitle-remover": "Subtitle remover",
   "cut-and-crop": "Cut & Crop",
   "photo-edit": "Photo editor",
+  "video-studio": "Video Studio",
 };
 
 const WAVE = [30, 60, 45, 80, 50, 70, 40, 90, 55, 65, 35, 75, 50, 85, 45, 60, 30, 70, 50, 80, 40, 65];

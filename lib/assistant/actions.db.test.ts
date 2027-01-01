@@ -705,13 +705,15 @@ describe("posting (Sprint 5)", () => {
     await account("instagram");
     const c = await readyClip();
     const tz = "Asia/Kolkata";
+    // A week from today: the card expires, and posts are limited, by the real clock.
+    const day = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
     const { card } = await ask("schedule_posts", { posts: [
-      { clipId: c.id, platform: "youtube", when: "2027-01-08T18:30", title: "Funding", caption: "The money changes who you answer to", hashtags: ["founders", "#startup"], privacy: "unlisted" },
+      { clipId: c.id, platform: "youtube", when: `${day}T18:30`, title: "Funding", caption: "The money changes who you answer to", hashtags: ["founders", "#startup"], privacy: "unlisted" },
       { clipId: c.id, platform: "instagram", when: "now", caption: "Watch this" },
-    ] }, ctx({ tz, now: new Date("2027-01-01T06:00:00Z") }));
+    ] }, ctx({ tz }));
     expect(card).toMatchObject({ kind: "schedulePosts", status: "pending", items: [{ label: "Funding truth", detail: "YouTube · My youtube" }, { detail: "Instagram · My instagram" }] });
     expect(card!.items[0]!.facts).toEqual([
-      { key: "when", value: "2027-01-08T13:00:00.000Z" }, // 6:30 pm in India
+      { key: "when", value: `${day}T13:00:00.000Z` }, // 6:30 pm in India
       { key: "title", value: "Funding" }, { key: "caption", value: "The money changes who you answer to" }, { key: "hashtags", value: "#founders #startup" }, { key: "privacy", value: "unlisted" },
     ]);
     expect(card!.items[1]!.facts).toContainEqual({ key: "manual", value: "" }); // Meta isn't approved: theirs to post
@@ -724,7 +726,7 @@ describe("posting (Sprint 5)", () => {
       ["instagram", "awaiting_manual", "Watch this", "public", null],
       ["youtube", "pending", "The money changes who you answer to", "unlisted", "Funding"],
     ]);
-    expect(made[1]!.scheduledFor!.toISOString()).toBe("2027-01-08T13:00:00.000Z");
+    expect(made[1]!.scheduledFor!.toISOString()).toBe(`${day}T13:00:00.000Z`);
     expect(made[1]!.hashtags).toEqual(["#founders", "#startup"]);
     expect(h.enqueue).not.toHaveBeenCalled(); // nothing for YouTube to send yet
     expect(done.items.map((i) => i.facts?.find((f) => f.key === "status")?.value)).toEqual(["scheduled", "your_turn"]);

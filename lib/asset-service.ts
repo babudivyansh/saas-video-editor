@@ -68,6 +68,7 @@ export type SourceFeature =
   | "subtitle-remover"
   | "cut-and-crop"
   | "photo-edit"
+  | "video-studio"
   // Editor AI video tools (editor Phase 7).
   | "video-upscale"
   | "video-bg-remover"

@@ -208,6 +208,7 @@ model User {
   socialReportRuns    SocialReportRun[]
   socialReportLinks   SocialReportLink[]
   generations         Generation[]
+  videoJobs           VideoJob[]
   loginEvents         LoginEvent[]
   userEvents          UserEvent[]
   apiKeys             ApiKey[]
@@ -1125,6 +1126,7 @@ model Asset {
   projectsUsingAsSource Project[] @relation("ProjectSourceAsset")
   clipsUsingAsSource    Clip[]    @relation("ClipSourceAsset")
   generationResults     Generation[] @relation("GenerationResult")
+  videoJobs             VideoJob[]   @relation("VideoJobOutput")
   socialPosts           ClipPublish[]
 
   @@unique([userId, checksum])
@@ -1607,6 +1609,55 @@ model Generation {
   @@index([toolSlug, createdAt])
   // Success-rate / failure dashboards group by (status, window).
   @@index([status, createdAt])
+}
+
+// One Video Studio clip (lib/video-studio). The row exists before credits are
+// taken, so a restart never loses a clip or its refund. Progress is a
+// compare-and-set on `status`; `attempts` is the saving worker's claim.
+model VideoJob {
+  id                    String    @id @default(cuid())
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The charge (Generation.id, also the credit ledger refId). Null until paid.
+  generationId          String?   @unique
+  /// One Generate click: the client's key for it, and this clip's place in it.
+  batchId               String
+  position              Int       @default(0)
+  kind                  String    @default("text") // "text" | "image" | "finish"
+  modelId               String
+  settings              Json // ClipSettings (lib/video-studio/settings.ts)
+  seconds               Int
+  creditsCost           Int
+  estimatedCostUsd      Float
+  /// reserved > queued > submitting > submitted > saving > done,
+  /// or failed | cancelled | withheld
+  status                String    @default("reserved")
+  falEndpoint           String?
+  falRequestId          String?   @unique
+  falUrls               Json?
+  resultUrl             String? // the provider's file; never sent to a browser
+  claimedAt             DateTime?
+  attempts              Int       @default(0)
+  cancelledWhileRunning Boolean   @default(false)
+  /// Set once the credits are back, so a crash in between is put right.
+  refundedAt            DateTime?
+  draftId               String?
+  draftExpiresAt        DateTime?
+  outputUrl             String?
+  /// False when storage was full: the clip then lives only in history.
+  inLibrary Boolean @default(true)
+  outputAssetId         String?
+  outputAsset           Asset?    @relation("VideoJobOutput", fields: [outputAssetId], references: [id], onDelete: SetNull)
+  errorCode             String?
+  errorMessage          String? // written for the user
+  createdAt             DateTime  @default(now())
+  submittedAt           DateTime?
+  finishedAt            DateTime?
+
+  @@unique([userId, batchId, position])
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+  @@index([createdAt])
 }
 
 // API keys for the public API (/api/v1/**). The plaintext key is only ever
