@@ -181,7 +181,7 @@ describe("rendered by ffmpeg", () => {
       "-vf", `ass=filename='${file}':fontsdir='${fonts}':shaping=complex,format=gray`,
       "-frames:v", "1", "-f", "rawvideo", "-",
     ], { maxBuffer: 1 << 24 });
-    expect(r.stderr.toString()).toBe("");
+    expect(r.status, r.stderr.toString()).toBe(0); // not "stderr is empty": fontconfig warns there on Linux
     const b = { left: 270, right: -1, top: 480, bottom: -1 };
     r.stdout.forEach((v, i) => {
       if (v < 100) return;
