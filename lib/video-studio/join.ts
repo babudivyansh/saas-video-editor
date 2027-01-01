@@ -39,7 +39,7 @@ export async function joinProject({ projectId, attempt }: JoinPayload): Promise<
       const key = scene.assetId ? own?.s3Key : parseS3Url(sceneJob(jobs, scene)!.outputUrl!)?.key;
       if (!key) throw new Error(`scene ${i + 1}'s file is missing`);
       const kind = own?.kind === "image" ? "image" : "video";
-      const file = path.join(dir, `scene-${i}.${kind === "image" ? "jpg" : "mp4"}`);
+      const file = path.join(/*turbopackIgnore: true*/ dir, `scene-${i}.${kind === "image" ? "jpg" : "mp4"}`);
       if (kind === "image") await fs.writeFile(file, (await prepareImage(await downloadS3ObjectToBuffer(key))).buffer);
       else await downloadS3ObjectToFile(key, file);
       // An upload can be a playlist dressed as a video, pointing FFmpeg elsewhere.
