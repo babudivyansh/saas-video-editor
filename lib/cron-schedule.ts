@@ -47,6 +47,7 @@ export const CRON_SCHEDULE: readonly CronScheduleEntry[] = [
   { schedule: "*/5 * * * *", path: "/api/cron/email-maintenance", secret: "CRON_SECRET" },
   { schedule: "*/2 * * * *", path: "/api/cron/email-campaigns", secret: "CRON_SECRET" },
   { schedule: "*/2 * * * *", path: "/api/cron/dub-sweep", secret: "CRON_SECRET" },
+  { schedule: "* * * * *", path: "/api/cron/video-studio-sweep", secret: "CRON_SECRET" },
   { schedule: "*/10 * * * *", path: "/api/cron/clip-publish", secret: "CRON_SECRET" },
   { schedule: "30 4 * * *", path: "/api/cron/voice-library-sync", secret: "CRON_SECRET" },
 ];

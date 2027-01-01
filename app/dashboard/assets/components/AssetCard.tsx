@@ -120,6 +120,9 @@ export function AssetCard({
         >
           {asset.kind}
         </div>
+        {asset.sourceFeature === "video-studio" && !flagged && (
+          <span className="absolute bottom-2 right-2 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-bold text-white">AI-generated</span>
+        )}
 
         <button
           onClick={(e) => { e.stopPropagation(); onToggleFavorite(); }}

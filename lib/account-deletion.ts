@@ -68,6 +68,8 @@ export const PURGED_USER_MODELS = [
   "Notification",
   "NotificationPreference",
   "UserQuest",
+  "VideoJob", // Video Studio clips; the files go with their Assets
+  "VideoStudioProject", // long videos: ideas and scenes; the files go with their Assets
   "CreditTransaction",
   "MinuteTransaction",
   "SubscriptionEvent",
@@ -194,6 +196,8 @@ function anonymiseOps(
     prisma.socialReportConfig.deleteMany({ where }),
     prisma.socialReportRun.deleteMany({ where }),
     prisma.socialReportLink.deleteMany({ where }),
+    prisma.videoJob.deleteMany({ where }),
+    prisma.videoStudioProject.deleteMany({ where }),
     prisma.generation.deleteMany({ where }),
     prisma.apiKey.deleteMany({ where }),
     prisma.brandKit.deleteMany({ where }),

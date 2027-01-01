@@ -40,6 +40,9 @@ export async function startWorkers() {
   // Auto Edit: raw take → finished edit (lib/auto-edit/run.ts).
   const { getAutoEditQueue } = await import("./lib/auto-edit/queue");
   getAutoEditQueue();
+  // Video Studio: saves finished AI clips (lib/video-studio/finish.ts).
+  const { getVideoFinishQueue } = await import("./lib/video-studio/finish");
+  getVideoFinishQueue();
   // Created at that module's top level (like video-compressor below); it was
   // the one name in KNOWN_RENDER_QUEUE_NAMES never started at boot, so a scan
   // enqueued from a process that hadn't loaded it sat in "waiting" forever.

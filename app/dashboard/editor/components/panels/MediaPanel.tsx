@@ -291,8 +291,8 @@ export default function MediaPanel({ kind }: { kind?: "audio" } = {}) {
               onClick={() => addToTimeline(a)}
               dragData={replaceTarget ? undefined : { mime: ASSET_DRAG_MIME, value: JSON.stringify(a) }}
               adding={adding === a.id}
-              title={a.name}
-              durationLabel={a.duration != null ? fmtDuration(a.duration) : undefined}
+              title={a.sourceFeature === "video-studio" ? `${a.name} (AI-generated)` : a.name}
+              durationLabel={[a.sourceFeature === "video-studio" && "AI", a.duration != null && fmtDuration(a.duration)].filter(Boolean).join(" · ") || undefined}
               thumb={
                 a.kind === "video" ? (
                   <video src={a.url} preload="metadata" muted className="h-full w-full object-cover" />

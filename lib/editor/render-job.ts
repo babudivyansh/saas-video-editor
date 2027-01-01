@@ -19,6 +19,8 @@ import { notify } from "@/lib/notify";
 import type { TimelineDoc } from "./types";
 import { normalizeDoc, validateDoc } from "./types";
 import { exportView } from "./doc-utils";
+import { provenanceArgs } from "@/lib/video-studio/label";
+import { provenanceForAssets } from "@/lib/video-studio/provenance";
 import { buildFilterGraph, maybeUseFilterScript, parseProbe, writeTextFiles, type ClipInput } from "./filtergraph";
 import { generateCaptionASS } from "./caption-ass";
 import { docDimensions } from "./types";
@@ -184,7 +186,7 @@ export async function renderTimeline({ doc: rawDoc, userId, assetUrls, tag, outP
   // correct even for jobs that sat in the queue across an upgrade.
   const { getUserTier } = await import("@/lib/auth");
   const tier = await getUserTier(userId);
-  await renderDocFromFiles({ doc, assets, tag, outPath, tempFiles, onProgress, quality, draft, watermark: tier === "free" });
+  await renderDocFromFiles({ doc, assets, tag, outPath, tempFiles, onProgress, quality, draft, watermark: tier === "free", provenance: await provenanceForAssets([...assets.keys()]) });
 }
 
 /**
@@ -193,7 +195,7 @@ export async function renderTimeline({ doc: rawDoc, userId, assetUrls, tag, outP
  * assets and calls this; Autopilot's preview builder (scripts/) calls it with
  * local sample files.
  */
-export async function renderDocFromFiles({ doc: rawDoc, assets, tag, outPath, tempFiles, onProgress, quality = "1080p", draft = false, watermark }: {
+export async function renderDocFromFiles({ doc: rawDoc, assets, tag, outPath, tempFiles, onProgress, quality = "1080p", draft = false, watermark, provenance }: {
   doc: TimelineDoc;
   assets: Map<string, ClipInput>;
   tag: string;
@@ -203,6 +205,8 @@ export async function renderDocFromFiles({ doc: rawDoc, assets, tag, outPath, te
   quality?: ExportQuality;
   draft?: boolean;
   watermark: boolean;
+  /** Written into the file: what part of it AI made (lib/video-studio/provenance.ts). */
+  provenance?: string | null;
 }): Promise<void> {
   const doc = exportView(rawDoc);
   const tmp = os.tmpdir();
@@ -257,6 +261,9 @@ export async function renderDocFromFiles({ doc: rawDoc, assets, tag, outPath, te
   const scriptPath = path.join(tmp, `${tag}-graph.txt`);
   const args = maybeUseFilterScript(result, scriptPath);
   if (args !== result.args) tempFiles.push(scriptPath);
+
+  // The output path is always the last argument.
+  if (provenance) args.splice(-1, 0, ...provenanceArgs(provenance));
 
   await onProgress("rendering", 20);
   await runFFmpegWithProgress(args, async (pct) => {

@@ -25,6 +25,7 @@ export const KNOWN_CRON_NAMES = [
   "asset-cleanup",
   "stale-clip-sweep",
   "dub-sweep",
+  "video-studio-sweep",
   "commission-payout",
   "account-purge",
   "admin-digest",

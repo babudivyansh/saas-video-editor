@@ -29,7 +29,9 @@ export const STALE_TOOL_JOB_MINUTES = 15;
 export async function reconcileOrphanedToolJobs(): Promise<number> {
   const cutoff = new Date(Date.now() - STALE_TOOL_JOB_MINUTES * 60 * 1000);
   const orphaned = await prisma.generation.findMany({
-    where: { status: "pending", cancelledAt: null, createdAt: { lt: cutoff } },
+    // Video Studio jobs live in the database and keep running on the provider
+    // across a restart; their own sweep (lib/video-studio/jobs.ts) settles them.
+    where: { status: "pending", cancelledAt: null, createdAt: { lt: cutoff }, toolSlug: { not: "video-studio" } },
     select: { id: true, userId: true, creditsCost: true },
   });
   if (orphaned.length === 0) return 0;
