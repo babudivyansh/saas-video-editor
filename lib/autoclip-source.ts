@@ -12,7 +12,32 @@ import {
 
 export const ACCEPTED_VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/mov", "video/webm"];
 export const ACCEPTED_VIDEO_EXTENSIONS = [".mp4", ".mov", ".webm"];
-export const MIN_SOURCE_SEC = 60;
+/** Was 60 until 2027-01-01: phone videos are often 30-50 s, and the pipeline
+ *  only ever needed one clip's worth of footage. */
+export const MIN_SOURCE_SEC = 15;
+/** Under this there is one clip in the video, not several: see fitRunToSource. */
+export const ONE_CLIP_SOURCE_SEC = 60;
+/** Where a video too short for AutoClip can still go: it has no minimum. */
+export const TOO_SHORT_HREF = "/dashboard/captions";
+
+/** True when a run from this video makes one finished clip. */
+export function makesOneClip(sec: number | null | undefined): boolean {
+  return sec != null && Number.isFinite(sec) && sec >= MIN_SOURCE_SEC && sec < ONE_CLIP_SOURCE_SEC;
+}
+
+/**
+ * What a run asks for once the source's real length is known. A video under a
+ * minute becomes one clip: all of it, or as much as the chosen length allows.
+ * Longer videos keep the settings as they are.
+ *
+ * minDuration sits a second under the target so rounding in the picked start
+ * and end can't drop the only clip for being a hair short.
+ */
+export function fitRunToSource<T extends { minDuration: number; maxDuration: number; clipCount: number }>(durationSec: number, run: T): T {
+  if (durationSec >= ONE_CLIP_SOURCE_SEC) return run;
+  const maxDuration = Math.min(run.maxDuration, durationSec);
+  return { ...run, maxDuration, minDuration: Math.max(1, maxDuration - 1), clipCount: 1 };
+}
 
 // The limits are the plan's own (lib/plans/tiers.ts), the same numbers the
 // server enforces and /pricing advertises. These used to be a flat 500 MB and
@@ -31,10 +56,10 @@ function formatLength(sec: number): string {
   return m === 0 ? `${h} h` : `${h} h ${m} min`;
 }
 
-/** "MP4, MOV or WebM · up to 2 GB · 1 min to 4 h", for the drop zone's hint. */
+/** "MP4, MOV or WebM · up to 2 GB · 15 sec to 4 h", for the drop zone's hint. */
 export function sourceLimitsHint(tier: TierId | null | undefined): string {
   const plan = tier ?? UNKNOWN_PLAN;
-  return `MP4, MOV or WebM · up to ${formatBytes(maxUploadBytesForTier(plan))} · 1 min to ${formatLength(TIER_MAX_AUTOCLIP_SOURCE_SECONDS[plan])}`;
+  return `MP4, MOV or WebM · up to ${formatBytes(maxUploadBytesForTier(plan))} · ${MIN_SOURCE_SEC} sec to ${formatLength(TIER_MAX_AUTOCLIP_SOURCE_SECONDS[plan])}`;
 }
 
 const isVideoFile = (f: { type: string; name: string }) =>
@@ -84,7 +109,7 @@ export function sourceRefusal(
 /** Length, once the file's metadata (or a library asset's record) has it. */
 export function sourceDurationError(sec: number | null | undefined, tier: TierId | null | undefined): string | null {
   if (sec == null || !Number.isFinite(sec)) return null;
-  if (sec < MIN_SOURCE_SEC) return "That video is under a minute — AutoClip needs at least 1 minute of footage.";
+  if (sec < MIN_SOURCE_SEC) return `That video is under ${MIN_SOURCE_SEC} seconds, too short for AutoClip. You can still add captions to it in Caption Studio.`;
   const plan = tier ?? UNKNOWN_PLAN;
   const maxSec = TIER_MAX_AUTOCLIP_SOURCE_SECONDS[plan];
   if (sec > maxSec) {

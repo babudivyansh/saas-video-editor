@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sourceDurationError, sourceFileError, sourceLimitsHint, sourceRefusal } from "./autoclip-source";
+import { fitRunToSource, makesOneClip, sourceDurationError, sourceFileError, sourceLimitsHint, sourceRefusal } from "./autoclip-source";
 import { MAX_UPLOAD_BYTES_BY_TIER, TIER_MAX_AUTOCLIP_SOURCE_SECONDS, type TierId } from "@/lib/plans/tiers";
 
 const TIERS: TierId[] = ["free", "creator", "pro", "studio"];
@@ -55,8 +55,11 @@ describe("sourceDurationError", () => {
     expect(sourceDurationError(5 * 3600, "pro")).toMatch(/over 4 h, the Pro plan's limit/);
   });
 
-  it("refuses under a minute on every plan, and ignores an unknown length", () => {
-    expect(sourceDurationError(30, "studio")).toMatch(/under a minute/);
+  it("refuses under 15 seconds on every plan, and ignores an unknown length", () => {
+    expect(sourceDurationError(14.9, "studio")).toMatch(/under 15 seconds.*Caption Studio/);
+    // Real phone videos that were turned away until 2027-01-01.
+    expect(sourceDurationError(42, "free")).toBeNull();
+    expect(sourceDurationError(15, "free")).toBeNull();
     expect(sourceDurationError(null, "free")).toBeNull();
     expect(sourceDurationError(Number.NaN, "free")).toBeNull();
   });
@@ -64,9 +67,9 @@ describe("sourceDurationError", () => {
 
 describe("sourceLimitsHint", () => {
   it("shows the plan's own limits, not the old flat 500 MB / 1 h 30 m", () => {
-    expect(sourceLimitsHint("free")).toBe("MP4, MOV or WebM · up to 1 GB · 1 min to 30 min");
-    expect(sourceLimitsHint("pro")).toBe("MP4, MOV or WebM · up to 2 GB · 1 min to 4 h");
-    expect(sourceLimitsHint("studio")).toBe("MP4, MOV or WebM · up to 5 GB · 1 min to 6 h");
+    expect(sourceLimitsHint("free")).toBe("MP4, MOV or WebM · up to 1 GB · 15 sec to 30 min");
+    expect(sourceLimitsHint("pro")).toBe("MP4, MOV or WebM · up to 2 GB · 15 sec to 4 h");
+    expect(sourceLimitsHint("studio")).toBe("MP4, MOV or WebM · up to 5 GB · 15 sec to 6 h");
   });
 });
 
@@ -74,12 +77,35 @@ describe("sourceRefusal", () => {
   it("names the reason a video was turned away", () => {
     expect(sourceRefusal({ type: "application/pdf", name: "notes.pdf", size: 10 }, null, "free")).toBe("type");
     expect(sourceRefusal(mp4(3 * 1024 ** 3), null, "free")).toBe("size");
-    expect(sourceRefusal(null, 30, "free")).toBe("short");
+    expect(sourceRefusal(null, 8, "free")).toBe("short");
     expect(sourceRefusal(null, 31 * 60, "free")).toBe("long");
   });
 
   it("is null for a video AutoClip takes, or one whose length is unknown", () => {
     expect(sourceRefusal(mp4(10), 90, "free")).toBeNull();
     expect(sourceRefusal(null, null, "free")).toBeNull();
+  });
+});
+
+describe("fitRunToSource", () => {
+  const run = (minDuration: number, maxDuration: number) => ({ minDuration, maxDuration, clipCount: 8, aspectRatio: "9:16" });
+
+  it("makes one clip of nearly the whole video when it is under a minute", () => {
+    expect(fitRunToSource(42, run(15, 60))).toEqual({ minDuration: 41, maxDuration: 42, clipCount: 1, aspectRatio: "9:16" });
+  });
+  it("still works when the chosen length is longer than the video", () => {
+    expect(fitRunToSource(42, run(60, 120))).toMatchObject({ minDuration: 41, maxDuration: 42, clipCount: 1 });
+  });
+  it("keeps a shorter length the user chose", () => {
+    expect(fitRunToSource(42, run(5, 30))).toMatchObject({ minDuration: 29, maxDuration: 30, clipCount: 1 });
+  });
+  it("leaves a video of a minute or more alone", () => {
+    expect(fitRunToSource(60, run(15, 60))).toEqual(run(15, 60));
+  });
+});
+
+describe("makesOneClip", () => {
+  it("is true from 15 seconds up to a minute", () => {
+    expect([14, 15, 42, 59.9, 60, null].map(makesOneClip)).toEqual([false, true, true, true, false, false]);
   });
 });

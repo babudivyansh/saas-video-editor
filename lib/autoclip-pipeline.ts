@@ -4,6 +4,7 @@
 // lib/editor/render-job.ts + app/api/editor/render/route.ts. Each route file
 // owns its own `createRenderQueue(...)` call.
 
+import { MIN_SOURCE_SEC, fitRunToSource } from "@/lib/autoclip-source";
 import type { ReframeAspect } from "@/lib/reframe";
 import { Prisma, type Clip } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -1104,11 +1105,13 @@ export interface PickPayload {
   zoomStyle?: ZoomStyle;
   /** The price the person approved beforehand; the run may not take more. */
   quote?: RunQuote;
+  /** Public API runs: keep the settings as asked, even for a short source. */
+  exact?: boolean;
 }
 
 export async function pickJob(payload: PickPayload, ctx: JobContext = SINGLE_ATTEMPT): Promise<void> {
   const {
-    projectId, minDuration, maxDuration, clipCount, aspectRatio, instructions, captionStyleIndex,
+    projectId, aspectRatio, instructions, captionStyleIndex,
     templateId = null,
     reframingPreset = "balanced", removeSilence = false, silenceThresholdMs = 400, removeFillers = false,
     smartAutoReframe = true, zoomStrength = "medium", speakerMode = "auto", smoothness = 50, trackingSpeed = 50,
@@ -1198,10 +1201,15 @@ export async function pickJob(payload: PickPayload, ctx: JobContext = SINGLE_ATT
     }
 
     const durationSec = probe.durationSec;
-    if (durationSec < minDuration) {
+    // A source under a minute makes one clip, so a "60s+" pick or a 42-second
+    // phone video isn't refused for being shorter than the clip length. The
+    // half second is slack: browsers and ffmpeg disagree by a few frames.
+    const shortest = payload.exact ? payload.minDuration : Math.min(payload.minDuration, MIN_SOURCE_SEC) - 0.5;
+    const { minDuration, maxDuration, clipCount } = payload.exact ? payload : fitRunToSource(durationSec, payload);
+    if (durationSec < shortest) {
       // Genuinely too short: the video will still be so on attempt 2 and 3,
       // and each retry re-downloads the whole source to find that out.
-      throw new NonRetryableError(`Video is too short (${durationSec.toFixed(1)}s) for the requested clip duration (min ${minDuration}s)`, { expected: true });
+      throw new NonRetryableError(`Video is too short (${durationSec.toFixed(1)}s) for the requested clip duration (min ${Math.ceil(shortest)}s)`, { expected: true });
     }
     // Tiered source-length cap (cost ceiling per job + upgrade trigger).
     {

@@ -45,8 +45,8 @@ export const clipGta6Streams: BlogPost = {
     {
       type: "callout",
       tone: "tip",
-      title: "Twitch clips are too short to start from",
-      text: "AutoClip needs at least a minute of footage, and a Twitch clip is shorter than that. Start from the full VOD or a highlight instead, and let AutoClip find the clips inside it.",
+      title: "Start from the VOD, not a Twitch clip",
+      text: "A Twitch clip is under a minute, so AutoClip turns it into one finished vertical clip. For several clips, start from the full VOD or a highlight and let AutoClip find the best moments inside it.",
     },
     {
       heading: "Settings that work for gameplay",

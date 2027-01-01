@@ -17,6 +17,7 @@ const USER = {
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
 const FIXTURE_61S = path.join(__dirname, "fixtures", "sixty-one-seconds.mp4");
 const DEMO_30S = path.join(__dirname, "..", "public", "demo-video.mp4");
+const FIXTURE_8S = path.join(__dirname, "fixtures", "eight-seconds.mp4");
 
 const ASSET = {
   id: "asset-1", name: "Podcast episode 12.mp4", url: "/demo-video.mp4", thumbnailUrl: "/hero/thumb-1.jpg",
@@ -113,14 +114,24 @@ test("Upload uploads on Home with a progress bar, then one click starts the run"
   expect((calls.generate[0] as { captionTemplateId: string | null }).captionTemplateId).not.toBeNull();
 });
 
-test("a video under a minute is refused before it uploads", async ({ page, baseURL }) => {
+test("a video under 15 seconds is refused before it uploads, and points at Caption Studio", async ({ page, baseURL }) => {
   await setup(page, baseURL);
   let uploads = 0;
   await page.route("**/api/upload", (r) => { uploads++; return r.fulfill(json({}, 500)); });
   await page.goto("/dashboard");
-  await pickFile(page, DEMO_30S);
-  await expect(page.getByRole("alert").filter({ hasText: /under a minute/ })).toBeVisible();
+  await pickFile(page, FIXTURE_8S);
+  await expect(page.getByRole("alert").filter({ hasText: /under 15 seconds/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open Caption Studio" })).toHaveAttribute("href", "/dashboard/captions");
   expect(uploads).toBe(0);
+});
+
+test("a 30-second video uploads and promises one clip", async ({ page, baseURL }) => {
+  await setup(page, baseURL);
+  await page.route("**/api/upload", () => new Promise(() => { /* never answers */ }));
+  await page.goto("/dashboard");
+  await pickFile(page, DEMO_30S);
+  await expect(page.getByRole("status").filter({ hasText: /Uploading \d+%/ })).toBeVisible();
+  await expect(page.getByText(/you’ll get one finished clip/)).toBeVisible();
 });
 
 test("cancelling an upload puts the link box back", async ({ page, baseURL }) => {
@@ -177,8 +188,8 @@ test("on a phone, Upload leads, the link is second, and a refused video is repor
 
   const chooser = page.waitForEvent("filechooser");
   await upload.click();
-  await (await chooser).setFiles(DEMO_30S);
-  await expect(page.getByRole("alert").filter({ hasText: /under a minute/ })).toBeVisible();
+  await (await chooser).setFiles(FIXTURE_8S);
+  await expect(page.getByRole("alert").filter({ hasText: /under 15 seconds/ })).toBeVisible();
   await expect.poll(() => events).toContainEqual({ type: "source_refused", reason: "short", where: "home", sec: expect.any(Number) });
 });
 

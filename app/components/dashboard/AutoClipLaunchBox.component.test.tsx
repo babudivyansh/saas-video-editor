@@ -36,10 +36,10 @@ const PHONE_UPLOAD = { name: "Upload a video from your phone" };
 beforeEach(() => vi.clearAllMocks());
 
 describe("AutoClipLaunchBox on a phone", () => {
-  it("leads with Upload, says the 1-minute minimum up front, and opens the picker", () => {
+  it("leads with Upload, says the 15-second minimum up front, and opens the picker", () => {
     const { container } = show();
     const open = vi.spyOn(container.querySelector<HTMLInputElement>("input[type=file]")!, "click");
-    expect(screen.getByText(/1 minute or longer/)).toBeInTheDocument();
+    expect(screen.getByText(/15 seconds or longer/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", PHONE_UPLOAD));
     expect(open).toHaveBeenCalledOnce();
     expect(trackEvent).toHaveBeenCalledWith("launch_upload_tapped");

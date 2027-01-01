@@ -31,13 +31,15 @@ describe("UrlImportField", () => {
     expect(screen.getByRole("button", { name: "Use this video" })).toBeTruthy();
   });
 
-  // Twitch clips are always under AutoClip's 1-minute minimum; they used to
-  // pass the probe and fail only once the run had started.
-  it("refuses a clip under a minute before it is imported", async () => {
-    probeReturns({ title: "CUUUT", durationSec: 30, isLive: false });
+  it("refuses a clip under 15 seconds before it is imported, and takes a 30-second one", async () => {
+    probeReturns({ title: "CUUUT", durationSec: 8, isLive: false });
     await checkLink("https://clips.twitch.tv/BadCoweringGoshawkHeyGuys");
-    expect(await screen.findByText(/under a minute/)).toBeTruthy();
+    expect(await screen.findByText(/under 15 seconds/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Use this video" })).toBeNull();
+
+    probeReturns({ title: "CUUUT", durationSec: 30, isLive: false });
+    await userEvent.click(screen.getByRole("button", { name: "Check" }));
+    expect(await screen.findByRole("button", { name: "Use this video" })).toBeTruthy();
   });
 
   it("refuses a stream longer than the plan allows, naming the plan", async () => {
