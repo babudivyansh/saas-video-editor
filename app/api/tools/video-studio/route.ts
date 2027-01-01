@@ -15,6 +15,8 @@ import { MAX_CLIPS_PER_REQUEST, RUNNING_CLIPS_BY_TIER, priceClip } from "@/lib/v
 import { createClips, startQueued } from "@/lib/video-studio/jobs";
 import { clipView } from "@/lib/video-studio/view";
 import { fail, studioUser } from "@/lib/video-studio/request";
+import { getAuthUser } from "@/lib/auth";
+import { getVideoStudioConfig } from "@/lib/video-studio/rollout";
 
 // Video Studio. GET: what this user can make and at what price. POST: check,
 // charge and queue 1 to 4 clips. Progress is ./jobs, earlier clips ./history.
@@ -24,7 +26,9 @@ export const maxDuration = 60;
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 
 async function handleGET(req: NextRequest) {
-  const user = await studioUser(req);
+  // Once it's open to everyone, a visitor can look around before signing up.
+  const visitor = !(await getAuthUser(req)) && (await getVideoStudioConfig()).stage === "all";
+  const user = visitor ? { tier: "free" as const } : await studioUser(req);
   if (user instanceof NextResponse) return user;
   const overrides = await getModelOverrides();
   return NextResponse.json({

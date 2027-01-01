@@ -6,6 +6,7 @@ import { getAuthUser } from "@/lib/auth";
 import { generateWithOverloadFallback, isGeminiOverloaded, isTimeout } from "@/lib/gemini-overload";
 import { AI_PRIMARY_MODEL, AI_FALLBACK_MODEL } from "@/lib/autoclip-ai/gemini";
 import { logger } from "@/lib/logger";
+import { MAX_PROMPT_CHARS as MAX_VIDEO_PROMPT_CHARS } from "@/lib/video-studio/settings";
 import { geminiText, GeminiBlockedError, GEMINI_BLOCKED_MESSAGE } from "@/lib/gemini-text";
 
 // An image prompt, not an essay. Without a cap this was a free, general-purpose
@@ -27,22 +28,26 @@ async function handlePOST(req: NextRequest) {
   }
 
   let prompt = "";
+  let video = false;
   try {
     const body = await req.json();
     prompt = (body.prompt ?? "").trim();
+    video = body.kind === "video";
   } catch {
     return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
   }
 
   if (!prompt) return NextResponse.json({ error: "Prompt is required" }, { status: 400 });
-  if (prompt.length > MAX_PROMPT_CHARS) {
-    return NextResponse.json({ error: `Keep the prompt under ${MAX_PROMPT_CHARS} characters` }, { status: 400 });
+  const maxChars = video ? MAX_VIDEO_PROMPT_CHARS : MAX_PROMPT_CHARS;
+  if (prompt.length > maxChars) {
+    return NextResponse.json({ error: `Keep the prompt under ${maxChars} characters` }, { status: 400 });
   }
 
   const genAI = new GoogleGenerativeAI(env.GEMINI_API_KEY);
 
-  const instruction =
-    `You are an expert AI image prompt engineer. Rewrite the following image prompt to be more detailed, vivid, and descriptive. Add specific details about lighting, style, atmosphere, colors, and composition. Keep the core subject and intent identical. Return ONLY the enhanced prompt text — no explanations, no quotes, no prefixes.\n\nOriginal prompt: ${prompt}`;
+  const instruction = video
+    ? `You write prompts for AI video models. Rewrite the request below as one clear English prompt for a single short shot, at most 90 words. Say who or what is in it, the action, the place, the light, the camera movement and the sounds. Keep the subject and intent identical, and keep any quoted speech exactly as written, in its own language. Don't add real people's names, brands, on-screen text or extra scenes. Return ONLY the prompt.\n\nRequest: ${prompt}`
+    : `You are an expert AI image prompt engineer. Rewrite the following image prompt to be more detailed, vivid, and descriptive. Add specific details about lighting, style, atmosphere, colors, and composition. Keep the core subject and intent identical. Return ONLY the enhanced prompt text — no explanations, no quotes, no prefixes.\n\nOriginal prompt: ${prompt}`;
   // No try/catch here used to mean a blocked prompt or a Gemini timeout was an
   // unhandled 500 (CLIPIRO-WEB-13).
   try {
@@ -60,7 +65,7 @@ async function handlePOST(req: NextRequest) {
     });
     const enhanced = geminiText(result).trim();
     if (!enhanced) throw new Error("empty response");
-    return NextResponse.json({ prompt: enhanced });
+    return NextResponse.json({ prompt: video ? enhanced.slice(0, maxChars) : enhanced });
   } catch (err) {
     if (err instanceof GeminiBlockedError) {
       logger.warn("enhance-prompt", "blocked by Gemini", { reason: err.reason });

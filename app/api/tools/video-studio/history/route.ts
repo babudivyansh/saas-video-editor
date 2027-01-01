@@ -20,6 +20,8 @@ async function handleGET(req: NextRequest) {
       userId: user.userId,
       OR: [
         { status: { in: ACTIVE_STATUSES } },
+        // A clip that failed while the page was closed still says so, for a day.
+        { status: { in: ["failed", "withheld"] }, createdAt: { gt: new Date(Date.now() - 86_400_000) } },
         // Deleting the clip from Assets takes it out of history too. Over the
         // storage limit there is no Asset, and history is where it lives.
         { status: "done", OR: [{ inLibrary: false }, { outputAsset: { archivedAt: null } }] },

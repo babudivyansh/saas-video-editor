@@ -22,8 +22,8 @@ vi.mock("@google/generative-ai", () => ({
 }));
 
 const { POST } = await import("./route");
-const req = (prompt: string) =>
-  new NextRequest("http://localhost/api/tools/enhance-prompt", { method: "POST", body: JSON.stringify({ prompt }) });
+const req = (prompt: string, kind?: string) =>
+  new NextRequest("http://localhost/api/tools/enhance-prompt", { method: "POST", body: JSON.stringify({ prompt, kind }) });
 
 beforeEach(() => {
   generateContent.mockReset();
@@ -31,6 +31,14 @@ beforeEach(() => {
 });
 
 describe("POST /api/tools/enhance-prompt", () => {
+  it("writes a video prompt, with Video Studio's longer limit, when asked for one", async () => {
+    generateContent.mockResolvedValue({ response: { text: () => "a cat surfing, slow push in" } });
+    const long = "a cat ".repeat(250);
+    expect((await POST(req(long))).status).toBe(400);
+    expect(await (await POST(req(long, "video"))).json()).toEqual({ prompt: "a cat surfing, slow push in" });
+    expect(generateContent.mock.calls[0][0]).toMatch(/AI video models/);
+  });
+
   it("returns the enhanced prompt", async () => {
     generateContent.mockResolvedValue({ response: { text: () => "  a cat, golden hour  " } });
     const res = await POST(req("a cat"));

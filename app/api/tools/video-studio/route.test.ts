@@ -49,10 +49,13 @@ describe("who can use it", () => {
     state.tier = "creator";
     expect((await call()).status).toBe(404);
   });
-  it("needs a sign-in", async () => {
+  it("lets a visitor look, but not create, once it's open to everyone", async () => {
     state.user = null;
+    const look = () => (GET as (r: NextRequest) => Promise<Response>)(new NextRequest("http://localhost/x"));
     expect((await call()).status).toBe(401);
-    expect((await (GET as (r: NextRequest) => Promise<Response>)(new NextRequest("http://localhost/x"))).status).toBe(401);
+    expect(await (await look()).json()).toMatchObject({ tier: "free" });
+    stage("pro");
+    expect((await look()).status).toBe(401);
   });
 });
 
