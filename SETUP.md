@@ -188,6 +188,11 @@ stopped.
 # POST /api/admin/ops/run-dub-sweep (admin-authenticated).
 */2 * * * * curl -s -H "Authorization: Bearer $CRON_SECRET" https://clipiro.com/api/cron/dub-sweep
 
+# Video Studio sweep — checks running AI video clips with the provider, starts
+# waiting ones, saves finished ones, and refunds failures. This is what finishes
+# a clip after its maker closes the page (lib/video-studio/jobs.ts).
+* * * * * curl -s -H "Authorization: Bearer $CRON_SECRET" https://clipiro.com/api/cron/video-studio-sweep
+
 # Scheduled clip publishing — fires posts whose ClipPublish.scheduledFor has
 # arrived. A schedule is only as precise as its polling interval, hence 10
 # minutes.
