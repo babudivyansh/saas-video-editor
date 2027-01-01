@@ -4,6 +4,9 @@ import { IMAGE_MODELS } from "@/lib/models/imageModels";
 import { EDIT_MODELS, PHOTO_EDIT_STARTING_CREDIT_COST } from "@/lib/models/editModels";
 import { AUTOCLIP_PRICING_DEFAULTS } from "@/lib/autoclip-pricing";
 import { AUDIO_RATE_LABEL } from "@/lib/audio-pricing";
+import { VIDEO_MODELS } from "@/lib/models/videoModels";
+import { VIDEO_STUDIO_LIVE } from "@/lib/video-studio/launch";
+import { priceClip } from "@/lib/video-studio/pricing";
 import { memoFor } from "@/lib/memo";
 import { SUBTITLE_REMOVER_CREDIT_RANGE } from "@/lib/subtitle-remover-pricing";
 
@@ -17,6 +20,7 @@ const LABELS: Record<string, string> = {
   "brainstormer": "AI Brainstormer",
   "cut-and-crop": "Cut & Crop",
   "subtitle-remover": "Subtitle Remover",
+  ...(VIDEO_STUDIO_LIVE ? { "video-studio": "Video Studio (AI video)" } : {}),
   "image-generator": "AI Image Generator",
   "voiceover": "AI Voiceover",
   "vocal-remover": "Vocal Remover",
@@ -48,7 +52,11 @@ const MINUTE_BILLED: Record<string, string> = {
 
 // Priced by length in credits since 2026-09-26 (lib/audio-pricing.ts): a flat
 // number would be wrong for every file but one, so these show their rate.
-const RATE_LABELS: Record<string, string> = { ...AUDIO_RATE_LABEL };
+const VIDEO_CREDITS = VIDEO_MODELS.flatMap((m) => m.qualities.map((q) => priceClip({ modelId: m.id, quality: q.id, seconds: 5 })!.credits));
+const RATE_LABELS: Record<string, string> = {
+  ...AUDIO_RATE_LABEL,
+  "video-studio": `${Math.min(...VIDEO_CREDITS)} to ${Math.max(...VIDEO_CREDITS)} credits for 5 seconds`,
+};
 
 const RANGES: Record<string, { min: number; max: number }> = {
   "image-generator": { min: Math.min(...IMAGE_COSTS), max: Math.max(...IMAGE_COSTS) },

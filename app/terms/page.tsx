@@ -99,6 +99,7 @@ const doc: LegalDoc = {
             <li>AI script generation powered by Google Gemini</li>
             <li>AI voiceover synthesis via ElevenLabs</li>
             <li>AI photo editing of images you upload, via Google Gemini and models hosted by fal.ai</li>
+            <li>AI video generation from your words, pictures or facts, via models hosted by fal.ai</li>
             <li>Karaoke-style caption generation with word-level timing</li>
             <li>Background music and visual selection</li>
             <li>Video rendering and export in 9:16 vertical format</li>
@@ -241,12 +242,25 @@ const doc: LegalDoc = {
       id: "ai-disclaimer",
       title: "AI-Generated Content Disclaimer",
       body: (
+        <>
         <p>
           Clipiro uses artificial intelligence to generate scripts, voiceovers, and video content. AI-generated content
           may occasionally be inaccurate, incomplete, or inappropriate. You are solely responsible for reviewing
           generated content before publishing it. Clipiro does not guarantee the accuracy, completeness, suitability,
           or factual correctness of any AI-generated output.
         </p>
+        <p>
+          Videos made in Video Studio carry a visible &ldquo;AI-generated&rdquo; label and a note in the file. Do not
+          remove them, and tell viewers a video is AI-made where the law or a platform asks you to. Do not use Video
+          Studio to make a real person appear to say or do something they did not, to pass off AI pictures as footage of a
+          real event, or to imitate a news organisation. For news videos, you confirm that the script is accurate and that
+          you may use the facts and pictures in it.
+        </p>
+        <p>
+          Credits for a clip are taken when you start it and returned automatically if it fails, is refused by the model,
+          or is withheld by our safety checks. A clip that was made but isn&apos;t what you hoped for is not refunded.
+        </p>
+        </>
       ),
     },
     {
@@ -254,8 +268,8 @@ const doc: LegalDoc = {
       title: "Third-Party Services",
       body: (
         <p>
-          The Service integrates with third-party providers including Google (Gemini AI), ElevenLabs, AWS, and
-          Razorpay. Your use of these integrated services is also subject to their respective terms and privacy
+          The Service integrates with third-party providers including Google (Gemini AI), ElevenLabs, fal.ai, AWS,
+          and Razorpay. Your use of these integrated services is also subject to their respective terms and privacy
           policies. We are not responsible for the availability, accuracy, or practices of third-party services.
         </p>
       ),

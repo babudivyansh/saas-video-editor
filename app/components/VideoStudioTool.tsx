@@ -17,6 +17,8 @@ import { Checkbox } from "@/app/components/ui/Checkbox";
 import { useToast } from "@/app/components/ui/Toast";
 import { LongVideo } from "@/app/components/video-studio/LongVideo";
 import { NewsVideo } from "@/app/components/video-studio/NewsVideo";
+import { trackFunnel } from "@/app/components/billing/trackFunnel";
+import { blockedDetail, type VideoStudioEventMeta } from "@/lib/video-studio/events";
 import { ModelPicker } from "@/app/components/video-studio/ModelPicker";
 import { isActive, useVideoClips } from "@/app/components/video-studio/useVideoClips";
 import { downloadFile } from "@/lib/download-file";
@@ -115,6 +117,7 @@ export default function VideoStudioTool() {
   const studio = useVideoClips({ token, signedIn: !!user, onSettled });
   const { api } = studio;
 
+  const track = useCallback((action: VideoStudioEventMeta["action"], detail?: VideoStudioEventMeta["detail"]) => trackFunnel({ type: "video_studio", action, mode: "clip", detail }), []);
   const loadInfo = useCallback(async () => {
     setBlocked(null);
     try {
@@ -122,7 +125,9 @@ export default function VideoStudioTool() {
       if (r.status === 404) { setBlocked("hidden"); return; }
       if (!r.ok) throw new Error();
       setInfo(r.data as unknown as StudioInfo);
+      if (user) track("opened");
     } catch { setBlocked("error"); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only whether someone is signed in matters, and that reruns it below
   }, [api]);
   useEffect(() => { if (!isLoading) void loadInfo(); }, [isLoading, user?.id, loadInfo]);
 
@@ -188,7 +193,7 @@ export default function VideoStudioTool() {
     if (!form.prompt.trim()) { setError({ text: "Describe your video first." }); promptRef.current?.focus(); return; }
     if (!user) { signIn(); return; }
     if (form.start && !consent) { setError({ text: "Tick the box under your picture first." }); consentRef.current?.scrollIntoView({ block: "center" }); return; }
-    if (short) { setError({ text: `You need ${total} credits and have ${balance}.`, short: true }); return; }
+    if (short) { track("blocked", "credits"); setError({ text: `You need ${total} credits and have ${balance}.`, short: true }); return; }
     const settings = JSON.stringify({ modelId: form.modelId, prompt: form.prompt.trim(), seconds: form.seconds, quality: form.quality, aspect: shapeFromImage ? undefined : form.aspect, sound: form.sound, count: form.count, startAssetId: form.start?.id, endAssetId: form.end?.id, imageConsent: form.start ? true : undefined, expectedCredits: total });
     if (attempt.current?.body !== settings) attempt.current = { key: newKey(), body: settings };
     setSubmitting(true);
@@ -209,6 +214,7 @@ export default function VideoStudioTool() {
       }
       const code = r.data.code;
       if (r.status === 401) { signIn(); return; }
+      if (code !== "price_changed") track("blocked", blockedDetail(code));
       if (code === "plan_required") openPlans();
       if (code === "price_changed" || code === "model_off") void loadInfo();
       if (code === "insufficient_credits") void refreshUser();
@@ -249,7 +255,9 @@ export default function VideoStudioTool() {
 
   async function openEditor(clip: ClipView) {
     const r = await act(clip, "to-editor", "The editor didn't open.");
-    if (r) router.push(`/dashboard/editor?projectId=${r.editorProjectId as string}`);
+    if (!r) return;
+    track("used", "editor");
+    router.push(`/dashboard/editor?projectId=${r.editorProjectId as string}`);
   }
 
   async function addCaptions(clip: ClipView) {
@@ -260,6 +268,7 @@ export default function VideoStudioTool() {
       const res = await create("original");
       const data = await res.json().catch(() => ({})) as { projectId?: string; error?: string };
       if (!res.ok || !data.projectId) throw new Error(data.error);
+      track("used", "captions");
       router.push(`/dashboard/captions/${data.projectId}?step=edit`);
     } catch (e) { setError({ text: (e instanceof Error && e.message) || "Captions didn't open. Try again." }); } finally { setBusyClip(null); }
   }
@@ -299,6 +308,7 @@ export default function VideoStudioTool() {
   }
 
   async function runAgain(clip: ClipView) {
+    track("used", "again");
     const s = clip.settings;
     const image = async (id: string | null) => {
       if (!id) return null;
@@ -471,7 +481,7 @@ export default function VideoStudioTool() {
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-3" aria-label="Your clips">
         {studio.clips.map((c) => (
           <ClipCard key={c.id} clip={c} busy={busyClip === c.id} onCancel={() => void cancel(c)} onRunAgain={() => void runAgain(c)}
-                    onDownload={() => downloadFile(c.url!, `clipiro-${c.id.slice(-6)}.mp4`)}
+                    onDownload={() => { track("used", "download"); downloadFile(c.url!, `clipiro-${c.id.slice(-6)}.mp4`); }}
                     onDelete={() => (c.stage === "done" ? setDeleting(c) : void dismiss(c))}
                     onCaptions={() => void addCaptions(c)} onEditor={() => void openEditor(c)} onLastFrame={() => void startFromLastFrame(c)}
                     onFinish={() => setFinishing(c)} onReport={() => setReporting(c)} finishCredits={finishPrice(c)} />

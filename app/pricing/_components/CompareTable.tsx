@@ -12,6 +12,10 @@ import {
 import { TOOL_COSTS } from "@/lib/tool-costs";
 import { CAPTION_TEMPLATES, templateTierAllowed } from "@clipiro/shared/caption-templates";
 import { EDIT_MODELS } from "@/lib/models/editModels";
+import { VIDEO_MODELS } from "@/lib/models/videoModels";
+import { VIDEO_STUDIO_LIVE } from "@/lib/video-studio/launch";
+import { NEWS_TIER } from "@/lib/video-studio/news";
+import { WAY_TIER } from "@/lib/video-studio/project";
 import { IMAGE_MODELS } from "@/lib/models/imageModels";
 import type { DbPlan } from "./types";
 
@@ -76,6 +80,12 @@ function buildGroups(subs: DbPlan[], term: number): { core: Group; more: Group[]
     {
       title: "AI tools",
       rows: [
+        ...(VIDEO_STUDIO_LIVE ? [
+          { label: "Video Studio models", cells: byTier(t => String(VIDEO_MODELS.filter(m => m.allowedTiers.includes(t)).length)) },
+          { label: "30 and 45-second AI videos", cells: byTier(t => tierAtLeast(t, WAY_TIER.joined)) },
+          { label: "News videos (Hindi and English)", cells: byTier(t => tierAtLeast(t, NEWS_TIER)) },
+          { label: "One continuous 45-second shot", cells: byTier(t => tierAtLeast(t, WAY_TIER.continuous)) },
+        ] : []),
         { label: "AI Voiceover", cells: tool("voiceover") },
         { label: "AI Image Generator", cells: anyModel(IMAGE_MODELS) },
         { label: `Premium image models (${PREMIUM_IMAGE.map(m => m.displayName).join(", ")})`, cells: anyModel(PREMIUM_IMAGE) },

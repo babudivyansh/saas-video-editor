@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/app/components/AuthContext";
 import { useOpenPlans } from "@/app/components/billing/BillingOverlayContext";
+import { trackFunnel } from "@/app/components/billing/trackFunnel";
+import { blockedDetail } from "@/lib/video-studio/events";
 import { useStepHistory } from "@/app/hooks/useStepHistory";
 import type { ProjectView } from "@/lib/video-studio/projects";
 import { isBusy, useLongVideo, type StudioApi } from "./useLongVideo";
@@ -77,7 +79,9 @@ export function useProjectActions({ api, type, param }: {
     close();
   });
 
+  const mode = type === "news" ? "news" as const : "long" as const;
   function refused(data: Record<string, unknown>, fallback: string) {
+    if (data.code && data.code !== "price_changed") trackFunnel({ type: "video_studio", action: "blocked", mode, detail: blockedDetail(data.code) });
     if (data.code === "plan_required") openPlans();
     if (data.code === "insufficient_credits") void refreshUser();
     setError((data.error as string) || fallback);
@@ -144,12 +148,14 @@ export function useProjectActions({ api, type, param }: {
     if (where === "editor") {
       const r = await api(`/projects/${project.id}/to-editor`, { method: "POST" });
       if (!r.ok) { refused(r.data, "It didn't open. Try again."); return; }
+      trackFunnel({ type: "video_studio", action: "used", mode, detail: "editor" });
       router.push(`/dashboard/editor?projectId=${r.data.editorProjectId as string}`);
       return;
     }
     const res = await fetch("/api/captions/projects", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ assetId: project.result!.assetId, aspect: "original", durationSec: project.targetSeconds }) });
     const data = await res.json().catch(() => ({})) as { projectId?: string; error?: string };
     if (!res.ok || !data.projectId) { setError(data.error || "It didn't open. Try again."); return; }
+    trackFunnel({ type: "video_studio", action: "used", mode, detail: "captions" });
     router.push(`/dashboard/captions/${data.projectId}?step=edit`);
   });
 

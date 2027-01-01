@@ -1,9 +1,12 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { ALL_TOOLS } from "@/app/components/featureLinks";
+import { ALL_TOOLS as LISTED, VIDEO_STUDIO_TOOL } from "@/app/components/featureLinks";
 import { TOOL_CONTENT } from "./content";
 import { TOOL_IMAGES } from "./toolImages";
+
+// Video Studio's copy is checked before its page goes public, not after.
+const ALL_TOOLS = LISTED.includes(VIDEO_STUDIO_TOOL) ? LISTED : [...LISTED, VIDEO_STUDIO_TOOL];
 
 describe("tool marketing content", () => {
   it("has an entry for every tool", () => {

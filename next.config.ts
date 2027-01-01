@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { VIDEO_STUDIO_LIVE } from "./lib/video-studio/launch";
 import { withSentryConfig } from "@sentry/nextjs/config";
 import createNextIntlPlugin from "next-intl/plugin";
 
@@ -187,8 +188,10 @@ const nextConfig: NextConfig = {
       { source: "/signup", destination: "/register", permanent: true },
       // The AI video generator was removed (2026-09-27). Its public page was
       // indexed and its dashboard route was linked from emails and quests.
-      { source: "/tools/ai-video-generator", destination: "/tools", permanent: true },
-      { source: "/dashboard/tools/video-generator", destination: "/dashboard/tools", permanent: true },
+      // Its address is Video Studio's public page from launch, so the redirect
+      // until then is temporary: browsers keep a permanent one for good.
+      ...(VIDEO_STUDIO_LIVE ? [] : [{ source: "/tools/ai-video-generator", destination: "/tools", permanent: false }]),
+      { source: "/dashboard/tools/video-generator", destination: VIDEO_STUDIO_LIVE ? "/dashboard/tools/video-studio" : "/dashboard/tools", permanent: false },
       // The six create products were removed (2026-09-10) and the old
       // script → voice → compile wizard at /editor went with the 2026-09-29
       // audit. Old bookmarks, emails and quests land somewhere real instead

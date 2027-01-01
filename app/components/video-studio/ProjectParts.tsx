@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { StageEmpty } from "@/app/components/tools/ToolWorkspace";
 import { ConfirmDialog } from "@/app/components/ui/ConfirmDialog";
+import { trackFunnel } from "@/app/components/billing/trackFunnel";
 import { downloadFile } from "@/lib/download-file";
 import type { ProjectView } from "@/lib/video-studio/projects";
 import { cardButton } from "./ClipCard";
@@ -56,7 +57,7 @@ export function FinishedVideo({ project, editorLabel, working, onOpenIn, caption
     <section aria-label="Finished video" className="flex flex-col items-center gap-3 rounded-xl border border-primary/40 bg-surface-1 p-4">
       <video key={`${project.id}-${result.assetId}`} src={result.url} controls playsInline preload="metadata" aria-label={`Finished video: ${project.title}`} className="max-h-[60vh] w-auto max-w-full rounded-lg bg-black" style={{ aspectRatio: `${w} / ${h}` }} />
       <div className="flex flex-wrap justify-center gap-1.5">
-        <button type="button" className={cardButton} onClick={() => downloadFile(result.url, `clipiro-video-${project.id.slice(-6)}.mp4`)}>Download</button>
+        <button type="button" className={cardButton} onClick={() => { trackFunnel({ type: "video_studio", action: "used", mode: project.type === "news" ? "news" : "long", detail: "download" }); downloadFile(result.url, `clipiro-video-${project.id.slice(-6)}.mp4`); }}>Download</button>
         {captions && result.assetId && <button type="button" className={cardButton} disabled={working} onClick={() => onOpenIn("captions")}>Add captions</button>}
         {result.assetId && <button type="button" className={cardButton} disabled={working} onClick={() => onOpenIn("editor")}>{editorLabel}</button>}
         {children}

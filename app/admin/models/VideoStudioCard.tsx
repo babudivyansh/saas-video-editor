@@ -11,6 +11,7 @@ import { useToast } from "@/app/components/ui/Toast";
 import { ErrorCard } from "../dashboard/ui";
 import type { VideoStudioConfig } from "@/lib/video-studio/rollout";
 import type { ModelReport } from "@/lib/video-studio/report";
+import type { StudioUsage } from "@/lib/video-studio/usage";
 import type { RolloutStage } from "@/lib/video-studio/stages";
 
 const STAGES: [RolloutStage, string][] = [["off", "Off"], ["admins", "Admins only"], ["pro", "Pro and Agency"], ["all", "Everyone"]];
@@ -26,7 +27,7 @@ export function VideoStudioCard({ headers }: { headers: () => Record<string, str
     queryFn: async () => {
       const res = await fetch("/api/admin/video-studio", { headers: headers() });
       if (!res.ok) throw new Error("Failed to load Video Studio");
-      return (await res.json()) as { config: VideoStudioConfig; spentUsd: number; days: number; report: ModelReport[]; now: number };
+      return (await res.json()) as { config: VideoStudioConfig; spentUsd: number; days: number; report: ModelReport[]; usage: StudioUsage; now: number };
     },
   });
   const save = useMutation({
@@ -40,7 +41,7 @@ export function VideoStudioCard({ headers }: { headers: () => Record<string, str
 
   if (isError) return <ErrorCard onRetry={refetch} />;
   if (!data) return null;
-  const { config, spentUsd, report } = data;
+  const { config, spentUsd, report, usage } = data;
   const capValue = Number(cap);
 
   return (
@@ -96,6 +97,11 @@ export function VideoStudioCard({ headers }: { headers: () => Record<string, str
           </tbody>
         </table>
       </div>
+      <dl className="flex flex-wrap gap-x-8 gap-y-3 border-t border-line px-6 py-4 text-sm">
+        {([["People who opened it", usage.opened], ["Made a clip", usage.makers], ["Stopped by credits or plan", usage.hitPaywall], ["Paid within a day of that", usage.paidAfter], ...usage.counts.slice(0, 8).map((c) => [`${c.action === "used" ? "Used" : "Blocked"}: ${(c.detail ?? "other").replace("_", " ")}`, c.count])] as [string, number][]).map(([k, v]) => (
+          <div key={k}><dt className="text-xs text-fg-subtle">{k}</dt><dd className="font-semibold tabular-nums text-fg">{v}</dd></div>
+        ))}
+      </dl>
       <p className="px-6 py-3 text-xs text-fg-subtle">fal cost is our estimate and includes failed clips that reached fal. Margin values credits at the lowest price anyone pays for them.</p>
     </Card>
   );

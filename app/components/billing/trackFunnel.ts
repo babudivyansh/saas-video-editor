@@ -9,12 +9,14 @@ import { clientAuthToken } from "@/lib/client-session";
 import type { UpgradePlacement } from "@/lib/conversion";
 import type { SourceRefusal } from "@/lib/autoclip-source";
 import type { SourceRefusedMeta } from "@/lib/user-events";
+import type { VideoStudioEventMeta } from "@/lib/video-studio/events";
 
 export type FunnelEvent =
   | { type: "upgrade_prompt"; placement: UpgradePlacement; action: "shown" | "clicked"; offer?: "trial" | "pack" | "plans" }
   | { type: "plans_viewed"; placement: UpgradePlacement }
   | { type: "checkout"; stage: "dismissed" | "failed"; plan: string; placement: UpgradePlacement; trial?: boolean; reason?: string }
-  | { type: "source_refused"; reason: SourceRefusal; where: SourceRefusedMeta["where"]; sec?: number };
+  | { type: "source_refused"; reason: SourceRefusal; where: SourceRefusedMeta["where"]; sec?: number }
+  | ({ type: "video_studio" } & VideoStudioEventMeta);
 
 export function trackFunnel(event: FunnelEvent): void {
   if (typeof window === "undefined") return;

@@ -319,6 +319,24 @@ const PRIMARY: Record<string, ReactNode> = {
 
   // One vertical frame split into two stacked panes with a caption strip.
 
+  // A prompt bar feeding three frames of different shapes, the middle one playing.
+  "ai-video-generator": (
+    <g>
+      <Panel x={230} y={44} w={500} h={56} r={28} fill={FAINT} />
+      <circle cx={264} cy={72} r={10} fill={BRAND} />
+      <Panel x={290} y={66} w={300} h={12} r={6} fill={SOFT} />
+      <path d="M480 104 v26 M468 120 l12 12 l12 -12" fill="none" stroke={INK} strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" />
+      <Panel x={110} y={176} w={260} h={146} r={16} fill={FAINT} />
+      <PlayMark cx={240} cy={249} r={24} />
+      <Panel x={414} y={146} w={132} h={208} r={16} />
+      <PlayMark cx={480} cy={250} r={30} />
+      <rect x={430} y={330} width={100} height={6} rx={3} fill={SOFT} />
+      <rect x={430} y={330} width={46} height={6} rx={3} fill={BRAND} />
+      <Panel x={590} y={156} w={186} h={186} r={16} fill={FAINT} />
+      <PlayMark cx={683} cy={249} r={24} />
+    </g>
+  ),
+
   // A prompt bar resolving into a row of generated frames.
   "ai-image-generator": (
     <g>
@@ -566,6 +584,7 @@ const SECONDARY: Record<string, ReactNode> = {
       ))}
     </g>
   ),
+  "ai-video-generator": <StepStrip scenes={[PromptScene, SparkleScene, DownloadScene]} />,
   "ai-image-generator": <StepStrip scenes={[PromptScene, SparkleScene, DownloadScene]} />,
   "ai-voiceover": <StepStrip scenes={[ScriptScene, VoicePickScene, DownloadScene]} />,
   "background-remover": <StepStrip scenes={[UploadScene, SparkleScene, DownloadScene]} />,
@@ -580,6 +599,7 @@ const DESCRIPTIONS: Record<string, string> = {
   autopilot: "a raw take with its pauses marked as cuts, turning into one captioned vertical edit",
   "cut-and-crop": "a video frame above a waveform with an in and out selection",
   "caption-studio": "one captioned shot in vertical, square and wide frames, one word highlighted in each",
+  "ai-video-generator": "a prompt box feeding three video frames in wide, vertical and square shapes, one of them playing",
   "ai-image-generator": "a prompt box resolving into a row of generated images",
   "ai-voiceover": "a script feeding a list of voices, one of them playing",
   "ai-face-swap": "a source portrait and a result portrait either side of a swap control",

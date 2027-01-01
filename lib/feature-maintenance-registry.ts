@@ -9,7 +9,7 @@
 // hub and Home render) plus Social Tracker, which is a first-class nav item
 // rather than a "tool". A feature's id is its public slug.
 
-import { ALL_TOOLS, type FeatureLink } from "@/app/components/featureLinks";
+import { ALL_TOOLS, VIDEO_STUDIO_TOOL, type FeatureLink } from "@/app/components/featureLinks";
 
 /** The exact copy users see, on the page and in every refused API call. */
 export const FEATURE_MAINTENANCE_MESSAGE = "Under maintenance. Please check after some time.";
@@ -53,6 +53,7 @@ const API_PATHS: Record<string, string[]> = {
   "cut-and-crop": ["/api/tools/cut-and-crop"],
   "caption-studio": ["/api/captions"],
   "ai-image-generator": ["/api/tools/image-generator"],
+  "ai-video-generator": ["/api/tools/video-studio"],
   "ai-voiceover": ["/api/tools/voiceover", "/api/tools/voice-preview"],
   "ai-face-swap": ["/api/tools/face-swap"],
   "ai-photo-editor": ["/api/tools/photo-edit"],
@@ -104,8 +105,11 @@ function groupFor(tool: FeatureLink): MaintenanceGroup {
 
 const GROUP_ORDER: MaintenanceGroup[] = ["create", "ai", "free", "social"];
 
+// Video Studio can be switched off before its public launch too.
+const TOOLS = ALL_TOOLS.includes(VIDEO_STUDIO_TOOL) ? ALL_TOOLS : [...ALL_TOOLS, VIDEO_STUDIO_TOOL];
+
 export const MAINTENANCE_FEATURES: MaintenanceFeature[] = [
-  ...ALL_TOOLS.map((tool) => ({
+  ...TOOLS.map((tool) => ({
     id: tool.slug,
     label: tool.title,
     group: groupFor(tool),

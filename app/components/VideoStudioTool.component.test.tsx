@@ -23,9 +23,11 @@ const clip = (o: Partial<ClipView> = {}): ClipView => ({
 type Reply = { status?: number; body: object };
 let replies: Record<string, (init?: RequestInit) => Reply>;
 const posts: Record<string, unknown>[] = [];
+/** What the page reported about its own use (trackFunnel). */
+const usage: Record<string, unknown>[] = [];
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
-  vi.clearAllMocks(); posts.length = 0; sessionStorage.clear();
+  vi.clearAllMocks(); posts.length = 0; usage.length = 0; sessionStorage.clear();
   auth.user = { id: "u1", credits: 100 };
   replies = {
     "GET /api/tools/video-studio": () => ({ body: { tier: "free", runningLimit: 1, unavailable: [], headlineCredits: {} } }),
@@ -34,7 +36,7 @@ beforeEach(() => {
   };
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? "GET";
-    if (method === "POST") posts.push(JSON.parse(String(init?.body ?? "{}")));
+    if (method === "POST") (String(url).includes("/api/events/") ? usage : posts).push(JSON.parse(String(init?.body ?? "{}")));
     const r = replies[`${method} ${String(url).split("?")[0]}`]?.(init) ?? { status: 404, body: {} };
     return new Response(JSON.stringify(r.body), { status: r.status ?? 200 });
   }));
@@ -81,6 +83,11 @@ describe("Video Studio page", () => {
     await open();
     write();
     expect(screen.getByText("This needs 6 credits and you have 4.")).toBeTruthy();
+    press(/^Generate · 6 credits/);
+    // Counted, without the words that were typed.
+    expect(usage).toContainEqual({ type: "video_studio", action: "blocked", mode: "clip", detail: "credits" });
+    expect(JSON.stringify(usage)).not.toContain("surfing");
+    expect(posts).toHaveLength(0);
     press(/^Use Grok Imagine 1.5 Lite at 480p/);
     press("Generate · 4 credits");
     await waitFor(() => expect(posts[0]).toMatchObject({ quality: "480p", expectedCredits: 4 }));

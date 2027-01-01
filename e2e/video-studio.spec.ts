@@ -21,6 +21,7 @@ async function open(page: Page, baseURL: string | undefined, history: object[] =
   await page.route("**/api/auth/me", (r) => r.fulfill(json({ user: USER })));
   await page.route("**/api/quests", (r) => r.fulfill(json({ quests: [], earnedXp: 0, totalXp: 0, remaining: 0, level: "Beginner", allComplete: true, newRankRewards: [] })));
   await page.route("**/api/notifications/unread-count", (r) => r.fulfill(json({ count: 0 })));
+  await page.route("**/api/events/funnel", (r) => r.fulfill(json({ ok: true })));
   await page.route("**/api/reviews/prompt-check", (r) => r.fulfill(json({ show: false })));
   await page.route("**/api/tools/video-studio", (r) => {
     if (r.request().method() === "GET") return r.fulfill(json({ tier: "creator", runningLimit: 2, unavailable: [], headlineCredits: {} }));
@@ -189,5 +190,18 @@ for (const width of [1280, 375]) {
     await make.click();
     await expect(page.getByText(/6 shots being made/)).toBeVisible();
     expect(posts[0]).toMatchObject({ approved: true });
+  });
+}
+
+// ── Before the public launch ──
+for (const allowed of [true, false]) {
+  test(`AI Tools ${allowed ? "shows" : "hides"} Video Studio for someone who ${allowed ? "can" : "can't"} use it`, async ({ page, baseURL }) => {
+    await open(page, baseURL);
+    await page.route("**/api/tools/video-studio/access", (r) => r.fulfill(json({ open: allowed })));
+    const asked = page.waitForResponse("**/api/tools/video-studio/access");
+    await page.goto("/dashboard/tools");
+    await asked;
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.locator('a[href="/dashboard/tools/video-studio"]')).toHaveCount(allowed ? 1 : 0);
   });
 }

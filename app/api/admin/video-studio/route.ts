@@ -4,6 +4,7 @@ import { auditAdminAction, auditIp } from "@/lib/admin/audit";
 import { videoStudioConfigSchema } from "@/lib/admin/schemas";
 import { spentTodayUsd } from "@/lib/video-studio/jobs";
 import { videoStudioReport } from "@/lib/video-studio/report";
+import { studioUsage } from "@/lib/video-studio/usage";
 import { getVideoStudioConfig, setVideoStudioConfig } from "@/lib/video-studio/rollout";
 
 // Video Studio controls on /admin/models: who can use it, the day's provider
@@ -11,8 +12,8 @@ import { getVideoStudioConfig, setVideoStudioConfig } from "@/lib/video-studio/r
 const DAYS = 30;
 
 export const GET = withAdmin(async () => {
-  const [config, spentUsd, report] = await Promise.all([getVideoStudioConfig(), spentTodayUsd(), videoStudioReport(DAYS)]);
-  return NextResponse.json({ config, spentUsd, days: DAYS, report, now: Date.now() });
+  const [config, spentUsd, report, usage] = await Promise.all([getVideoStudioConfig(), spentTodayUsd(), videoStudioReport(DAYS), studioUsage(DAYS)]);
+  return NextResponse.json({ config, spentUsd, days: DAYS, report, usage, now: Date.now() });
 });
 
 export const PATCH = withAdmin(async (req, { admin }) => {
