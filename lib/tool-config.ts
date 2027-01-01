@@ -53,6 +53,9 @@ export const TOOL_DEFAULTS: ToolConfigMap = {
   // Display-only like image-generator: each edit is priced by its model
   // (lib/photo-edit/pricing.ts). The entry is the admin kill switch.
   "photo-edit":             { enabled: true, creditCost: TOOL_COSTS["photo-edit"].creditCost },
+  // Display-only price; the entry is the kill switch. Who can see the tool is a
+  // separate setting (lib/video-studio/rollout.ts).
+  "video-studio":           { enabled: true, creditCost: TOOL_COSTS["video-studio"].creditCost },
   // AutoClip bills through getAutoClipPricing, not this map — these two entries
   // exist so the feature has a published price and an admin enable/disable
   // switch like every other tool. creditCost is display-only for both.
@@ -88,6 +91,7 @@ export const TOOL_SERVICE: Record<string, string> = {
   "background-remover":    "fal.ai rembg",
   "face-swap":             "fal.ai face-swap",
   "photo-edit":            "7 edit models — Gemini, Qwen, FLUX Kontext, Seedream…",
+  "video-studio":          "6 video models — Grok, MiniMax, Kling, Gemini Omni… (fal.ai)",
   "auto-clip":             "Whisper/ElevenLabs + Gemini + GPU render",
   "clip-dub":              "ElevenLabs Dubbing",
   "video-upscale":         "fal.ai SeedVR2 (editor)",

@@ -194,6 +194,7 @@ function anonymiseOps(
     prisma.socialReportConfig.deleteMany({ where }),
     prisma.socialReportRun.deleteMany({ where }),
     prisma.socialReportLink.deleteMany({ where }),
+    prisma.videoJob.deleteMany({ where }),
     prisma.generation.deleteMany({ where }),
     prisma.apiKey.deleteMany({ where }),
     prisma.brandKit.deleteMany({ where }),

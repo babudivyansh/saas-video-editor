@@ -1,5 +1,6 @@
 import type { TierId } from "@/lib/plans/tiers";
 import { IMAGE_MODELS } from "@/lib/models/imageModels";
+import { VIDEO_STUDIO_STARTING_CREDITS, VIDEO_STUDIO_STARTING_COST_USD } from "@/lib/video-studio/pricing";
 import { PHOTO_EDIT_STARTING_CREDIT_COST } from "@/lib/models/editModels";
 
 export interface ToolCost {
@@ -21,6 +22,8 @@ export interface ToolCost {
 // previously TOOL_DEFAULTS hardcoded its own copy, disconnected from the
 // cost-rationale comments already living in each route.
 export const TOOL_COSTS: Record<string, ToolCost> = {
+  // Display-only: each clip is priced by model, quality and length (lib/video-studio/pricing.ts).
+  "video-studio":     { creditCost: VIDEO_STUDIO_STARTING_CREDITS, costUsd: VIDEO_STUDIO_STARTING_COST_USD, costBasis: "From price: a 5s 720p Grok Imagine 1.5 Lite clip on fal ($0.03/s). Each clip is priced in lib/video-studio/pricing.ts", generationType: "video" },
   "audio-balancer":   { creditCost: 0, costUsd: 0, costBasis: "FFmpeg (local compute only)", generationType: "utility" },
   "mp3-converter":    { creditCost: 0, costUsd: 0, costBasis: "FFmpeg (local compute only)", generationType: "utility" },
   "video-compressor": { creditCost: 0, costUsd: 0, costBasis: "FFmpeg (local compute only)", generationType: "utility" },

@@ -112,6 +112,7 @@ const EXACT: Record<string, Row> = {
   "content.review_removed": ["Removed content of", "content", "destructive", "user", "An admin removed an upload or clip after review, with its stored files.", true],
   "content.media_viewed": ["Watched content of", "content", "view", "user", "An admin opened a user's upload or clip in the review player.", false],
   "photo_edit.blocked": ["Blocked a photo edit by", "content", "security", "user", "An AI Photo Editor instruction or result was refused by the content policy (keyword screen, Auto router or the model's own filter). Nothing was charged, or the credits were refunded."],
+  "video_studio.blocked": ["Blocked an AI video by", "content", "security", "user", "A Video Studio description, image or finished clip was refused by the content policy. Nothing was charged, or the credits were refunded."],
   "storage.orphans_previewed": ["Previewed orphaned-upload cleanup", "content", "view", "none", "Counted what the orphaned-upload sweep would remove."],
   "storage.orphans_run": ["Cleaned up orphaned uploads", "content", "destructive", "none", "Orphaned S3 uploads were deleted.", true],
   "storage.retention_previewed": ["Previewed archive clean-up", "content", "view", "none", "Counted archived assets past retention."],

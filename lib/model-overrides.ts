@@ -3,14 +3,15 @@
 // admin kill a misbehaving model or reprice it without a deploy.
 //
 // creditCost override semantics follow each registry's own field: flat credits
-// for image models, credits-per-second for video models.
+// for image models, and for Video Studio models the
+// credits for a 5-second clip (lib/video-studio/pricing.ts scales the rest).
 
 import { prisma } from "@/lib/prisma";
 import { redis } from "@/lib/redis";
 
 export interface ModelOverride {
   enabled?: boolean; // false = generation requests are refused
-  creditCost?: number; // image: flat credits · video: credits per second
+  creditCost?: number; // image: flat credits · video: credits for a 5-second clip
 }
 export type ModelOverrideMap = Record<string, ModelOverride>;
 
