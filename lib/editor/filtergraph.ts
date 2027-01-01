@@ -27,6 +27,7 @@ import { docDuration, exportView, placeAnimates, placeExpr, videoSegments, type 
 import { clipDuckSegments, musicVolumeFilter, speechRangesFromCaptions } from "./music-envelope";
 import { keyframeExpr } from "./keyframes";
 import { adjustFilters, needsWrapping, wrappedEffect } from "./video-look";
+import { buildTextAss, needsShaping } from "./text-ass";
 import { buildCaptionFilterChain, type CaptionTrack } from "@/lib/captions/engine";
 
 export interface ClipInput {
@@ -55,7 +56,7 @@ export interface FiltergraphInput {
   doc: TimelineDoc;
   /** assetId → downloaded local file info */
   assets: Map<string, ClipInput>;
-  /** textClipId → path of a UTF-8 file containing the clip's text */
+  /** textClipId → the file writeTextFiles made for it: plain text for drawtext, or an .ass shared by shaped clips */
   textFiles: Map<string, string>;
   /** path to a generated ASS file covering the plain (non-template) caption cues; omitted when there are none */
   captionAssPath?: string;
@@ -141,6 +142,12 @@ export function resolveFontFile(family: string): string {
   throw new Error(
     `No usable font file found for "${family}" (tried: ${[...candidates, ...fallbacks].join(", ")}; cwd: ${process.cwd()})`,
   );
+}
+
+/** Burns an ASS file with the bundled fonts and complex shaping. */
+function assFilter(assPath: string): string {
+  const fontsDir = path.join(process.cwd(), "public/fonts");
+  return `ass=filename='${escapeFilterPath(assPath)}':fontsdir='${escapeFilterPath(fontsDir)}':shaping=complex`;
 }
 
 /** Escape a path for use inside a filtergraph option value. */
@@ -245,6 +252,7 @@ export function buildFilterGraph(input: FiltergraphInput): FiltergraphResult {
 
   const args: string[] = ["-y"];
   const filters: string[] = [];
+  const drawnAss = new Set<string>();
 
   // ── Inputs: one per unique video/audio asset used ──
   const inputIndex = new Map<string, number>(); // assetId → ffmpeg input index
@@ -527,6 +535,15 @@ export function buildFilterGraph(input: FiltergraphInput): FiltergraphResult {
     if (t.hidden) return; // excluded from export, matching PreviewStage's activeTexts filter
     const textFile = textFiles.get(t.id);
     if (!textFile) throw new Error(`Missing textfile for text clip ${t.id}`);
+    // Hindi and other Devanagari text: libass shapes it, drawtext can't. One
+    // file draws several clips, so only its first clip adds the filter.
+    if (textFile.endsWith(".ass")) {
+      if (drawnAss.has(textFile)) return;
+      drawnAss.add(textFile);
+      filters.push(`${videoOut}${assFilter(textFile)}[vt${i}]`);
+      videoOut = `[vt${i}]`;
+      return;
+    }
     const font = resolveFontFile(t.fontFamily);
     const fontSize = Math.round(t.fontSizePct * H);
     const color = hex(t.color);
@@ -606,11 +623,8 @@ export function buildFilterGraph(input: FiltergraphInput): FiltergraphResult {
   // The `ass` filter rather than `subtitles`: same libass, but it exposes
   // complex shaping, without which Devanagari (Hindi) is drawn unshaped.
   if (captionAssPath) {
-    const fontsDir = path.join(process.cwd(), "public/fonts");
     const outLabel = "[vcap]";
-    filters.push(
-      `${videoOut}ass=filename='${escapeFilterPath(captionAssPath)}':fontsdir='${escapeFilterPath(fontsDir)}':shaping=complex${outLabel}`,
-    );
+    filters.push(`${videoOut}${assFilter(captionAssPath)}${outLabel}`);
     videoOut = outLabel;
   }
 
@@ -749,18 +763,55 @@ function applyTextTransform(text: string, transform: TextClip["textTransform"]):
   }
 }
 
-/** Write each text clip's content to a UTF-8 textfile; returns id → path. */
-export function writeTextFiles(doc: TimelineDoc, dir: string, prefix: string): Map<string, string> {
+/**
+ * Writes what each text clip is drawn from; returns id → path. Plain text goes
+ * to a UTF-8 file for drawtext. Text that needs shaping goes to an ASS file,
+ * built for the render's frame, so `scale` must be the one buildFilterGraph gets.
+ */
+export function writeTextFiles(doc: TimelineDoc, dir: string, prefix: string, scale = 1): Map<string, string> {
   const map = new Map<string, string>();
+  const groups: ShapedGroup[] = [];
+  const base = docDimensions(doc);
   doc.tracks.text.forEach((t, i) => {
     // Named by position, never by t.id: the id comes from the user's saved doc.
     const p = path.join(/*turbopackIgnore: true*/ dir, `${prefix}-text-${i}.txt`);
     // drawtext renders the file contents literally; strip trailing newline noise
     const content = applyTextTransform(t.text.replace(/\r/g, ""), t.textTransform);
+    const behind = Boolean(t.behind);
+    if (needsShaping(content)) {
+      if (t.hidden) return;
+      // Each ass filter loads every bundled font, so clips share one where they
+      // can: unless a drawtext clip in between is on screen at the same time,
+      // and the order they are painted in matters.
+      let group = groups.findLast((g) => g.behind === behind);
+      if (!group || group.since.some((o) => overlapsInTime(o, t))) {
+        group = { behind, path: path.join(/*turbopackIgnore: true*/ dir, `${prefix}-text-${i}.ass`), items: [], since: [] };
+        groups.push(group);
+      }
+      group.items.push({ clip: t, text: content });
+      map.set(t.id, group.path);
+      return;
+    }
+    if (!t.hidden) groups.findLast((g) => g.behind === behind)?.since.push(t);
     fs.writeFileSync(p, content, "utf8");
     map.set(t.id, p);
   });
+  for (const g of groups) {
+    fs.writeFileSync(g.path, buildTextAss(g.items, { w: base.w * scale, h: base.h * scale, scale }), "utf8");
+  }
   return map;
+}
+
+interface ShapedGroup {
+  behind: boolean;
+  path: string;
+  items: { clip: TextClip; text: string }[];
+  /** drawtext clips painted after this group's filter. */
+  since: TextClip[];
+}
+
+function overlapsInTime(a: TextClip, b: TextClip): boolean {
+  return a.timelineStart <= b.timelineStart + b.duration && b.timelineStart <= a.timelineStart + a.duration;
 }
 
 /** Main-lane clip has a position/size/orientation/opacity change. */

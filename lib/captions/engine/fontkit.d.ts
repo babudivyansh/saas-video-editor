@@ -7,7 +7,11 @@ declare module "fontkit" {
     xOffset: number;
     yOffset: number;
   }
+  export interface Glyph {
+    bbox: { minX: number; minY: number; maxX: number; maxY: number };
+  }
   export interface GlyphRun {
+    glyphs: Glyph[];
     positions: GlyphPosition[];
   }
   export interface Font {

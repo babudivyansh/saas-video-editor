@@ -30,6 +30,7 @@ import {
 import { normalizeRanges, type TimeRange } from "@/lib/editor/ripple-cut";
 import type { ColorStats } from "@/lib/editor/color-match";
 import { isNeutral } from "@/lib/editor/video-look";
+import { needsShaping } from "@/lib/editor/text-ass";
 import { combineAdjust, correctionAdjust, correctionStrength, voicePlan, type TakeAnalysis } from "./analyze";
 import { mainFaceX, shotAt, type TakeVision } from "./vision";
 import { COUNTER_STEP_SEC, counterFrames, digitsForCounter } from "./counter";
@@ -157,6 +158,16 @@ export function fitTitle(title: string, font: string, fontSizePct: number, frame
       return { lines: kept, fontSizePct: Math.round(size * 10000) / 10000 };
     }
   }
+}
+
+/**
+ * Line spacing of a wrapped title, in font sizes. Hindi vowel signs reach
+ * further above and below the line, and at the Latin spacing the next line
+ * covered them; its pill, which is padded, needs more room still.
+ */
+export function titleLineGap(title: string, pill = false): number {
+  if (!needsShaping(title)) return 1.18;
+  return pill ? 1.65 : 1.45;
 }
 
 export interface AssembleInput {
@@ -473,7 +484,7 @@ export function assembleAutoEditDoc(input: AssembleInput): { doc: TimelineDoc; d
     }
     const { lines, fontSizePct } = fitTitle(plan.hook.title, h.fontFamily, h.fontSizePct * (format === "long" ? LONG_FORM_TEXT_SCALE : 1), frame);
     const groupId = lines.length > 1 ? input.newId() : undefined;
-    const gap = fontSizePct * 1.18;
+    const gap = fontSizePct * titleLineGap(plan.hook.title, Boolean(h.bgColor));
     lines.forEach((line, i) => {
       const title: TextClip = {
         type: "text",
@@ -666,8 +677,9 @@ function addGraphics(doc: TimelineDoc, input: AssembleInput, segs: Segment[], to
     }
     const { lines, fontSizePct } = fitTitle(plan.cta, g.fontFamily, 0.05 * k, frame);
     const groupId = lines.length > 1 ? input.newId() : undefined;
+    const gap = fontSizePct * Math.max(1.5, titleLineGap(plan.cta, true));
     lines.forEach((line, i) => {
-      const y = r3(GRAPHIC_Y.cta + (i - (lines.length - 1) / 2) * fontSizePct * 1.5);
+      const y = r3(GRAPHIC_Y.cta + (i - (lines.length - 1) / 2) * gap);
       doc.tracks.text.push(text({
         ...(groupId ? { groupId } : {}),
         name: "Call to action",

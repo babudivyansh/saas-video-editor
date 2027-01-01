@@ -83,6 +83,39 @@ export function assFontSize(face: FontFace, emPx: number): number {
   return emPx * (cellUnits / unitsPerEm);
 }
 
+/** px from the top of a libass line to its baseline, at an em size of `emPx`. */
+export function fontAscent(face: FontFace, emPx: number): number {
+  const { unitsPerEm, ascentUnits } = load(face);
+  return (ascentUnits / unitsPerEm) * emPx;
+}
+
+/** px from the middle of a CSS line box down to its baseline. */
+export function baselineDrop(face: FontFace, emPx: number): number {
+  const { font, unitsPerEm } = load(face);
+  return ((font.ascent + font.descent) / 2 / unitsPerEm) * emPx;
+}
+
+/** Width of shaped `text`, and how far its ink reaches above and below the baseline (px; both 0 when there is no ink). */
+export function measureInk(face: FontFace, text: string, emPx: number): { width: number; above: number; below: number } {
+  const { font, unitsPerEm } = load(face);
+  const run = font.layout(text);
+  const k = emPx / unitsPerEm;
+  let above = -Infinity;
+  let below = Infinity;
+  run.glyphs.forEach((g, i) => {
+    const { minY, maxY } = g.bbox;
+    if (!Number.isFinite(minY) || !Number.isFinite(maxY) || minY === maxY) return;
+    above = Math.max(above, maxY + run.positions[i].yOffset);
+    below = Math.min(below, minY + run.positions[i].yOffset);
+  });
+  const width = run.positions.reduce((sum, p) => sum + p.xAdvance, 0) * k;
+  return Number.isFinite(above) ? { width, above: above * k, below: below * k } : { width, above: 0, below: 0 };
+}
+
+export function isBundledFamily(family: string): boolean {
+  return FACES.some((f) => f.family === family);
+}
+
 export function hasGlyphs(face: FontFace, text: string): boolean {
   const { font } = load(face);
   for (const ch of text) {
