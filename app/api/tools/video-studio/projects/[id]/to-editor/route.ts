@@ -18,7 +18,9 @@ async function handlePOST(req: NextRequest, { params }: { params: Promise<{ id: 
   if (user instanceof NextResponse) return user;
   const project = await findProject(user.userId, (await params).id);
   if (!project) return fail("Video not found.", 404);
-  const scenes = scenesOf(project);
+  // A news video opens as its finished file: its headline and captions are drawn in.
+  const isNews = project.type === "news";
+  const scenes = isNews ? [{ id: "news", seconds: project.targetSeconds, prompt: "", assetId: project.resultAssetId }] : scenesOf(project);
   const jobs = await projectJobs(project.id);
   const ids = scenes.map((s) => s.assetId ?? sceneJob(jobs, s)?.outputAssetId ?? null);
   const assets = new Map((await prisma.asset.findMany({ where: { id: { in: ids.filter((x): x is string => !!x) }, userId: user.userId, archivedAt: null, NOT: { moderationStatus: "flagged" } } })).map((a) => [a.id, a]));
@@ -34,7 +36,7 @@ async function handlePOST(req: NextRequest, { params }: { params: Promise<{ id: 
       const shape = asset.width && asset.height ? asset.width / asset.height : FRAME[aspect];
       doc.tracks.image.push({ id: randomUUID(), type: "image", assetId: asset.id, timelineStart: at, duration: scene.seconds, x: 0.5, y: 0.5, scalePct: Math.max(1, shape / FRAME[aspect]), opacity: 1 });
     } else {
-      doc.tracks.video.push({ id: randomUUID(), type: "video", assetId: asset.id, timelineStart: at, duration: Math.min(scene.seconds, asset.duration ?? scene.seconds), srcIn: 0, volume: 1, muted: !settingsOf(project).sound });
+      doc.tracks.video.push({ id: randomUUID(), type: "video", assetId: asset.id, timelineStart: at, duration: Math.min(scene.seconds, asset.duration ?? scene.seconds), srcIn: 0, volume: 1, muted: !isNews && !settingsOf(project).sound });
     }
     at += scene.seconds;
   }

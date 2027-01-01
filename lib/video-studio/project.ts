@@ -39,7 +39,12 @@ export interface Scene {
   prompt: string;
   /** The user's own photo or clip for this scene; null means AI makes it. */
   assetId: string | null;
+  /** News: a plain colour card with `prompt` written on it. Free. */
+  plain?: true;
 }
+
+export const isAiScene = (s: Pick<Scene, "assetId" | "plain">) => !s.assetId && !s.plain;
+export const MAX_CARD_TEXT = 120;
 
 type Refusal = { ok: false; error: string; requiredTier?: TierId };
 const bad = (error: string, requiredTier?: TierId): Refusal => ({ ok: false, error, requiredTier });
@@ -79,8 +84,10 @@ export function checkScenes(raw: unknown, settings: LongSettings, targetSeconds:
     const max = settings.way === "continuous" ? MAX_IDEA : MAX_SCENE_PROMPT;
     if (prompt.length > max) return bad(`Keep scene ${i + 1} under ${max} characters.`);
     const assetId = settings.way === "joined" && typeof r.assetId === "string" && r.assetId ? r.assetId : null;
-    if (complete && !prompt && !assetId) return bad(`Describe scene ${i + 1}, or add your own photo or clip.`);
-    scenes.push({ id, seconds, prompt, assetId });
+    const plain = !assetId && r.plain === true;
+    if (plain && prompt.length > MAX_CARD_TEXT) return bad(`Keep the words on card ${i + 1} under ${MAX_CARD_TEXT} characters.`);
+    if (complete && !prompt && !assetId && !plain) return bad(`Describe scene ${i + 1}, or add your own photo or clip.`);
+    scenes.push({ id, seconds, prompt, assetId, ...(plain ? { plain } : {}) });
   }
   const total = totalSeconds(scenes);
   if (complete && total !== targetSeconds) return bad(`The scenes add up to ${total} seconds. Make them ${targetSeconds}.`);
@@ -92,17 +99,17 @@ export const totalSeconds = (scenes: readonly { seconds: number }[]) => scenes.r
 /** The AI scene this one continues from, if scenes are matched and it has one. */
 export function chainedFrom(scenes: readonly Scene[], index: number, chain: boolean): Scene | null {
   const before = index > 0 ? scenes[index - 1] : null;
-  return chain && before && !before.assetId && !scenes[index].assetId ? before : null;
+  return chain && before && isAiScene(before) && isAiScene(scenes[index]) ? before : null;
 }
 
 export function sceneSettings(s: LongSettings, scene: Scene): ClipSettings {
   return { modelId: s.modelId, prompt: scene.prompt, seconds: scene.seconds, quality: s.quality, aspect: s.aspect, sound: s.sound, startAssetId: null, endAssetId: null };
 }
 
-/** One AI scene's price; the user's own photo or clip is free. */
+/** One AI scene's price; the user's own photo or clip, or a plain card, is free. */
 export function priceScene(s: LongSettings, scenes: readonly Scene[], index: number, headlineCredits?: number): ClipPrice {
   const scene = scenes[index];
-  if (scene.assetId) return { credits: 0, costUsd: 0 };
+  if (!isAiScene(scene)) return { credits: 0, costUsd: 0 };
   return priceClip({ modelId: s.modelId, quality: s.quality, seconds: scene.seconds, images: chainedFrom(scenes, index, s.chain) ? 1 : 0 }, headlineCredits)!;
 }
 

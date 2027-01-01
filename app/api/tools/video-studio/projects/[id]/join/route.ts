@@ -17,8 +17,8 @@ async function handlePOST(req: NextRequest, { params }: { params: Promise<{ id: 
   const check = checkScenes(scenesOf(project), settings, project.targetSeconds, true);
   if (!check.ok) return fail(check.error);
   const [jobs, media] = await Promise.all([projectJobs(project.id), ownMedia(user.userId, check.scenes)]);
-  const key = joinKeyOf(check.scenes, jobs);
-  if (!key || check.scenes.some((s) => s.assetId && !media.has(s.assetId))) return fail("Finish every scene first.", 409);
+  const key = joinKeyOf(project, check.scenes, jobs);
+  if (!key || check.scenes.some((s) => s.assetId && !media.has(s.assetId))) return fail(project.type === "news" ? "Approve the script and finish every shot first." : "Finish every scene first.", 409);
   const stage = projectStage(project, jobs, key);
   if (stage === "making") return fail("Wait for the running scenes to finish.", 409);
   if (stage !== "done") await startJoin(project);

@@ -23,8 +23,9 @@ export async function notifyBatchEnd(job: { userId: string; batchId: string; pro
   const ready = batch.filter((j) => j.status === "done").length;
   const failed = batch.filter((j) => j.status === "failed" || j.status === "withheld").length;
   if (!ready && !failed) return;
-  const href = job.projectId ? `/dashboard/tools/video-studio?video=${job.projectId}` : "/dashboard/tools/video-studio";
+  const isNews = !!job.projectId && (await prisma.videoStudioProject.findUnique({ where: { id: job.projectId }, select: { type: true } }))?.type === "news";
+  const href = job.projectId ? `/dashboard/tools/video-studio?${isNews ? "news" : "video"}=${job.projectId}` : "/dashboard/tools/video-studio";
   await notify(ready
-    ? { userId: job.userId, type: "video_studio_ready", title: job.projectId ? `${ready} ${ready === 1 ? "scene is" : "scenes are"} ready` : ready === 1 ? "Your AI video is ready" : `${ready} AI videos are ready`, body: failed ? `${failed} didn't work, and those credits are back.` : job.projectId ? "Open your long video to see them." : "Saved to your Assets.", href }
+    ? { userId: job.userId, type: "video_studio_ready", title: job.projectId ? `${ready} ${ready === 1 ? "scene is" : "scenes are"} ready` : ready === 1 ? "Your AI video is ready" : `${ready} AI videos are ready`, body: failed ? `${failed} didn't work, and those credits are back.` : job.projectId ? `Open your ${isNews ? "news" : "long"} video to see them.` : "Saved to your Assets.", href }
     : { userId: job.userId, type: "video_studio_failed", title: "Your AI video didn't work", body: "Your credits are back.", href });
 }

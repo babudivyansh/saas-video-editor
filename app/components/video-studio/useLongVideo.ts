@@ -12,12 +12,17 @@ const SAVE_MS = 700;
 export type StudioApi = (path: string, init?: RequestInit) => Promise<{ ok: boolean; status: number; data: Record<string, unknown> }>;
 
 export const isBusy = (p: ProjectView | null) => p?.stage === "making" || p?.stage === "joining";
-const editable = (s: Scene): Scene => ({ id: s.id, seconds: s.seconds, prompt: s.prompt, assetId: s.assetId });
+const editable = (s: Scene): Scene => ({ id: s.id, seconds: s.seconds, prompt: s.prompt, assetId: s.assetId, ...(s.plain ? { plain: s.plain } : {}) });
+
+/** The words of a news video that can be edited. */
+export type NewsWords = Pick<NonNullable<ProjectView["news"]>, "headline" | "script" | "source" | "voice">;
+const wordsOf = (p: ProjectView): NewsWords | null => p.news && { headline: p.news.headline, script: p.news.script, source: p.news.source, voice: p.news.voice };
 
 export function useLongVideo({ api, onChange, onError }: { api: StudioApi; onChange: (before: ProjectView, after: ProjectView) => void; onError: (text: string) => void }) {
   const [project, setProject] = useState<ProjectView | null>(null);
   const [scenes, setScenes] = useState<Scene[]>([]);
-  const latest = useRef<{ project: ProjectView | null; scenes: Scene[] }>({ project: null, scenes: [] });
+  const [news, setNews] = useState<NewsWords | null>(null);
+  const latest = useRef<{ project: ProjectView | null; scenes: Scene[]; news: NewsWords | null }>({ project: null, scenes: [], news: null });
   const unsaved = useRef(false);
   /** Goes up with every edit, so a read that began before one can't undo it. */
   const edits = useRef(0);
@@ -32,6 +37,8 @@ export function useLongVideo({ api, onChange, onError }: { api: StudioApi; onCha
     if (!unsaved.current) {
       latest.current.scenes = next.scenes.map(editable);
       setScenes(latest.current.scenes);
+      latest.current.news = wordsOf(next);
+      setNews(latest.current.news);
     }
     if (before && before.id === next.id) handlers.current.onChange(before, next);
   }, []);
@@ -39,10 +46,10 @@ export function useLongVideo({ api, onChange, onError }: { api: StudioApi; onCha
   /** Save the edited list now. False when the server refused it. */
   const flush = useCallback(async (): Promise<boolean> => {
     if (timer.current) { clearTimeout(timer.current); timer.current = null; }
-    const { project: p, scenes: list } = latest.current;
+    const { project: p, scenes: list, news: words } = latest.current;
     if (!p || !unsaved.current) return true;
     unsaved.current = false;
-    const r = await api(`/projects/${p.id}`, { method: "PATCH", body: JSON.stringify({ scenes: list }) }).catch(() => null);
+    const r = await api(`/projects/${p.id}`, { method: "PATCH", body: JSON.stringify({ scenes: list, ...(words ? { news: words } : {}) }) }).catch(() => null);
     if (r?.ok) {
       // Typed more while it was saving: keep those words, they save next.
       if (latest.current.project?.id === p.id) accept(r.data.project as ProjectView);
@@ -53,18 +60,27 @@ export function useLongVideo({ api, onChange, onError }: { api: StudioApi; onCha
     return false;
   }, [api, accept]);
 
-  const edit = useCallback((change: (s: Scene[]) => Scene[]) => {
-    latest.current.scenes = change(latest.current.scenes);
+  const saveSoon = useCallback(() => {
     unsaved.current = true;
     edits.current++;
-    setScenes(latest.current.scenes);
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => void flush(), SAVE_MS);
   }, [flush]);
+  const edit = useCallback((change: (s: Scene[]) => Scene[]) => {
+    latest.current.scenes = change(latest.current.scenes);
+    setScenes(latest.current.scenes);
+    saveSoon();
+  }, [saveSoon]);
+  const editNews = useCallback((patch: Partial<NewsWords>) => {
+    if (!latest.current.news) return;
+    latest.current.news = { ...latest.current.news, ...patch };
+    setNews(latest.current.news);
+    saveSoon();
+  }, [saveSoon]);
 
   const open = useCallback((p: ProjectView) => {
     unsaved.current = false;
-    latest.current = { project: null, scenes: [] };
+    latest.current = { project: null, scenes: [], news: null };
     accept(p);
   }, [accept]);
 
@@ -96,5 +112,5 @@ export function useLongVideo({ api, onChange, onError }: { api: StudioApi; onCha
   }, [busyId, reload]);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
-  return { project, scenes, edit, flush, open, close, accept, reload };
+  return { project, scenes, news, edit, editNews, flush, open, close, accept, reload };
 }

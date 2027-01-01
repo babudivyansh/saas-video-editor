@@ -149,3 +149,45 @@ test("long video on a phone: nothing overflows", async ({ page, baseURL }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   await expect(page.getByRole("button", { name: /^Make 2 scenes/ })).toBeInViewport();
 });
+
+// ── News ──
+const newsText = { language: "hi", facts: "पुणे में नया पुल खुला।", source: "City press note", headline: "पुणे में नया पुल खुला", script: "पुणे में आज नया पुल खुल गया।", voice: "", sensitive: false, approved: false, voiceReady: false };
+const newsProject = (o: Record<string, unknown> = {}) => project({
+  id: "n1", type: "news", title: newsText.headline, news: newsText,
+  settings: { idea: newsText.headline, way: "joined", modelId: "grok-imagine-1.5-lite", quality: "720p", aspect: "9:16", sound: false, chain: false },
+  scenes: Array.from({ length: 6 }, (_, i) => ({ id: `shot-${i}`, seconds: 5, prompt: `A bridge over a river, part ${i + 1}`, assetId: null, clip: null, active: null, problem: null, asset: null })), ...o,
+});
+
+for (const width of [1280, 375]) {
+  test(`a news video needs an approved script (${width}px)`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width, height: 812 });
+    await open(page, baseURL);
+    let now = newsProject();
+    const posts: Record<string, unknown>[] = [];
+    await page.route("**/api/tools/video-studio/projects", (r) => r.fulfill(json(r.request().method() === "GET" ? { projects: [] } : { project: now })));
+    await page.route("**/api/tools/video-studio/projects/n1", (r) => {
+      if (r.request().method() === "PATCH") now = { ...now, news: { ...newsText, ...r.request().postDataJSON().news } };
+      return r.fulfill(json({ project: now }));
+    });
+    await page.route("**/api/tools/video-studio/projects/n1/make", (r) => { posts.push(r.request().postDataJSON()); now = newsProject({ stage: "making", scenes: now.scenes.map((s) => ({ ...s, active: clip("j", { stage: "creating" }) })) }); return r.fulfill(json({ project: now }, 202)); });
+
+    await page.getByText("News", { exact: true }).click();
+    await page.getByText("Hindi", { exact: true }).click();
+    await page.getByLabel("The facts").fill(newsText.facts);
+    await page.getByRole("button", { name: "Write the script" }).click();
+    await expect(page.getByText("Name the source. It appears on screen.")).toBeVisible();
+    await page.getByLabel("Source").fill(newsText.source);
+    await page.getByRole("button", { name: "Write the script" }).click();
+    await expect(page.getByRole("list", { name: "Shots" }).getByRole("listitem")).toHaveCount(6);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+
+    const make = page.getByRole("button", { name: /^Make the voice/ });
+    await page.getByLabel("Voice", { exact: true }).selectOption({ index: 1 });
+    await expect(make).toBeDisabled();
+    await page.getByRole("checkbox", { name: /I checked this script/ }).click();
+    await expect(make).toBeEnabled();
+    await make.click();
+    await expect(page.getByText(/6 shots being made/)).toBeVisible();
+    expect(posts[0]).toMatchObject({ approved: true });
+  });
+}

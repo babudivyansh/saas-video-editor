@@ -16,6 +16,7 @@ import { ReportClipDialog } from "@/app/components/video-studio/ReportClipDialog
 import { Checkbox } from "@/app/components/ui/Checkbox";
 import { useToast } from "@/app/components/ui/Toast";
 import { LongVideo } from "@/app/components/video-studio/LongVideo";
+import { NewsVideo } from "@/app/components/video-studio/NewsVideo";
 import { ModelPicker } from "@/app/components/video-studio/ModelPicker";
 import { isActive, useVideoClips } from "@/app/components/video-studio/useVideoClips";
 import { downloadFile } from "@/lib/download-file";
@@ -125,10 +126,11 @@ export default function VideoStudioTool() {
   }, [api]);
   useEffect(() => { if (!isLoading) void loadInfo(); }, [isLoading, user?.id, loadInfo]);
 
-  // A notification about a long video links to it (?video=…), which LongVideo opens.
+  // A notification about a long or news video links to it (?video=… or ?news=…), which its page opens.
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the address isn't readable during render on the server
-    if (new URLSearchParams(window.location.search).has("video")) setMode("long");
+    if (params.has("video") || params.has("news")) setMode(params.has("news") ? "news" : "long");
   }, []);
 
   useEffect(() => {
@@ -332,8 +334,9 @@ export default function VideoStudioTool() {
   }
 
   const modeSwitch = <Segmented<Mode> label="What to make" value={mode} options={MODES} onChange={setMode} />;
-  if (mode === "long") {
-    return <LongVideo api={api} tier={tier} prices={prices} unavailable={unavailable} paused={!!info?.paused} modeSwitch={modeSwitch} onSignIn={signIn} />;
+  if (mode !== "clip") {
+    const Page = mode === "long" ? LongVideo : NewsVideo;
+    return <Page api={api} tier={tier} prices={prices} unavailable={unavailable} paused={!!info?.paused} modeSwitch={modeSwitch} onSignIn={signIn} />;
   }
 
   const controls = (
@@ -512,6 +515,6 @@ export default function VideoStudioTool() {
   );
 }
 
-type Mode = "clip" | "long";
-const MODES = [["clip", "Clip"], ["long", "Long video"]] as const;
+type Mode = "clip" | "long" | "news";
+const MODES = [["clip", "Clip"], ["long", "Long video"], ["news", "News"]] as const;
 const SHAPE_USE: Partial<Record<VideoAspect, string>> = { "9:16": "Reels and Shorts", "16:9": "YouTube", "1:1": "Feed", "4:3": "Classic", "3:4": "Portrait post", "21:9": "Cinematic" };

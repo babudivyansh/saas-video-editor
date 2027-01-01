@@ -346,7 +346,7 @@ describe("scenes of a long video", () => {
     await sweepJoins();
     expect((await projectView(await read())).stage).toBe("failed");
     const { joinKeyOf, projectJobs, scenesOf } = await import("./projects");
-    const joinKey = joinKeyOf(scenesOf(project), await projectJobs(project.id));
+    const joinKey = joinKeyOf(project, scenesOf(project), await projectJobs(project.id));
     await prisma.videoStudioProject.update({ where: { id: project.id }, data: { status: "done", resultUrl: "https://b.s3.amazonaws.com/j.mp4", joinKey } });
     expect(await projectView(await read())).toMatchObject({ stage: "done", outdated: false });
     await prisma.videoStudioProject.update({ where: { id: project.id }, data: { scenes: [...scenesOf(project)].reverse() as never } });

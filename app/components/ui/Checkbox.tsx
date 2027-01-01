@@ -22,6 +22,7 @@ interface CheckboxProps {
    * aria-labels.
    */
   showLabel?: boolean;
+  disabled?: boolean;
   className?: string;
 }
 
@@ -42,7 +43,7 @@ function Tick() {
   );
 }
 
-export function Checkbox({ checked, onChange, label, showLabel = false, className = "" }: CheckboxProps) {
+export function Checkbox({ checked, onChange, label, showLabel = false, disabled = false, className = "" }: CheckboxProps) {
   const toggle = (e: React.MouseEvent) => {
     e.stopPropagation();
     onChange(!checked);
@@ -59,8 +60,9 @@ export function Checkbox({ checked, onChange, label, showLabel = false, classNam
         type="button"
         role="checkbox"
         aria-checked={checked}
+        disabled={disabled}
         onClick={toggle}
-        className={`inline-flex items-center gap-2 text-sm text-ink cursor-pointer ${className}`}
+        className={`inline-flex items-center gap-2 text-left text-sm text-ink cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
       >
         <span aria-hidden="true" className={boxClasses(checked)}>
           {checked && <Tick />}
@@ -76,8 +78,9 @@ export function Checkbox({ checked, onChange, label, showLabel = false, classNam
       role="checkbox"
       aria-checked={checked}
       aria-label={label}
+      disabled={disabled}
       onClick={toggle}
-      className={`${boxClasses(checked)} cursor-pointer ${className}`}
+      className={`${boxClasses(checked)} cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
     >
       {checked && <Tick />}
     </button>

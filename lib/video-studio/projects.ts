@@ -7,6 +7,8 @@ import { resignMediaUrl } from "@/lib/signed-media";
 import { ACTIVE_STATUSES } from "@/lib/video-studio/status";
 import { clipView, WITH_ASSET, type ClipView, type VideoJobWithAsset } from "@/lib/video-studio/view";
 import type { LongSettings, Scene } from "@/lib/video-studio/project";
+import type { NewsText } from "@/lib/video-studio/news";
+import { newsTextOf, readyTrack, storedNews } from "@/lib/video-studio/news-voice";
 
 // A long video's row holds its settings and scene list. What has been made for
 // each scene is read from its VideoJobs, never copied onto the row, so a clip
@@ -37,6 +39,8 @@ export interface ProjectView {
   result: { url: string; assetId: string | null } | null;
   message: string | null;
   createdAt: string;
+  /** What a news video says, with what its voice and approval cover. */
+  news: (NewsText & { sensitive: boolean; approved: boolean; voiceReady: boolean }) | null;
 }
 
 export const scenesOf = (p: VideoStudioProject) => p.scenes as unknown as Scene[];
@@ -66,9 +70,20 @@ export async function ownMedia(userId: string, scenes: readonly Scene[]): Promis
 }
 
 /** What a join was made from. A different key means the video is out of date. */
-export function joinKeyOf(scenes: readonly Scene[], jobs: readonly VideoJobWithAsset[]): string | null {
-  const parts = scenes.map((s) => ({ media: s.assetId ?? sceneJob(jobs, s)?.id, seconds: s.seconds }));
-  if (!parts.length || parts.some((p) => !p.media)) return null;
+export function joinKeyOf(p: VideoStudioProject, scenes: readonly Scene[], jobs: readonly VideoJobWithAsset[]): string | null {
+  const parts: unknown[] = [];
+  for (const s of scenes) {
+    const media = s.assetId ?? (s.plain ? `card:${s.prompt}` : sceneJob(jobs, s)?.id);
+    if (!media) return null;
+    parts.push({ media, seconds: s.seconds });
+  }
+  if (!parts.length) return null;
+  if (p.type === "news") {
+    // A news video also needs an approved script and the voice that reads it.
+    const track = readyTrack(p), n = newsTextOf(p);
+    if (!track || !p.approvedAt) return null;
+    parts.push({ voice: track.key, headline: n.headline, source: n.source });
+  }
   return createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 32);
 }
 
@@ -84,7 +99,7 @@ export async function projectView(p: VideoStudioProject): Promise<ProjectView> {
   const scenes = scenesOf(p);
   const settings = settingsOf(p);
   const [jobs, media] = await Promise.all([projectJobs(p.id), ownMedia(p.userId, scenes)]);
-  const joinKey = joinKeyOf(scenes, jobs);
+  const joinKey = joinKeyOf(p, scenes, jobs);
   const views = await Promise.all(scenes.map(async (s): Promise<SceneView> => {
     const own = jobs.filter((j) => j.sceneId === s.id);
     const active = own.find((j) => ACTIVE_STATUSES.includes(j.status));
@@ -95,7 +110,7 @@ export async function projectView(p: VideoStudioProject): Promise<ProjectView> {
       ...s,
       clip: chosen ? await clipView(chosen) : null,
       active: active ? await clipView(active) : null,
-      problem: s.assetId && !asset ? "This photo or clip is no longer in your Assets." : !active && newest && newest.status !== "done" ? newest.errorMessage : null,
+      problem: s.plain ? null : s.assetId && !asset ? "This photo or clip is no longer in your Assets." : !active && newest && newest.status !== "done" ? newest.errorMessage : null,
       asset: asset ? { id: asset.id, name: asset.name, kind: asset.kind, url: await getAssetReadUrl(asset.s3Key) } : null,
     };
   }));
@@ -109,6 +124,7 @@ export async function projectView(p: VideoStudioProject): Promise<ProjectView> {
     outdated: !one && !!p.resultUrl && p.joinKey !== joinKey,
     result: url ? { url, assetId: one ? one.outputAssetId : p.resultAssetId } : null,
     message: p.errorMessage, createdAt: p.createdAt.toISOString(),
+    news: p.type === "news" ? { ...newsTextOf(p), sensitive: storedNews(p).sensitive, approved: !!p.approvedAt, voiceReady: !!readyTrack(p) } : null,
   };
 }
 

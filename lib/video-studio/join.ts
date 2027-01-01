@@ -12,11 +12,15 @@ import { getMediaDurationSec, probeUploadedMedia, probeVideoStream, runFFmpegArg
 import { getVideoModel } from "@/lib/models/videoModels";
 import { joinArgs, type JoinInput } from "@/lib/video-studio/join-graph";
 import { provenanceArgs, provenanceText } from "@/lib/video-studio/label";
-import { frameSize } from "@/lib/video-studio/project";
+import { frameSize, isAiScene } from "@/lib/video-studio/project";
+import { newsLayer } from "@/lib/video-studio/news-render";
 import { joinFailed, joinKeyOf, ownMedia, projectJobs, sceneJob, scenesOf, settingsOf } from "@/lib/video-studio/projects";
 
 // Joins a long video's scenes into one file and saves it to Assets. Free: it
 // runs on our own servers, on its own queue.
+
+/** Behind the words of a plain card. */
+const CARD_COLOUR = "0x0f172a";
 
 interface JoinPayload { projectId: string; attempt: number }
 
@@ -30,11 +34,12 @@ export async function joinProject({ projectId, attempt }: JoinPayload): Promise<
     const scenes = scenesOf(project);
     const settings = settingsOf(project);
     const [jobs, media] = await Promise.all([projectJobs(project.id), ownMedia(project.userId, scenes)]);
-    const joinKey = joinKeyOf(scenes, jobs);
+    const joinKey = joinKeyOf(project, scenes, jobs);
     if (!joinKey) throw new Error("a scene has nothing to show");
 
     const inputs: JoinInput[] = [];
     for (const [i, scene] of scenes.entries()) {
+      if (scene.plain) { inputs.push({ file: CARD_COLOUR, kind: "plain", seconds: scene.seconds, hasAudio: false }); continue; }
       const own = scene.assetId ? media.get(scene.assetId) : null;
       const key = scene.assetId ? own?.s3Key : parseS3Url(sceneJob(jobs, scene)!.outputUrl!)?.key;
       if (!key) throw new Error(`scene ${i + 1}'s file is missing`);
@@ -47,10 +52,14 @@ export async function joinProject({ projectId, attempt }: JoinPayload): Promise<
       inputs.push({ file, kind, seconds: scene.seconds, hasAudio: kind === "video" && settings.sound && (await probeVideoStream(file)).hasAudio });
     }
 
-    const made = scenes.flatMap((s) => (s.assetId ? [] : [sceneJob(jobs, s)!]));
-    const metadata = made.length ? provenanceArgs(provenanceText({ clipIds: made.map((j) => j.id), models: [...new Set(made.map((j) => getVideoModel(j.modelId)?.displayName ?? j.modelId))], date: new Date() })) : [];
+    const made = scenes.filter(isAiScene).map((s) => sceneJob(jobs, s)!);
+    const isNews = project.type === "news";
+    // A news video is AI-made even with only the user's pictures: its voice is.
+    const metadata = made.length || isNews ? provenanceArgs(provenanceText({ clipIds: made.map((j) => j.id), models: [...new Set(made.map((j) => getVideoModel(j.modelId)?.displayName ?? j.modelId)), ...(isNews ? ["AI voice"] : [])], date: new Date() })) : [];
     const output = path.join(dir, "joined.mp4");
-    await runFFmpegArgs(joinArgs(inputs, frameSize(settings.aspect, settings.quality), output, metadata), 12 * 60_000);
+    const size = frameSize(settings.aspect, settings.quality);
+    const news = isNews ? await newsLayer(project, scenes.map((s) => ({ kind: s.plain ? "plain" as const : s.assetId ? "own" as const : "ai" as const, text: s.prompt })), size, dir) : undefined;
+    await runFFmpegArgs(joinArgs(inputs, size, output, metadata, news), 12 * 60_000);
     const seconds = await getMediaDurationSec(output);
     if (Math.abs(seconds - project.targetSeconds) > 0.5) throw new Error(`joined video is ${seconds}s, not ${project.targetSeconds}s`);
 

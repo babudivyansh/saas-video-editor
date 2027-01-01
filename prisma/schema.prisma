@@ -1128,7 +1128,8 @@ model Asset {
   clipsUsingAsSource    Clip[]    @relation("ClipSourceAsset")
   generationResults     Generation[] @relation("GenerationResult")
   videoJobs             VideoJob[]   @relation("VideoJobOutput")
-  videoStudioProjects   VideoStudioProject[]
+  videoStudioProjects   VideoStudioProject[] @relation("VideoStudioResult")
+  videoStudioVoices     VideoStudioProject[] @relation("VideoStudioVoice")
   socialPosts           ClipPublish[]
 
   @@unique([userId, checksum])
@@ -1677,7 +1678,7 @@ model VideoJob {
   @@index([createdAt])
 }
 
-// A 30 or 45-second video made in Video Studio (lib/video-studio/projects.ts).
+// A 30 or 45-second long or news video made in Video Studio (lib/video-studio/projects.ts).
 // What was made for each scene is read from its VideoJobs, not stored here.
 model VideoStudioProject {
   id            String    @id @default(cuid())
@@ -1694,9 +1695,18 @@ model VideoStudioProject {
   joinAttempts  Int       @default(0)
   joinClaimedAt DateTime?
   resultAssetId String?
-  resultAsset   Asset?    @relation(fields: [resultAssetId], references: [id], onDelete: SetNull)
+  resultAsset   Asset?    @relation("VideoStudioResult", fields: [resultAssetId], references: [id], onDelete: SetNull)
   resultUrl     String?
   errorMessage  String?
+  /// News only: what the user gave, and when they approved the script.
+  language      String?
+  script        String?
+  sourceText    String?
+  news          Json? // StoredNews (lib/video-studio/news-voice.ts)
+  approvedAt    DateTime?
+  voiceAssetId  String?
+  voiceAsset    Asset?    @relation("VideoStudioVoice", fields: [voiceAssetId], references: [id], onDelete: SetNull)
+  voiceClaimedAt DateTime?
   hiddenAt      DateTime?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
