@@ -208,6 +208,8 @@ model User {
   socialReportRuns    SocialReportRun[]
   socialReportLinks   SocialReportLink[]
   generations         Generation[]
+  videoJobs           VideoJob[]
+  videoStudioProjects VideoStudioProject[]
   loginEvents         LoginEvent[]
   userEvents          UserEvent[]
   apiKeys             ApiKey[]
@@ -1125,6 +1127,9 @@ model Asset {
   projectsUsingAsSource Project[] @relation("ProjectSourceAsset")
   clipsUsingAsSource    Clip[]    @relation("ClipSourceAsset")
   generationResults     Generation[] @relation("GenerationResult")
+  videoJobs             VideoJob[]   @relation("VideoJobOutput")
+  videoStudioProjects   VideoStudioProject[] @relation("VideoStudioResult")
+  videoStudioVoices     VideoStudioProject[] @relation("VideoStudioVoice")
   socialPosts           ClipPublish[]
 
   @@unique([userId, checksum])
@@ -1607,6 +1612,108 @@ model Generation {
   @@index([toolSlug, createdAt])
   // Success-rate / failure dashboards group by (status, window).
   @@index([status, createdAt])
+}
+
+// One Video Studio clip (lib/video-studio). The row exists before credits are
+// taken, so a restart never loses a clip or its refund. Progress is a
+// compare-and-set on `status`; `attempts` is the saving worker's claim.
+model VideoJob {
+  id                    String    @id @default(cuid())
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The charge (Generation.id, also the credit ledger refId). Null until paid.
+  generationId          String?   @unique
+  /// One Generate click: the client's key for it, and this clip's place in it.
+  batchId               String
+  position              Int       @default(0)
+  kind                  String    @default("text") // "text" | "image" | "finish"
+  modelId               String
+  settings              Json // ClipSettings (lib/video-studio/settings.ts)
+  seconds               Int
+  creditsCost           Int
+  estimatedCostUsd      Float
+  /// reserved > queued > submitting > submitted > saving > done,
+  /// or failed | cancelled | withheld
+  status                String    @default("reserved")
+  falEndpoint           String?
+  falRequestId          String?   @unique
+  falUrls               Json?
+  resultUrl             String? // the provider's file; never sent to a browser
+  claimedAt             DateTime?
+  attempts              Int       @default(0)
+  cancelledWhileRunning Boolean   @default(false)
+  /// Set once the credits are back, so a crash in between is put right.
+  refundedAt            DateTime?
+  draftId               String?
+  draftExpiresAt        DateTime?
+  outputUrl             String?
+  /// False when storage was full: the clip then lives only in history.
+  inLibrary Boolean @default(true)
+  outputAssetId         String?
+  outputAsset           Asset?    @relation("VideoJobOutput", fields: [outputAssetId], references: [id], onDelete: SetNull)
+  errorCode             String?
+  errorMessage          String? // written for the user
+  /// S3 key of the clip's last picture, to start the next clip from.
+  lastFrameKey          String?
+  /// When the user confirmed they may use the people in the start image.
+  consentAt             DateTime?
+  /// Dismissed from the page by its maker.
+  hiddenAt              DateTime?
+  /// For a scene of a long video: the video, its scene, and the clip whose
+  /// last picture this one starts from.
+  projectId             String?
+  project               VideoStudioProject? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  sceneId               String?
+  waitForJobId          String?
+  /// When a scene used its one free second try.
+  retriedAt             DateTime?
+  createdAt             DateTime  @default(now())
+  submittedAt           DateTime?
+  finishedAt            DateTime?
+
+  @@unique([userId, batchId, position])
+  @@index([projectId, createdAt])
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+  @@index([createdAt])
+}
+
+// A 30 or 45-second long or news video made in Video Studio (lib/video-studio/projects.ts).
+// What was made for each scene is read from its VideoJobs, not stored here.
+model VideoStudioProject {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type          String    @default("long")
+  title         String
+  targetSeconds Int
+  settings      Json // LongSettings (lib/video-studio/project.ts)
+  scenes        Json // Scene[]
+  status        String    @default("draft") // "draft" | "joining" | "done" | "failed"
+  /// What the finished video was joined from; differs once a scene changes.
+  joinKey       String?
+  joinAttempts  Int       @default(0)
+  joinClaimedAt DateTime?
+  resultAssetId String?
+  resultAsset   Asset?    @relation("VideoStudioResult", fields: [resultAssetId], references: [id], onDelete: SetNull)
+  resultUrl     String?
+  errorMessage  String?
+  /// News only: what the user gave, and when they approved the script.
+  language      String?
+  script        String?
+  sourceText    String?
+  news          Json? // StoredNews (lib/video-studio/news-voice.ts)
+  approvedAt    DateTime?
+  voiceAssetId  String?
+  voiceAsset    Asset?    @relation("VideoStudioVoice", fields: [voiceAssetId], references: [id], onDelete: SetNull)
+  voiceClaimedAt DateTime?
+  hiddenAt      DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  jobs          VideoJob[]
+
+  @@index([userId, createdAt])
+  @@index([status, joinClaimedAt])
 }
 
 // API keys for the public API (/api/v1/**). The plaintext key is only ever

@@ -18,8 +18,12 @@ export const POLICY_MESSAGES = {
   router: "This edit isn't allowed under our content policy. Try a different instruction.",
 } as const;
 
+/** Which rule an instruction breaks, for tools with their own wording. */
+export function policyHit(prompt: string): "sexual" | "documents" | null {
+  return SEXUAL.test(prompt) ? "sexual" : DOCUMENTS.test(prompt) ? "documents" : null;
+}
+
 export function screenPrompt(prompt: string): PolicyVerdict {
-  if (SEXUAL.test(prompt)) return { allowed: false, reason: POLICY_MESSAGES.sexual };
-  if (DOCUMENTS.test(prompt)) return { allowed: false, reason: POLICY_MESSAGES.documents };
-  return { allowed: true };
+  const hit = policyHit(prompt);
+  return hit ? { allowed: false, reason: POLICY_MESSAGES[hit] } : { allowed: true };
 }

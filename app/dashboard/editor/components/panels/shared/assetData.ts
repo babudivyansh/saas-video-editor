@@ -14,6 +14,7 @@ export interface AssetRow {
   kind: string;
   duration: number | null;
   mimeType: string;
+  sourceFeature?: string;
 }
 
 export type SortKind = "date" | "oldest" | "name" | "size";

@@ -62,11 +62,14 @@ export function falRequestUrls(
 }
 
 /** Upload bytes to fal's storage and return a URL a fal model can read. */
-export async function falUpload(buffer: Buffer, mimeType: string): Promise<string> {
+/** Ask fal to delete a file it holds after this long. */
+const expiryHeader = (seconds: number) => ({ "X-Fal-Object-Lifecycle-Preference": JSON.stringify({ expiration_duration_seconds: seconds }) });
+
+export async function falUpload(buffer: Buffer, mimeType: string, opts?: { expiresInSec?: number }): Promise<string> {
   fal.config({ credentials: env.FAL_KEY });
   const blob = new Blob([new Uint8Array(buffer)], { type: mimeType });
   try {
-    return await uploadWithRetry(blob);
+    return await uploadWithRetry(blob, opts?.expiresInSec);
   } catch (e) {
     // The client's ApiError says only "Forbidden"; the reason ("User is
     // locked. Reason: Exhausted balance.") is in its body. Keep it, so the
@@ -80,12 +83,12 @@ export async function falUpload(buffer: Buffer, mimeType: string): Promise<strin
   }
 }
 
-function uploadWithRetry(blob: Blob): Promise<string> {
+function uploadWithRetry(blob: Blob, expiresInSec?: number): Promise<string> {
   return withRetry(
     // The client takes no AbortSignal, so the timeout races it instead.
     (signal) => new Promise<string>((resolve, reject) => {
       signal.addEventListener("abort", () => reject(signal.reason), { once: true });
-      fal.storage.upload(blob).then(resolve, reject);
+      (expiresInSec ? fal.storage.upload(blob, { lifecycle: { expiresIn: expiresInSec } }) : fal.storage.upload(blob)).then(resolve, reject);
     }),
     {
       timeoutMs: 60_000,
@@ -98,15 +101,17 @@ function uploadWithRetry(blob: Blob): Promise<string> {
   );
 }
 
-export async function falSubmit(endpoint: string, input: Record<string, unknown>): Promise<FalRequest> {
+export async function falSubmit(endpoint: string, input: Record<string, unknown>, opts?: { maxAttempts?: number; expiresInSec?: number }): Promise<FalRequest> {
   const res = await withRetry(
     (signal) => fetch(`https://queue.fal.run/${endpoint}`, {
       method: "POST",
-      headers: { ...falAuth(), "Content-Type": "application/json" },
+      headers: { ...falAuth(), "Content-Type": "application/json", ...(opts?.expiresInSec ? expiryHeader(opts.expiresInSec) : {}) },
       body: JSON.stringify(input),
       signal,
     }),
-    { timeoutMs: 15_000 },
+    // A retried submit that had in fact arrived is billed twice, so callers
+    // with dear jobs (video) ask for one attempt.
+    { timeoutMs: 15_000, ...(opts?.maxAttempts ? { maxAttempts: opts.maxAttempts } : {}) },
   );
   if (!res.ok) {
     const txt = await res.text();
@@ -181,6 +186,40 @@ export async function falPollUntilDone(
     }
   }
   throw new Error("fal.ai generation timed out");
+}
+
+export type FalCheck =
+  | { state: "waiting" | "running" }
+  | { state: "done"; result: unknown }
+  /** It will never finish. `status` is fal's HTTP status for the result, when there was one. */
+  | { state: "failed"; error: string; status?: number }
+  /** Couldn't tell this time (network, 5xx, locked account). Ask again later. */
+  | { state: "unknown"; error: string; status?: number };
+
+/**
+ * One look at a request, without waiting for it: for jobs kept in the database
+ * and checked from a poll or a sweep (lib/video-studio). Never throws.
+ */
+export async function falCheck(req: Pick<FalRequest, "statusUrl" | "responseUrl">): Promise<FalCheck> {
+  try {
+    const res = await fetch(req.statusUrl, { headers: falAuth(), signal: AbortSignal.timeout(FETCH_TIMEOUT.api) });
+    if (!res.ok) return { state: "unknown", status: res.status, error: (await res.text().catch(() => "")).slice(0, 300) };
+    const data = (await res.json()) as { status?: string; error?: unknown };
+    if (data.status === "IN_QUEUE") return { state: "waiting" };
+    if (data.status === "IN_PROGRESS") return { state: "running" };
+    if (data.status === "FAILED") return { state: "failed", error: typeof data.error === "string" ? data.error : JSON.stringify(data.error ?? "failed") };
+    if (data.status !== "COMPLETED") return { state: "unknown", error: `status ${String(data.status)}` };
+
+    const out = await fetch(req.responseUrl, { headers: falAuth(), signal: AbortSignal.timeout(FETCH_TIMEOUT.api) });
+    if (out.ok) return { state: "done", result: await out.json() };
+    const error = (await out.text().catch(() => "")).slice(0, 500);
+    // A model's own failure comes back as the result's status. Gateway errors,
+    // rate limits and auth problems say nothing about the job itself.
+    const transient = [401, 403, 408, 429, 502, 503, 504].includes(out.status);
+    return { state: transient ? "unknown" : "failed", status: out.status, error };
+  } catch (e) {
+    return { state: "unknown", error: e instanceof Error ? e.message : String(e) };
+  }
 }
 
 /** Best-effort: ask fal to stop a queued or running request. Never throws. */

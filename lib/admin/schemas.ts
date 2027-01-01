@@ -4,6 +4,7 @@
 // encode business policy. All object schemas are strict: unknown keys are a
 // client bug we want surfaced, not silently dropped.
 
+import { ROLLOUT_STAGES } from "@/lib/video-studio/stages";
 import { z } from "zod";
 import { FEATURE_USED_VALUES, REVIEW_RATING_MAX, REVIEW_RATING_MIN, REVIEW_TITLE_MAX, REVIEW_BODY_MIN, REVIEW_BODY_MAX } from "@/lib/reviews/constants";
 
@@ -443,6 +444,15 @@ export const modelOverrideSchema = z
   })
   .strict()
   .refine((v) => v.clear || v.enabled !== undefined || v.creditCost !== undefined, { message: "Nothing to update" });
+
+export const videoStudioConfigSchema = z
+  .object({
+    stage: z.enum(ROLLOUT_STAGES).optional(),
+    dailyCapUsd: z.number().min(0).max(5000).optional(),
+    /** End a pause early, once the provider's balance is topped up. */
+    resume: z.literal(true).optional(),
+  })
+  .strict();
 
 // POST /api/admin/ops/queues/[name] — one queue action (lib/admin/queues.ts).
 // `confirmPhrase` must be the queue name for the destructive ones
