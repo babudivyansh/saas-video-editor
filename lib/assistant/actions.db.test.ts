@@ -2,7 +2,7 @@
 // that a double click runs once is a claim about Postgres, which a mocked
 // prisma can't make. Skips cleanly when no database is reachable.
 
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "crypto";
 import { NextRequest } from "next/server";
 
@@ -690,6 +690,7 @@ describe("posting (Sprint 5)", () => {
     await prisma.socialAccount.deleteMany({ where: { userId: me } });
     await paid();
   });
+  afterEach(() => void vi.useRealTimers());
 
   it("is for paid plans, like the Social Tracker", here(async () => {
     await paid(false);
@@ -701,6 +702,9 @@ describe("posting (Sprint 5)", () => {
   }));
 
   it("shows every post and posts nothing until the press; then exactly what was shown", here(async () => {
+    // The press checks the card's expiry and the chosen time against the real
+    // clock, so the whole test runs at one moment. Only Date: Postgres needs timers.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-01T06:00:00Z") });
     await account("youtube");
     await account("instagram");
     const c = await readyClip();
@@ -708,7 +712,7 @@ describe("posting (Sprint 5)", () => {
     const { card } = await ask("schedule_posts", { posts: [
       { clipId: c.id, platform: "youtube", when: "2027-01-08T18:30", title: "Funding", caption: "The money changes who you answer to", hashtags: ["founders", "#startup"], privacy: "unlisted" },
       { clipId: c.id, platform: "instagram", when: "now", caption: "Watch this" },
-    ] }, ctx({ tz, now: new Date("2027-01-01T06:00:00Z") }));
+    ] }, ctx({ tz }));
     expect(card).toMatchObject({ kind: "schedulePosts", status: "pending", items: [{ label: "Funding truth", detail: "YouTube · My youtube" }, { detail: "Instagram · My instagram" }] });
     expect(card!.items[0]!.facts).toEqual([
       { key: "when", value: "2027-01-08T13:00:00.000Z" }, // 6:30 pm in India
